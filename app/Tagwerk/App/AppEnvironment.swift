@@ -1535,7 +1535,7 @@ final class AppEnvironment {
     }
 
     /// The weekly review (phase 4); completed reminders only from the selected lists and with full access.
-    func makeWeekReviewModel(includeSleep: Bool = true) -> WeekReviewModel {
+    func makeWeekReviewModel(includeSleep: Bool = true, fromWeekPlanning: Bool = false) -> WeekReviewModel {
         let reminderStore = self.reminderStore
         let settings = self.settings
         let local = LocalTaskProvider(context: modelContainer.mainContext)
@@ -1556,6 +1556,7 @@ final class AppEnvironment {
                                habits: habits, routineStore: routineStore,
                                openPlanWeek: { [weak self] week in
                                    guard let self else { return }
+                                   if fromWeekPlanning { routines.pauseWeek(week) }
                                    planning.scope = .week
                                    planning.anchor = week
                                    requestedTab = 0
@@ -1564,17 +1565,13 @@ final class AppEnvironment {
                                closedIssueDates: closedIssueDates, jiraClosedDates: jiraClosedDates)
     }
 
-    /// The guided weekly planning (#164): the weekly review moved to the reviewed week, plus the deadlines of the planned one.
-    func makeWeekPlanningModel() -> WeekPlanningModel {
-        let taskList = self.taskList, planning = self.planning
-        return WeekPlanningModel(
-            weekReview: makeWeekReviewModel(includeSleep: false), calendar: capture.calendar, now: { UITestMode.now() },
-            tasks: { taskList.items.filter { !$0.isCompleted } },
-            deadlineEvents: { range in
-                await planning.planInputs(in: range).flatMap { day in
-                    day.events.filter(\.deadline).map { WeekPlanningModel.DeadlineEvent(title: $0.title, day: day.day) }
-                }
-            })
+    var deadlineCapacity: DeadlineCapacityService {
+        DeadlineCapacityService(planning: planning, expectations: { [effort] in effort.expectedMinutes(for: $0, asOf: $1) })
+    }
+
+    func makeWeekPlanningModel(resumeWeek: PlanDay? = nil) -> WeekPlanningModel {
+        WeekPlanningModel(weekReview: makeWeekReviewModel(includeSleep: false, fromWeekPlanning: true), calendar: planning.calendar,
+                          now: planning.now, capacityService: deadlineCapacity, resumeWeek: resumeWeek)
     }
 
 }

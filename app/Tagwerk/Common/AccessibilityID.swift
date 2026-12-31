@@ -7,6 +7,15 @@ enum AccessibilityID {
         static let demoReady = "app.demoReady"
     }
 
+    enum WeekPlanning {
+        static let openCalendar = "weekPlanning.calendar"
+        static let resume = "weekPlanning.resume"
+        static let assign = "weekPlanning.assign"
+        static let task = "weekPlanning.task"
+        static func day(_ key: String) -> String { "weekPlanning.day.\(key)" }
+        static func choice(_ key: String) -> String { "weekPlanning.choice.\(key)" }
+    }
+
     enum Wake {
         static let cancelFollowUp = "wake.cancelFollowUp"
     }

@@ -6188,5 +6188,22 @@
   "Persönliche Experimente nur mit Verschlüsselung": "Personal experiments require encryption",
   "Auch persönliche Experimente mit Fragen, Antworten und Fazit werden über deine private iCloud synchronisiert.": "Personal experiments, including your questions, answers and conclusions, also sync through your private iCloud account.",
   "Auf zwei Geräten laufen unterschiedliche Experimente. Beende einen Versuch auf dem jeweiligen Gerät und starte den Abgleich erneut. Die Einträge bleiben erhalten.": "Different experiments are running on two devices. End one of them on its device and sync again. Your entries will be kept.",
-  "Bei einem Experiment gilt die Auswahl für den ganzen Versuch mit allen Tagespaaren und dem Fazit.": "For experiments, your choice applies to the entire experiment, including all paired days and the conclusion."
+  "Bei einem Experiment gilt die Auswahl für den ganzen Versuch mit allen Tagespaaren und dem Fazit.": "For experiments, your choice applies to the entire experiment, including all paired days and the conclusion.",
+  "Zurück zur Wochenplanung": "Back to weekly planning",
+  "Die Planung hat sich geändert. Prüfe die Aufgabe und ihre Zeitblöcke.": "The plan has changed. Check the task and its time blocks.",
+  "Die Zuordnung konnte nicht gesichert werden. Versuche es erneut.": "The assignment couldn’t be saved. Try again.",
+  "Die Kapazität konnte nicht berechnet werden. Prüfe die Aufwandswerte.": "Capacity couldn’t be calculated. Check the effort estimates.",
+  "Ohne Kalenderzugriff fehlen Termine und Zeitblöcke.": "Events and time blocks are missing because calendar access is unavailable.",
+  "Frei nach Terminen, Pausen, Fahrzeiten, Puffern, Zeitblöcken und Wiederholungen. Eine Tageszuordnung reserviert keine Uhrzeit.": "Free time accounts for events, breaks, travel, buffers, time blocks and recurring tasks. Assigning a day doesn’t reserve a time slot.",
+  "Vor dieser Woche fällig": "Due before this week",
+  "Wiederholung · %@ offen": "Recurring · %@ remaining",
+  "Kalenderfrist · %@": "Calendar deadline · %@",
+  "Kalenderfrist": "Calendar deadline",
+  "Zugeordnet · %@ offen": "Assigned · %@ remaining",
+  "„%@“ für %@ eingeplant.": "“%1$@” scheduled for %2$@.",
+  "Tag zuordnen": "Assign day",
+  "„%@“ einem Tag zuordnen": "Assign “%@” to a day",
+  "Geplant am %@": "Planned for %@",
+  "Zeitblöcke · %@": "Time blocks · %@",
+  "Aufwand fehlt": "No effort estimate"
 }

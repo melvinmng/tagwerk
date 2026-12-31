@@ -325,7 +325,10 @@ struct RootView: View {
             case .leftover:
                 LeftoverSheet(planning: environment.planning, taskList: environment.taskList, onFinished: { _ in })
                     .undoCapsuleHost(.sheet)
-            case .week: WeekPlanningSheet(model: environment.makeWeekPlanningModel())
+            case .week:
+                WeekPlanningSheet(model: environment.makeWeekPlanningModel()).modifier(UITestAppearance())
+            case .resumeWeek(let week):
+                WeekPlanningSheet(model: environment.makeWeekPlanningModel(resumeWeek: week)).modifier(UITestAppearance())
             case .advice:
                 // A sheet is a hierarchy of its own, like the wrap-up: the text size of the UI tests has to reach it.
                 AdviceSheet(model: environment.advice).modifier(UITestAppearance())

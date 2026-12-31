@@ -594,6 +594,51 @@ struct RoutinesModelTests {
 
     // MARK: Card "Wochenplanung" (RO15b)
 
+    @Test func calendarReturnKeepsTheOriginalWeekAndDoesNotRestartAtStepOne() async throws {
+        let routines = makeModel()
+        let clock = self.clock
+        let capacity = DeadlineCapacityService(planning: planning)
+        func wizard(resume: PlanDay? = nil) -> WeekPlanningModel {
+            let review = WeekReviewModel(store: IntakeStore(context: container.mainContext), health: FakeHealthStore(),
+                                         settings: settings, calendar: calendar, now: { clock.now },
+                                         completedReminders: { _ in [] }, completedLocalTasks: { _ in [] },
+                                         routineStore: routineStore, openPlanWeek: { routines.pauseWeek($0) })
+            return WeekPlanningModel(weekReview: review, calendar: calendar, now: { clock.now },
+                                     capacityService: capacity, resumeWeek: resume)
+        }
+        let first = wizard()
+        await first.load()
+        first.next()
+        first.weekReview.reflection.wentWell = "Finished a chapter"
+        first.next()
+        let deadline = try #require(first.deadlineTasks.first)
+        first.next()
+        let target = today.adding(days: 1, calendar: calendar)
+        let saved = await first.assign(deadline, to: target)
+        #expect(saved && first.overview?.row(for: deadline.id)?.assigned == target)
+        first.openPlanWeek()
+        #expect(routines.weekToResume == first.plannedWeek)
+        clock.now = at(23, 9)
+        routines.resumeWeek()
+        guard case .resumeWeek(let week) = routines.sheet else {
+            Issue.record("Missing return route")
+            return
+        }
+        #expect(routines.weekToResume == nil)
+        let resumed = wizard(resume: week)
+        await resumed.load()
+        #expect(resumed.step == .plan && resumed.plannedWeek == first.plannedWeek)
+        #expect(resumed.weekReview.reflection.wentWell == "Finished a chapter")
+        #expect(resumed.overview?.days.count == 7)
+        #expect(resumed.overview?.row(for: deadline.id)?.assigned == target)
+        resumed.next()
+        #expect(resumed.step == .habits)
+        resumed.close()
+        routines.closeSheet()
+        routines.openWeek()
+        #expect(routines.sheet == .week)
+    }
+
     @Test func weekPlanningCard_onlyOnPlanningWeekday() {
         let model = makeModel()
         settings.weekPlanningReminderWeekday = 4  // 2026-11-18 is a Wednesday

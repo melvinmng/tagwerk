@@ -153,9 +153,20 @@ struct PlanView: View {
             .background(Color(.systemGroupedBackground))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
             .safeAreaInset(edge: .top, spacing: 0) {
-                PlanControlRow(model: model, width: windowWidth)
-                    .background(Color(.systemBackground))
-                    .overlay(alignment: .bottom) { Divider() }
+                VStack(spacing: 0) {
+                    if environment.routines.weekToResume != nil {
+                        Button { environment.routines.resumeWeek() } label: {
+                            Label("Zurück zur Wochenplanung", systemImage: "arrow.uturn.backward")
+                                .font(.subheadline.weight(.semibold))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .accessibilityIdentifier(AccessibilityID.WeekPlanning.resume)
+                    }
+                    PlanControlRow(model: model, width: windowWidth)
+                }
+                .background(Color(.systemBackground))
+                .overlay(alignment: .bottom) { Divider() }
             }
             .opaqueNavigationBar(Color(.systemBackground))
             .modifier(notices)
