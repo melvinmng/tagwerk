@@ -526,6 +526,12 @@ struct BackupTests {
     @Test func theTestData_holdsARecordOfEveryModelInTheBackup() throws {
         var counts: [String: Int] = [:]
         func count(_ entities: BackupEntities) {
+            // A single portable experiment covers both tables.
+            if let experiments = entities.experiments, !experiments.isEmpty {
+                counts[ExperimentBackup.modelName] = experiments.count
+                let days = experiments.reduce(0) { $0 + $1.days.count }
+                if days > 0 { counts[ExperimentBackup.dayModelName] = days }
+            }
             for child in Mirror(reflecting: entities).children {
                 if let list = child.value as? [any BackupEntity], let first = list.first { counts[type(of: first).modelName, default: 0] += list.count }
             }
@@ -536,6 +542,7 @@ struct BackupTests {
         let finance = try ModelContainerFactory.make(inMemory: true)
         let financeSettings = try AppSettings.current(in: finance.mainContext)
         FinanceBackupTests.populateFinance(finance.mainContext, settings: financeSettings, now: clock.now)
+        try ExperimentSamples.insert(in: finance)
         finance.mainContext.insert(SleepNightRecord(Night(start: clock.now, end: clock.now.addingTimeInterval(60), snores: 0)))
         let service = BackupService(context: finance.mainContext, settings: financeSettings, keyStore: .inMemory())
         try service.enableEncryption(with: cheapMaterial())

@@ -1256,7 +1256,7 @@ final class AppEnvironment {
             await self.reloadAfterRestore()
         })
         books.connect(PrivateCloudDatabase(identifier: identifier, headName: "reading-books-v1"), cloud: service)
-        service.observe(context)
+        service.observe(context, experiments: planning.experiments)
         cloud = service
     }
 
@@ -1264,6 +1264,7 @@ final class AppEnvironment {
     func reloadAfterRestore() async {
         // Invalidate derived data before any of the asynchronous reloads can yield to a view.
         sleepSession.reloadHistory()
+        planning.experiments.reload()
         friendsStore.noteExternalChange()
         financeStore.noteExternalChange()
         if jira.restoreSelection() { projectProgress.clearJira() }

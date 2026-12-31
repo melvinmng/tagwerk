@@ -47,7 +47,7 @@ final class CloudLocalStore {
         registerTables()
     }
 
-    var modelNames: Set<String> { Set(adapters.keys).union(["NoteAttachmentRecord", "AppSettings"]) }
+    var modelNames: Set<String> { Set(adapters.keys).union(["NoteAttachmentRecord", "AppSettings", ExperimentBackup.dayModelName]) }
 
     var hasPendingLocalChanges: Bool {
         !tracksChanges || dirtyAll || dirtyPreferences || dirtyFiles || !dirtyTables.isEmpty || context.hasChanges
@@ -74,6 +74,9 @@ final class CloudLocalStore {
                 affected = true
             } else if name == "NoteAttachmentRecord" {
                 dirtyFiles = true
+                affected = true
+            } else if name == ExperimentBackup.dayModelName {
+                dirtyTables.insert(ExperimentBackup.modelName)
                 affected = true
             } else if adapters[name] != nil {
                 dirtyTables.insert(name)
@@ -190,6 +193,48 @@ final class CloudLocalStore {
         register(TaskActivityBackup.self) { $0.id.uuidString }
         register(TaskLoadBackup.self) { $0.taskKey }
         registerSleepHistory()
+        registerExperiments()
+    }
+
+    private func registerExperiments() {
+        let name = ExperimentBackup.modelName
+        let read: () throws -> CloudRows = { [context, encoder] in
+            do {
+                var rows: CloudRows = [:]
+                for value in try ExperimentBackup.collect(in: context) {
+                    rows[name + "/" + value.id.uuidString] = try encoder.encode(value)
+                }
+                return rows
+            } catch { throw CloudFailure.invalidData }
+        }
+        adapters[name] = TableAdapter(modelName: name, read: read, apply: { [context] previous, incoming in
+            guard previous != incoming else { return }
+            // The experiment writer saves in a separate context, including during downloads.
+            guard try read() == previous else { throw CloudFailure.changed }
+            let values = try Self.experiments(from: incoming)
+            do { try ExperimentBackup.replace(values, in: context) }
+            catch { throw CloudFailure.invalidData }
+        })
+    }
+
+    /// Reject mismatched keys and detached day rows before publishing a merged snapshot.
+    static func experiments(from rows: CloudRows) throws -> [ExperimentBackup] {
+        let prefix = ExperimentBackup.modelName + "/"
+        let days = ExperimentBackup.dayModelName
+        guard rows[ExperimentBackup.modelName] == nil, rows[days] == nil else { throw CloudFailure.invalidData }
+        do {
+            let values = try rows.compactMap { key, data -> ExperimentBackup? in
+                guard !key.hasPrefix(days + "/") else { throw CloudFailure.invalidData }
+                guard key.hasPrefix(prefix) else { return nil }
+                let value = try JSONDecoder().decode(ExperimentBackup.self, from: data)
+                guard prefix + value.id.uuidString == key else { throw CloudFailure.invalidData }
+                return value
+            }
+            _ = try ExperimentBackup.validated(values)
+            return values
+        } catch ExperimentBackup.Failure.overlappingPlans {
+            throw CloudFailure.overlappingExperiments
+        } catch { throw CloudFailure.invalidData }
     }
 
     private func registerSleepHistory() {

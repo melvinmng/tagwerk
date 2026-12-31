@@ -29,6 +29,7 @@ struct CloudSection: View {
         } footer: {
             Text("Standardmäßig gleicht Tagwerk Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Dazu gehören auch gesperrte Notizen und dein Tagebuch. Löschungen gelten auf allen verbundenen Geräten. Beim Ausschalten bleiben die Daten in iCloud.")
                 .foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Auch persönliche Experimente mit Fragen, Antworten und Fazit werden über deine private iCloud synchronisiert.")
             WrappingTextLabel.footnote("Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.")
         }
         .sheet(item: $presentedReview) { presented in
@@ -55,6 +56,7 @@ struct CloudSection: View {
         case .newerVersion: String(localized: "Aktualisiere Tagwerk, um den iCloud-Stand zu lesen.")
         case .conflict: String(localized: "Einträge wurden auf beiden Geräten unterschiedlich geändert. Der Abgleich wartet auf deine Entscheidung.")
         case .changed: String(localized: "Der Stand hat sich geändert. Tagwerk versucht es erneut.")
+        case .overlappingExperiments: String(localized: "Auf zwei Geräten laufen unterschiedliche Experimente. Beende einen Versuch auf dem jeweiligen Gerät und starte den Abgleich erneut. Die Einträge bleiben erhalten.")
         case .protectionRequired: String(localized: "Richte einen Gerätecode ein, damit geschützte Inhalte gesperrt bleiben.")
         }
     }
@@ -78,6 +80,10 @@ private struct CloudConflictSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                if review.items.contains(where: { $0.key.hasPrefix(ExperimentBackup.modelName + "/") }) {
+                    Text("Bei einem Experiment gilt die Auswahl für den ganzen Versuch mit allen Tagespaaren und dem Fazit.")
+                        .font(.subheadline)
+                }
                 if !review.items.isEmpty {
                     Section {
                         ForEach(review.items) { item in

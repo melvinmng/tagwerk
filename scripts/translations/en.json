@@ -5188,7 +5188,6 @@
   "%lld von %lld Tagen bewertet": "%1$lld of %2$lld days rated",
   "Keine Bewertung": "No rating",
   "Die Änderung konnte nicht gespeichert werden. Die bisherigen Werte bleiben erhalten.": "Couldn’t save the change. Your previous entries are still available.",
-  "Die Daten bleiben in Tagwerk auf diesem Gerät. Sie fehlen in Tagwerk-Sicherungen und beim Abgleich. Gerätesicherungen des Systems können sie enthalten.": "Your data stays in Tagwerk on this device. Tagwerk backups and sync exclude it. System backups may include it.",
   "%@ zusätzlich frei gehalten": "%@ additionally kept free",
   "Die freie Zeit hat sich geändert. Bitte plane den Tag erneut.": "Available time changed. Please plan the day again.",
   "Intern frei gehalten": "Kept free in Tagwerk",
@@ -5928,5 +5927,13 @@
   "Schlafverlauf aus Tagwerk nur mit Verschlüsselung": "Sleep history recorded in Tagwerk requires encryption",
   "Der Schlafverlauf auf diesem iPhone wird ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie den bisherigen Verlauf nicht.": "Sleep history on this iPhone will be replaced. Without encryption, the safety copy won’t include your previous sleep history.",
   "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.": "Couldn’t load or save your sleep history.",
-  "Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": "Sync also includes completed sleep sessions recorded in Tagwerk and the number of possible snoring episodes. Data from Health, chats, alarms, running timers and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access."
+  "Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": "Sync also includes completed sleep sessions recorded in Tagwerk and the number of possible snoring episodes. Data from Health, chats, alarms, running timers and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access.",
+  "Nur verschlüsselte Tagwerk-Sicherungen enthalten deine Experimente. Bei aktiviertem iCloud-Abgleich werden auch Fragen, Antworten und Fazit über deine private iCloud synchronisiert. Gerätesicherungen des Systems können sie enthalten.": "Only encrypted Tagwerk backups include your experiments. When iCloud sync is on, your questions, answers and conclusions also sync through your private iCloud account. System backups may include them.",
+  "Bewertete Versuchstage": "Rated experiment days",
+  "Die Experimente auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Experimente.": "The experiments on this iPhone will be replaced. Without encryption, the safety copy won’t include your previous experiments.",
+  "Experimente mit Fragen, Tagespaaren und Fazit (verschlüsselt)": "Experiments with questions, paired days and conclusions (encrypted)",
+  "Persönliche Experimente nur mit Verschlüsselung": "Personal experiments require encryption",
+  "Auch persönliche Experimente mit Fragen, Antworten und Fazit werden über deine private iCloud synchronisiert.": "Personal experiments, including your questions, answers and conclusions, also sync through your private iCloud account.",
+  "Auf zwei Geräten laufen unterschiedliche Experimente. Beende einen Versuch auf dem jeweiligen Gerät und starte den Abgleich erneut. Die Einträge bleiben erhalten.": "Different experiments are running on two devices. End one of them on its device and sync again. Your entries will be kept.",
+  "Bei einem Experiment gilt die Auswahl für den ganzen Versuch mit allen Tagespaaren und dem Fazit.": "For experiments, your choice applies to the entire experiment, including all paired days and the conclusion."
 }

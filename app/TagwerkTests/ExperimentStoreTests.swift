@@ -325,7 +325,7 @@ struct ExperimentStoreTests {
         #expect(try container.mainContext.fetchCount(FetchDescriptor<ExperimentDayRecord>()) == 0)
     }
 
-    @Test func evenPrivateBackupsExcludeQuestionsAndObservations() throws {
+    @Test func plainBackupsWithPrivateNotesExcludeQuestionsAndObservations() throws {
         let context = container.mainContext
         let settings = try AppSettings.current(in: context)
         let id = try store.start(plan(.custom))
@@ -335,6 +335,7 @@ struct ExperimentStoreTests {
         let json = String(decoding: data, as: UTF8.self)
         #expect(!json.contains("Private question"))
         #expect(!json.contains(id.uuidString))
-        #expect(BackupEntities.modelNames.isDisjoint(with: ["ExperimentRecord", "ExperimentDayRecord"]))
+        #expect(snapshot.experiments == nil)
+        #expect(BackupEntities.modelNames.isSuperset(of: ["ExperimentRecord", "ExperimentDayRecord"]))
     }
 }

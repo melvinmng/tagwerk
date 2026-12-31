@@ -60,6 +60,21 @@ struct ReloadAfterRestoreTests {
         #expect(environment.planning.focusTaskIDs == [TaskID(key: "github:owner/repo#1")!])
     }
 
+    @Test func restoreReloadsExperimentsAndClearsDeletedPlans() async throws {
+        let (environment, context) = try makeEnvironment()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = environment.planning.experiments
+        #expect(store.experiments.isEmpty)
+        let ids = try ExperimentSamples.insert(in: context.container)
+        await environment.reloadAfterRestore()
+        #expect(store.experiment(ids.full)?.details.conclusion == .tryA)
+        #expect(store.experiment(ids.sparse)?.days.count == 4)
+        try ExperimentBackup.replace([], in: context)
+        try context.save()
+        await environment.reloadAfterRestore()
+        #expect(store.experiments.isEmpty && !store.loadFailed)
+    }
+
     @Test func restore_reloadsReadingPlans() async throws {
         let (environment, context) = try makeEnvironment()
         #expect(environment.notes.activeReadingPlan == nil)

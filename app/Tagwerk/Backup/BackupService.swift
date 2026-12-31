@@ -55,7 +55,9 @@ final class BackupService {
                                                   privateFolderIDs: privateFolders)
             }.count
             return Counts(tasks: tasks, notes: notes - privateNotes, habits: habits, meals: meals, friends: friends, privateNotes: privateNotes,
-                          finance: financeCount, sleepNights: entities.sleepNights?.count ?? 0)
+                          finance: financeCount, sleepNights: entities.sleepNights?.count ?? 0,
+                          experiments: entities.experiments?.count ?? 0,
+                          experimentRatings: ExperimentBackup.ratingCount(in: entities.experiments ?? []))
         }
     }
 
@@ -72,6 +74,9 @@ final class BackupService {
         /// Accounts, recurring items and planned items of the finance area; a plain file holds none.
         var finance = 0
         var sleepNights = 0
+        var experiments = 0
+        var experimentRatings = 0
+        var experimentsUnavailable = false
     }
 
     enum BackupError: Error, Equatable {
@@ -85,6 +90,7 @@ final class BackupService {
         case restoreFailed
         case wakePlansRestoreFailed
         case sleepHistoryUnavailable
+        case experimentsUnavailable
         /// The restore failed and so did putting the previous state back from the safety copy.
         case recoveryFailed
         /// The file is encrypted and neither the key of this device nor a password is available.
@@ -165,12 +171,15 @@ final class BackupService {
         let privateNotes = notes.filter {
             !BackupEntities.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: privateFolders)
         }.count
+        let experiments = try? collectExperiments()
         return Counts(tasks: (try? context.fetchCount(FetchDescriptor<LocalTask>())) ?? 0, notes: notes.count - privateNotes,
                       habits: (try? context.fetchCount(FetchDescriptor<HabitRecord>())) ?? 0,
                       meals: (try? context.fetchCount(FetchDescriptor<MealRecord>())) ?? 0,
                       friends: (try? context.fetchCount(FetchDescriptor<FriendRecord>())) ?? 0, privateNotes: privateNotes,
                       finance: financeCounts().items,
-                      sleepNights: (try? SleepHistoryStore(context: context).nights().count) ?? 0)
+                      sleepNights: (try? SleepHistoryStore(context: context).nights().count) ?? 0,
+                      experiments: experiments?.count ?? 0, experimentRatings: ExperimentBackup.ratingCount(in: experiments ?? []),
+                      experimentsUnavailable: experiments == nil)
     }
 
     /// Accounts and items of the finance area on this device, and whether any finance record exists at all.
@@ -249,7 +258,10 @@ final class BackupService {
         let includePrivate = includePrivate ?? settings.backupIncludesPrivateNotes
         var entities = BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate,
                                       includeFinance: includeFinance, attachments: attachments, wakePlans: wakePlansProvider())
-        if encrypted { entities.sleepNights = try collectSleepHistory() }
+        if encrypted {
+            entities.sleepNights = try collectSleepHistory()
+            entities.experiments = try collectExperiments()
+        }
         let envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
                                 createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
                                 includesFinance: includeFinance, entities: entities,
@@ -264,6 +276,11 @@ final class BackupService {
             try requireSleepHistory()
             return try SleepNightBackup.collect(in: context)
         } catch { throw BackupError.sleepHistoryUnavailable }
+    }
+
+    private func collectExperiments() throws -> [ExperimentBackup] {
+        do { return try ExperimentBackup.collect(in: context) }
+        catch { throw BackupError.experimentsUnavailable }
     }
 
     // MARK: Reading a backup
@@ -283,7 +300,7 @@ final class BackupService {
         case .readable: break
         }
         guard let envelope = try? decoder.decode(Envelope.self, from: data),
-              encrypted || envelope.entities.sleepNights == nil else { throw BackupError.damaged }
+              encrypted || (envelope.entities.sleepNights == nil && envelope.entities.experiments == nil) else { throw BackupError.damaged }
         if let library = envelope.readingLibrary {
             guard encrypted else { throw BackupError.damaged }
             do { try library.validate() }
@@ -349,7 +366,18 @@ final class BackupService {
         }
         var undoBooks: (@MainActor () throws -> Void)?
         // A device without a backup password can still open an encrypted archive.
-        // Its plain safety copy must never contain sleep data, even temporarily.
+        // Keep the protected state in memory even if its safety copy must be plain.
+        let previousExperiments: [ExperimentBackup]?
+        if let incoming = inspection.entities.experiments {
+            let previous = try collectExperiments()
+            do {
+                _ = try ExperimentBackup.validated(incoming)
+                try ExperimentBackup.checkIdentities(incoming, against: previous)
+            } catch { throw BackupError.damaged }
+            previousExperiments = previous
+        } else {
+            previousExperiments = nil
+        }
         let previousSleep: [SleepNightBackup]?
         if let incoming = inspection.entities.sleepNights {
             do { try SleepNightBackup.validate(incoming) }
@@ -393,13 +421,23 @@ final class BackupService {
             if let safetyCopy {
                 do {
                     var previous = try inspectFile(safetyCopy)
-                    // Recover sleep separately even when this copy is missing or damaged.
+                    // Restore protected data independently of the copy, including when it is damaged.
+                    previous.entities.experiments = nil
                     previous.entities.sleepNights = nil
                     try previous.entities.restore(into: context, settings: settings, replacePrivate: true,
                                                   replaceFinance: previous.header.includesFinance == true, attachments: attachments)
                 } catch {
                     context.rollback()
                     logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")
+                    recoveryError = error
+                }
+            }
+            if let previousExperiments {
+                do {
+                    try ExperimentBackup.replace(previousExperiments, in: context)
+                    try context.save()
+                } catch {
+                    context.rollback()
                     recoveryError = error
                 }
             }
@@ -646,6 +684,7 @@ final class BackupService {
         case .noFolder: String(localized: "Wähle zuerst einen Ordner für die automatische Sicherung.")
         case .folderUnavailable: String(localized: "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.")
         case .writeFailed: String(localized: "Die Sicherung ließ sich nicht schreiben. Prüfe den Ordner und den freien Speicher.")
+        case .experimentsUnavailable: String(localized: "Die Experimente konnten nicht geladen werden.")
         case .sleepHistoryUnavailable: String(localized: "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.")
         case .wakePlansRestoreFailed: String(localized: "Die Wiederherstellung ist fehlgeschlagen. Die bisherigen Wecker bleiben unverändert.")
         case .passwordRequired: String(localized: "Diese Sicherung ist mit einem Passwort verschlüsselt.")
