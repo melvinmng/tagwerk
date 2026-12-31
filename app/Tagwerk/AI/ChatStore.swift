@@ -29,8 +29,10 @@ final class ChatStore {
     /// The chat "Ziele planen"; its stored form holds no measured values (decision PV3b).
     static let goalsKey = "goals"
     private let context: ModelContext
+    private let saveDeletion: (ModelContext) throws -> Void
 
-    init(context: ModelContext) {
+    init(context: ModelContext, saveDeletion: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
+        self.saveDeletion = saveDeletion
         self.context = context
     }
 
@@ -67,9 +69,24 @@ final class ChatStore {
         try? context.save()
     }
 
-    func delete(_ key: String) {
-        if let record = record(key) { context.delete(record) }
-        try? context.save()
+    func delete(_ key: String) throws {
+        // A previous failed save can leave this chat pending in the shared context. A later autosave must
+        // never bring it back after the isolated writer has deleted the stored history.
+        if (context.insertedModelsArray + context.changedModelsArray).contains(where: { ($0 as? ChatThreadRecord)?.key == key }) {
+            try context.save()
+        }
+
+        // Roll back only this deletion. Other edits in the shared context belong to their own workflows.
+        let writer = ModelContext(context.container)
+        writer.autosaveEnabled = false
+        do {
+            let descriptor = FetchDescriptor<ChatThreadRecord>(predicate: #Predicate { $0.key == key })
+            for record in try writer.fetch(descriptor) { writer.delete(record) }
+            try saveDeletion(writer)
+        } catch {
+            writer.rollback()
+            throw error
+        }
     }
 
     private func record(_ key: String) -> ChatThreadRecord? {

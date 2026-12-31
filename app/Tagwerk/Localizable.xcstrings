@@ -50364,6 +50364,16 @@
         }
       }
     },
+    "Verlauf konnte nicht gelöscht werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t clear history."
+          }
+        }
+      }
+    },
     "Verlauf löschen": {
       "localizations": {
         "en": {
