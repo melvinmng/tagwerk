@@ -20,6 +20,16 @@ class FriendsCalendarUITestCase: FriendsUITestCase {
 }
 
 final class FriendsCalendarUITests: FriendsCalendarUITestCase {
+    func testCircleFilterHidesCalendarSuggestionsUntilAllIsSelected() {
+        openSuggestion()
+        chooseCircle("Bekannte")
+        waitUntilGone(review)
+        waitUntilGone(question)
+        XCTAssertTrue(row("Ben").waitForExistence(timeout: Self.timeout))
+        chooseCircle("Alle")
+        XCTAssertTrue(question.waitForExistence(timeout: Self.timeout))
+    }
+
     func testSuggestionFromPastEvent() {
         openSuggestion()
         XCTAssertTrue(question.label.hasPrefix("Am "))

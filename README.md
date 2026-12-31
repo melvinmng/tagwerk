@@ -266,7 +266,7 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 
 - **Plugins → Einkaufsliste** – Wähle **Mehr → Offene Artikel teilen …**. Prüfe in der Vorschau die offenen Artikel mit Kategorien und Mengen in Listenreihenfolge. Erledigte Artikel, mehrzeilige Notizen und unklare Mengenangaben lässt Tagwerk aus. Über **Teilen** wählst du anschließend in iOS den Empfänger aus.
 - **Plugins → Notizen** – Halte eine normale Notiz oder ein Rezept gedrückt und wähle **Duplizieren**. Die Kopie öffnet sich im selben Ordner und hat eigene Anhänge. Gesperrte Notizen und Inhalte privater Ordner sind ausgeschlossen. Fehlt ein Anhang, legt Tagwerk keine unvollständige Kopie an.
-- **Plugins → Freunde** – Gib einen Namen in die Suche ein. Die Treffer bleiben nach Ampelfarbe gruppiert. Du findest auch pausierte Personen und alle unter **Jetzt melden** eingeklappten Einträge.
+- **Plugins → Freunde** – Wähle unter **Kreis** zwischen **Alle**, **Enge Freunde**, **Freunde** und **Bekannte**. Die Namenssuche grenzt die Auswahl weiter ein. Bei aktiver Suche oder Kreisauswahl siehst du alle passenden Personen in der gewohnten Ampelreihenfolge, auch pausierte und sonst eingeklappte Einträge. Kalendervorschläge sind dann ausgeblendet. Bei leeren Ergebnissen löscht **Filter zurücksetzen** die Suche und stellt **Alle** wieder her.
 
 ## Finanzen
 

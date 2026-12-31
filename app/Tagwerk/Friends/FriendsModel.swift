@@ -2,6 +2,38 @@ import Foundation
 import Observation
 import TagwerkCore
 
+struct FriendsListFilter {
+    var circle: FriendCircle?
+    var searchText = ""
+
+    var query: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var isActive: Bool { circle != nil || !query.isEmpty }
+
+    func visibleNow(in sections: FriendLampSections, expanded: Bool) -> ArraySlice<FriendLampEntry> {
+        sections.now.prefix(isActive || expanded ? sections.now.count : FriendLamp.visibleNowLimit)
+    }
+}
+
+extension FriendLampSections {
+    /// The sort name puts the family name first. Match each term separately so the displayed order works too.
+    func matchingNames(_ query: String) -> Self {
+        let terms = SearchText.fold(query).split(whereSeparator: \.isWhitespace)
+        guard !terms.isEmpty else { return self }
+        func matches(_ entry: FriendLampEntry) -> Bool {
+            let name = SearchText.fold(entry.input.sortName)
+            return terms.allSatisfy { name.contains($0) }
+        }
+        return filter(matches)
+    }
+
+    func filter(_ matches: (FriendLampEntry) -> Bool) -> Self {
+        Self(now: now.filter(matches), soon: soon.filter(matches), fine: fine.filter(matches),
+             open: open.filter(matches), paused: paused.filter(matches))
+    }
+
+    var isEmpty: Bool { now.isEmpty && soon.isEmpty && fine.isEmpty && open.isEmpty && paused.isEmpty }
+}
+
 /// What a row of the friends list shows, as plain values.
 struct FriendRowData: Identifiable, Equatable {
     let id: UUID
@@ -200,6 +232,13 @@ final class FriendsModel {
 
     /// Everybody, split by level and in order (see `FriendLamp.sections`).
     var sections: FriendLampSections { overview.sections }
+
+    /// Keep the calculated status and interval, including any personal override.
+    func sections(in circle: FriendCircle?) -> FriendLampSections {
+        let snapshot = overview
+        guard let circle else { return snapshot.sections }
+        return snapshot.sections.filter { snapshot.people[$0.id]?.circle == circle }
+    }
 
     /// All red people; the cap of the list does not change it.
     var redCount: Int { sections.now.count }

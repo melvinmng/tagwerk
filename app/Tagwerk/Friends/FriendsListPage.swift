@@ -2,23 +2,7 @@ import SwiftUI
 import TagwerkCore
 import UIKit
 
-extension FriendLampSections {
-    /// The sort name puts the family name first. Match each term separately so the displayed order works too.
-    func matchingNames(_ query: String) -> Self {
-        let terms = SearchText.fold(query).split(whereSeparator: \.isWhitespace)
-        guard !terms.isEmpty else { return self }
-        func matches(_ entry: FriendLampEntry) -> Bool {
-            let name = SearchText.fold(entry.input.sortName)
-            return terms.allSatisfy { name.contains($0) }
-        }
-        return Self(now: now.filter(matches), soon: soon.filter(matches), fine: fine.filter(matches),
-                    open: open.filter(matches), paused: paused.filter(matches))
-    }
-
-    var isEmpty: Bool { now.isEmpty && soon.isEmpty && fine.isEmpty && open.isEmpty && paused.isEmpty }
-}
-
-/// The friends list keeps the lamp order and lifts the three-person limit in "Jetzt melden" while filtering by name.
+/// Filtering by circle or name reveals every matching person in lamp order.
 struct FriendsListPage: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
@@ -27,7 +11,7 @@ struct FriendsListPage: View {
     @State private var displayedScope: FriendCalendarSuggestions.Scope?
     @State private var showsSuggestions = false
     @State private var showsAllNow = false
-    @State private var searchText = ""
+    @State private var filter = FriendsListFilter()
     @State private var showsPicker = false
     /// The choice of the picker, held until the picker sheet is gone: a sheet that is presented in the update that dismisses another
     /// one is dropped by SwiftUI.
@@ -96,13 +80,31 @@ struct FriendsListPage: View {
     // MARK: List
 
     private func list(_ model: FriendsModel) -> some View {
-        let search = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sections = model.sections.matchingNames(search)
-        let nowLimit = search.isEmpty && !showsAllNow ? FriendLamp.visibleNowLimit : sections.now.count
-        let visibleNow = sections.now.prefix(nowLimit)
+        let search = filter.query
+        let sections = model.sections(in: filter.circle).matchingNames(search)
+        let visibleNow = filter.visibleNow(in: sections, expanded: showsAllNow)
         let hiddenCount = sections.now.count - visibleNow.count
         return List {
-            if search.isEmpty { calendarSection }
+            FormChoiceRow(title: "Kreis", selection: $filter.circle, options: [nil] + FriendCircle.allCases.map { Optional($0) }) {
+                $0.map(FriendText.circleName) ?? String(localized: "Alle")
+            }
+            .accessibilityIdentifier(AccessibilityID.Friends.circleFilter)
+            if !filter.isActive { calendarSection }
+            if filter.isActive && sections.isEmpty {
+                Section {
+                    if search.isEmpty {
+                        Text("In diesem Kreis ist noch niemand.")
+                    } else {
+                        Text("Keine Treffer für „\(search)“.")
+                    }
+                    Button {
+                        filter = FriendsListFilter()
+                    } label: {
+                        FormActionLabel("Filter zurücksetzen", systemImage: "arrow.counterclockwise")
+                    }
+                    .accessibilityIdentifier(AccessibilityID.Friends.resetFilters)
+                }
+            }
             if !sections.now.isEmpty {
                 Section {
                     ForEach(visibleNow) { row($0, model: model) }
@@ -123,10 +125,7 @@ struct FriendsListPage: View {
             section("Noch offen", sections.open, model: model)
             section("Pausiert", sections.paused, model: model)
         }
-        .overlay {
-            if !search.isEmpty && sections.isEmpty { ContentUnavailableView.search(text: search) }
-        }
-        .adaptiveListSearch(text: $searchText, prompt: Text("Freunde durchsuchen"))
+        .adaptiveListSearch(text: $filter.searchText, prompt: Text("Freunde durchsuchen"))
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
     }

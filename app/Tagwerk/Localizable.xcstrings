@@ -28744,6 +28744,16 @@
         }
       }
     },
+    "In diesem Kreis ist noch niemand.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one is in this circle yet."
+          }
+        }
+      }
+    },
     "In diesem Projekt gibt es noch nichts.": {
       "localizations": {
         "en": {
