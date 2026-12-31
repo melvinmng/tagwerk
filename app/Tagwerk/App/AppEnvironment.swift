@@ -865,6 +865,11 @@ final class AppEnvironment {
         }
         // "Erledigt" on the Live Activity can start the app in the background, where no list is loaded yet: the tasks
         // are loaded first (with GitHub registered), because completing needs the displayed item and its version.
+        focus.validateStudy = { [weak self] target in
+            guard let self else { throw StudyGoalStore.Failure.sourceUnavailable }
+            let sources = StudySources(environment: self)
+            try sources.store.validateReview(target, books: self.books) { sources.task($0) != nil }
+        }
         focus.completeTask = { [weak self] key in
             guard let self, let id = TaskID(key: key) else { return }
             if !taskList.items.contains(where: { $0.id == id }) { await loadTasksInBackground() }

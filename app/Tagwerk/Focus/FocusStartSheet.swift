@@ -118,7 +118,7 @@ struct FocusStartSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 FocusProfileControls(profile: draft.profile, task: task, originalTask: request.task,
-                                     select: select, chooseTask: chooseTask)
+                                     allowsTaskSelection: request.study == nil, select: select, chooseTask: chooseTask)
                 if draft.profile == nil, let suggestion {
                     Text("Für Variante \(suggestion.rawValue.uppercased()) sind heute \(suggestion.focusMinutes) Minuten vorgesehen. Du kannst die Dauer ändern.")
                         .font(.subheadline).foregroundStyle(.secondaryText)
@@ -232,8 +232,12 @@ struct FocusStartSheet: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(task?.title ?? block?.title ?? String(localized: "Fokus"))
-                .font(.title3.weight(.semibold))
+            if request.study != nil {
+                Text("Lernfokus").font(.title3.weight(.semibold))
+            } else {
+                Text(task?.title ?? block?.title ?? String(localized: "Fokus"))
+                    .font(.title3.weight(.semibold))
+            }
             if let block {
                 let from = block.start.formatted(date: .omitted, time: .shortened)
                 let to = block.end.formatted(date: .omitted, time: .shortened)

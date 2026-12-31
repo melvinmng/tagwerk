@@ -14,6 +14,7 @@ struct StudyGoalsPage: View {
     }
 
     var body: some View {
+        @Bindable var focus = environment.focus
         List {
             if let values = try? StudyGoalBackup.validate(records.map(StudyGoalBackup.init)) {
                 Button { editor = StudyEditorTarget() } label: {
@@ -34,6 +35,11 @@ struct StudyGoalsPage: View {
         .navigationTitle("Lernziele")
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
+        .alert("Lernfokus nicht gestartet", isPresented: $focus.studyStartFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Prüfe, ob ein Fokus läuft und die Lerneinheit mit ihren Quellen noch verfügbar ist.")
+        }
         .sheet(item: $editor) { StudyEditor(target: $0, store: store) }
         .sheet(item: $sources) { StudySourcePicker(target: $0) }
         .sheet(item: $review) { StudyReview(target: $0, store: store) }
@@ -70,7 +76,8 @@ struct StudyGoalsPage: View {
                     } else {
                         Text("Noch nicht bewertet")
                     }
-                    Button { review = StudyReviewTarget(original: value, unit: unit) } label: {
+                    focusAction(value, unit: unit)
+                    Button { review = StudyReviewTarget(goalID: goal.id, unitID: unit.id, original: value) } label: {
                         Text("Abruf bewerten").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                     }
@@ -92,11 +99,42 @@ struct StudyGoalsPage: View {
             Button { editor = StudyEditorTarget(original: value, editsUnit: true) } label: {
                 Label("Einheit hinzufügen", systemImage: "plus")
             }
+            .accessibilityIdentifier("study.addUnit")
             .accessibilityLabel("Einheit hinzufügen zu \(goal.title)")
             Button { sources = StudySourceTarget(original: value) } label: {
                 Label("Einheit aus Quelle", systemImage: "link")
             }
             .accessibilityLabel("Einheit aus Quelle hinzufügen zu \(goal.title)")
+        }
+    }
+
+    @ViewBuilder private func focusAction(_ value: StudyGoalArchive, unit: StudyUnit) -> some View {
+        let focus = environment.focus
+        if let session = focus.session,
+           session.study?.original == value, session.study?.unit.id == unit.id {
+            Button { focus.isPresented = true } label: {
+                Text("Fokus-Timer öffnen")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityValue(Text(verbatim: unit.title))
+            .accessibilityIdentifier("study.openTimer")
+        } else if focus.isRunning || focus.pendingStart != nil {
+            Text("Ein anderer Fokus läuft.").foregroundStyle(.secondaryText)
+        } else {
+            Button {
+                Task { await focus.requestStudyFocus(goalID: value.id, unitID: unit.id, original: value) }
+            } label: {
+                Label("Lernfokus starten", systemImage: "timer")
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Lernfokus starten für \(unit.title)")
+            .accessibilityValue(Text(verbatim: value.goal.title))
+            .accessibilityIdentifier("study.startFocus")
         }
     }
 
@@ -127,13 +165,15 @@ private func studyDate(_ day: PlanDay) -> String {
     day.startDate(in: .tagwerk).formatted(date: .abbreviated, time: .omitted)
 }
 
-private struct StudyReviewTarget: Identifiable {
-    let id = UUID()
-    let original: StudyGoalArchive
-    let unit: StudyUnit
-}
-
 private extension RecallRating {
+    var studyGrade: LocalizedStringResource {
+        switch self {
+        case .easy: "Sitzt"
+        case .hard: "Wackelt"
+        case .again: "Neu"
+        }
+    }
+
     var studyLabel: LocalizedStringResource {
         switch self {
         case .easy: "Leicht erinnert"
@@ -143,46 +183,43 @@ private extension RecallRating {
     }
 }
 
-private struct StudyReview: View {
+struct StudyReview: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
     @State private var failed = false
+    @State private var nextReview: PlanDay?
+    @AccessibilityFocusState private var announcesDate: Bool
     let target: StudyReviewTarget
     let store: StudyGoalStore
+    var fromFocus = false
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Text(verbatim: target.unit.title).font(.headline)
-                    ForEach(target.unit.sources.indices, id: \.self) { index in
-                        StudySourceLabel(source: target.unit.sources[index])
-                    }
-                    if let prompt = target.unit.prompt { Text(verbatim: prompt) }
-                }
-                Section("Wie gut konntest du dich erinnern?") {
-                    ForEach(RecallRating.allCases, id: \.rawValue) { rating in
-                        Button { rate(rating) } label: {
-                            Text(rating.studyLabel).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-                let answers = target.original.answers.reversed().filter { $0.unitID == target.unit.id }
-                if !answers.isEmpty {
-                    Section("Bisherige Abrufe") {
-                        ForEach(answers) { answer in
-                            VStack(alignment: .leading) {
-                                Text(verbatim: studyDate(answer.day)).foregroundStyle(.secondaryText)
-                                Text(answer.rating.studyLabel)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
+                if scenePhase != .active {
+                    ProgressView()
+                } else if let nextReview {
+                    Text("Nächster Abruf am \(studyDate(nextReview))")
+                        .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("study.nextReview")
+                        .accessibilityFocused($announcesDate)
+                        .onAppear { announcesDate = true }
+                } else if (try? environment.focus.validateStudy(target)) == nil {
+                    Text("Die Lerneinheit hat sich geändert oder ist nicht mehr verfügbar. Es wurde nichts bewertet.")
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    questions
                 }
             }
             .navigationTitle("Abruf bewerten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(nextReview == nil ? .cancel : .close) { dismiss() }
+                        .accessibilityIdentifier("study.closeReview")
+                }
             }
             .alert("Bewertung nicht gespeichert", isPresented: $failed) {
                 Button("Schließen") { dismiss() }
@@ -192,11 +229,57 @@ private struct StudyReview: View {
         }
     }
 
+    @ViewBuilder private var questions: some View {
+        Section {
+            Text(verbatim: target.original.goal.title).foregroundStyle(.secondaryText)
+            Text(verbatim: target.unit.title).font(.headline)
+            ForEach(target.unit.sources.indices, id: \.self) { index in
+                StudySourceLabel(source: target.unit.sources[index])
+            }
+            if let prompt = target.unit.prompt { Text(verbatim: prompt) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        Section("Wie gut konntest du dich erinnern?") {
+            ForEach(RecallRating.allCases, id: \.rawValue) { rating in
+                Button { rate(rating) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(rating.studyGrade).font(.headline)
+                        Text(rating.studyLabel).foregroundStyle(.secondaryText)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(rating.studyGrade))
+                .accessibilityValue(Text(rating.studyLabel))
+                .accessibilityIdentifier("study.rate.\(rating.rawValue)")
+            }
+        }
+        let answers = target.original.answers.reversed().filter { $0.unitID == target.unit.id }
+        if !answers.isEmpty {
+            Section("Bisherige Abrufe") {
+                ForEach(answers) { answer in
+                    VStack(alignment: .leading) {
+                        Text(verbatim: studyDate(answer.day)).foregroundStyle(.secondaryText)
+                        Text(answer.rating.studyLabel)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
     private func rate(_ rating: RecallRating) {
+        guard scenePhase == .active, nextReview == nil, !failed else { return }
         do {
-            try store.record(.init(id: target.id, unitID: target.unit.id, day: PlanDay(date: .now, calendar: .tagwerk),
-                                   rating: rating), in: target.original)
-            dismiss()
+            if fromFocus {
+                nextReview = try environment.focus.recordStudyReview(target, rating: rating, in: store)
+            } else {
+                try environment.focus.validateStudy(target)
+                let answer = target.answer(rating, on: PlanDay(date: .now, calendar: .tagwerk))
+                nextReview = try store.record(answer, in: target.original)
+            }
         } catch { failed = true }
     }
 }

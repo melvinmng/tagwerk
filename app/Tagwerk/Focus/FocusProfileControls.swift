@@ -11,6 +11,7 @@ struct FocusProfileControls: View {
     let profile: FocusProfile?
     let task: TaskItem?
     let originalTask: TaskItem?
+    let allowsTaskSelection: Bool
     let select: (FocusProfile?) -> Void
     let chooseTask: (TaskItem?) -> Void
 
@@ -35,19 +36,21 @@ struct FocusProfileControls: View {
                     FormActionLabel("Profil bearbeiten", systemImage: "pencil")
                 }
                 .accessibilityIdentifier("focus.profile.edit")
-                NavigationLink {
-                    FocusProfileTaskPicker(profile: profile, selected: task?.id, choose: chooseTask)
-                } label: {
-                    FormActionLabel("Aufgabe wählen", systemImage: "checklist")
-                }
-                .accessibilityValue(Text(verbatim: task?.title ?? String(localized: "Ohne Aufgabe")))
-                .accessibilityIdentifier("focus.profile.tasks")
-                if task == nil {
-                    if let originalTask, !profile.matches(originalTask) {
-                        Text("Die ursprüngliche Aufgabe passt nicht zum Profil. Du kannst frei starten oder eine andere Aufgabe wählen.")
-                            .accessibilityIdentifier("focus.profile.excluded")
-                    } else {
-                        Text("Ohne Aufgabe")
+                if allowsTaskSelection {
+                    NavigationLink {
+                        FocusProfileTaskPicker(profile: profile, selected: task?.id, choose: chooseTask)
+                    } label: {
+                        FormActionLabel("Aufgabe wählen", systemImage: "checklist")
+                    }
+                    .accessibilityValue(Text(verbatim: task?.title ?? String(localized: "Ohne Aufgabe")))
+                    .accessibilityIdentifier("focus.profile.tasks")
+                    if task == nil {
+                        if let originalTask, !profile.matches(originalTask) {
+                            Text("Die ursprüngliche Aufgabe passt nicht zum Profil. Du kannst frei starten oder eine andere Aufgabe wählen.")
+                                .accessibilityIdentifier("focus.profile.excluded")
+                        } else {
+                            Text("Ohne Aufgabe")
+                        }
                     }
                 }
                 if let level = focus.load(for: task, profile: profile) {

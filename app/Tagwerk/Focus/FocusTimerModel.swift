@@ -20,11 +20,13 @@ final class FocusTimerModel {
         var state: FocusTimerState
         var profile: FocusProfileRun?
         let readingID: UUID?
+        let study: StudyReviewTarget?
     }
 
     /// A request to start a session; the start sheet is shown for it (FO7b).
     struct StartRequest: Identifiable, Equatable {
         let id = UUID()
+        var study: StudyReviewTarget?
         let task: TaskItem?
         let block: CalendarEvent?
         var initialProfile: FocusProfile?
@@ -41,7 +43,14 @@ final class FocusTimerModel {
     @ObservationIgnored var canContinueReading: (UUID) -> Bool = { _ in false }
     private(set) var session: Session?
     /// The focus sheet is shown.
-    var isPresented = false
+    var isPresented = false {
+        didSet { if !isPresented { studyReview = nil } }
+    }
+    private(set) var studyReview: StudyReviewTarget?
+    var studyStartFailed = false
+    @ObservationIgnored var validateStudy: (StudyReviewTarget) throws -> Void = { _ in
+        throw StudyGoalStore.Failure.disabled
+    }
     /// The start sheet is shown for this request.
     var pendingStart: StartRequest?
     /// The piece the last ended session left; `nil` when none.
@@ -91,7 +100,17 @@ final class FocusTimerModel {
     var isRunning: Bool { session != nil }
 
     /// An open record can still be waiting for foreground restoration.
-    var canStartReading: Bool { !isRunning && pendingStart == nil && store.runningSession() == nil }
+    var canStartReading: Bool { canStartLinkedSession }
+
+    private var hasSessionOrRequest: Bool {
+        isRunning || isPresented || pendingStart != nil || submitted != nil
+    }
+
+    private var canStartLinkedSession: Bool {
+        guard !hasSessionOrRequest else { return false }
+        do { return try store.fetchRunningSession() == nil }
+        catch { return false }
+    }
 
     func stopReading(_ id: UUID) async {
         if !isRunning, store.runningSession()?.readingID == id { await restore() }
@@ -115,9 +134,28 @@ final class FocusTimerModel {
 
     // MARK: Start and control
 
+    /// Reserve the same start sheet as a normal session. Never assign a unit to a timer already in flight.
+    func requestStudyFocus(goalID: UUID, unitID: UUID, original: StudyGoalArchive) async {
+        guard let target = StudyReviewTarget(goalID: goalID, unitID: unitID, original: original) else {
+            studyStartFailed = true
+            return
+        }
+        await requestStart(task: nil, block: nil, study: target)
+    }
+
     /// Shows the start sheet, or starts at once with the settings when "Dauer beim Start fragen" is off. While a session
     /// runs, that session is opened instead. Siri, the control and shortcuts call `start` and never show the sheet.
-    func requestStart(task: TaskItem?, block: CalendarEvent?, quickChoice: FocusStartChoice? = nil) async {
+    func requestStart(task: TaskItem?, block: CalendarEvent?, quickChoice: FocusStartChoice? = nil,
+                      study: StudyReviewTarget? = nil) async {
+        if let study {
+            // A second tap must not replace the first request or present an alert over its sheet.
+            guard !hasSessionOrRequest else { return }
+            guard task == nil, block == nil, canStartLinkedSession, (try? validateStudy(study)) != nil else {
+                studyStartFailed = true
+                return
+            }
+            studyStartFailed = false
+        }
         submitted = nil
         guard session == nil else {
             isPresented = true
@@ -127,24 +165,33 @@ final class FocusTimerModel {
         // A quick start must never silently discard the task or bypass the profile filter.
         let excluded = task.map { profile?.matches($0) == false } ?? false
         if excluded || (quickChoice == nil && asksDurationAtStart()) {
-            pendingStart = StartRequest(task: task, block: block, initialProfile: profile)
+            pendingStart = StartRequest(study: study, task: task, block: block, initialProfile: profile)
         } else {
-            await start(task: task, block: block, choice: profile?.choice ?? quickChoice, profile: profile)
+            await start(task: task, block: block, choice: profile?.choice ?? quickChoice, profile: profile, study: study)
         }
     }
 
     /// Hand off one complete selection to the sheet dismissal. A newer request or direct start invalidates it.
     func submit(_ request: StartRequest, task: TaskItem?, choice: FocusStartChoice, profile: FocusProfile?) {
-        guard pendingStart?.id == request.id, session == nil else { return }
-        let block = task?.id == request.task?.id ? request.block : nil
-        submitted = (StartRequest(task: task, block: block), choice, profile)
-        pendingStart = nil
+        guard let pendingStart, pendingStart.id == request.id, session == nil,
+              pendingStart.study == nil || task == nil else { return }
+        let block = task?.id == pendingStart.task?.id ? pendingStart.block : nil
+        submitted = (StartRequest(study: pendingStart.study, task: task, block: block), choice, profile)
+        self.pendingStart = nil
     }
 
     func startSubmitted() async {
         guard let submitted, pendingStart == nil, session == nil else { return }
         self.submitted = nil
-        await start(task: submitted.request.task, block: submitted.request.block, choice: submitted.choice, profile: submitted.profile)
+        if let study = submitted.request.study {
+            let profileAvailable = submitted.profile.map { profiles.catalog.profiles.contains($0) } ?? true
+            guard profileAvailable, canStartLinkedSession, (try? validateStudy(study)) != nil else {
+                studyStartFailed = true
+                return
+            }
+        }
+        await start(task: submitted.request.task, block: submitted.request.block, choice: submitted.choice,
+                    profile: submitted.profile, study: submitted.request.study)
     }
 
     func load(for task: TaskItem?, profile: FocusProfile) -> CognitiveLoad? {
@@ -155,6 +202,11 @@ final class FocusTimerModel {
     /// Pomodoro sets the work time to what is left of the block (at least 5 minutes).
     func start(task: TaskItem?, block: CalendarEvent?, choice: FocusStartChoice? = nil, profile: FocusProfile? = nil,
                readingID: UUID? = nil, present: Bool = true) async {
+        await start(task: task, block: block, choice: choice, profile: profile, readingID: readingID, present: present, study: nil)
+    }
+
+    private func start(task: TaskItem?, block: CalendarEvent?, choice: FocusStartChoice? = nil, profile: FocusProfile? = nil,
+                       readingID: UUID? = nil, present: Bool = true, study: StudyReviewTarget?) async {
         submitted = nil
         guard session == nil else {
             isPresented = true
@@ -170,12 +222,16 @@ final class FocusTimerModel {
         let timerSettings = FocusStart.settings(base: profile?.timer ?? settings(), choice: choice ?? profile?.choice,
                                                 blockRemainingMinutes: remaining)
         let state = FocusTimerState(start: moment, settings: timerSettings)
-        let title = readingID == nil ? (task?.title ?? block?.title ?? "") : String(localized: "Lesefokus")
+        // The title also goes to history, the Live Activity and phase notifications.
+        let title: String
+        if study != nil { title = String(localized: "Lernfokus") }
+        else if readingID != nil { title = String(localized: "Lesefokus") }
+        else { title = task?.title ?? block?.title ?? "" }
         let new = FocusSessionRecord(taskKey: task?.id.key, blockEventID: block?.id, title: title,
                                      state: state, profile: run)
         new.readingID = readingID
         store.insert(new)
-        activate(new)
+        activate(new, study: study)
         lastPiece = nil
         // Keep the PDF and the evening sheet reachable while the timer runs inline.
         isPresented = present && readingID == nil
@@ -224,6 +280,20 @@ final class FocusTimerModel {
     func stop() async {
         guard let snap = snapshot(at: now()) else { return }
         await end(snap.phase == .finished ? .completed : FocusReward.outcomeOfStop(focusedSeconds: snap.focusedSeconds))
+    }
+
+    /// Only this explicit action offers a rating. A stop, timeout or background control never records one.
+    func finishStudy(sessionID: UUID) async {
+        guard isPresented, let current = session, current.id == sessionID, let study = current.study else { return }
+        studyReview = study.forSession(sessionID)
+        await end(.completed, dismissSheet: false)
+    }
+
+    func recordStudyReview(_ target: StudyReviewTarget, rating: RecallRating, in store: StudyGoalStore) throws -> PlanDay {
+        guard studyReview == target, session == nil, isPresented else { throw StudyGoalStore.Failure.changed }
+        try validateStudy(target)
+        let answer = target.answer(rating, on: PlanDay(date: now(), calendar: .tagwerk))
+        return try store.record(answer, in: target.original)
     }
 
     /// The choices during a phase and at its end. "Erledigt" (`.complete`) ends the session as completed in every
@@ -303,12 +373,13 @@ final class FocusTimerModel {
 
     // MARK: Private
 
-    private func activate(_ record: FocusSessionRecord) {
+    private func activate(_ record: FocusSessionRecord, study: StudyReviewTarget? = nil) {
         submitted = nil
+        studyReview = nil
         latestSessionID = record.id
         self.record = record
         session = Session(id: record.id, taskKey: record.taskKey, blockEventID: record.blockEventID, title: record.title,
-                          state: record.state, profile: record.profile, readingID: record.readingID)
+                          state: record.state, profile: record.profile, readingID: record.readingID, study: study)
     }
 
     private func startFollowUp(of previous: Session) async {
@@ -324,7 +395,7 @@ final class FocusTimerModel {
                                      state: state, profile: previous.profile)
         new.readingID = previous.readingID
         store.insert(new)
-        activate(new)
+        activate(new, study: previous.study)
         isPresented = true
         _ = bumpOutputGeneration()
         shield.sync(session?.state, profile: session?.profile)

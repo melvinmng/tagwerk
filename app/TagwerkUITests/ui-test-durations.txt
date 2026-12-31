@@ -215,3 +215,6 @@ PatternLabUITests 140
 
 # Initial estimate for five flashcard tests.
 RecallUITests 250
+
+# Initial estimate for learning focus and review at accessibility sizes.
+StudyFocusUITests 170

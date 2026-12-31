@@ -19013,6 +19013,16 @@
         }
       }
     },
+    "Die Lerneinheit hat sich geändert oder ist nicht mehr verfügbar. Es wurde nichts bewertet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The study unit has changed or is no longer available. No rating was saved."
+          }
+        }
+      }
+    },
     "Die Lernziele lassen sich nicht lesen. Die Daten bleiben unverändert.": {
       "localizations": {
         "en": {
@@ -37798,6 +37808,56 @@
         }
       }
     },
+    "Lernen abschließen und bewerten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish studying and rate recall"
+          }
+        }
+      }
+    },
+    "Lernfokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study focus"
+          }
+        }
+      }
+    },
+    "Lernfokus nicht gestartet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study focus didn’t start"
+          }
+        }
+      }
+    },
+    "Lernfokus starten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start study focus"
+          }
+        }
+      }
+    },
+    "Lernfokus starten für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start study focus for %@"
+          }
+        }
+      }
+    },
     "Lernkarte": {
       "localizations": {
         "en": {
@@ -48137,6 +48197,16 @@
     "Prüfe …": {
       "shouldTranslate": false
     },
+    "Prüfe, ob ein Fokus läuft und die Lerneinheit mit ihren Quellen noch verfügbar ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check whether a focus session is running and whether the study unit and its sources are still available."
+          }
+        }
+      }
+    },
     "Prüfe, ob sich die Vorlage inzwischen geändert hat, und versuche es erneut.": {
       "localizations": {
         "en": {
@@ -51272,6 +51342,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Siri asks for the items"
+          }
+        }
+      }
+    },
+    "Sitzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
           }
         }
       }
@@ -58707,6 +58787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel wake check"
+          }
+        }
+      }
+    },
+    "Wackelt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shaky"
           }
         }
       }

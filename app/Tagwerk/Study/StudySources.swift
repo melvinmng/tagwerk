@@ -11,7 +11,7 @@ struct StudySourceTarget: Identifiable {
 }
 
 @MainActor
-private struct StudySources {
+struct StudySources {
     let environment: AppEnvironment
 
     var store: StudyGoalStore {

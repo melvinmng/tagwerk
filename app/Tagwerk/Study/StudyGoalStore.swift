@@ -88,10 +88,24 @@ struct StudyGoalStore {
     }
 
     /// Use the same answer ID for retries. A stale focus screen cannot credit a changed unit.
-    func record(_ answer: StudyGoalArchive.Answer, in original: StudyGoalArchive) throws {
+    @discardableResult
+    func record(_ answer: StudyGoalArchive.Answer, in original: StudyGoalArchive) throws -> PlanDay {
         var next = original
         try next.record(answer)
+        guard let due = next.goal.units.first(where: { $0.id == answer.unitID })?.schedule?.dueDay else {
+            throw Failure.changed
+        }
         try commit(next, replacing: original, retry: answer)
+        return due
+    }
+
+    /// Check the exact snapshot and today's source permissions before a study start or answer.
+    func validateReview(_ target: StudyReviewTarget, books: BookLibrary? = nil,
+                        taskAvailable: (TaskID) -> Bool = { _ in false }) throws {
+        guard try load().contains(target.original) else { throw Failure.changed }
+        for source in target.unit.sources {
+            try requireSource(source, books: books, taskAvailable: taskAvailable)
+        }
     }
 
     /// One save per selection, including the source identity and any explicitly accepted questions.
