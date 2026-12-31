@@ -87,7 +87,9 @@ final class EffortTracker {
     @discardableResult
     func didReopen(_ id: TaskID) async -> Bool {
         let key = id.key
-        guard let sample = store.latestSample(for: key), now().timeIntervalSince(sample.completedAt) <= Self.undoWindow else { return false }
+        guard let sample = store.latestSample(for: key) else { return false }
+        let age = now().timeIntervalSince(sample.completedAt)
+        guard (0...Self.undoWindow).contains(age) else { return false }
         var restored = false
         if let eventID = sample.trimmedEventID, let oldEnd = sample.trimmedOriginalEnd, let newEnd = sample.trimmedNewEnd,
            let event = calendarStore.event(id: eventID), event.end == newEnd {
