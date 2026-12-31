@@ -81,9 +81,18 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         salary.tap()
         let title = app.textFields["financeRecurring.title"]
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
-        let cancellation = app.switches["Kündigungsfrist"].firstMatch
+        let cancellation = app.switches["financeRecurring.cancellationToggle"].firstMatch
         dragUntilClearOfBars(cancellation, towardsTopWhileAbsent: false, what: "Cancellation deadline switch")
-        enableSwitchByDragging(cancellation)
+        // The form can expose the row before its trailing control clears the sheet edge.
+        waitUntilScreenIsStable()
+        let offset = app.frame.midY - cancellation.frame.midY
+        if abs(offset) > app.frame.height * 0.15 {
+            dragPageSlowly(by: offset)
+            waitUntilScreenIsStable()
+        }
+        XCTAssertEqual(cancellation.label, "Kündigungsfrist")
+        XCTAssertEqual(cancellation.value as? String, "0")
+        tapSettingsSwitch(cancellation)
         eventually("The cancellation deadline is disabled") { cancellation.value as? String == "1" }
         let save = app.buttons["financeRecurring.save"]
         XCTAssertTrue(save.isEnabled && save.isHittable)
