@@ -172,7 +172,7 @@ struct BookPlanEditor: View {
                 Section {
                     LabeledContent("Neues Ende", value: first.adding(days: days.count - 1, calendar: calendar).startDate(in: calendar)
                         .formatted(date: .abbreviated, time: .omitted))
-                    if copy != nil && environment.books.active != nil { Text("Der bisherige Plan wird pausiert.") }
+                    if copy != nil && !environment.books.activeIDs.isEmpty { Text("Andere Lesepläne bleiben aktiv.") }
                     Button { save() } label: {
                         if case .write = failure { Text("Erneut versuchen") }
                         else if shift { Text("Plan verschieben") }

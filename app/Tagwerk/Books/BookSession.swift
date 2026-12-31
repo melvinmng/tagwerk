@@ -1,13 +1,26 @@
 import SwiftUI
 import TagwerkCore
 
+extension View {
+    /// Repeated actions need the book name in VoiceOver and a stable identity across list updates.
+    func bookAction(_ action: String, for book: ReadingBook) -> some View {
+        lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(minHeight: 44)
+            .accessibilityValue(Text(verbatim: book.title))
+            .accessibilityIdentifier("books.\(action).\(book.id)")
+    }
+}
+
 struct BookSession: View {
     @Environment(AppEnvironment.self) private var environment
     let book: ReadingBook
     let day: PlanDay
+    var showsProgress = false
     @State private var excerpt: BookExcerpt?
     @State private var editing: ReadingBook?
     @State private var shifting = false
+    @State private var failure: BookLibrary.UpdateFailure?
 
     var body: some View {
         let position = book.position
@@ -17,23 +30,36 @@ struct BookSession: View {
         let calendar = environment.routines.calendar
         let next = due ? day.adding(days: 1, calendar: calendar) : position.next
         Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(book.title).font(.headline).accessibilityAddTraits(.isHeader)
+                if showsProgress {
+                    let offset = (book.chapters.first?.start ?? 1) - 1
+                    ProgressView(value: Double(position.read - offset), total: Double(book.last - offset))
+                        .accessibilityHidden(true)
+                    Text("\(position.read - offset) von \(book.last - offset) Seiten").font(.subheadline)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
             if due, let today = sessions.first {
                 if position.next < day {
                     let missed = min(sessions.count, position.next.days(to: day, calendar: calendar))
                     Button("Lesetage verpasst: \(missed) · Plan verschieben") { shifting = true }
+                        .bookAction("missed", for: book)
                 }
                 VStack(alignment: .leading) {
                     Text(book.chapter(today.lowerBound)).font(.headline)
                     Text(bookPages(today) + " · " + String(localized: "ca. \(position.minutes(forPages: today.count)) Min."))
                 }
                 Button("Als gelesen markieren") { record(today.upperBound) }
-                    .accessibilityIdentifier("books.read")
+                    .bookAction("read", for: book)
                 Button("Heute überspringen") { record(nil) }
+                    .bookAction("skip", for: book)
             } else if position.action == day {
                 if position.skipped { Text("Heute übersprungen") } else { Text("Bis Seite \(position.read) gelesen") }
             }
             if let pages = book.excerpt(on: day) {
                 Button("Heutigen Abschnitt zusammenfassen") { excerpt = BookExcerpt(book: book, pages: pages) }
+                    .bookAction("summary", for: book)
             }
             if let upcoming {
                 VStack(alignment: .leading) {
@@ -42,11 +68,16 @@ struct BookSession: View {
                 }.foregroundStyle(.secondaryText)
             } else if !due { Text("Buch beendet") }
             Button("Lesestand ändern") { editing = book }
+                .bookAction("progress", for: book)
             if book.canUndo {
-                Button("Rückgängig") { environment.books.update(book) { $0.undo() } }
+                Button("Rückgängig") { save { $0.undo() } }
+                    .bookAction("undo", for: book)
             }
-        } header: {
-            Label(book.title, systemImage: "books.vertical").foregroundStyle(.secondaryText)
+        }
+        .alert(Text(verbatim: book.title), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("Schließen") { failure = nil }
+        } message: {
+            Text(verbatim: failure?.message ?? "")
         }
         .sheet(item: $excerpt) { BookSummary(excerpt: $0) }
         .sheet(isPresented: $shifting) { BookPlanEditor(book: book, shift: true, day: day, calendar: calendar) }
@@ -55,8 +86,13 @@ struct BookSession: View {
         }
     }
 
+    private func save(_ change: (inout ReadingBook) -> Void) {
+        do { try environment.books.saveUpdate(book, change: change) }
+        catch { failure = error }
+    }
+
     private func record(_ page: Int?) {
-        environment.books.update(book) { item in
+        save { item in
             item.recordSession(through: page, on: day, calendar: environment.routines.calendar)
         }
     }
@@ -121,11 +157,13 @@ struct BookUpdateFeedback: View {
     var body: some View {
         Text(failure.message).foregroundStyle(.redText)
         if failure == .changed {
-            if environment.books.book(id) != nil {
+            if environment.books.activeIDs.contains(id) {
                 Text("Neu laden verwirft deinen Entwurf.")
                 Button("Neu laden") {
                     if let latest = environment.books.book(id) { reload(latest) }
                 }
+            } else if environment.books.book(id) != nil {
+                Text("Dieser Leseplan ist pausiert.")
             } else {
                 Text("Dieses Buch ist nicht mehr in der Bibliothek.")
             }

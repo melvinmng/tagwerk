@@ -8757,6 +8757,16 @@
         }
       }
     },
+    "Andere Lesepläne bleiben aktiv.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other reading plans will stay active."
+          }
+        }
+      }
+    },
     "Andere Liste wählen": {
       "localizations": {
         "en": {
@@ -16468,16 +16478,6 @@
         }
       }
     },
-    "Der bisherige Plan wird pausiert.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your current plan will be paused."
-          }
-        }
-      }
-    },
     "Der bisherige Stand fehlt in iCloud. Der Abgleich wurde zum Schutz deiner Daten angehalten.": {
       "localizations": {
         "en": {
@@ -19147,6 +19147,16 @@
         }
       }
     },
+    "Dieser Leseplan ist pausiert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This reading plan is paused."
+          }
+        }
+      }
+    },
     "Dieser Monat · %@": {
       "localizations": {
         "en": {
@@ -20269,16 +20279,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Another day turns the block into a move. It stays a suggestion until you accept it."
-          }
-        }
-      }
-    },
-    "Ein anderer laufender Plan wird pausiert.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Another active plan will be paused."
           }
         }
       }
@@ -25350,6 +25350,16 @@
         }
       }
     },
+    "Für „%@“ fehlt die PDF-Datei in iCloud. Importiere das Original erneut, um die lokale Fassung zu behalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PDF for “%@” is missing from iCloud. Import the original again to keep your local version."
+          }
+        }
+      }
+    },
     "Ganze Mail anzeigen": {
       "localizations": {
         "en": {
@@ -30333,6 +30343,16 @@
         }
       }
     },
+    "Jeder aktive Leseplan hat seinen eigenen Tagesabschnitt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each active reading plan has its own daily section."
+          }
+        }
+      }
+    },
     "Jedes Kapitel wird in gleich große Teile geteilt; ein Abschnitt reicht nie über ein Kapitelende.": {
       "localizations": {
         "en": {
@@ -34196,6 +34216,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Resume reading plan · %@"
+          }
+        }
+      }
+    },
+    "Leseplan für „%@“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plan for “%@”"
           }
         }
       }
@@ -41972,16 +42002,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Resume plan"
-          }
-        }
-      }
-    },
-    "Plan fortsetzen?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resume plan?"
           }
         }
       }

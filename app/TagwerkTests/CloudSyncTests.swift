@@ -20,6 +20,7 @@ struct CloudSyncTests {
         var writes = 0
         var afterNextLoad: (() -> Void)?
         var afterNextDownload: (() -> Void)?
+        var afterNextPublish: (() -> Void)?
 
         func account() async throws -> String {
             accountChecks += 1
@@ -54,6 +55,9 @@ struct CloudSyncTests {
             for (id, file) in uploads { files[id] = try Data(contentsOf: file) }
             snapshot = try CloudSnapshot.decode(PropertyListEncoder().encode(value))
             writes += 1
+            let action = afterNextPublish
+            afterNextPublish = nil
+            action?()
         }
     }
 
@@ -84,6 +88,234 @@ struct CloudSyncTests {
         func cleanUp() {
             UserDefaults.standard.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func installBook(_ title: String, in library: BookLibrary) throws -> ReadingBook {
+        let copy = library.temporary()
+        try Data(title.utf8).write(to: copy)
+        let day = PlanDay(year: 2026, month: 12, day: 31)
+        let book = ReadingBook(id: try BookPDF.digest(copy), title: title, pages: 24, last: 24,
+                               chapters: [.init(title: "Chapter", start: 1)], position: .init(read: 0, next: day))
+        try library.install(book, copy: copy)
+        return book
+    }
+
+    @Test(arguments: [true, false])
+    func legacyBookManifestAndOfflinePauseMigrateWithoutReplacingAssets(pauseOffline: Bool) async throws {
+        struct LegacyLibrary: Encodable {
+            let books: [String: ReadingBook]
+            let active: String?
+            let owner: String
+            let baseline: CloudRows
+            let files: [String: UUID]
+            let cleanup: Set<UUID> = []
+        }
+
+        let db = Database()
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let folder = device.directory.appending(path: "library")
+        let seed = BookLibrary(folder: folder)
+        var alpha = try installBook("Alpha", in: seed)
+        let beta = try installBook("Beta", in: seed)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let first = "BookFile/" + alpha.id
+        let second = "BookFile/" + beta.id
+        let assets = [first: UUID(), second: UUID()]
+        var old = CloudSnapshot(rows: ["library/version": Data([1]), "library/active": Data(alpha.id.utf8),
+                                      first: try encoder.encode(alpha), second: try encoder.encode(beta)], files: assets)
+        let local = LegacyLibrary(books: [alpha.id: alpha, beta.id: beta], active: pauseOffline ? nil : alpha.id,
+                                  owner: db.owner, baseline: old.rows.mapValues(CloudSnapshot.digest), files: assets)
+        try PropertyListEncoder().encode(local).write(to: folder.appending(path: "library.plist"))
+        for (key, asset) in assets { db.files[asset] = Data((key == first ? "Alpha" : "Beta").utf8) }
+        alpha.recordSession(through: 8, on: alpha.position.next, calendar: .tagwerk)
+        old.rows[first] = try encoder.encode(alpha)
+        db.snapshot = old
+
+        let library = BookLibrary(folder: folder)
+        library.connect(db, cloud: device.sync)
+        library.requestSync()
+        await library.waitForSync()
+        #expect(library.review == nil && library.syncError == nil && !library.pending)
+        #expect(library.activeIDs == (pauseOffline ? [] : Set([alpha.id])))
+        #expect(library.book(alpha.id) == alpha)
+        #expect(library.book(beta.id) == beta)
+        let current = try #require(db.snapshot)
+        #expect(current.files == assets)
+        #expect(current.rows["library/version"] == Data([2]))
+        #expect(current.rows["library/active"] == nil)
+        #expect(current.rows["library/activeIDs"] == (try encoder.encode(library.activeIDs.sorted())))
+        let restored = BookLibrary(folder: folder)
+        #expect(try restored.snapshot() == library.snapshot())
+        #expect(restored.uploaded(alpha.id) && restored.stored(alpha.id) && !restored.pending)
+        library.requestSync()
+        await library.waitForSync()
+        #expect(db.writes == 1)
+    }
+
+    @Test func independentImportsPausesAndProgressMergeByBook() async throws {
+        let db = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let left = BookLibrary(folder: first.directory.appending(path: "library"))
+        let right = BookLibrary(folder: second.directory.appending(path: "library"))
+        let alpha = try installBook("Alpha", in: left)
+        let beta = try installBook("Beta", in: right)
+        left.connect(db, cloud: first.sync)
+        right.connect(db, cloud: second.sync)
+        left.requestSync()
+        await left.waitForSync()
+        right.requestSync()
+        await right.waitForSync()
+        left.requestSync()
+        await left.waitForSync()
+        #expect(left.activeIDs == [alpha.id, beta.id])
+        #expect(try left.snapshot() == right.snapshot())
+        let assets = try #require(db.snapshot?.files)
+        #expect(assets.count == 2)
+
+        left.update(alpha, activate: false)
+        await left.waitForSync()
+        // The second device has not seen the pause. Its independent progress must survive.
+        right.update(alpha) { $0.recordSession(through: 8, on: alpha.position.next, calendar: .tagwerk) }
+        right.update(beta, activate: false)
+        await right.waitForSync()
+        #expect(right.activeIDs.isEmpty && right.review == nil)
+        left.requestSync()
+        await left.waitForSync()
+        let progressed = try #require(left.book(alpha.id))
+        #expect(progressed.position.read == 8 && progressed.history == [alpha.position])
+        #expect(left.activeIDs.isEmpty)
+        left.resume(progressed, on: alpha.position.next)
+        await left.waitForSync()
+        right.resume(beta, on: beta.position.next)
+        await right.waitForSync()
+        #expect(right.activeIDs == [alpha.id, beta.id])
+        #expect(db.snapshot?.files == assets)
+        right.update(beta, delete: true)
+        await right.waitForSync()
+        left.requestSync()
+        await left.waitForSync()
+        #expect(left.activeBooks == [progressed])
+        #expect(left.book(beta.id) == nil)
+        #expect(left.stored(alpha.id) && left.uploaded(alpha.id))
+        #expect(db.files.count == 1)
+        #expect(try left.snapshot() == right.snapshot())
+    }
+
+    @Test(arguments: [true, false])
+    func deleteAgainstPauseOrProgressKeepsBothRowsOfSurvivingBook(pause: Bool) async throws {
+        let db = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let source = BookLibrary(folder: first.directory.appending(path: "library"))
+        let target = BookLibrary(folder: second.directory.appending(path: "library"))
+        let book = try installBook("Alpha", in: source)
+        let other = try installBook("Beta", in: source)
+        source.connect(db, cloud: first.sync)
+        target.connect(db, cloud: second.sync)
+        source.requestSync()
+        await source.waitForSync()
+        target.requestSync()
+        await target.waitForSync()
+        if pause {
+            source.update(book, activate: false)
+        } else {
+            source.update(book) { $0.recordSession(through: 8, on: book.position.next, calendar: .tagwerk) }
+        }
+        await source.waitForSync()
+        let confirmed = db.snapshot
+        target.update(book, delete: true)
+        await target.waitForSync()
+        let conflict = try #require(target.conflict)
+        #expect(conflict.bookIDs == [book.id])
+        #expect(conflict.local.books[book.id] == nil)
+        #expect(try conflict.remote == source.snapshot())
+        #expect(db.snapshot == confirmed)
+        target.requestSync(CloudResolution(review: conflict.review, choice: .remote))
+        await target.waitForSync()
+        #expect(target.review == nil && !target.pending)
+        #expect(try source.snapshot() == target.snapshot())
+        #expect(target.activeIDs.contains(book.id) == !pause)
+        #expect(target.activeIDs.contains(other.id))
+        #expect(db.snapshot == confirmed)
+        #expect(db.files.count == 2)
+    }
+
+    @Test func remoteDeletionAndMissingFilePreserveLocalProgressUntilReimport() async throws {
+        let db = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let source = BookLibrary(folder: first.directory.appending(path: "library"))
+        let target = BookLibrary(folder: second.directory.appending(path: "library"))
+        source.connect(db, cloud: first.sync)
+        target.connect(db, cloud: second.sync)
+        let book = try installBook("Alpha", in: source)
+        await source.waitForSync()
+        target.requestSync()
+        await target.waitForSync()
+        #expect(!target.stored(book.id))
+        source.update(book, delete: true)
+        await source.waitForSync()
+        #expect(db.files.isEmpty)
+        target.update(book) { $0.recordSession(through: 8, on: book.position.next, calendar: .tagwerk) }
+        await target.waitForSync()
+        let review = try #require(target.review)
+        let local = try target.snapshot()
+        let writes = db.writes
+        target.requestSync(CloudResolution(review: review, choice: .local))
+        await target.waitForSync()
+        #expect(db.writes == writes && target.syncError != nil)
+        #expect(try target.snapshot() == local)
+        _ = try installBook("Alpha", in: target)
+        target.requestSync(CloudResolution(review: review, choice: .local))
+        await target.waitForSync()
+        #expect(target.syncError == nil && !target.pending)
+        source.requestSync()
+        await source.waitForSync()
+        #expect(try source.snapshot() == local)
+        #expect(source.book(book.id)?.position.read == 8)
+        #expect(db.files.count == 1)
+    }
+
+    @Test func pauseDuringInitialUploadSurvivesAcknowledgementAndRelaunch() async throws {
+        let db = Database()
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let folder = device.directory.appending(path: "library")
+        let library = BookLibrary(folder: folder)
+        let alpha = try installBook("Alpha", in: library)
+        let beta = try installBook("Beta", in: library)
+        library.connect(db, cloud: device.sync)
+        db.afterNextPublish = { library.update(alpha, activate: false) }
+        library.requestSync()
+        await library.waitForSync()
+        let restored = BookLibrary(folder: folder)
+        #expect(restored.activeBooks == [beta])
+        #expect(restored.book(alpha.id) == alpha)
+        #expect(db.files.count == 2 && db.writes == 2)
+        #expect(!restored.pending && library.review == nil)
+        #expect(db.snapshot?.rows["library/activeIDs"] == (try JSONEncoder().encode([beta.id])))
+    }
+
+    @Test func malformedAndFutureSelectionsCannotReplaceLocalBooks() async throws {
+        let db = Database()
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let library = BookLibrary(folder: device.directory.appending(path: "library"))
+        let book = try installBook("Alpha", in: library)
+        library.connect(db, cloud: device.sync)
+        for version in [2, 3] {
+            db.snapshot = CloudSnapshot(rows: ["library/version": Data([UInt8(version)])])
+            library.requestSync()
+            await library.waitForSync()
+            #expect(library.syncError != nil && db.writes == 0)
+            #expect(library.activeBooks == [book] && library.stored(book.id))
         }
     }
 

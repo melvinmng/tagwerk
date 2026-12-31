@@ -5793,12 +5793,14 @@
   "Das PDF lässt sich nicht öffnen. Prüfe die Datei und den freien Speicher.": "Unable to open the PDF. Check the file and available storage.",
   "Der Lesestand hat sich geändert. Prüfe den Abschnitt erneut.": "Your reading position changed. Review the section again.",
   "Dieses Buch ist nicht mehr in der Bibliothek.": "This book is no longer in the library.",
-  "Der bisherige Plan wird pausiert.": "Your current plan will be paused.",
+  "Jeder aktive Leseplan hat seinen eigenen Tagesabschnitt.": "Each active reading plan has its own daily section.",
+  "Leseplan für „%@“": "Reading plan for “%@”",
+  "Dieser Leseplan ist pausiert.": "This reading plan is paused.",
+  "Für „%@“ fehlt die PDF-Datei in iCloud. Importiere das Original erneut, um die lokale Fassung zu behalten.": "The PDF for “%@” is missing from iCloud. Import the original again to keep your local version.",
   "Die Buchdatei ist unvollständig. Lade sie erneut.": "The book file is incomplete. Download it again.",
   "Dieses Buch ist bereits vorhanden. Dein Lesestand bleibt erhalten.": "This book is already in your library. Your reading position is unchanged.",
   "Download entfernen": "Remove download",
   "Download fehlgeschlagen. Prüfe iCloud oder importiere das Original erneut.": "Download failed. Check iCloud or import the original again.",
-  "Ein anderer laufender Plan wird pausiert.": "Another active plan will be paused.",
   "Fertig bis": "Finish by",
   "Gelesen bis Seite": "Read through page",
   "Geschützte PDFs werden nicht unterstützt.": "Protected PDFs aren't supported.",
@@ -5834,7 +5836,6 @@
   "Plan erstellen": "Create plan",
   "Plan exportieren": "Export plan",
   "Plan fortsetzen": "Resume plan",
-  "Plan fortsetzen?": "Resume plan?",
   "Plan verschieben": "Reschedule plan",
   "Prüfe wichtige Details im Original.": "Check important details against the original.",
   "S. %lld–%lld": "pp. %lld–%lld",
@@ -5889,5 +5890,6 @@
   "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history.",
   "Minuten pro Seite": "Minutes per page",
   "Für eine Seite brauchst du mindestens %lld Min. pro Tag.": "Allow at least %lld minutes per day to read one page.",
-  "Dauer nach Historie angepasst.": "Duration adjusted based on past activity."
+  "Dauer nach Historie angepasst.": "Duration adjusted based on past activity.",
+  "Andere Lesepläne bleiben aktiv.": "Other reading plans will stay active."
 }
