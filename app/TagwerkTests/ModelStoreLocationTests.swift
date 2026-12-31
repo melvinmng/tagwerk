@@ -300,6 +300,7 @@ struct ModelStoreLocationTests {
             let context = reopened.mainContext
             let settings = try AppSettings.current(in: context)
             #expect(!settings.decisionsModuleEnabled)
+            #expect(!settings.decisionReviewNotifications)
             #expect(!settings.decisionLockEnabled)
             #expect(try context.fetchCount(FetchDescriptor<DecisionRecord>()) == 0)
             #expect(try context.fetchCount(FetchDescriptor<LocalTask>()) == 1)
@@ -347,6 +348,7 @@ struct ModelStoreLocationTests {
         #expect(settings.appleModelFallbackEnabled)
         #expect(settings.moduleSetupVersion == 0)
         #expect(!settings.decisionsModuleEnabled)
+        #expect(!settings.decisionReviewNotifications)
         #expect(!settings.decisionLockEnabled)
         #expect(try context.fetchCount(FetchDescriptor<DecisionRecord>()) == 0)
 

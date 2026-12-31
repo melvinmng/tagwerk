@@ -37,8 +37,8 @@ DayPlannerUITests 650
 # Estimate for the historical-duration preview and accessibility audit.
 DayPlannerHistoryUITests 60
 DayWaitingPreviewUITests 45
-# Initial estimate for opt-in, review, lock, reference and accessibility coverage.
-DecisionReviewUITests 180
+# Initial estimate including entry through routines, weekly review and notification taps.
+DecisionReviewUITests 300
 AssistantBatchLayoutUITests 70
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55

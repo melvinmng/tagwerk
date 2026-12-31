@@ -1,9 +1,11 @@
 import Combine
 import SwiftUI
+import UIKit
 import TagwerkCore
 
 struct DecisionHistory: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.openURL) private var openURL
     @State private var cards: [DecisionCard] = []
     @State private var failed = false
     @State private var now = UITestMode.now()
@@ -50,9 +52,39 @@ struct DecisionHistory: View {
                 }
                 calibration
             }
+            notificationSettings
         }
         .onAppear(perform: reload)
+        .onChange(of: environment.decisions.revision) { _, _ in reload() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = UITestMode.now() }
+    }
+
+    private var notificationSettings: some View {
+        @Bindable var settings = environment.settings
+        let notifications = environment.notifications
+        return Section {
+            Toggle(isOn: $settings.decisionReviewNotifications) {
+                Text("An Wiedervorlagen erinnern").fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityIdentifier("decision.notifications")
+            if settings.decisionReviewNotifications, notifications.authorization != .authorized {
+                Text("Mitteilungen sind für Tagwerk nicht erlaubt.")
+                let canRequest = notifications.authorization == .notDetermined
+                WrappingActionButton(title: canRequest ? String(localized: "Mitteilungen erlauben")
+                                                      : String(localized: "Mitteilungen in den Einstellungen")) {
+                    if canRequest {
+                        Task { await notifications.requestAuthorization() }
+                    } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+                .frame(minHeight: 44, alignment: .leading)
+            }
+        } footer: {
+            Text("Am Prüftag um 9 Uhr, höchstens einmal täglich. Auch bei Geräteschutz erscheint ein Hinweis ohne Karteninhalt. Ruhezeiten und Fokus gelten.")
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(.secondaryText)
+        }
     }
 
     private var protection: some View {

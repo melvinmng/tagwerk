@@ -77,4 +77,48 @@ struct DecisionCardTests {
         #expect(bins.first?.hits == 10)
         #expect(cards.compactMap(\.pendingReview).map(\.id) == [cards[10].id])
     }
+
+    @Test func sourceLinksRoundTripWithoutNamesAndPreserveOlderLocalReferences() throws {
+        let local = UUID()
+        let old = Data("{\"localTaskID\":\"\(local.uuidString)\"}".utf8)
+        var links = try JSONDecoder().decode(DecisionLinks.self, from: old)
+        #expect(links.taskID == TaskID(source: .local, rawValue: local.uuidString))
+        for source in [TaskSource.github, .jira, .reminders] {
+            links.taskID = TaskID(source: source, rawValue: "example:42")
+            #expect(links.isValid)
+            #expect(links.localTaskID == nil)
+            let data = try JSONEncoder().encode(links)
+            #expect(try JSONDecoder().decode(DecisionLinks.self, from: data) == links)
+            #expect(!String(decoding: data, as: UTF8.self).contains("title"))
+        }
+        links.localTaskID = local
+        #expect(!links.isValid)
+        links.taskID = TaskID(source: .github, rawValue: " ")
+        #expect(!links.isValid)
+        links.taskID = nil
+        #expect(links == DecisionLinks())
+    }
+
+    @Test func morningShowsDueOnlyAndWeekUsesActualCompletionAndCarriesOverOpenCards() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let start = day.adding(days: -1, calendar: calendar)
+        let prior = start.adding(days: -7, calendar: calendar)
+        var input = draft
+        let due = try #require(input.card(at: now))
+        input.reviewDay = prior
+        let overdue = try #require(input.card(at: now))
+        var closed = try #require(input.card(at: now))
+        closed.review = DecisionReview(completedAt: day.startDate(in: calendar), occurred: true, result: "OK", lessons: "Repeat")
+        input.reviewDay = start.adding(days: 6, calendar: calendar)
+        let future = try #require(input.card(at: now))
+        input.reviewDay = start.adding(days: 7, calendar: calendar)
+        let next = try #require(input.card(at: now))
+        let cards = [due, future, overdue, closed, next]
+        #expect(DecisionReviewScope.morning(day).rows(in: cards, calendar: calendar) == [overdue, due])
+        let week = DecisionReviewScope.week(start: start, today: day)
+        #expect(Set(week.rows(in: cards, calendar: calendar).map(\.id)) == [overdue.id, closed.id, due.id, future.id])
+        let previous = DecisionReviewScope.week(start: prior, today: day)
+        #expect(previous.rows(in: cards, calendar: calendar) == [overdue])
+    }
 }

@@ -8625,6 +8625,16 @@
         }
       }
     },
+    "Am Prüftag um 9 Uhr, höchstens einmal täglich. Auch bei Geräteschutz erscheint ein Hinweis ohne Karteninhalt. Ruhezeiten und Fokus gelten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At 9 am on the review date, at most once a day. Even with device protection, a reminder appears without card details. Quiet hours and Focus apply."
+          }
+        }
+      }
+    },
     "Am Tag des Entwurfs ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
       "localizations": {
         "en": {
@@ -8683,6 +8693,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "On A days, “Plan day” keeps %@ free. No calendar event is created."
+          }
+        }
+      }
+    },
+    "An Wiedervorlagen erinnern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remind me about reviews"
           }
         }
       }
@@ -10757,6 +10777,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Task “%@” created."
+          }
+        }
+      }
+    },
+    "Aufgabe: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task: %@"
           }
         }
       }
@@ -21791,6 +21821,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could not load decisions."
+          }
+        }
+      }
+    },
+    "Entscheidungen öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open decisions"
           }
         }
       }
@@ -33087,16 +33127,6 @@
         }
       }
     },
-    "Keine lokalen Aufgaben": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No local tasks"
-          }
-        }
-      }
-    },
     "Keine neuen Kategorien": {
       "localizations": {
         "en": {
@@ -33249,6 +33279,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No unassigned issues"
+          }
+        }
+      }
+    },
+    "Keine verfügbaren Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tasks available"
           }
         }
       }
@@ -35412,26 +35452,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Translate locally"
-          }
-        }
-      }
-    },
-    "Lokale Aufgabe": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local task"
-          }
-        }
-      }
-    },
-    "Lokale Aufgabe: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local task: %@"
           }
         }
       }

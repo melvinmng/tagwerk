@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftData
 import TagwerkCore
 
@@ -6,13 +7,28 @@ enum DecisionStoreError: Error, Equatable {
     case unavailable, invalid, conflict, unsupportedVersion
 }
 
+/// The two routine screens never receive a decision's assumptions, prediction, outcome or references.
+enum DecisionReviewPreview: Equatable {
+    struct Row: Identifiable, Equatable {
+        let id: UUID
+        let question: String
+        let day: PlanDay
+        let reviewed: Bool
+    }
+
+    case disabled, protected, unavailable
+    case rows([Row])
+}
+
 /// Short-lived contexts isolate failed saves from unrelated pending edits in the app's main context.
 @MainActor
+@Observable
 final class DecisionStore {
+    private(set) var revision = 0
     private let container: ModelContainer
     private let lock: DecisionLock
     /// Future consumers can refresh their own projections after a successful local commit.
-    var onChange: (@MainActor () -> Void)?
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
     init(container: ModelContainer, lock: DecisionLock) {
         self.container = container
@@ -26,7 +42,18 @@ final class DecisionStore {
         return try records.map { try $0.card() }.sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
     }
 
-    /// Only neutral metadata may leave the store for future reminder scheduling.
+    /// Even an unlocked session must never publish protected rows outside the decision page.
+    func preview(for scope: DecisionReviewScope, calendar: Calendar) -> DecisionReviewPreview {
+        guard lock.moduleEnabled else { return .disabled }
+        guard !lock.enabled else { return .protected }
+        _ = revision
+        guard let cards = try? cards() else { return .unavailable }
+        return .rows(scope.rows(in: cards, calendar: calendar).map {
+            .init(id: $0.id, question: $0.question, day: $0.reviewDay, reviewed: $0.review != nil)
+        })
+    }
+
+    /// Only neutral metadata may leave the store for reminder scheduling.
     func pendingReviews() throws -> [DecisionReviewDate] {
         guard lock.moduleEnabled else { return [] }
         let context = ModelContext(container)
@@ -47,7 +74,7 @@ final class DecisionStore {
         guard try record(id: card.id, in: context) == nil else { throw DecisionStoreError.conflict }
         context.insert(try DecisionRecord(card: card))
         try context.save()
-        onChange?()
+        didCommit()
     }
 
     func complete(_ original: DecisionCard, with review: DecisionReview) throws {
@@ -71,6 +98,12 @@ final class DecisionStore {
         }
         try change(record, context)
         try context.save()
+        didCommit()
+    }
+
+    /// Call once after a successful transaction, including a future bulk replacement.
+    func didCommit() {
+        revision &+= 1
         onChange?()
     }
 

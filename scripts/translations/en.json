@@ -5954,10 +5954,7 @@
   "Ist die Prognose eingetroffen?": "Did the prediction come true?",
   "Kalibrierung": "Calibration",
   "Keine gespeicherten Rechnungen": "No saved calculations",
-  "Keine lokalen Aufgaben": "No local tasks",
   "Letzte Option entfernen": "Remove last option",
-  "Lokale Aufgabe": "Local task",
-  "Lokale Aufgabe: %@": "Local task: %@",
   "Mit Gerätecode oder Biometrie schützen": "Protect with device passcode or biometrics",
   "Modul, Entscheidungen, Prognose, Wiedervorlage, Kalibrierung": "Module, Decisions, Prediction, Review, Calibration",
   "Neue Entscheidung": "New decision",
@@ -5990,5 +5987,11 @@
   "Wiedervorlage am %@": "Review due on %@",
   "Wovon gehst du aus?": "What are your assumptions?",
   "Änderung nicht gespeichert": "Change not saved",
-  "Tatsächliches Ergebnis": "Actual outcome"
+  "Tatsächliches Ergebnis": "Actual outcome",
+  "An Wiedervorlagen erinnern": "Remind me about reviews",
+  "Am Prüftag um 9 Uhr, höchstens einmal täglich. Auch bei Geräteschutz erscheint ein Hinweis ohne Karteninhalt. Ruhezeiten und Fokus gelten.": "At 9 am on the review date, at most once a day. Even with device protection, a reminder appears without card details. Quiet hours and Focus apply.",
+  "Entscheidungen öffnen": "Open decisions",
+  "Aufgabe: %@": "Task: %@",
+  "Keine verfügbaren Aufgaben": "No tasks available",
+  "Eine Wiedervorlage ist fällig.": "A review is due."
 }

@@ -364,7 +364,9 @@ final class ModuleController {
         case .books:
             settings.booksModuleEnabled = enabled
             if !enabled { settings.booksInEvening = false }
-        case .decisions: settings.decisionsModuleEnabled = enabled
+        case .decisions:
+            settings.decisionsModuleEnabled = enabled
+            if !enabled { settings.decisionReviewNotifications = false }
         case .journal: settings.journalModuleEnabled = enabled
         case .bibleStudy: settings.bibleStudyModuleEnabled = enabled
         case .advice: settings.adviceEnabled = enabled
