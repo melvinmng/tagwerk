@@ -1147,6 +1147,27 @@ struct CloudSyncTests {
         }
     }
 
+    @Test func mixedPrivateTablesPreserveTheHighestVersionAndBothDeletionMarkers() throws {
+        let encoder = PropertyListEncoder()
+        let base: CloudRows = ["RecallDeckRecord/deck": Data([1]), "DecisionRecord/card": Data([2]),
+                               "PlaybookRecord/plan": Data([3]), "SleepNightRecord/night": Data([4])]
+        for version in [1, 2] {
+            let legacy = CloudSnapshot(version: version, rows: base)
+            #expect(throws: CloudFailure.newerVersion) { try CloudSnapshot.decode(encoder.encode(legacy)) }
+        }
+        #expect(CloudSnapshot.requiredVersion(for: base) == 3)
+        var mixed = base
+        mixed["FocusProfile/profile"] = Data([5])
+        for rows in [mixed, Dictionary(uniqueKeysWithValues: mixed.sorted { $0.key > $1.key })] {
+            let snapshot = CloudSnapshot.forSync(rows: rows, tracksPlaybooks: true, tracksProfiles: false)
+            #expect(snapshot.version == 4 && snapshot.playbooksVersion == 1 && snapshot.focusProfilesVersion == 1)
+            #expect(try CloudSnapshot.decode(encoder.encode(snapshot)) == snapshot)
+        }
+        let empty = CloudSnapshot.forSync(rows: ["settings/example": Data([0])], tracksPlaybooks: true, tracksProfiles: true)
+        #expect(empty.version == 4 && empty.playbooksVersion == 1 && empty.focusProfilesVersion == 1)
+        #expect(try CloudSnapshot.decode(encoder.encode(empty)) == empty)
+    }
+
     @Test func privateSnapshotSyncsOnlyTagwerkNightsAndPropagatesEditsAndDeletions() async throws {
         let db = Database()
         let first = try Device(db)

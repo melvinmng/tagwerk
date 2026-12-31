@@ -26,22 +26,35 @@ struct CloudSnapshot: Codable, Equatable {
                                PlaybookBackup.modelName, StudyGoalBackup.modelName, DecisionBackup.modelName]
         var version = 1
         for key in rows.keys {
+            if FocusProfileCloud.isProfile(key) { return FocusProfileCloud.snapshotVersion }
             let name = key.prefix { $0 != "/" }
-            if protectedTables.contains(where: { $0 == name }) { return 3 }
-            if name == RecallDeckBackup.modelName || name == RecallCardBackup.modelName { version = 2 }
+            if protectedTables.contains(where: { $0 == name }) {
+                version = 3
+            } else if name == RecallDeckBackup.modelName || name == RecallCardBackup.modelName {
+                version = max(version, 2)
+            }
         }
         return version
+    }
+
+    /// Keep a tracked empty catalog distinct from an older writer that knew nothing about it.
+    static func forSync(rows: CloudRows, tracksPlaybooks: Bool, tracksProfiles: Bool) -> Self {
+        let version = tracksProfiles ? FocusProfileCloud.snapshotVersion : requiredVersion(for: rows)
+        return Self(version: version, rows: rows, playbooksVersion: tracksPlaybooks ? 1 : nil,
+                    focusProfilesVersion: version == FocusProfileCloud.snapshotVersion ? FocusProfileCloud.catalogVersion : nil)
     }
 
     static func decode(_ data: Data) throws -> Self {
         let snapshot = try PropertyListDecoder().decode(Self.self, from: data)
         let decisions = snapshot.rows.keys.contains { $0.hasPrefix(DecisionBackup.modelName + "/") }
-        // Accept previous writers, including pre-migration snapshots. Re-publish with the
-        // required version on the next sync, before recording a checkpoint for the new tables.
-        guard snapshot.version == FocusProfileCloud.snapshotVersion || (snapshot.version == 1 && !decisions) || (!decisions && snapshot.version == 2 && snapshot.rows.keys.contains(where: {
-            $0.hasPrefix(RecallDeckBackup.modelName + "/")
-        })) || (snapshot.version == 3 && requiredVersion(for: snapshot.rows) == 3) else {
-            throw CloudFailure.newerVersion
+        // Previous writers could store sleep, experiments, playbooks and goals in v1/v2.
+        // Decisions were first written in v3. Profile snapshots always carry their own marker.
+        switch snapshot.version {
+        case 1 where !decisions: break
+        case 2 where !decisions && snapshot.rows.keys.contains(where: { $0.hasPrefix(RecallDeckBackup.modelName + "/") }): break
+        case 3 where requiredVersion(for: snapshot.rows) == 3: break
+        case FocusProfileCloud.snapshotVersion: break
+        default: throw CloudFailure.newerVersion
         }
         try FocusProfileCloud.validateVersion(of: snapshot)
         guard !snapshot.rows.isEmpty, Set(snapshot.files.keys) == Set(snapshot.rows.keys.filter(isFile)),

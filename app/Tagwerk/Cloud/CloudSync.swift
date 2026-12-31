@@ -264,14 +264,8 @@ final class CloudSync {
         // An older installation with a newer checkpoint could otherwise mistake unsupported rows for local deletions.
         // Each decision is independent and both inputs were validated before the merge.
         _ = try local.requiresDecisionProtection(for: merged)
-        var snapshot = CloudSnapshot(version: CloudSnapshot.requiredVersion(for: merged), rows: merged)
-        if tracksPlaybooks || hasLocalPlaybooks {
-            snapshot.playbooksVersion = 1
-        }
-        if remote?.focusProfilesVersion != nil || merged.keys.contains(where: FocusProfileCloud.isProfile) {
-            snapshot.version = FocusProfileCloud.snapshotVersion
-            snapshot.focusProfilesVersion = FocusProfileCloud.catalogVersion
-        }
+        var snapshot = CloudSnapshot.forSync(rows: merged, tracksPlaybooks: tracksPlaybooks || hasLocalPlaybooks,
+                                             tracksProfiles: remote?.focusProfilesVersion != nil)
         var uploads: [UUID: URL] = [:]
         var downloads: [String: URL] = [:]
         for (key, value) in merged where CloudSnapshot.isFile(key) {
