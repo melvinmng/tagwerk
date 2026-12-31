@@ -18,6 +18,8 @@ public struct PlannedNotification: Sendable, Hashable, Identifiable {
     public let target: Target
     /// Source of the task; `nil` for calendar events and decision reviews.
     public let source: TaskSource?
+    /// When present, delivery follows local time while the rolling budget still compares absolute fire dates.
+    public internal(set) var localDeliveryComponents: DateComponents?
 
     /// Prefix of every notification identifier Tagwerk owns.
     public static let identifierPrefix = "tagwerk."
@@ -254,7 +256,8 @@ public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarE
     for (day, fire) in reviews {
         result.append(PlannedNotification(
             id: PlannedNotification.decisionReviewIdentifierPrefix + day.dayKey, fireDate: fire,
-            title: "Tagwerk", body: texts.reviewBody, target: .decisionReviews, source: nil))
+            title: "Tagwerk", body: texts.reviewBody, target: .decisionReviews, source: nil,
+            localDeliveryComponents: DecisionReviewSchedule.localComponents(for: fire, calendar: calendar)))
     }
 
     let sorted = result.sorted { ($0.fireDate, $0.id) < ($1.fireDate, $1.id) }

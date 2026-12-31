@@ -89,6 +89,20 @@ final class SystemNotificationCenter: NotificationCenterClient {
         }
     }
 
+    static func trigger(for notification: PlannedNotification) -> UNCalendarNotificationTrigger {
+        // Decision reviews follow the device clock even when the app is suspended during travel.
+        if let local = notification.localDeliveryComponents {
+            return UNCalendarNotificationTrigger(dateMatching: local, repeats: false)
+        }
+        // Absolute moment with its time zone, so a trip does not shift a timed deadline until the next reschedule.
+        // A fixed offset keeps the repeated hour at the end of summer time unambiguous.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: TimeZone.current.secondsFromGMT(for: notification.fireDate)) ?? .current
+        var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: notification.fireDate)
+        parts.timeZone = calendar.timeZone
+        return UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+    }
+
     func add(_ notification: PlannedNotification) async throws {
         let content = UNMutableNotificationContent()
         content.title = notification.title
@@ -97,14 +111,7 @@ final class SystemNotificationCenter: NotificationCenterClient {
         content.interruptionLevel = .active
         content.threadIdentifier = notification.target == .decisionReviews ? "review" : (notification.source?.rawValue ?? "deadline")
         content.userInfo = NotificationPayload.userInfo(for: notification.target)
-        // Absolute moment with its time zone, so a trip does not shift a timed deadline until the next reschedule.
-        // A fixed offset keeps the repeated hour at the end of summer time unambiguous.
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: TimeZone.current.secondsFromGMT(for: notification.fireDate)) ?? .current
-        var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: notification.fireDate)
-        parts.timeZone = calendar.timeZone
-        let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
-        let request = UNNotificationRequest(identifier: notification.id, content: content, trigger: trigger)
+        let request = UNNotificationRequest(identifier: notification.id, content: content, trigger: Self.trigger(for: notification))
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             center.add(request) { error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }
