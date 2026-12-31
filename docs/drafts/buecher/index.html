@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagwerk · Bücher</title>
+<style>
+*{box-sizing:border-box}
+button{letter-spacing:normal}body{margin:0;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{font-weight:400;max-width:408px;margin:auto;--blue:#005fcc;--sub:#595965;--paper:white;--base:#f2f2f7;--line:#dedee5;color:#17171b}
+article{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;background:var(--base);border-radius:26px;padding:12px 16px 18px;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit;min-height:44px;max-width:100%;border:0;background:none;padding:0}
+button,select{cursor:pointer;color:var(--blue)}
+button:active{opacity:.55}
+:focus-visible{outline:3px solid #d47900}
+header,footer,.row,.pair,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin-bottom:14px;text-align:center}
+header button{min-width:44px;font-size:1.45em;background:var(--paper);border-radius:50%}
+footer{padding:4px 2px;font-size:14px;flex-wrap:wrap}
+footer select{font-weight:600}
+section,.tile{background:var(--paper);border-radius:16px;overflow:hidden}
+section{margin-bottom:10px}
+.row{width:100%;padding:11px 15px;min-height:50px;text-align:left}
+.row+.row{border-top:1px solid var(--line)}
+.block{padding:16px}
+h1,h2,p{margin:0}
+h1{font-size:1.32em;line-height:1.17;letter-spacing:-.03em}
+h2,p,small{font-size:.84em;color:var(--sub);font-weight:400}
+h2{margin:19px 12px 7px;font-weight:600}
+p{margin:7px 12px 15px}
+small{display:block;margin:4px 0}
+.primary{background:var(--blue);color:white;border-radius:26px;min-height:48px;width:100%;font-weight:600;padding:10px}
+progress{display:block;accent-color:var(--blue);height:12px;width:100%;margin:12px 0 4px}
+.cover{flex:none;width:93px;border-radius:3px 7px 7px 3px;box-shadow:0 4px 9px #102f4333}
+.pair{justify-content:flex-start;gap:17px}
+.tag{color:var(--blue);font-size:.8em;font-weight:600;margin-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}
+.tile{padding:10px 12px;color:inherit;font-size:.9em;font-weight:600;text-align:left}
+.icon{display:inline-grid;place-items:center;width:33px;height:33px;border-radius:10px;background:color-mix(in srgb,currentColor 10%,transparent);margin:0 0 6px}
+svg{display:block}
+.toggle{flex:none;width:50px;background:#888890;height:30px;border-radius:18px;padding:3px}
+.toggle:before{content:'';display:block;width:24px;height:24px;border-radius:50%;background:white}
+[aria-checked=true] .toggle{background:#218548}
+[aria-checked=true] .toggle:before{margin-left:auto}
+input{background:var(--base);padding:6px;border-radius:8px;min-width:0;width:100%}
+input[type=number]{width:4em;text-align:center;flex:none}
+.center{text-align:center}
+nav{flex-wrap:wrap;background:var(--paper);border-radius:30px;padding:12px;font-size:.64em;margin-top:22px}
+nav svg{margin:0 auto 4px}
+.large article{font-size:23px}
+.large .grid{grid-template-columns:1fr}
+.large .row,.large .pair,.large nav{flex-wrap:wrap}
+@media(max-width:365px){.pair,.row{flex-wrap:wrap}article{padding:10px 12px}.cover{width:75px}.pair>div{flex:1;min-width:130px}}
+@media(prefers-color-scheme:dark){main{--blue:#78baff;--paper:#202024;--base:#0c0c0e;--line:#39393c;--sub:#bebec6;color:#fafafa;color-scheme:dark}.primary{color:#061529}}
+</style>
+<main><footer><select aria-label="Demo auswählen" onchange="reset(this.value);this.value=''"><option value="">Demo wechseln</option><option value="signedout">Ohne ChatGPT-Konto</option><option value="late">3 Tage verpasst</option><option value="new">Erster Import</option><option value="book">Laufender Plan</option><option value="night">Abends lesen</option><option value="remote">Zweites iPhone</option><option value="pending">Offline importiert</option><option value="quota">iCloud voll</option><option value="off">Abgleich aus</option><option value="missing">Datei fehlt</option><option value="duplicate">Erneuter Import</option></select><button onclick="document.querySelector('main').classList.toggle('large')">Aa · Schrift</button></footer><article></article></main>
+<script>
+const view=document.querySelector('article')
+const cover=`<svg class="cover" viewBox="0 0 100 142" aria-hidden="true"><rect width="100" height="142" fill="#103f51"/><circle cx="69" cy="72" r="20" fill="#ffca78"/><path fill="#579494" d="M0 75Q35 90 100 79V142H0"/><path fill="#226374" d="M0 95Q25 84 100 97V142H0"/><path fill="#082d40" d="M0 111L34 97L57 102L100 124V142H0"/><path fill="#fff1cd" d="M29 99L33 69H39L42 99M31 66V59H41V66"/><path fill="#ed8455" d="M28 59L36 53L44 59M31 83L32 76H40L41 83"/><path stroke="#bce2db" d="M60 88h17m-4 3h12m-5 12h16M9 123h40m-23 4h39"/><path stroke="#0003" stroke-width="3" d="M5 0V142"/><text x="52" y="31" fill="#fff1cd" text-anchor="middle" font-family="Georgia,serif" font-size="18" textLength="79" lengthAdjust="spacingAndGlyphs">Insellicht</text><text x="52" y="43" fill="#fff1cd" text-anchor="middle" font-size="5" letter-spacing="2">VIER WEGE</text></svg>`
+const paths={Bücher:'M3 4v16M7 4v16M11 5v15M15 5l5 14',Tagesabschluss:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',Tagesstart:'M2 17h20M6 17a6 6 0 0 1 12 0M12 4v3M4 8l2 2M20 8l-2 2M5 21h14',Journal:'M5 3h14v18H5zM8 3v18','Bible Study':'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',Notizen:'M4 3h16v18H4zM4 8h16M8 12h8M8 16h6',Planen:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',Aufgaben:'M3 6l2 2 4-5M12 6h9M3 16l2 2 4-5M12 16h9',Plugins:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',Einstellungen:'M2 6h8m4 0h8M2 17h3m4 0h13M10 4h4v4h-4zM5 15h4v4H5z'}
+function icon(k){return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`}
+let connected,readySummary,delay,missed,undoShift,selection,summaryBack
+let cloud,localCopy,dirty,feedback,undoPlan
+const states={
+ ready:['In iCloud','Buch und Lesestand sind abgeglichen.'],
+ upload:['Wird hochgeladen','Plan und PDF sind lokal gespeichert. Die Bestätigung von iCloud steht noch aus.'],
+ pending:['Upload ausstehend','Du bist offline. Buch und Änderungen bleiben geschützt auf diesem iPhone. Der Upload startet bei Verbindung.'],
+ quota:['iCloud-Speicher voll','Das Buch bleibt auf diesem iPhone. Schaffe Platz in iCloud und versuche es erneut.'],
+ off:['Abgleich ausgeschaltet','Aktiviere die iCloud-Synchronisation unter Datensicherung. Bis dahin bleibt der Import ausstehend.'],
+ missing:['Datei nicht verfügbar','Der Download ist fehlgeschlagen. Dein Plan bleibt nutzbar. Versuche es erneut oder wähle dieselbe PDF aus Dateien.']
+}
+function syncStatus(){
+ let label=cloud==='ready'&&dirty?'Lesestand ausstehend':states[cloud][0]
+ return btn('<span><b>'+label+'</b><small>'+(localCopy?'Offline verfügbar':'Nur der Plan ist auf diesem iPhone')+'</small></span> <span>›</span>',"show('cloud')")
+}
+function completeSync(){
+ cloud='ready';dirty=false;feedback='Abgleich erfolgreich · Demo';show('cloud')
+}
+function cloudView(){
+ let action=''
+ if(cloud==='ready'){
+  if(dirty)action+=btn('Jetzt abgleichen','completeSync()')
+  action+=localCopy?link('Download entfernen','evict'):btn('PDF laden · 12,4 MB', "localCopy=true;feedback='Offline verfügbar';show('cloud')")
+ }else if(cloud==='off')action=link('Datensicherung öffnen','syncSettings')
+ else if(cloud==='missing')action=btn('Download erneut versuchen',"cloud='ready';localCopy=true;feedback='Datei wieder verfügbar';show('cloud')")+link('Original zuordnen','repair')
+ else action=btn(cloud==='upload'?'Upload abschließen · Demo':cloud==='quota'?'Nach Freigabe erneut versuchen':'Mit Verbindung abgleichen','completeSync()')
+ return hero()+heading('Private iCloud · 12,4 MB')+group(row('<div><b>'+(dirty&&cloud==='ready'?'Lesestand ausstehend':states[cloud][0])+'</b><small>'+(dirty&&cloud==='ready'?'Die PDF ist in iCloud. Änderungen sind lokal gespeichert.':states[cloud][1])+'</small></div>')+action)+'<p role="status">'+feedback+'</p><p>Die App-Kopie belegt iCloud-Speicher. Dein Original bleibt unverändert. Keine öffentliche Freigabe.</p>'+group((localCopy?link('Kopie exportieren','export'):'')+link('Buch löschen','delete'))
+}
+let enabled,night,book,paused,read,result,chapters,limit,mode,amount,previous,returnTo,notice
+const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+function reset(scene){
+ connected=scene!=='signedout';readySummary=false;delay=0;missed=scene==='late'?3:0;undoShift=null;selection=null;summaryBack='book'
+ cloud=['pending','quota','off','missing'].includes(scene)?scene:'ready'
+ localCopy=!['remote','missing'].includes(scene);dirty=false;feedback=''
+ undoPlan=null;enabled=book=scene!=='new';night=scene==='night';paused=false;read=book?8:0;result=notice='';previous=null
+ chapters=[['Ankunft',1],['Der Leuchtturm',9],['Über das Watt',25],['Heimweg',41]]
+ limit=amount=8;mode='pages';returnTo='book';show(scene==='new'?'plugins':['night','duplicate'].includes(scene)?scene:'book')
+}
+function btn(label,action,style='row'){return `<button class="${style}" onclick="${action.replaceAll('"','&quot;')}">${label}</button>`}
+const link=(label,page)=>btn(label+' <span>›</span>',"show('"+page+"')")
+const group=html=>'<section>'+html+'</section>'
+const heading=t=>'<h2>'+t+'</h2>'
+const row=t=>'<div class="row">'+t+'</div>'
+function toggle(t,on,action){return `<button class="row" role="switch" aria-checked="${on}" onclick="${action.replaceAll('"','&quot;')}">${t}<span class="toggle"></span></button>`}
+function hero(){return group(`<div class="block pair">${cover}<div><div class="tag">${book?(paused?'Pausiert':'Mein Leseplan'):'PDF · 48 Seiten'}</div><h1>Insellicht</h1>${book?`<progress value="${read}" max="48"></progress><small>${read} von 48 Seiten · ${Math.round(read/48*100)} %</small>`:'<small>Vier Kapitel<br>Auf diesem iPhone</small>'}</div></div>`)}
+function plan(start,budget){
+ const days=[]
+ chapters.forEach(([title,page],i)=>{
+ let from=Math.max(start+1,page),end=(chapters[i+1]?.[1]||49)-1
+ for(let n=Math.ceil((end-from+1)/budget);n>0;n--){
+ let to=from+Math.ceil((end-from+1)/n)-1
+ days.push({title,from,to,i});from=to+1
+ }
+ });return days
+}
+const date=n=>new Date(2026,11,31+n).toLocaleDateString('de-DE',{day:'numeric',month:'short'})
+const range=d=>'S. '+d.from+'–'+d.to
+const stories=[
+ 'Mara erreicht die Insel mit der letzten Fähre.',
+ 'Im Hafen findet sie eine Karte mit einer eingezeichneten Route.',
+ 'Mara steigt zum Leuchtturm hinauf und entdeckt eine Lücke im Logbuch.',
+ 'Die fehlenden Einträge betreffen immer die Zeit vor der Flut.',
+ 'Im alten Geräteschrank findet sie die zweite Hälfte des Logbuchs.',
+ 'Ein handgezeichnetes Signal erklärt, wann der Weg durchs Watt frei ist.',
+ 'Mara folgt bei Ebbe den Markierungen im Watt.',
+ 'Ein versetzter Pfahl führt sie auf eine Sandbank.',
+ 'Sie wartet auf den Rückgang des Wassers und überprüft die Karte.',
+ 'Vom Deich aus erkennt sie, wie sich die Fahrrinne verändert hat.',
+ 'Mara trägt den neuen Verlauf in die Hafenkarte ein.',
+ 'Auf der Fähre sieht sie das vereinbarte Lichtsignal.'
+]
+function summaryOptions(){
+ const today=plan(read,limit)[0]
+ return '<p>Wähle den Text für die Zusammenfassung.</p>'+
+ (today&&!result&&!delay&&!paused?heading('Heute')+group(btn(today.title+' · '+range(today),'summarize(-1)')):'')+
+ heading('Ganzes Kapitel')+group(chapters.map(([t,start],i)=>btn('<span>'+t+'<small>S. '+start+'–'+((chapters[i+1]?.[1]||49)-1)+'</small></span>›','summarize('+i+')')).join(''))+'<p>Ein ganzes Kapitel kann über deinen Lesestand hinausgehen.</p>'
+}
+function summarize(i){
+ readySummary=false
+ selection=i<0?{...plan(read,limit)[0],label:'Heute'}:{label:'Kapitel '+(i+1),title:chapters[i][0],from:chapters[i][1],to:(chapters[i+1]?.[1]||49)-1}
+ show('summary')
+}
+function summaryView(){
+ const d=selection
+ const excerpt=stories.filter((_,i)=>i*4+1>=d.from&&i*4+1<=d.to).join(' ')
+ let body=heading(d.label+' · '+range(d))+group('<div class="block"><h1>'+d.title+'</h1><br>'+(localCopy?(readySummary?(excerpt||'Für diese kurze Auswahl liegt kein Beispieltext vor.'):''):'Für diesen Abschnitt wird die PDF auf diesem iPhone benötigt.')+'</div>')
+ if(!localCopy)body+=group(cloud==='missing'?link('Datei prüfen','cloud'):btn('PDF laden · 12,4 MB',"localCopy=true;show('summary')"))
+ else if(!readySummary)body+=group(btn(connected?'Mit ChatGPT zusammenfassen':'Auf diesem iPhone zusammenfassen',"readySummary=true;show('summary')"))
+ else body+='<p>Beispiel für eine KI-Zusammenfassung. Prüfe wichtige Details im Original. Dein Lesestand bleibt unverändert.</p>'
+ return body+btn('Zurück zur Auswahl',"show('choices')",'primary')
+}
+const isoDate=n=>new Date(Date.UTC(2026,11,31+n)).toISOString().slice(0,10)
+function shiftPreview(){
+ const box=document.getElementById('delta'),n=(view.querySelector('input').valueAsNumber-Date.UTC(2026,11,31))/86400000
+ if(!Number.isSafeInteger(n)||n<(result?1:0)){box.textContent='Wähle einen noch offenen Lesetag.';return}
+ const days=plan(read,limit),before=delay-missed+(result&&!delay?1:0),last=days.length-1
+ box.innerHTML=group(row('Nächster Abschnitt <b>'+range(days[0])+'</b>')+row('Bisheriges Ende <b>'+date(before+last)+'</b>')+row('Neues Ende <b>'+date(n+last)+'</b>'))+'<p>Alle offenen Abschnitte verschieben sich gemeinsam. Seiten pro Tag und Lesestand bleiben gleich.</p>'+btn('Ab '+date(n)+' weiterlesen','moveDates('+n+')','primary')
+}
+function moveDates(n){
+ undoShift=[delay,missed];undoPlan=null;missed=0;delay=n;dirty=true;show('book')
+}
+function shiftCard(){
+ if(paused||read===48)return ''
+ return (missed?group(btn('<span><b>'+missed+' Lesetage verpasst</b><small>Plan ohne Aufholen verschieben</small></span>›',"show('shift')")):'')+
+ (undoShift?group(row('Neues Ende · '+date(delay+plan(read,limit).length-1))+btn('Verschieben rückgängig',"[delay,missed]=undoShift;undoShift=null;dirty=true;show('book')")):'')
+}
+function session(){
+ const [first,second]=plan(read,limit)
+ if(paused)return group(btn('Plan fortsetzen',"paused=false;dirty=true;show('book')"))
+ if(delay)return heading('Weiter am '+date(delay))+group(row(first.title+' · '+range(first))+link('Neuen Start wählen','shift'))
+ const next=result?first:second
+ return heading('Heute · 31. Dezember')+group('<div class="block">'+(result?`<b>${result}</b><small>${read} von 48 Seiten gelesen</small>`:first?`<div class="tag">Kapitel ${first.i+1} von 4</div><h1>${first.title}</h1><small>${range(first)} · ca. ${2*(first.to-first.from+1)} Min.</small><br>`+btn('Als gelesen markieren','finish(true)','primary'):'Buch beendet')+'</div>'+(result?btn('Rückgängig','dirty=true;read=previous;result="";show(current)'):first?link('KI-Zusammenfassung','choices')+btn('Heute überspringen','finish(false)')+link('Lesestand ändern','partial'):'')+row(next?'Morgen · '+next.title+'<br>'+range(next):'Keine weiteren Seiten offen'))
+}
+function finish(done){undoShift=null;missed=0;dirty=true;undoPlan=null;previous=read;let d=plan(read,limit)[0];if(done)read=d.to;result=(done?'Gelesen':'Übersprungen')+' · '+range(d);show(current)}
+function tile(k,target,color='var(--blue)',status=''){
+ let label=`<span style="color:${color}" class="icon">${icon(k)}</span><span style="float:right;color:var(--sub);font-weight:400">${status}</span><div>${k}</div>`
+ return target?btn(label,"show('"+target+"')",'tile'):'<div class="tile">'+label+'</div>'
+}
+let current
+function show(page){
+ const old=current;current=page
+ let title='',back='plugins',body='',right=''
+ if(page==='plugins'){
+ title='Plugins';back=''
+ body=(notice?'<p>'+notice+'</p>':'')+group(row('Wecker <b>07:00</b>'))+heading('Alltag')+'<div class="grid">'+tile('Tagesstart',null,'#b65b00')+tile('Tagesabschluss','night')+'</div>'+heading('Organisation')+'<div class="grid">'+tile('Notizen')+'</div>'+heading('Persönlich')+'<div class="grid">'+tile('Journal',null,'#8252c7')+tile('Bible Study')+(enabled?tile('Bücher',book?'book':'import',undefined,book?Math.round(read/48*100)+' %':'Neu'):'')+'</div><br>'+group(link('Module verwalten','settings'))+(!enabled?'<p>Für den ersten Import „Bücher“ unter „Module verwalten“ aktivieren.</p>':'')+'<nav>'+['Planen','Aufgaben','Plugins','Einstellungen'].map(k=>`<span style="color:${k==='Plugins'?'var(--blue)':'inherit'}">${icon(k)+k}</span>`).join('')+'</nav>'
+ }else if(page==='settings'){
+ title='Module verwalten';body=heading('Alltag und Gesundheit')+group(toggle('Bücher',enabled,"enabled=!enabled;if(!enabled)night=false;show('settings')"))+'<p>Eigene Bücher in Tagesabschnitte aufteilen. Beim Ausschalten bleiben deine Pläne erhalten.</p>'+(enabled?group(link('Bücher öffnen',book?'book':'import')+link('Routinen · Bücher','routine')):'')
+ }else if(page==='routine'){
+ if(old!=='routine')returnTo=old
+ title='Routinen · Bücher';back=returnTo
+ body=group(toggle('Im Tagesabschluss zeigen',night,"night=!night;show('routine')"))+'<p>Nur für den aktiven Plan. Ohne Erinnerung oder Änderung am Wecker.</p>'+group(link('Tagesabschluss ansehen','night'))
+ }else if(page==='import'){
+ title='Bücher';body=hero()+'<section class="block"><h1>Ein Buch einteilen</h1><small>Wähle ein ungeschütztes PDF. Tagwerk sucht auf diesem Gerät nach Kapiteln.</small><br>'+btn('Aus Dateien wählen','show("files")','primary')+'</section><p>Tagwerk speichert eine eigene Kopie in deiner privaten iCloud. Kapitel, Plan und Fortschritt folgen auf deine Geräte. Die Analyse läuft auf dem iPhone. Dein Original bleibt unverändert.</p>'
+ }else if(page==='files'){
+ title='Auf meinem iPhone';back='import';body=heading('Dateien · Simulation')+group(link('Insellicht.pdf · 12,4 MB','check'))+'<p>Die Demo verwendet ausschließlich dieses erfundene Buch.</p>'
+ }else if(page==='check'){
+ title='Kapitel prüfen';back='files';body=hero()+heading('Titel und erste PDF-Seite')+group(chapters.map(([t,s],i)=>`<div class="row"><div style="min-width:0"><input aria-label="Kapitel ${i+1}" value="${t}"><small>${i===2?'⚠ Aus Überschrift · bitte prüfen':'PDF-Gliederung'}</small></div><input aria-label="Startseite ${i+1}" type="number" value="${s}" ${i?'':'readonly'}></div>`).join(''))+'<p role="alert">Das nächste Kapitel bestimmt das Ende des vorherigen. Gezählt wird ab PDF-Seite 1.</p>'+btn('Kapitel übernehmen','accept()','primary')
+ }else if(page==='plan'){
+ title=book?'Neu verteilen':'Plan erstellen';back='book';if(!book)back='check'
+ body=group(`<label class="row">Ziel<select onchange="mode=this.value;amount={pages:8,time:16,date:6}[mode];show('plan')">${Object.entries({pages:'Seiten pro Tag',time:'Minuten pro Tag',date:'Enddatum'}).map(([v,t])=>`<option value="${v}" ${mode===v?'selected':''}>${t}</option>`).join('')}</select></label><label class="row">${mode==='date'?'Fertig bis':'Tagesziel'}<input style="width:auto;max-width:65%" type="${mode==='date'?'date':'number'}" value="${mode==='date'?new Date(Date.UTC(2026,11,30+amount+(result?1:0))).toISOString().slice(0,10):amount}" oninput="amount=mode==='date'?(this.valueAsNumber-Date.UTC(2026,11,30))/86400000-(result?1:0):this.valueAsNumber;preview()"></label>`)+`<p>Jeden Tag ab ${result?'morgen':'heute'}. Richtwert im Beispiel sind 2 Min. pro Seite. Lange Kapitel werden gleichmäßig geteilt.</p><div id="preview"></div>`
+ }else if(page==='cloud'){
+ title='Buchdatei';back='book';body=cloudView()
+ }else if(page==='duplicate'){
+ title='Import';back='book';body=hero()+group(row('Diese PDF ist schon in deiner Bibliothek.')+link('Vorhandenen Plan öffnen','book'))+'<p>Keine zweite App-Kopie. Dein Lesestand bleibt erhalten.</p>'
+ }else if(page==='repair'){
+ title='Original prüfen';back='cloud';body=group(btn('Insellicht.pdf · 12,4 MB', "localCopy=true;cloud='pending';feedback='Identische Datei erkannt. Erneuter Upload vorgemerkt.';show('cloud')"))+'<p>Nur identische Dateiinhalte werden zugeordnet. Die Auswahl ist simuliert.</p>'
+ }else if(page==='syncSettings'){
+ title='Datensicherung';back='cloud';body=group(toggle('iCloud-Synchronisation',false,"cloud='pending';feedback='Abgleich aktiviert · Demo';show('cloud')"))+'<p>Gilt für alle synchronisierten Tagwerk-Daten, einschließlich Bücher und Notizen mit Anhängen. Beim Ausschalten bleiben bisherige Kopien in iCloud.</p>'
+ }else if(page==='evict'){
+ title='Download entfernen?';back='cloud';body=group(row('Nur die lokale PDF wird entfernt. Buch und Lesestand bleiben in iCloud. Dein Plan ist weiterhin offline verfügbar.')+btn('Von diesem iPhone entfernen',"localCopy=false;feedback='Download entfernt';show('cloud')")+link('Abbrechen','cloud'))
+ }else if(page==='export'){
+ title='Kopie exportieren';back='cloud';body=group(row('Insellicht.pdf · 12,4 MB')+btn('In Dateien sichern',"feedback='Export simuliert · keine Datei geschrieben';show('cloud')"))+'<p>Die exportierte PDF enthält keinen Lesestand. Sie bleibt auch nach dem Löschen des Buchs am gewählten Ort.</p>'
+ }else if(page==='delete'){
+ title='Buch löschen?';back='cloud';body=group(row('Die App-Kopie, Kapitel, Plan und Verlauf werden in iCloud und auf verbundenen Geräten gelöscht. Original und Exporte bleiben bestehen.')+btn('Buch überall löschen', "notice=cloud==='ready'?'Buch gelöscht · Demo':'Löschung vorgemerkt · Abgleich ausstehend';book=false;show('plugins')")+link('Abbrechen','cloud'))+'<p>Offline oder bei deaktiviertem Abgleich wird die Löschung erst beim nächsten erfolgreichen Abgleich übertragen.</p>'
+ }else if(page==='choices'){
+ if(old!=='summary')summaryBack=old
+ title='KI-Zusammenfassung';back=summaryBack;body=summaryOptions()
+ }else if(page==='summary'){
+ title='Kurzfassung';back='choices';body=summaryView()
+ }else if(page==='shift'){
+ title='Plan verschieben';back='book'
+ body=hero()+heading(missed?missed+' Lesetage verpasst':'Nächster Lesetag')+group('<label class="row">Weiter ab<input style="width:auto" type="date" min="'+isoDate(result?1:0)+'" value="'+isoDate(delay||(result?1:0))+'" oninput="shiftPreview()"></label>')+'<div id="delta"></div>'
+ }else if(page==='partial'){
+ returnTo=old;title='Lesestand';back=old;body=group('<label class="row">Gelesen bis Seite<input type="number" value="'+read+'" min="'+read+'" max="48"></label>')+'<p role="alert">Die offenen Seiten werden ab morgen verteilt.</p>'+btn('Speichern','partial()','primary')
+ }else if(page==='night'){
+ title='Tagesabschluss';right=btn('✓',`notice='Tagesabschluss beendet · Demo';show('plugins')`,'')
+ body=group(row('Abendroutine <small>Schlafzeit 22:30</small>'))+heading('Heute')+group(row('4 Aufgaben erledigt · 2 offen'))+heading('Abend-Checkliste')+group(row('✓ Tasche packen')+row('○ Zähne putzen'))+heading('Übrig geblieben')+group(row('2 Aufgaben verschieben ›'))+group(row('Abendnotiz'))+heading('Zeit mit Gott')+group(row('Journal öffnen ›'))+(enabled&&night&&book&&!paused&&!delay&&(read<48||result)?"<div style='margin-top:20px'>"+group(link('Bücher · Insellicht','book'))+session()+"</div>":'')+heading('Morgen')+group(row('07:00 Uhr · Wecker')+row('Morgen planen ›'))+btn('Abschließen',"notice='Tagesabschluss beendet · Demo';show('plugins')",'primary')
+ }else{
+ title='Bücher';body=hero()+shiftCard()+group(syncStatus())+(undoPlan?group(btn('Neuverteilung rückgängig',"[limit,paused,delay,missed]=undoPlan;undoPlan=null;dirty=true;show('book')")):'')+session()+heading('Leseplan')+group((result||paused||delay||read===48?link('KI-Zusammenfassung','choices'):'')+link('Im Tagesabschluss zeigen · '+(night?'Ein':'Aus'),'routine')+(read<48?(!paused?link('Plan verschieben','shift'):'')+link('Neu verteilen','plan')+(!paused?btn('Pausieren',"paused=true;dirty=true;show('book')"):''):'')+link('Module verwalten','settings'))
+ }
+ view.innerHTML='<header>'+(back?btn('‹',"show('"+back+"')",''):'<span style="width:44px"></span>')+'<b>'+title+'</b>'+(right||'<span style="width:44px"></span>')+'</header>'+body
+ let b=view.querySelector('header button');if(b)b.setAttribute('aria-label','Zurück')
+ if(right)view.querySelector('header button:last-child').setAttribute('aria-label','Abschließen')
+ if(page==='plan')preview();if(page==='shift')shiftPreview()
+}
+function partial(){const n=view.querySelector('input').valueAsNumber;if(!Number.isInteger(n)||n<=read||n>48){view.querySelector('p').textContent='Bitte eine Seite zwischen '+(read+1)+' und 48 wählen.';return}undoShift=null;missed=0;dirty=true;undoPlan=null;previous=read;read=n;result='Bis Seite '+n+' gelesen';show(returnTo)}
+function accept(){
+ let data=Array.from(view.querySelectorAll('.row'),r=>[escapeText(r.firstChild.firstChild.value.trim()),r.lastChild.valueAsNumber])
+ if(data.some(([t,n],i)=>!t||!Number.isInteger(n)||n>48||n<=(data[i-1]?.[1]||0))){view.querySelector('p').textContent='Titel eingeben und Startseiten aufsteigend von 1 bis 48 ordnen.';return}
+ chapters=data;show('plan')
+}
+let budget
+function preview(){
+ let box=document.getElementById('preview'),offset=result?1:0
+ if(!Number.isSafeInteger(amount)||amount<1){box.textContent='Wähle ein positives Ziel ab dem ersten Lesetag.';return}
+ budget=mode==='time'?Math.floor(amount/2):amount
+ if(mode==='date'){budget=1;while(budget<=48&&plan(read,budget).length>amount)budget++}
+ if(!budget||budget>48&&mode==='date'){box.textContent=mode==='date'?'Zu wenige Tage für getrennte Kapitel. Wähle ein späteres Ende oder ein Seitenziel.':'Eine Seite dauert hier etwa 2 Minuten.';return}
+ let days=plan(read,budget)
+ box.innerHTML=(book?'':'<p>Beim Start werden PDF (12,4 MB), Kapitel und Plan in deiner privaten iCloud gespeichert.</p>')+heading(days.length+' Lesetage · bis '+date(days.length-1+offset))+group(days.map((d,i)=>row('<div><b>'+d.title+'</b><small>'+range(d)+' · ca. '+(d.to-d.from+1)*2+' Min.</small></div>'+date(i+offset))).join(''))+btn(book?'Offene Seiten neu verteilen':'Leseplan starten',"if(!book){cloud='upload';localCopy=true;feedback=''}dirty=book;undoShift=null;undoPlan=book?[limit,paused,delay,missed]:null;delay=missed=0;limit=budget;book=true;paused=false;show('book')",'primary')
+}
+reset('late')
+</script></html>
