@@ -15630,6 +15630,16 @@
         }
       }
     },
+    "Der Artikel wurde geändert. Kopiere deine Änderungen und öffne den Artikel erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The item has changed. Copy your edits and reopen the item."
+          }
+        }
+      }
+    },
     "Der Artikel ist nicht mehr auf der Liste.": {
       "localizations": {
         "en": {
