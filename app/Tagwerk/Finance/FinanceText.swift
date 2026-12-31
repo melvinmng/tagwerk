@@ -27,6 +27,17 @@ enum FinanceText {
         return String(localized: "Stände vom \(shortDate(balancesDay, calendar: calendar, locale: locale))")
     }
 
+    static func accountDeletionMessage(linkedGoalCount: Int) -> String {
+        switch linkedGoalCount {
+        case 0:
+            String(localized: "Das Konto und alle seine Stände werden gelöscht.")
+        case 1:
+            String(localized: "Das Konto und alle seine Stände werden gelöscht. 1 verknüpftes Sparziel bleibt erhalten und verwendet danach den manuell gespeicherten Betrag.")
+        default:
+            String(localized: "Das Konto und alle seine Stände werden gelöscht. \(linkedGoalCount) verknüpfte Sparziele bleiben erhalten und verwenden danach ihre manuell gespeicherten Beträge.")
+        }
+    }
+
     // MARK: Amounts
 
     /// The one place that formats an amount: "21.850,18 €" (German), "€21,850.18" (English). A negative amount gets the typographic

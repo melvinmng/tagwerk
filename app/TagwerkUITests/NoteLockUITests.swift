@@ -83,6 +83,25 @@ class NoteLockUITestCase: UITestCase {
 
 /// The device check always passes.
 final class NoteLockUITests: NoteLockUITestCase {
+    func testFolderSearchKeepsLockedBodyHidden() {
+        openOwnNotes()
+        lockWithIntro(Self.giftTitle)
+        closeLock(onCard: Self.giftTitle)
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("Geschenkidee")
+        XCTAssertTrue(card(Self.ideasTitle).waitForNonExistence(timeout: Self.timeout))
+        let hidden = card(Self.giftTitle)
+        XCTAssertTrue(hidden.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(hidden.label.contains("Gesperrt"))
+        XCTAssertFalse(hidden.label.contains("Kochbuch"))
+
+        replaceText(of: search, with: "Kochbuch")
+        XCTAssertTrue(app.staticTexts["Keine Notizen gefunden."].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(hidden.exists)
+    }
+
     func testLockFromMenuShowsIntroOnce() {
         openOwnNotes()
         lockWithIntro(Self.giftTitle)

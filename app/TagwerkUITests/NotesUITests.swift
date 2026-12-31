@@ -1,6 +1,35 @@
 import XCTest
 
 final class NotesUITests: UITestCase {
+    func testFolderSearchShowsLateMatchAndClearingRestoresPreview() {
+        openNotes()
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Haushalt, ")).firstMatch
+        scrollTo(folder)
+        folder.tap()
+        XCTAssertTrue(app.navigationBars["Haushalt"].waitForExistence(timeout: Self.timeout))
+        let text = "Umzug\nInventarliste\n" + String(repeating: "Weitere Kartons\n", count: 6) + "Post im Briefkasten"
+        typeIn("Neue Notiz", text: text)
+        tapButton("Notiz sichern")
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Umzug")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(note.label.contains("Inventarliste"))
+
+        let search = adaptiveListSearchField
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        search.tap()
+        search.typeText("Briefkasten")
+        eventually("The card should show the matching passage instead of the opening lines") {
+            note.exists && note.label.contains("Post im Briefkasten") && !note.label.contains("Inventarliste")
+        }
+
+        let clear = search.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: Self.timeout))
+        clear.tap()
+        eventually("Clearing the search should restore the opening lines") {
+            note.exists && note.label.contains("Inventarliste")
+        }
+    }
+
     func testFolderSearchOnlyMatchesPathsAndOpensTheSelectedSubfolder() {
         openNotes()
         let field = adaptiveListSearchField

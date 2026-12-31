@@ -4,8 +4,9 @@ import XCTest
 /// accounts (see `FinanceUITestCase`); a test whose name contains "Enabling" starts without data and switches the module on first.
 final class FinanceAccountsUITests: FinanceUITestCase {
     override var extraLaunchArguments: [String] {
+        if name.contains("LinkedGoals") { return super.extraLaunchArguments + ["-TagwerkUITestFinanceLinkedGoals"] }
         // Enabling finance can turn on the lock when the simulator has a passcode.
-        super.extraLaunchArguments + (name.contains("afterEnabling") ? ["-TagwerkUITestLockAuthentication", "succeed"] : [])
+        return super.extraLaunchArguments + (name.contains("afterEnabling") ? ["-TagwerkUITestLockAuthentication", "succeed"] : [])
     }
 
     /// An amount text begins with its digits; the whole label is compared by prefix (a formatted amount has a no-break space).
@@ -403,14 +404,68 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertFalse(section.exists)
     }
 
+    private func openDeletionDialog() -> XCUIElement {
+        app.buttons["Mehr"].tap()
+        let delete = app.buttons[AccessibilityID.Finance.historyDelete]
+        XCTAssertTrue(delete.fastWaitForExistence(timeout: Self.timeout))
+        delete.tap()
+        let confirm = app.buttons[AccessibilityID.Finance.historyDeleteConfirm].firstMatch
+        XCTAssertTrue(confirm.fastWaitForExistence(timeout: Self.timeout), "The question did not show")
+        return confirm
+    }
+
+    func testDeleteAccountWithLinkedGoalsCancelAndUndoPreserveLinks() {
+        openFinance()
+        visibleAccount("Girokonto").tap()
+        let history = app.navigationBars["Girokonto"]
+        XCTAssertTrue(history.fastWaitForExistence(timeout: Self.timeout))
+        let message = "Das Konto und alle seine Stände werden gelöscht. 2 verknüpfte Sparziele bleiben erhalten und verwenden danach ihre manuell gespeicherten Beträge."
+        let warning = app.staticTexts.matching(NSPredicate(format: "label == %@", message)).firstMatch
+        let confirm = openDeletionDialog()
+        XCTAssertTrue(warning.fastWaitForExistence(timeout: Self.timeout))
+        app.buttons["Abbrechen"].firstMatch.tap()
+        waitUntilGone(confirm)
+        XCTAssertTrue(history.exists)
+        XCTAssertEqual(historyRows().count, 1)
+
+        let retry = openDeletionDialog()
+        XCTAssertTrue(warning.fastWaitForExistence(timeout: Self.timeout))
+        retry.tap()
+        let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
+        undo.tap()
+        XCTAssertTrue(app.navigationBars["Finanzen"].fastWaitForExistence(timeout: Self.timeout))
+        let restored = visibleAccount("Girokonto")
+        XCTAssertTrue(restored.label.hasPrefix("Girokonto, 2.340,18"))
+        restored.tap()
+        XCTAssertTrue(history.fastWaitForExistence(timeout: Self.timeout))
+        _ = openDeletionDialog()
+        XCTAssertTrue(warning.fastWaitForExistence(timeout: Self.timeout))
+    }
+
+    func testDeleteAccountWithLinkedGoalsShowsManualSavings() {
+        openFinance()
+        visibleAccount("Girokonto").tap()
+        XCTAssertTrue(app.navigationBars["Girokonto"].fastWaitForExistence(timeout: Self.timeout))
+        openDeletionDialog().tap()
+        XCTAssertTrue(app.navigationBars["Finanzen"].fastWaitForExistence(timeout: Self.timeout))
+        let goals = app.buttons["finance.goals"]
+        scrollTo(goals, maxSwipes: 20)
+        goals.tap()
+        let bike = element("financeGoals.goal.Fahrrad")
+        XCTAssertTrue(bike.fastWaitForExistence(timeout: Self.timeout))
+        bike.tap()
+        let saved = app.textFields["financeGoal.saved"]
+        XCTAssertTrue(saved.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(saved.value as? String, "123,00")
+    }
+
     func testDeleteAccountRemovesItWithItsBalances() {
         openFinance()
         visibleAccount("Studienkredit").tap()
         XCTAssertTrue(app.navigationBars["Studienkredit"].fastWaitForExistence(timeout: Self.timeout), "The history did not open")
-        app.buttons["Mehr"].tap()
-        app.buttons[AccessibilityID.Finance.historyDelete].tap()
-        let confirm = app.buttons[AccessibilityID.Finance.historyDeleteConfirm].firstMatch
-        XCTAssertTrue(confirm.fastWaitForExistence(timeout: Self.timeout), "The question did not show")
+        let confirm = openDeletionDialog()
+        XCTAssertTrue(app.staticTexts["Das Konto und alle seine Stände werden gelöscht."].fastWaitForExistence(timeout: Self.timeout))
         confirm.tap()
         XCTAssertTrue(app.staticTexts[AccessibilityID.Finance.netWorth].fastWaitForExistence(timeout: Self.timeout), "The page did not go back to the overview")
         waitUntilGone(element(AccessibilityID.Finance.accountRow("Studienkredit")))

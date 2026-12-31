@@ -314,6 +314,13 @@ enum DemoData {
         }
         let goal = store.addGoal(FinanceGoalDraft(title: "Urlaub", targetCents: 120_000,
                                                   targetDayKey: dayKey(today.day, in: month.adding(months: 7))))
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceLinkedGoals"),
+           let account = store.accounts().first(where: { $0.name == "Girokonto" }) {
+            store.addGoal(FinanceGoalDraft(title: "Fahrrad", targetCents: 300_000, targetDayKey: dayKey(1, in: month.adding(months: 2)),
+                                           savedCents: 12_300, accountID: account.id))
+            store.addGoal(FinanceGoalDraft(title: "Umzug", targetCents: 400_000, targetDayKey: dayKey(1, in: month.adding(months: 3)),
+                                           accountID: account.id))
+        }
         let drafts: [FinanceRecurringDraft] = [
             .init(title: "Gehalt", direction: .income, amountCents: 245_000, anchorDayKey: dayKey(30, in: month), category: .income),
             .init(title: "Miete", amountCents: 78_000, anchorDayKey: dayKey(1, in: month), adjustBasisPointsPerYear: 200, category: .housing),
@@ -330,6 +337,14 @@ enum DemoData {
                   category: .saving, goalID: goal.id),
         ]
         for draft in drafts { store.addRecurring(draft) }
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestRecurringSearch") {
+            let anchor = dayKey(1, in: month.adding(months: -12))
+            store.addRecurring(.init(title: "Verein jährlich", amountCents: 12_000, intervalMonths: 12, anchorDayKey: anchor))
+            let paused = store.addRecurring(.init(title: "Verein pausiert", amountCents: 3_000, anchorDayKey: anchor))
+            store.setPaused(paused.id, true)
+            store.addRecurring(.init(title: "Verein beendet", amountCents: 4_000, anchorDayKey: anchor,
+                                     endDayKey: month.adding(months: -1).lastDay.key))
+        }
         if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceTemplate") {
             store.addPlannedItem(FinancePlannedItemDraft(title: "Erstattung", direction: .income, amountCents: 2_475,
                                                         dayKey: dayKey(15, in: month.adding(months: 1)),
@@ -339,6 +354,15 @@ enum DemoData {
                                                     dayKey: dayKey(15, in: month.adding(months: 3))))
         store.addPlannedItem(FinancePlannedItemDraft(title: "Urlaub", amountCents: 120_000,
                                                     dayKey: dayKey(15, in: month.adding(months: 7))))
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceGoalSources"),
+           let savings = store.accounts().first(where: { $0.name == "Tagesgeld" }),
+           let reserve = store.addAccount(name: "Reserve", kind: .savings) {
+            store.addGoal(FinanceGoalDraft(title: "Auto", targetCents: 1_000_000,
+                                           targetDayKey: dayKey(1, in: month.adding(months: 8)), accountID: savings.id))
+            store.addGoal(FinanceGoalDraft(title: "Rad", targetCents: 100_000,
+                                           targetDayKey: dayKey(1, in: month.adding(months: 9)), accountID: reserve.id))
+            store.archive(reserve.id)
+        }
         if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceDateNotices") {
             store.addPlannedItem(FinancePlannedItemDraft(title: "Today Expense", amountCents: 500,
                                                         dayKey: dayKey(today.day, in: month)))

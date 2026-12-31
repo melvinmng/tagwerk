@@ -57,6 +57,22 @@ extension FinanceText {
         return start.formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.wide).year())
     }
 
+    static func goalSource(_ source: FinanceModel.GoalSource, calendar: Calendar) -> String {
+        switch source {
+        case .manual:
+            return String(localized: "Manuell erfasst")
+        case .unavailable:
+            return String(localized: "Verknüpftes Konto nicht verfügbar")
+        case .account(let name, let balanceDay, let archived):
+            let account = archived ? String(localized: "\(name) · archiviert") : name
+            guard let balanceDay else {
+                return account + " · " + String(localized: "Noch kein Stand")
+            }
+            let day = FinanceDay(year: balanceDay.year, month: balanceDay.month, day: balanceDay.day)
+            return account + " · " + String(localized: "Stand vom \(fullDate(day, calendar: calendar))")
+        }
+    }
+
     static func plannedDateNotice(_ exclusion: FinancePlannedDateWindow.Exclusion, calendar: Calendar) -> String {
         switch exclusion {
         case .assumedBooked:

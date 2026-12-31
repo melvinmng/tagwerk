@@ -3,6 +3,9 @@ import XCTest
 @MainActor
 class FinanceForecastUITestCase: FinanceUITestCase {
     override var auditLaunchArguments: [String] {
+        if name.contains("testGoalSources") {
+            return ["-TagwerkUITestNow", "2026-12-31T09:30", "-TagwerkUITestFinanceGoalSources"]
+        }
         if name.contains("PlannedDateNotice") || name.contains("testForecastFilterShowsOnlyCountedItems") {
             return ["-TagwerkUITestNow", "2026-12-31T09:30", "-TagwerkUITestFinanceDateNotices"]
         }
@@ -20,6 +23,9 @@ class FinanceForecastUITestCase: FinanceUITestCase {
 final class FinanceForecastUITests: FinanceForecastUITestCase {
     override var extraLaunchArguments: [String] {
         var arguments = super.extraLaunchArguments
+        if name.contains("testRecurringSearchProratesAnnual") {
+            arguments.append("-TagwerkUITestRecurringSearch")
+        }
         let plannedDateNotice = name.contains("testPlannedDateNoticeForLateItem")
         if plannedDateNotice || name.contains("LargestText") {
             arguments += ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
@@ -61,11 +67,35 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         let total = app.staticTexts["financeRecurring.total.expense"]
         XCTAssertTrue(total.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(total.label.hasPrefix("Gesamte Gruppe: Ø 1.024,23"), total.label)
+        let matches = app.staticTexts["financeRecurring.matches.expense"]
+        XCTAssertTrue(matches.fastWaitForExistence(timeout: Self.timeout))
+        eventually("The subtotal should reflect the complete studio query") {
+            matches.label.hasPrefix("Treffer: Ø 29,90")
+        }
         XCTAssertTrue(app.buttons["financeRecurring.item.Fitnessstudio"].fastWaitForExistence(timeout: Self.timeout))
 
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: query.count))
         XCTAssertTrue(salary.fastWaitForExistence(timeout: Self.timeout))
+        waitUntilGone(matches)
         XCTAssertTrue(app.staticTexts["financeRecurring.total.income"].label.hasPrefix("Ø 2.450,00"))
+    }
+
+    func testRecurringSearchProratesAnnualAndExcludesPausedAndEndedAmounts() {
+        openForecastArea("recurring")
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("verein")
+        let matches = app.staticTexts["financeRecurring.matches.expense"]
+        XCTAssertTrue(matches.fastWaitForExistence(timeout: Self.timeout))
+        eventually("Only the annual fee should contribute to the monthly subtotal") {
+            matches.label.hasPrefix("Treffer: Ø 10,00")
+        }
+        let total = app.staticTexts["financeRecurring.total.expense"]
+        XCTAssertTrue(total.label.hasPrefix("Gesamte Gruppe: Ø 1.034,23"), total.label)
+        for title in ["Verein jährlich", "Verein pausiert", "Verein beendet"] {
+            XCTAssertTrue(app.buttons["financeRecurring.item.\(title)"].fastWaitForExistence(timeout: Self.timeout))
+        }
     }
 
     func testCancellationDeadlineOpensItsRecurringItemAtLargestTextSize() {
@@ -135,6 +165,20 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertTrue(goal.fastWaitForExistence(timeout: Self.timeout), "The seeded savings goal did not show")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "171,43")).firstMatch.exists)
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "21,43")).firstMatch.exists)
+    }
+
+    func testGoalSourcesShowManualEntryLatestBalanceAndArchivedAccountWithoutBalance() {
+        openForecastArea("goals")
+        for (title, source) in [
+            ("Urlaub", "Manuell erfasst"),
+            ("Auto", "Tagesgeld · Stand vom 29. Dezember 2026"),
+            ("Rad", "Reserve · archiviert · Noch kein Stand")
+        ] {
+            let goal = element("financeGoals.goal.\(title)")
+            scrollTo(goal)
+            XCTAssertTrue(goal.label.contains(source) || goal.staticTexts[source].firstMatch.exists,
+                          "Missing source for \(title): \(source)")
+        }
     }
 
     func testGoalPreviewUpdatesBeforeSaveAndCancelDiscardsChanges() {
