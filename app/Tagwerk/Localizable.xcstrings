@@ -7867,6 +7867,16 @@
         }
       }
     },
+    "Alle Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All weeks"
+          }
+        }
+      }
+    },
     "Alle ab diesem Tag": {
       "localizations": {
         "en": {
@@ -32945,6 +32955,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Last backup"
+          }
+        }
+      }
+    },
+    "Letzte Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last week"
           }
         }
       }

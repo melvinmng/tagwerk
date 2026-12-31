@@ -5682,5 +5682,7 @@
   "Nachname": "Last name",
   "Ein Vorname oder ein Nachname genügt.": "A first name or a last name is enough.",
   "Der Name konnte nicht geändert werden.": "Couldn’t change the name.",
-  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor."
+  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor.",
+  "Alle Wochen": "All weeks",
+  "Letzte Woche": "Last week"
 }
