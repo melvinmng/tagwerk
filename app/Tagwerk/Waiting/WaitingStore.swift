@@ -62,17 +62,48 @@ final class WaitingStore {
 
     // MARK: Writing
 
-    /// Creates the mark of `task` or changes the existing one (at most one mark per task). Refreshes the snapshot of the task.
-    @discardableResult
-    func set(_ draft: WaitingDraft, for task: TaskItem, isGitHubFollowUp: Bool = false) -> WaitingMarkValue {
-        let key = task.id.key
-        let mark: WaitingMark
-        if let existing = record(for: key) {
-            mark = existing
-        } else {
-            mark = WaitingMark(taskKey: key, createdAt: now())
-            context.insert(mark)
+    enum Failure: Error {
+        case read, write
+    }
+
+    /// Keep a failed lookup distinct from an absent mark when making a write decision.
+    func readMark(for id: TaskID) throws -> WaitingMarkValue? {
+        try readRecord(for: id.key).map(value(of:))
+    }
+
+    struct Update {
+        let task: TaskItem
+        let draft: WaitingDraft
+        let isGitHubFollowUp: Bool
+    }
+
+    struct SavedMark {
+        let previous: WaitingMarkValue?
+        let written: WaitingMarkValue
+    }
+
+    /// Fetch the entire selection before staging any mutations. One commit publishes one revision.
+    func setMarks(for tasks: [TaskItem], prepare: (TaskItem, WaitingMarkValue?) throws -> Update) throws -> [SavedMark] {
+        let inputs = try tasks.map { task in
+            let record = try readRecord(for: task.id.key)
+            let previous = record.map(value(of:))
+            return (try prepare(task, previous), record, previous)
         }
+        guard !inputs.isEmpty else { return [] }
+        return try commit {
+            inputs.map { update, existing, previous in
+                let mark = existing ?? WaitingMark(taskKey: update.task.id.key, createdAt: now())
+                if existing == nil { context.insert(mark) }
+                apply(update, to: mark)
+                return SavedMark(previous: previous, written: value(of: mark))
+            }
+        }
+    }
+
+    private func apply(_ update: Update, to mark: WaitingMark) {
+        let task = update.task
+        let draft = update.draft
+        let isGitHubFollowUp = update.isGitHubFollowUp
         mark.isGitHubFollowUp = isGitHubFollowUp
         mark.personName = task.id.source == .jira && isGitHubFollowUp
             ? (task.openBlockerReferences ?? []).joined(separator: ", ")
@@ -84,40 +115,49 @@ final class WaitingStore {
         mark.updatedAt = now()
         takeSnapshot(of: task, into: mark)
         clearDetached(mark)
-        save()
-        return value(of: mark)
     }
 
-    /// Moves the follow-up day ("Nachfassen verschieben"); `nil` removes the date.
     @discardableResult
     func setFollowUp(_ day: PlanDay?, for id: TaskID, leadDays: Int? = nil) -> WaitingMarkValue? {
-        guard let mark = record(for: id.key) else { return nil }
-        mark.leadDays = leadDays ?? (mark.isGitHubFollowUp ? 0 : nil)
-        mark.followUp = day
-        mark.updatedAt = now()
-        save()
-        return value(of: mark)
+        try? changeFollowUp(day, for: id, leadDays: leadDays)
     }
 
-    /// Removes the mark and returns its value for "Rückgängig".
+    func changeFollowUp(_ day: PlanDay?, for id: TaskID, leadDays: Int?) throws -> WaitingMarkValue? {
+        guard let mark = try readRecord(for: id.key) else { return nil }
+        return try commit {
+            mark.leadDays = leadDays ?? (mark.isGitHubFollowUp ? 0 : nil)
+            mark.followUp = day
+            mark.updatedAt = now()
+            return value(of: mark)
+        }
+    }
+
     @discardableResult
     func remove(_ id: TaskID) -> WaitingMarkValue? {
-        guard let mark = record(for: id.key) else { return nil }
+        try? removeMark(id)
+    }
+
+    func removeMark(_ id: TaskID) throws -> WaitingMarkValue? {
+        guard let mark = try readRecord(for: id.key) else { return nil }
         let removed = value(of: mark)
-        context.delete(mark)
-        save()
+        try commit { context.delete(mark) }
         return removed
     }
 
-    /// Brings a removed or changed mark back with every field, `createdAt` included.
     func restore(_ value: WaitingMarkValue) {
-        let mark: WaitingMark
-        if let existing = record(for: value.taskKey) {
-            mark = existing
-        } else {
-            mark = WaitingMark(taskKey: value.taskKey, createdAt: value.createdAt)
-            context.insert(mark)
+        try? restoreMark(value)
+    }
+
+    func restoreMark(_ value: WaitingMarkValue) throws {
+        let existing = try readRecord(for: value.taskKey)
+        try commit {
+            let mark = existing ?? WaitingMark(taskKey: value.taskKey, createdAt: value.createdAt)
+            if existing == nil { context.insert(mark) }
+            apply(value, to: mark)
         }
+    }
+
+    private func apply(_ value: WaitingMarkValue, to mark: WaitingMark) {
         mark.isGitHubFollowUp = value.isGitHubFollowUp
         mark.personName = value.personName
         mark.friendID = value.friendID
@@ -132,7 +172,6 @@ final class WaitingStore {
         mark.detachedSince = value.detachedSince
         mark.detachedReasonRaw = value.detachedReason?.rawValue
         mark.detachedDetail = value.detachedDetail
-        save()
     }
 
     func deleteAll() {
@@ -274,7 +313,37 @@ final class WaitingStore {
     }
 
     private func record(for key: String) -> WaitingMark? {
-        try? context.fetch(FetchDescriptor<WaitingMark>(predicate: #Predicate { $0.taskKey == key })).first
+        try? readRecord(for: key)
+    }
+
+    @ObservationIgnored var beforeRead: ((String) throws -> Void)?
+    @ObservationIgnored var beforeSave: (() throws -> Void)?
+
+    private func readRecord(for key: String) throws -> WaitingMark? {
+        do {
+            try beforeRead?(key)
+            return try context.fetch(FetchDescriptor<WaitingMark>(predicate: #Predicate { $0.taskKey == key })).first
+        } catch {
+            throw Failure.read
+        }
+    }
+
+    /// The main context is shared. Establish a clean boundary before staging changes so a rollback
+    /// cannot discard unrelated edits. A failure at that boundary leaves pending changes alone.
+    private func commit<Value>(_ stage: () -> Value) throws -> Value {
+        if context.hasChanges {
+            do { try context.save() } catch { throw Failure.write }
+        }
+        let result = stage()
+        do {
+            try beforeSave?()
+            try context.save()
+        } catch {
+            context.rollback()
+            throw Failure.write
+        }
+        noteExternalChange()
+        return result
     }
 
     private func value(of mark: WaitingMark) -> WaitingMarkValue {
@@ -310,8 +379,7 @@ final class WaitingStore {
     }
 
     private func save() {
-        try? context.save()
-        revision += 1
-        onChange?()
+        do { try context.save() } catch { return }
+        noteExternalChange()
     }
 }
