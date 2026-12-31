@@ -143,27 +143,27 @@ final class WaitingModel {
             store.set(draft, for: task, isGitHubFollowUp: true)
             return
         }
-        var previous: [WaitingMarkValue] = []
-        var created: [TaskID] = []
+        var changes: [Change] = []
         for task in eligible {
-            if let old = store.mark(for: task.id) { previous.append(old) } else { created.append(task.id) }
+            let previous = store.mark(for: task.id)
             var value = draft
             if eligible.count > 1, let lead = draft.leadDays {
                 value.followUp = WaitingDefaultFollowUp.date(days: lead, due: task.due, since: planning.today, calendar: planning.calendar)
             }
-            store.set(value, for: task)
+            let written = store.set(value, for: task)
+            changes.append(change(for: task.id, from: previous, to: written))
         }
         let resting = eligible.filter { taskList.waitingState(of: $0) == .dormant }.map(\.id)
-        var removedDays: [TaskID: PlanDay] = [:]
-        if !resting.isEmpty { removedDays = await planning.releaseForWaiting(resting, deleteFutureBlocks: deleteFutureBlocks) }
-        let title = eligible.count == 1 ? eligible[0].title : String(localized: "\(eligible.count) Aufgaben")
-        let hint: LocalizedStringResource = created.count == eligible.count
-            ? "Entfernt den Vermerk wieder" : "Stellt den vorherigen Vermerk wieder her"
-        show(caption: "Wartet", title: title, hint: hint) { [self] in
-            for old in previous { store.restore(old) }
-            for id in created { store.remove(id) }
-            await planning.restorePlannedDays(removedDays.mapValues { Optional($0) })
+        if !resting.isEmpty {
+            let removed = await planning.releaseForWaiting(resting, deleteFutureBlocks: deleteFutureBlocks)
+            for index in changes.indices where removed[changes[index].id] != nil {
+                changes[index].expectedDay = nil
+            }
         }
+        let title = eligible.count == 1 ? eligible[0].title : String(localized: "\(eligible.count) Aufgaben")
+        let hint: LocalizedStringResource = changes.allSatisfy { $0.previousMark == nil }
+            ? "Entfernt den Vermerk wieder" : "Stellt den vorherigen Vermerk wieder her"
+        show(caption: "Wartet", title: title, hint: hint, changes: changes)
     }
 
     /// The editor's mark, applied after its save. Nothing happens while the editor is open (the mark is a draft there), for a task that
@@ -204,11 +204,12 @@ final class WaitingModel {
 
     /// "Nachfassen verschieben": a new follow-up day (`nil` = none). A task that rests afterwards loses its planned day from today on.
     func moveFollowUp(_ item: TaskItem, to day: PlanDay?, leadDays: Int? = nil) async {
-        guard let old = store.mark(for: item.id) else { return }
-        store.setFollowUp(day, for: item.id, leadDays: leadDays)
-        var removed: [TaskID: PlanDay] = [:]
+        guard let old = store.mark(for: item.id),
+              let written = store.setFollowUp(day, for: item.id, leadDays: leadDays) else { return }
+        var update = change(for: item.id, from: old, to: written)
         if !old.isGitHubFollowUp && WaitingRule.state(followUp: day, due: item.due, today: planning.today) == .dormant {
-            removed = await planning.releaseForWaiting([item.id], deleteFutureBlocks: false)
+            let removed = await planning.releaseForWaiting([item.id], deleteFutureBlocks: false)
+            if removed[item.id] != nil { update.expectedDay = nil }
         }
         let caption: LocalizedStringResource
         if let day {
@@ -217,10 +218,7 @@ final class WaitingModel {
         } else {
             caption = "Ohne Nachfassdatum"
         }
-        show(caption: caption, title: item.title, hint: "Stellt das alte Datum wieder her") { [self] in
-            store.restore(old)
-            await planning.restorePlannedDays(removed.mapValues { Optional($0) })
-        }
+        show(caption: caption, title: item.title, hint: "Stellt das alte Datum wieder her", changes: [update])
     }
 
     /// "Nachfassen verschieben" by a number of days from today.
@@ -235,9 +233,8 @@ final class WaitingModel {
             return
         }
         guard let removed = store.remove(item.id) else { return }
-        show(caption: "Zurück im Ablauf", title: item.title, hint: "Stellt den Vermerk wieder her") { [self] in
-            store.restore(removed)
-        }
+        show(caption: "Zurück im Ablauf", title: item.title, hint: "Stellt den Vermerk wieder her",
+             changes: [change(for: item.id, from: removed, to: nil)])
     }
 
     /// "Antwort erhalten" and the answer to "Wie geht es weiter?": the mark ends; the task is planned or completed.
@@ -252,32 +249,72 @@ final class WaitingModel {
             await backToFlow(item)
         case .planToday, .planTomorrow:
             guard let removed = store.mark(for: item.id) else { return }
-            if removed.isGitHubFollowUp { store.setFollowUp(nil, for: item.id) }
-            else { store.remove(item.id) }
-            let previousDay = planning.plannedDay(of: item.id)
             let day = next == .planToday ? planning.today : planning.planDay(for: .tomorrow)
-            await planning.plan([item.id], to: day)
-            show(caption: "Zurück im Ablauf", title: item.title, hint: "Stellt den Vermerk wieder her") { [self] in
-                store.restore(removed)
-                await planning.restorePlannedDays([item.id: previousDay])
+            guard planning.canAssign(item.id, to: day) else { return }
+            let written: WaitingMarkValue?
+            if removed.isGitHubFollowUp {
+                written = store.setFollowUp(nil, for: item.id)
+            } else {
+                store.remove(item.id)
+                written = nil
             }
+            var update = change(for: item.id, from: removed, to: written)
+            update.expectedDay = day
+            await planning.plan([item.id], to: day)
+            show(caption: "Zurück im Ablauf", title: item.title, hint: "Stellt den Vermerk wieder her", changes: [update])
         }
     }
 
     /// "Vermerk entfernen" on the hint row of a task that is gone.
     func removeDetached(_ mark: WaitingMarkValue) {
-        guard let id = mark.taskID, let removed = store.remove(id) else { return }
-        show(caption: "Vermerk entfernt", title: removed.title, hint: "Stellt den Vermerk wieder her") { [self] in
-            store.restore(removed)
-        }
+        guard let id = mark.taskID, store.mark(for: id) == mark, let removed = store.remove(id) else { return }
+        show(caption: "Vermerk entfernt", title: removed.title, hint: "Stellt den Vermerk wieder her",
+             changes: [change(for: id, from: removed, to: nil)])
     }
 
     // MARK: Capsule
 
-    /// One capsule at a time: a newer notice replaces the older one (`UndoCenter.show`).
-    private func show(caption: LocalizedStringResource, title: String, hint: LocalizedStringResource,
-                      undoAction: @escaping @MainActor () async -> Void) {
-        var notice = UndoCenter.Notice(title: title, action: { Task { await undoAction() } })
+    private struct Change {
+        let id: TaskID
+        let previousMark: WaitingMarkValue?
+        let expectedMark: WaitingMarkValue?
+        let previousDay: PlanDay?
+        var expectedDay: PlanDay?
+    }
+
+    /// Capture the written values before a planning reload can yield to another edit.
+    private func change(for id: TaskID, from previous: WaitingMarkValue?, to written: WaitingMarkValue?) -> Change {
+        let day = planning.plannedDay(of: id)
+        return Change(id: id, previousMark: previous, expectedMark: written, previousDay: day, expectedDay: day)
+    }
+
+    private func restore(_ changes: [Change]) {
+        var skipped = 0
+        var needsReload = false
+        for change in changes {
+            let item = taskList.items.first { $0.id == change.id }
+            let eligible = change.previousMark?.isDetached == true ? item == nil : item.map(canWait) == true
+            guard eligible, store.mark(for: change.id) == change.expectedMark,
+                  planning.restorePlannedDay(of: change.id, from: change.expectedDay, to: change.previousDay) else {
+                skipped += 1
+                continue
+            }
+            if let previous = change.previousMark { store.restore(previous) } else { store.remove(change.id) }
+            if change.previousDay != change.expectedDay { needsReload = true }
+        }
+        if needsReload { Task { await planning.reload() } }
+        guard skipped > 0 else { return }
+        let title = skipped == 1 ? String(localized: "1 geänderte Aufgabe übersprungen")
+            : String(localized: "\(skipped) geänderte Aufgaben übersprungen")
+        var notice = UndoCenter.Notice(title: title, action: {})
+        notice.caption = skipped == changes.count ? "Rückgängig nicht möglich" : "Teilweise rückgängig gemacht"
+        notice.symbol = "info.circle"
+        notice.showsAction = false
+        undo.show(notice)
+    }
+
+    private func show(caption: LocalizedStringResource, title: String, hint: LocalizedStringResource, changes: [Change]) {
+        var notice = UndoCenter.Notice(title: title, action: { [self] in restore(changes) })
         notice.caption = caption
         notice.symbol = "hourglass"
         notice.actionHint = hint
