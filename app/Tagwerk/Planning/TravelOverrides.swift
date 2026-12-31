@@ -43,43 +43,58 @@ final class EventTravelOverride {
 @MainActor
 final class TravelOverrideStore {
     private let context: ModelContext
+    private let save: (ModelContext) throws -> Void
 
-    init(context: ModelContext) {
+    init(context: ModelContext, save: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
+        self.save = save
         self.context = context
     }
 
     func all() -> [TravelOverride] {
-        records().map(\.asOverride)
+        (try? load()) ?? []
+    }
+
+    func load() throws -> [TravelOverride] {
+        try records().map(\.asOverride)
     }
 
     /// Sets the mode for one occurrence, or (`series`) for the series from this occurrence on; see
     /// `TravelOverrideRules.updated` for what stays and what goes.
-    func set(_ mode: TravelOverrideMode, eventID: String, seriesID: String, start: Date, series: Bool) {
-        set(TravelChoice(mode: mode), eventID: eventID, seriesID: seriesID, start: start, series: series)
+    func set(_ mode: TravelOverrideMode, eventID: String, seriesID: String, start: Date, series: Bool) throws {
+        try set(TravelChoice(mode: mode), eventID: eventID, seriesID: seriesID, start: start, series: series)
     }
 
     /// Sets the decision (mode, transport, start) for one occurrence or the series from it on.
-    func set(_ choice: TravelChoice, eventID: String, seriesID: String, start: Date, series: Bool) {
-        let stored = records()
+    func set(_ choice: TravelChoice, eventID: String, seriesID: String, start: Date, series: Bool) throws {
+        let stored = try records()
         let updated = TravelOverrideRules.updated(stored.map(\.asOverride), eventID: eventID, seriesID: seriesID, start: start,
                                                   choice: choice, series: series)
         let wanted = Dictionary(updated.map { ($0.key, $0) }, uniquingKeysWith: { _, last in last })
-        var present = Set<String>()
-        for record in stored {
-            if let value = wanted[record.key], present.insert(record.key).inserted {
-                record.modeName = value.mode.storedName
-                record.minutes = value.mode.storedMinutes
-                record.transportRaw = value.transport?.rawValue
-                record.startRaw = value.start?.rawValue
-            } else {
-                context.delete(record)
+        // Save pending edits before the synchronous write so rollback cannot discard unrelated changes.
+        // Keep the shared context because cloud sync observes its save notifications.
+        if context.hasChanges { try context.save() }
+        do {
+            var present = Set<String>()
+            for record in stored {
+                if let value = wanted[record.key], present.insert(record.key).inserted {
+                    guard record.asOverride != value else { continue }
+                    record.modeName = value.mode.storedName
+                    record.minutes = value.mode.storedMinutes
+                    record.transportRaw = value.transport?.rawValue
+                    record.startRaw = value.start?.rawValue
+                } else {
+                    context.delete(record)
+                }
             }
+            for (key, value) in wanted where !present.contains(key) { context.insert(EventTravelOverride(value)) }
+            if context.hasChanges { try save(context) }
+        } catch {
+            context.rollback()
+            throw error
         }
-        for (key, value) in wanted where !present.contains(key) { context.insert(EventTravelOverride(value)) }
-        try? context.save()
     }
 
-    private func records() -> [EventTravelOverride] {
-        (try? context.fetch(FetchDescriptor<EventTravelOverride>())) ?? []
+    private func records() throws -> [EventTravelOverride] {
+        try context.fetch(FetchDescriptor<EventTravelOverride>())
     }
 }

@@ -30,6 +30,8 @@ struct TravelMenu<LabelContent: View>: View {
     let context: TravelMenuContext
     /// The label holds only the capsule, so the menu says the overlap itself (a menu is one element for VoiceOver).
     var announcesOverlap = false
+    @State private var isSaving = false
+    @State private var showingSaveError = false
     @ViewBuilder let label: () -> LabelContent
 
     var body: some View {
@@ -47,7 +49,7 @@ struct TravelMenu<LabelContent: View>: View {
             }
             Button(role: .destructive) {
                 // Only this occurrence, without the question for the series; the event sheet takes it back.
-                Task { await context.model.setTravelOverride(.none, for: context.event, series: false) }
+                removeTravelTime()
             } label: {
                 Label("Keine Fahrzeit für diesen Termin", systemImage: "nosign")
             }
@@ -55,10 +57,27 @@ struct TravelMenu<LabelContent: View>: View {
             label()
         }
         .buttonStyle(.plain)
+        .disabled(isSaving)
+        .alert("Die Fahrzeit konnte nicht gesichert werden.", isPresented: $showingSaveError) {
+            Button("Erneut versuchen") { removeTravelTime() }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Keine Fahrzeit für diesen Termin")
+        }
         .accessibilityLabel(announcesOverlap && segment.isTight
             ? TravelText.accessibilityLabel(segment, transport: transport) + ", " + TravelText.overlapAccessibility(minutes: segment.overlapMinutes)
             : TravelText.accessibilityLabel(segment, transport: transport))
         .accessibilityHint(String(localized: "Öffnet Aktionen zur Fahrzeit"))
+    }
+
+    private func removeTravelTime() {
+        guard !isSaving else { return }
+        isSaving = true
+        Task {
+            let saved = await context.model.setTravelOverride(.none, for: context.event, series: false)
+            isSaving = false
+            showingSaveError = !saved
+        }
     }
 }
 
