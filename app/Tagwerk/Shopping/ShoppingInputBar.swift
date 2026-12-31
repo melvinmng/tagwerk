@@ -268,17 +268,36 @@ private struct ShoppingTextField: UIViewRepresentable {
     func updateUIView(_ field: UITextField, context: Context) {
         context.coordinator.parent = self
         if field.text != text { field.text = text }
-        field.isEnabled = isEnabled
+        let coordinator = context.coordinator
+        coordinator.allowsInput = isEnabled
+        guard field.isEnabled != isEnabled else { return }
+        // Disabling a focused field resigns first responder and asks SwiftUI for
+        // its responder graph. Do that outside the current view update.
+        if !isEnabled && field.isFirstResponder {
+            DispatchQueue.main.async { [weak field, weak coordinator] in
+                guard let field, let coordinator, !coordinator.allowsInput else { return }
+                field.isEnabled = false
+            }
+        } else {
+            field.isEnabled = isEnabled
+        }
     }
 
     @MainActor
     final class Coordinator: NSObject, UITextFieldDelegate, UITextPasteDelegate {
         var parent: ShoppingTextField
+        var allowsInput = true
         init(_ parent: ShoppingTextField) { self.parent = parent }
 
         @objc func edit(_ field: UITextField) { parent.text = field.text ?? "" }
 
+        func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange,
+                       replacementString string: String) -> Bool {
+            allowsInput
+        }
+
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            guard allowsInput else { return false }
             parent.submit()
             return false
         }
