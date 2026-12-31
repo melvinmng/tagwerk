@@ -869,7 +869,7 @@ struct BackupTests {
         #expect(throws: BackupService.BackupError.notABackup) { try target.service.inspect(Data("not json".utf8)) }
         #expect(throws: BackupService.BackupError.notABackup) { try target.service.inspect(Data("{\"format\":\"other\",\"schemaVersion\":1}".utf8)) }
         let broken = Data("{\"format\":\"tagwerk-backup\",\"schemaVersion\":1,\"appVersion\":\"1\",\"createdAt\":\"x\",\"includesPrivateNotes\":true,\"entities\":{\"localTasks\":5}}".utf8)
-        #expect(throws: BackupService.BackupError.unreadable) { try target.service.inspect(broken) }
+        #expect(throws: BackupService.BackupError.damaged) { try target.service.inspect(broken) }
     }
 
     @Test func backup_roundTripsReminderDefaultsAndOverrides() throws {
@@ -2365,20 +2365,35 @@ struct BackupTests {
         #expect(throws: BackupService.BackupError.wrongPassword) { try target.service.inspectFile(file, password: "another password") }
         #expect(try canonical(entities(of: target.container.mainContext, settings: target.settings)) == before)
         #expect(BackupService.message(for: .wrongPassword).contains("nichts geändert"))
-        // A damaged file is reported as unreadable, not as a wrong password.
+        // Corruption has its own message and ends password entry.
         var damaged = file
         damaged[damaged.count - 20] ^= 0x01
-        #expect(throws: BackupService.BackupError.unreadable) { try target.service.inspectFile(damaged, password: "tagwerk password") }
+        #expect(throws: BackupService.BackupError.damaged) { try target.service.inspectFile(damaged, password: "tagwerk password") }
+        #expect(BackupService.message(for: .damaged) != BackupService.message(for: .unreadable))
+        #expect(try canonical(entities(of: target.container.mainContext, settings: target.settings)) == before)
     }
 
-    @Test func typedPassword_opensAFileOffTheMainActor() async throws {
+    @Test func typedPassword_reportsDamageAfterRetry() async throws {
+        try backup.enableEncryption(with: cheapMaterial("tagwerk password"))
+        var file = try backup.makeBackupFile().data
+        file[file.count - 1] ^= 0x01
+        let target = try makeTarget()
+        await #expect(throws: BackupService.BackupError.wrongPassword) { try await target.service.inspectFile(file, typedPassword: "wrong password") }
+        await #expect(throws: BackupService.BackupError.damaged) { try await target.service.inspectFile(file, typedPassword: "tagwerk password") }
+        #expect(try target.container.mainContext.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+    }
+
+    @Test func typedPassword_retryOnlyInspectsUntilConfirmed() async throws {
         try backup.enableEncryption(with: cheapMaterial("tagwerk password"))
         let file = try backup.makeBackupFile().data
         let target = try makeTarget()
+        let before = try canonical(entities(of: target.container.mainContext, settings: target.settings))
+        await #expect(throws: BackupService.BackupError.passwordRequired) { try await target.service.inspectFile(file, typedPassword: "") }
+        await #expect(throws: BackupService.BackupError.wrongPassword) { try await target.service.inspectFile(file, typedPassword: "wrong password") }
         let inspection = try await target.service.inspectFile(file, typedPassword: "tagwerk password")
         #expect(inspection.tasks == 1)
-        await #expect(throws: BackupService.BackupError.wrongPassword) { try await target.service.inspectFile(file, typedPassword: "wrong password") }
-        await #expect(throws: BackupService.BackupError.passwordRequired) { try await target.service.inspectFile(file, typedPassword: "") }
+        #expect(try canonical(entities(of: target.container.mainContext, settings: target.settings)) == before)
+        #expect(!target.service.hasKey)
     }
 
     @Test func plainBackup_stillRestores() throws {

@@ -75,6 +75,7 @@ final class BackupService {
         case notABackup
         case newerVersion(Int)
         case unreadable
+        case damaged
         case noFolder
         case folderUnavailable
         case writeFailed
@@ -254,7 +255,7 @@ final class BackupService {
         case .newerVersion(let version): throw BackupError.newerVersion(version)
         case .readable: break
         }
-        guard let envelope = try? decoder.decode(Envelope.self, from: data) else { throw BackupError.unreadable }
+        guard let envelope = try? decoder.decode(Envelope.self, from: data) else { throw BackupError.damaged }
         return Inspection(header: header, entities: envelope.entities)
     }
 
@@ -263,7 +264,7 @@ final class BackupService {
     /// is decrypted into the store, replaced or written then.
     func inspectFile(_ data: Data, password: String? = nil) throws -> Inspection {
         guard BackupCrypto.isEncrypted(data) else { return try inspect(data) }
-        guard let header = BackupCrypto.header(of: data) else { throw BackupError.unreadable }
+        guard let header = BackupCrypto.header(of: data) else { throw BackupError.damaged }
         if let key = deviceKey(for: header) { return try inspectEncrypted(data, key: key) }
         guard let password, !password.isEmpty else { throw BackupError.passwordRequired }
         return try inspectEncrypted(data, key: BackupCrypto.deriveKey(password: password, salt: header.salt, iterations: header.iterations))
@@ -296,7 +297,8 @@ final class BackupService {
             switch error {
             case .wrongPassword: throw BackupError.wrongPassword
             case .unsupportedVersion(let version): throw BackupError.newerVersion(version)
-            case .damaged, .passwordTooShort: throw BackupError.unreadable
+            case .damaged: throw BackupError.damaged
+            case .passwordTooShort: throw BackupError.unreadable
             }
         }
     }
@@ -574,6 +576,7 @@ final class BackupService {
         case .notABackup: String(localized: "Das ist keine Tagwerk-Sicherung.")
         case .newerVersion: String(localized: "Diese Sicherung stammt aus einer neueren Version von Tagwerk. Aktualisiere die App und versuche es noch einmal.")
         case .unreadable: String(localized: "Die Sicherung lässt sich nicht lesen.")
+        case .damaged: String(localized: "Die Sicherung ist beschädigt. Wähle eine andere Datei. Es wurde nichts geändert.")
         case .noFolder: String(localized: "Wähle zuerst einen Ordner für die automatische Sicherung.")
         case .folderUnavailable: String(localized: "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.")
         case .writeFailed: String(localized: "Die Sicherung ließ sich nicht schreiben. Prüfe den Ordner und den freien Speicher.")

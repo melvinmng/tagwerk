@@ -1822,6 +1822,7 @@
   "Noch keine": "None yet",
   "Das ist keine Tagwerk-Sicherung.": "This is not a Tagwerk backup.",
   "Diese Sicherung stammt aus einer neueren Version von Tagwerk. Aktualisiere die App und versuche es noch einmal.": "This backup comes from a newer version of Tagwerk. Update the app and try again.",
+  "Die Sicherung ist beschädigt. Wähle eine andere Datei. Es wurde nichts geändert.": "The backup is damaged. Choose another file. Nothing was changed.",
   "Die Sicherung lässt sich nicht lesen.": "The backup can’t be read.",
   "Wähle zuerst einen Ordner für die automatische Sicherung.": "Choose a folder for the automatic backup first.",
   "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.": "The chosen folder is no longer available. Choose it again.",

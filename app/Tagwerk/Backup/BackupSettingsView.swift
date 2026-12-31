@@ -14,9 +14,8 @@ struct BackupSettingsView: View {
     @State private var protectAfterDismissal = false
     @State private var pendingRestore: BackupService.Inspection?
     @State private var alertText: String?
-    /// An encrypted file that needs a typed password, and the password field of the alert.
-    @State private var fileAwaitingPassword: Data?
-    @State private var typedPassword = ""
+    @State private var passwordImport = BackupPasswordImport()
+    @State private var passwordResult: Result<BackupService.Inspection, BackupService.BackupError>?
     /// The one-time question when the automatic backup is switched on without a password.
     @State private var isAskingForPassword = false
     @State private var isShowingEncryption = false
@@ -55,7 +54,7 @@ struct BackupSettingsView: View {
         .onAppear {
             guard let data = safetyCopyToOpen else { return }
             safetyCopyToOpen = nil
-            open(data, password: nil, service: service)
+            open(data, service: service)
         }
         .onChange(of: environment.settings.backupFolderBookmark) { refreshFolderSummary(service) }
         .onChange(of: environment.settings.lastAutoBackupAt) { refreshFolderSummary(service) }
@@ -88,12 +87,8 @@ struct BackupSettingsView: View {
                     .presentationDetents([.large])
             }
         }
-        .alert("Passwort der Sicherung", isPresented: passwordBinding) {
-            SecureField("Passwort", text: $typedPassword)
-            Button("Öffnen") { openWithTypedPassword(service) }
-            Button("Abbrechen", role: .cancel) { fileAwaitingPassword = nil; typedPassword = "" }
-        } message: {
-            Text("Diese Sicherung ist verschlüsselt. Gib das Passwort ein, mit dem sie gesichert wurde.")
+        .sheet(isPresented: passwordBinding, onDismiss: finishPasswordImport) {
+            BackupImportPasswordSheet(entry: $passwordImport) { openWithTypedPassword(service) }
         }
         .alert("Passwort festlegen?", isPresented: $isAskingForPassword) {
             Button("Passwort festlegen") { isShowingEncryption = true }
@@ -257,40 +252,48 @@ struct BackupSettingsView: View {
             alertText = BackupService.message(for: .unreadable)
             return
         }
-        open(data, password: nil, service: service)
+        open(data, service: service)
     }
 
     /// Decodes the file. An encrypted file from another device asks for its password; a wrong one changes nothing.
-    private func open(_ data: Data, password: String?, service: BackupService) {
+    private func open(_ data: Data, service: BackupService) {
         do {
-            pendingRestore = try service.inspectFile(data, password: password)
-            fileAwaitingPassword = nil
+            pendingRestore = try service.inspectFile(data)
         } catch BackupService.BackupError.passwordRequired {
-            fileAwaitingPassword = data
+            passwordImport.select(data)
         } catch let error as BackupService.BackupError {
-            fileAwaitingPassword = nil
             alertText = BackupService.message(for: error)
         } catch {
-            fileAwaitingPassword = nil
             alertText = BackupService.message(for: .unreadable)
         }
     }
 
     private func openWithTypedPassword(_ service: BackupService) {
-        guard let data = fileAwaitingPassword else { return }
-        let password = typedPassword
-        typedPassword = ""
-        // The alert closes at once; it comes back only when the file still needs a password (nothing else holds it open while the
-        // slow key derivation runs).
-        fileAwaitingPassword = nil
+        guard let attempt = passwordImport.submit() else { return }
         Task {
+            let result: Result<BackupService.Inspection, BackupService.BackupError>
             do {
-                pendingRestore = try await service.inspectFile(data, typedPassword: password)
-            } catch let error as BackupService.BackupError {
-                alertText = BackupService.message(for: error)
+                result = .success(try await service.inspectFile(attempt.file, typedPassword: attempt.password))
             } catch {
-                alertText = BackupService.message(for: .unreadable)
+                result = .failure(error as? BackupService.BackupError ?? .unreadable)
             }
+            let retry: Bool
+            switch result {
+            case .failure(.wrongPassword), .failure(.passwordRequired): retry = true
+            default: retry = false
+            }
+            guard passwordImport.finish(attempt.id, retry: retry), !retry else { return }
+            passwordResult = result
+        }
+    }
+
+    /// Present the comparison or error only after the password sheet has closed.
+    private func finishPasswordImport() {
+        guard let result = passwordResult else { return }
+        passwordResult = nil
+        switch result {
+        case .success(let inspection): pendingRestore = inspection
+        case .failure(let error): alertText = BackupService.message(for: error)
         }
     }
 
@@ -337,9 +340,7 @@ struct BackupSettingsView: View {
     }
 
     private var passwordBinding: Binding<Bool> {
-        // Dismissing the alert by any route forgets the file and the typed password. SwiftUI runs the "Öffnen" action before it
-        // sets this binding to false, and `openWithTypedPassword` has already taken both values by then.
-        Binding(get: { fileAwaitingPassword != nil }, set: { if !$0 { fileAwaitingPassword = nil; typedPassword = "" } })
+        Binding(get: { passwordImport.file != nil }, set: { if !$0 { passwordImport.cancel() } })
     }
 
     private var alertBinding: Binding<Bool> {
@@ -386,6 +387,47 @@ private struct StatusCard: View {
         case .backedUp: "checkmark.circle.fill"
         case .off: "pause.circle"
         case .overdue, .folderMissing, .failed: "exclamationmark.triangle.fill"
+        }
+    }
+}
+
+private struct BackupImportPasswordSheet: View {
+    @Binding var entry: BackupPasswordImport
+    let submit: () -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("Passwort", text: $entry.password)
+                        .textContentType(.password)
+                        .focused($focused)
+                        .disabled(entry.isChecking)
+                        .onSubmit { submit() }
+                    if entry.needsRetry {
+                        Text(BackupService.message(for: .wrongPassword)).foregroundStyle(.redText)
+                    }
+                } footer: {
+                    Text("Diese Sicherung ist verschlüsselt. Gib das Passwort ein, mit dem sie gesichert wurde.")
+                }
+                Button(action: submit) {
+                    HStack {
+                        Text("Öffnen")
+                        if entry.isChecking { ProgressView() }
+                    }
+                }
+                .disabled(entry.password.isEmpty || entry.isChecking)
+            }
+            .navigationTitle("Passwort der Sicherung")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { entry.cancel() }
+                }
+            }
+            .onAppear { focused = true }
+            .onChange(of: entry.needsRetry) { if entry.needsRetry { focused = true } }
         }
     }
 }
