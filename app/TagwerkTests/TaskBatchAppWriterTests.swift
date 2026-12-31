@@ -160,14 +160,57 @@ struct TaskBatchAppWriterTests {
         #expect(writer.model.items.count == 2)
     }
 
-    @Test func githubFailedReadbackIsNeverResent() async throws {
-        let transport = BatchGitHubTransport()
+    private func githubWriter(_ transport: BatchGitHubTransport) async throws -> TaskBatchAppWriter {
         let credentials = MemoryCredentials()
         try credentials.save(GitHubCredentials(accessToken: "fixture", refreshToken: nil, accessExpiresAt: nil, refreshExpiresAt: nil))
         let tokens = TokenManager(store: credentials, client: DeviceFlowClient(clientID: "fixture", transport: transport))
         let github = GitHubTaskProvider(api: GitHubAPI(transport: transport, tokens: tokens), tokens: tokens,
-                                        cache: SwiftDataGitHubCache(context: container.mainContext), selectedProjectIDs: { nil })
-        let writer = await writer(remote: github)
+                                        cache: SwiftDataGitHubCache(context: container.mainContext),
+                                        catalogStore: SwiftDataGitHubCatalogStore(context: container.mainContext),
+                                        selectedProjectIDs: { nil })
+        return await writer(remote: github)
+    }
+
+    @Test func githubOnlyRetriesTheLookupTimeoutAfterExplicitApproval() async throws {
+        let transport = BatchGitHubTransport()
+        let writer = try await githubWriter(transport)
+        let step = Step(id: UUID(), target: .github(login: "viewer", repository: "team/demo", projectIDs: []), title: "Issue")
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [step])
+        try await writer.validate(step) // Warm the catalog. Creation still reads current projects.
+        await transport.onNextLookup { throw URLError(.timedOut) }
+        let first = try await run(batch, using: writer)
+        #expect(first.outcomes[step.id] == .notCreated(.unavailable))
+        #expect(first.retryableIDs == [step.id])
+        #expect(try await run(batch, using: writer) == first)
+        #expect(await transport.creates == 0)
+
+        await transport.timeOutIssuePost()
+        let second = try await run(batch, using: writer, request: .resume([step.id]))
+        #expect(second.outcomes[step.id] == .unconfirmed)
+        #expect(second.retryableIDs.isEmpty)
+        await #expect(throws: TaskBatchError.unsafeRetry) {
+            try await run(batch, using: writer, request: .resume([step.id]))
+        }
+        #expect(await transport.creates == 1)
+    }
+
+    @Test func githubRemoteDisabledDuringProjectLookupPreventsIssuePost() async throws {
+        let transport = BatchGitHubTransport()
+        let initial = try await githubWriter(transport)
+        var enabled = true
+        let writer = TaskBatchAppWriter(model: initial.model, container: container, remoteAllowed: { _ in enabled },
+                                        reminderAllowed: { _ in false })
+        let step = Step(id: UUID(), target: .github(login: "viewer", repository: "team/demo", projectIDs: []), title: "Issue")
+        try await writer.validate(step)
+        await transport.onNextLookup { enabled = false }
+        #expect(await writer.createExternal(step) == .notCreated(.unavailable))
+        #expect(!enabled)
+        #expect(await transport.creates == 0)
+    }
+
+    @Test func githubFailedReadbackIsNeverResent() async throws {
+        let transport = BatchGitHubTransport()
+        let writer = try await githubWriter(transport)
         let other = Step(id: UUID(), target: .github(login: "other", repository: "team/demo", projectIDs: []), title: "Issue")
         await #expect(throws: TaskBatchError.unavailable(other.id)) {
             try await run(ConfirmedTaskBatch(id: UUID(), steps: [local, other]), using: writer)
@@ -184,6 +227,24 @@ struct TaskBatchAppWriterTests {
     }
 
     #if DEBUG && targetEnvironment(simulator)
+    @Test func jiraSuspendedDuringCreateFieldsNeverSendsTheIssue() async throws {
+        let network = JiraFixture()
+        let source = DemoJira.provider(transport: network)
+        let writer = await writer(remote: source)
+        let project = try #require(source.catalog.projects.first)
+        let target = ConfirmedTaskBatch.Target.jira(accountID: source.account.accountID, projectID: project.id, issueTypeID: "1")
+        let step = Step(id: UUID(), target: target, title: "Suspended")
+        try await writer.validate(step)
+        await network.pause("/issuetypes/1")
+        let pending = Task { await writer.createExternal(step) }
+        try await network.waitForPause()
+        await writer.model.unregister(.jira)
+        await network.resume()
+        #expect(source.api.session.active)
+        #expect(await pending.value == .notCreated(.unavailable))
+        #expect(await network.writes().isEmpty)
+    }
+
     @Test func jiraSeparatesAnAcceptedPostFromAnUnknownWrite() async throws {
         let network = JiraFixture()
         let source = DemoJira.provider(transport: network)
@@ -213,9 +274,14 @@ struct TaskBatchAppWriterTests {
     #endif
 }
 
-/// The issue POST succeeds and the subsequent GraphQL lookup fails.
+/// By default the issue POST succeeds and the subsequent GraphQL lookup fails.
 private actor BatchGitHubTransport: GitHubKit.HTTPTransport {
     private(set) var creates = 0
+    private var lookup: (@MainActor @Sendable () throws -> Void)?
+    private var postTimeout = false
+
+    func onNextLookup(_ action: @escaping @MainActor @Sendable () throws -> Void) { lookup = action }
+    func timeOutIssuePost() { postTimeout = true }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
@@ -225,8 +291,12 @@ private actor BatchGitHubTransport: GitHubKit.HTTPTransport {
             output = #"[{"full_name":"team/demo"}]"#
         case ("POST", "/repos/team/demo/issues"):
             creates += 1
+            if postTimeout { throw URLError(.timedOut) }
             output = #"{"node_id":"I_1"}"#
         case ("POST", "/graphql") where creates == 0:
+            let action = lookup
+            lookup = nil
+            try await action?()
             output = #"{"data":{"viewer":{"id":"U_1","login":"viewer","projectsV2":{"nodes":[]}},"search":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}"#
         default: throw URLError(.badServerResponse)
         }

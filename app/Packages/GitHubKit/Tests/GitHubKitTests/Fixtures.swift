@@ -184,7 +184,7 @@ extension Fixtures {
     /// Viewer whose projects are `boards`.
     static func boardViewer(_ boards: [Board]) -> String {
         let nodes = boards.map { board in
-            #"{"id":"\#(board.projectID)","number":\#(board.number),"title":"Projekt \#(board.number)","closed":false,"viewerCanUpdate":true,"repositories":{"nodes":[{"nameWithOwner":"beispiel/app"}]},"fields":{"nodes":[\#(board.fieldsJSON)]}}"#
+            #"{"id":"\#(board.projectID)","number":\#(board.number),"title":"Projekt \#(board.number)","closed":false,"viewerCanUpdate":\#(board.writable),"repositories":{"nodes":[{"nameWithOwner":"beispiel/app"}]},"fields":{"nodes":[\#(board.fieldsJSON)]}}"#
         }
         return #"{"data":{"viewer":{"login":"octo","projectsV2":{"nodes":["# + nodes.joined(separator: ",") + "]}}}}"
     }

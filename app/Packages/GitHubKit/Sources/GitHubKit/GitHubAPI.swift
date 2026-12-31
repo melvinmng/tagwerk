@@ -19,10 +19,20 @@ public struct GitHubAPI: Sendable {
 
     private let transport: HTTPTransport
     private let tokens: TokenManager
+    private var boundSession: Int?
+    private var beforeSend: (@MainActor @Sendable () throws -> Void)?
 
     public init(transport: HTTPTransport, tokens: TokenManager) {
         self.transport = transport
         self.tokens = tokens
+    }
+
+    /// Keep a multi-request operation on one sign-in. Only the writer's copy has a dispatch check.
+    func inSession(_ session: Int, beforeSend: (@MainActor @Sendable () throws -> Void)? = nil) -> Self {
+        var copy = self
+        copy.boundSession = session
+        copy.beforeSend = beforeSend
+        return copy
     }
 
     // MARK: Reading
@@ -313,10 +323,11 @@ public struct GitHubAPI: Sendable {
 
     /// Adds authentication; after HTTP 401 refreshes the token once and retries.
     private func send(method: String, url: URL, body: Data?) async throws -> Data {
-        let token = try await authToken { try await tokens.validAccessToken() }
+        let session = if let boundSession { boundSession } else { await tokens.session }
+        let token = try await authToken { try await tokens.validAccessToken(in: session) }
         let (data, response) = try await perform(method: method, url: url, body: body, token: token)
         guard response.statusCode == 401 else { return try check(data, response) }
-        let fresh = try await authToken { try await tokens.handleUnauthorized(failedToken: token) }
+        let fresh = try await authToken { try await tokens.handleUnauthorized(failedToken: token, in: session) }
         let (retryData, retryResponse) = try await perform(method: method, url: url, body: body, token: fresh)
         return try check(retryData, retryResponse)
     }
@@ -337,6 +348,7 @@ public struct GitHubAPI: Sendable {
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        try await beforeSend?()
         do {
             return try await transport.send(request)
         } catch is CancellationError {

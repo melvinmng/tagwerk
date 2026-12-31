@@ -485,6 +485,10 @@ final class JiraTaskProvider: TaskProvider {
     }
 
     func create(_ draft: TaskDraft) async throws -> TaskItem {
+        try await create(draft, beforeWrite: {})
+    }
+
+    func create(_ draft: TaskDraft, beforeWrite: () throws -> Void) async throws -> TaskItem {
         try checkWritable()
         do {
             guard let project = catalog.projects.first(where: { $0.id == draft.containerID }),
@@ -497,7 +501,10 @@ final class JiraTaskProvider: TaskProvider {
                                               account: account, priorities: catalog.priorities,
                                               boardFields: catalog.estimateFields)
             let result = try await api.request("rest/api/3/issue", method: "POST",
-                                               body: .object(["fields": .object(values)]), write: true)
+                                               body: .object(["fields": .object(values)]), write: true) {
+                try checkWritable()
+                try beforeWrite()
+            }
             guard let number = result["id"].numericID else { throw JiraFailure.unknownWrite }
             do {
                 let id = TaskID(source: .jira, rawValue: "\(account.site.id):\(number)")

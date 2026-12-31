@@ -48,8 +48,9 @@ struct TokenManagerTests {
     @Test func handleUnauthorized_withStaleToken_doesNotRefreshAgain() async throws {
         transport.enqueueJSON("/login/oauth/access_token", refreshReply)
         let manager = makeManager(MemoryCredentialStore(valid))
-        let first = try await manager.handleUnauthorized(failedToken: "gho_valid")
-        let second = try await manager.handleUnauthorized(failedToken: "gho_valid")
+        let session = await manager.session
+        let first = try await manager.handleUnauthorized(failedToken: "gho_valid", in: session)
+        let second = try await manager.handleUnauthorized(failedToken: "gho_valid", in: session)
         #expect(first == "gho_new")
         #expect(second == "gho_new")
         #expect(transport.requests.count == 1)
@@ -96,8 +97,10 @@ struct TokenManagerTests {
 
     @Test func handleUnauthorized_withoutRefreshToken_signsOut() async {
         let store = MemoryCredentialStore(GitHubCredentials(accessToken: "gho_x", refreshToken: nil, accessExpiresAt: nil, refreshExpiresAt: nil))
+        let manager = makeManager(store)
+        let session = await manager.session
         await #expect(throws: GitHubAuthError.signedOut) {
-            try await makeManager(store).handleUnauthorized(failedToken: "gho_x")
+            try await manager.handleUnauthorized(failedToken: "gho_x", in: session)
         }
         #expect(store.current == nil)
     }

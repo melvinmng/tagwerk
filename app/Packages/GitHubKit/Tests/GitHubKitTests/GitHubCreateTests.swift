@@ -249,6 +249,54 @@ struct GitHubCreateTests {
         await #expect(throws: TaskWriteError.offline) { try await makeProvider().create(draft()) }
     }
 
+    @Test func oneReadOnlyProjectStopsTheEntireCreationBeforeTheIssuePost() async {
+        var chosen = draft()
+        chosen.subContainerIDs = ["PVT_1", "PVT_2"]
+        let projects = Fixtures.boardViewer([Board(number: 1), Board(number: 2, writable: false)])
+        transport.enqueueJSON("/graphql", projects)
+        await #expect(throws: TaskWriteError.accessDenied) { try await makeProvider().create(chosen) }
+        #expect(transport.requests.map { $0.url?.path } == ["/graphql"])
+    }
+
+    @Test(.timeLimit(.minutes(1))) func newSignInDuringProjectLookupCannotCreateTheIssue() async throws {
+        let provider = makeProvider()
+        let gate = AsyncGate()
+        transport.enqueue("/graphql", .gatedJSON(gate, Fixtures.viewerProjects))
+        let pending = Task { try await provider.create(draft()) }
+        await gate.waitUntilEntered()
+        try await provider.tokens.store(GitHubCredentials(accessToken: "replacement", refreshToken: nil,
+                                                         accessExpiresAt: nil, refreshExpiresAt: nil))
+        await gate.release()
+        await #expect(throws: CancellationError.self) { try await pending.value }
+        #expect(transport.requests.map { $0.url?.path } == ["/graphql"])
+    }
+
+    @Test func revocationDuringRefreshStopsTheUnauthorizedPostRetry() async {
+        transport.enqueueJSON("/graphql", Fixtures.viewerProjects)
+        transport.enqueueJSON("/repos/beispiel/app/issues", status: 401, "{}")
+        transport.enqueueJSON("/login/oauth/access_token", #"{"access_token":"rotated","expires_in":28800,"refresh_token":"new"}"#)
+        await #expect(throws: TaskWriteError.accessDenied) {
+            try await makeProvider().create(draft()) {
+                if !transport.requests(to: "/login/oauth/access_token").isEmpty { throw TaskWriteError.accessDenied }
+            }
+        }
+        #expect(transport.requests(to: "/repos/beispiel/app/issues").count == 1)
+        #expect(transport.requests(to: "/login/oauth/access_token").count == 1)
+    }
+
+    @Test func revocationAfterPlacementPreventsEveryFieldMutation() async {
+        enqueueCreateFlow()
+        await #expect(throws: TaskWriteError.accessDenied) {
+            try await makeProvider().create(draft()) {
+                if transport.requests.contains(where: { $0.bodyString.contains("addProjectV2ItemById") }) {
+                    throw TaskWriteError.accessDenied
+                }
+            }
+        }
+        #expect(transport.requests.map { $0.url?.path } == ["/graphql", "/repos/beispiel/app/issues", "/graphql"])
+        #expect(transport.requests.last?.bodyString.contains("addProjectV2ItemById") == true)
+    }
+
     @Test func accessibleRepositories_readsFullNames() async throws {
         transport.enqueueJSON("/user/repos", #"[{"full_name":"beispiel/app"},{"full_name":"beispiel/web"}]"#)
         let provider = makeProvider()

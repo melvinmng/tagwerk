@@ -200,13 +200,31 @@ struct TaskBatchAppWriter: TaskBatchWriter {
 
     func createExternal(_ step: Step) async -> TaskBatchRecord.Outcome {
         let source = step.target.source
-        guard source != .local, !Task.isCancelled, (try? authorizedProvider(for: step)) != nil else {
+        guard source != .local, !Task.isCancelled, let provider = try? authorizedProvider(for: step) else {
             return .notCreated(.unavailable)
         }
         let draft = step.draft
+        // Metadata reads can be POSTs themselves. Only a mutation handed to the transport
+        // makes a timeout ambiguous. Keep the flag set through placement and readback.
+        var dispatched = false
+        let beforeWrite: @MainActor @Sendable () throws -> Void = {
+            try Task.checkCancellation()
+            guard try authorizedProvider(for: step) === provider else { throw TaskWriteError.accessDenied }
+            dispatched = true
+        }
         do {
-            let item = try await model.createReturning(draft, in: source)
+            let item: TaskItem
+            switch provider {
+            case let github as GitHubTaskProvider:
+                item = try await github.create(draft, beforeWrite: beforeWrite)
+            case let jira as JiraTaskProvider:
+                item = try await jira.create(draft, beforeWrite: beforeWrite)
+            default:
+                guard source == .reminders else { return .notCreated(.unavailable) }
+                item = try await provider.create(draft)
+            }
             guard item.id.source == source, !item.id.rawValue.isEmpty else { return .unconfirmed }
+            await model.didCreateTask(item, provider: provider)
             var warnings = Set<TaskBatchRecord.Warning>()
             if let level = step.load, !saveLoad(level, for: item.id) { warnings.insert(.loadNotSaved) }
             if source == .reminders, let minutes = draft.estimateMinutes,
@@ -233,6 +251,8 @@ struct TaskBatchAppWriter: TaskBatchWriter {
         } catch TaskWriteError.notFound where source == .jira {
             // The Jira provider wraps every failed read after a successful POST in .created.
             return .notCreated(.rejected)
+        } catch where source.isRemote && !dispatched {
+            return .notCreated(.unavailable)
         } catch {
             // GitHub may fail while placing or reloading an existing issue. Even cancellation
             // and access errors after dispatch are insufficient evidence of non-creation.
