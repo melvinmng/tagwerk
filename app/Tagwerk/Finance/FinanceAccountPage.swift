@@ -156,13 +156,7 @@ struct FinanceAccountPage: View {
     }
 
     private func delete(_ balance: FinanceBalanceRecord, date: String) {
-        let model = environment.finance
-        guard let deleted = model.deleteBalance(balance) else { return }
-        var notice = UndoCenter.Notice(title: date, action: { model.restore(deleted) })
-        notice.caption = "Gelöscht"
-        notice.symbol = "trash.circle.fill"
-        notice.actionHint = "Trägt den Stand wieder ein"
-        environment.undo.show(notice)
+        environment.finance.deleteBalance(balance.id, date: date, undo: environment.undo)
     }
 }
 

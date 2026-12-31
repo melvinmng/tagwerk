@@ -46,12 +46,15 @@ final class FinanceStore {
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored let calendar: Calendar
+    @ObservationIgnored private let saveHistoryChange: (ModelContext) throws -> Void
     @ObservationIgnored private let saveRecurringChange: (ModelContext) throws -> Void
     /// Bumped by every write (and by `noteExternalChange()`); views read it to follow changes.
     private(set) var revision = 0
 
     init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk,
+         saveHistoryChange: @escaping (ModelContext) throws -> Void = { try $0.save() },
          saveRecurringChange: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
+        self.saveHistoryChange = saveHistoryChange
         self.saveRecurringChange = saveRecurringChange
         self.context = context
         self.now = now
@@ -215,10 +218,61 @@ final class FinanceStore {
         return record
     }
 
-    func deleteBalance(_ id: UUID) {
-        guard let record = try? context.fetch(FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate { $0.id == id })).first else { return }
-        context.delete(record)
-        save()
+    struct DeletedBalance {
+        let id: UUID
+        let accountID: UUID
+        let dayKey: String
+        let cents: Int
+        let createdAt: Date
+    }
+
+    enum BalanceRestoreResult: Equatable {
+        case restored, dayOccupied, accountMissing, failed
+    }
+
+    @discardableResult
+    func deleteBalance(_ id: UUID) -> DeletedBalance? {
+        let matches = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate { $0.id == id })
+        guard let record = try? context.fetch(matches).first, NoteDayKey.day(record.dayKey) != nil else { return nil }
+        let snapshot = DeletedBalance(id: id, accountID: record.accountID, dayKey: record.dayKey,
+                                      cents: record.amountCents, createdAt: record.createdAt)
+        guard commitHistoryChange({ context.delete(record) }) else { return nil }
+        return snapshot
+    }
+
+    func restoreBalance(_ snapshot: DeletedBalance) -> BalanceRestoreResult {
+        let accountID = snapshot.accountID
+        let dayKey = snapshot.dayKey
+        let id = snapshot.id
+        guard let day = NoteDayKey.day(dayKey), day <= today else { return .failed }
+        do {
+            let accounts = FetchDescriptor<FinanceAccountRecord>(predicate: #Predicate { $0.id == accountID })
+            guard try !context.fetch(accounts).isEmpty else { return .accountMissing }
+            let conflicts = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate {
+                $0.id == id || ($0.accountID == accountID && $0.dayKey == dayKey)
+            })
+            guard try context.fetch(conflicts).isEmpty else { return .dayOccupied }
+            let record = FinanceBalanceRecord(accountID: accountID, dayKey: dayKey, amountCents: snapshot.cents,
+                                              createdAt: snapshot.createdAt)
+            record.id = id
+            return commitHistoryChange { context.insert(record) } ? .restored : .failed
+        } catch {
+            return .failed
+        }
+    }
+
+    private func commitHistoryChange(_ change: () -> Void) -> Bool {
+        // Never roll back edits from another feature in the shared context.
+        guard !context.hasChanges else { return false }
+        change()
+        do {
+            try saveHistoryChange(context)
+            revision += 1
+            return true
+        } catch {
+            context.rollback()
+            return false
+        }
     }
 
     /// Fetches the sources for both previews in one pass. The carried balance includes the selected day.

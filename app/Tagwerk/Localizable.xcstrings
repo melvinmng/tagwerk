@@ -15986,6 +15986,16 @@
         }
       }
     },
+    "Der Stand konnte nicht wiederhergestellt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The balance could not be restored."
+          }
+        }
+      }
+    },
     "Der Status gilt je Project, unabhängig von „Ändern in“.": {
       "extractionState": "stale",
       "localizations": {
@@ -24918,6 +24928,16 @@
         }
       }
     },
+    "Für diesen Tag gibt es bereits einen Stand. Er bleibt unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A balance already exists for this day. It has been left unchanged."
+          }
+        }
+      }
+    },
     "Für diesen Tag gibt es nichts zu planen.": {
       "localizations": {
         "en": {
@@ -33125,6 +33145,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Track balances, spending and savings goals."
+          }
+        }
+      }
+    },
+    "Kontoverlauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account history"
           }
         }
       }
