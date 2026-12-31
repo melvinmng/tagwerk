@@ -395,7 +395,7 @@ struct NotesListView: View {
 
     private func selectAllTitle(_ visibleIDs: Set<UUID>) -> LocalizedStringKey {
         if !visibleIDs.isEmpty, selection.isSuperset(of: visibleIDs) { return "Keine auswählen" }
-        return searchText.isEmpty || isTrash ? "Alle auswählen" : "Treffer auswählen"
+        return searchText.isEmpty ? "Alle auswählen" : "Treffer auswählen"
     }
 
     private func toggleSelectAll() {

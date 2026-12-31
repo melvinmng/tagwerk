@@ -8,6 +8,36 @@ final class NoteSelectionUITests: NoteLockUITestCase {
 
     override var authenticationAnswers: String { "succeed,fail" }
 
+    func testTrashSelectionFollowsSearchResultsAndReturnsToFullList() {
+        openMixedTrash()
+        tapButton("notes.listMenu")
+        tapButton("Notizen auswählen")
+        filterNotes(by: "Einkaufsidee")
+        XCTAssertTrue(card(Self.giftTitle).fastWaitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(card("Alte Einkaufsidee").exists)
+        XCTAssertFalse(app.buttons["Alle auswählen"].exists)
+        tapButton("Treffer auswählen")
+        assertSelectionCount(1)
+        XCTAssertTrue(app.buttons["Keine auswählen"].exists)
+
+        tapButton("Suche leeren")
+        XCTAssertTrue(card(Self.giftTitle).fastWaitForExistence(timeout: Self.timeout))
+        assertSelectionCount(1)
+        filterNotes(by: "Geschenkidee")
+        XCTAssertTrue(card("Alte Einkaufsidee").fastWaitForNonExistence(timeout: Self.timeout))
+        assertSelectionCount(0)
+        tapButton("Treffer auswählen")
+        assertSelectionCount(1)
+
+        tapButton("Suche leeren")
+        XCTAssertTrue(card("Alte Einkaufsidee").fastWaitForExistence(timeout: Self.timeout))
+        assertSelectionCount(1)
+        tapButton("Alle auswählen")
+        assertSelectionCount(2)
+        tapButton("Keine auswählen")
+        assertSelectionCount(0)
+    }
+
     func testClearingFilterDoesNotRestoreSelectionAndPinOnlyAffectsResults() {
         openOwnNotes()
         choose("Lösen", onCard: Self.ideasTitle)
