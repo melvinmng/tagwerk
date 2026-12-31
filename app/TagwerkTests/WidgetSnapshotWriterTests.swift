@@ -130,7 +130,7 @@ struct WidgetSnapshotEnvironmentTests {
         environment.settings.activityCreditPercent = 100
         let item = MealItem(name: "Essen", amount: "1", kcalMin: 1340, kcal: 1340, kcalMax: 1340, protein: 0, carbs: 0, fat: 0)
         let meal = MealValue(id: UUID(), date: environment.capture.entryDate, kind: .lunch, title: "Essen", items: [item], origin: .manual)
-        await environment.capture.saveMeal(meal, estimatedAt: nil, isNew: true)
+        await environment.capture.saveMeal(meal, estimatedAt: nil, original: nil)
         await environment.capture.reload()
         let budget = environment.capture.figures.budget
         #expect(budget.budget == 2820 && budget.remaining == 1480, "2.300 base plus 520 credited, minus 1.340")

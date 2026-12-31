@@ -17384,6 +17384,16 @@
         }
       }
     },
+    "Die Mahlzeit wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne die Mahlzeit erneut, falls sie noch vorhanden ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The meal was changed or deleted while you were editing it. Your draft stays open. Reopen the meal if it still exists."
+          }
+        }
+      }
+    },
     "Die Markierungen sind freiwillig. Wenn du sie vor allem an schlechten Tagen setzt, kann auch der gefilterte Vergleich verzerrt sein.": {
       "localizations": {
         "en": {
@@ -34616,6 +34626,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete meal"
+          }
+        }
+      }
+    },
+    "Mahlzeit nicht gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meal not saved"
           }
         }
       }
