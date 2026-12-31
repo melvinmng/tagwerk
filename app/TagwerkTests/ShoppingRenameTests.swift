@@ -49,7 +49,7 @@ struct ShoppingRenameTests {
     @Test func rename_writesOnlyTheTitle_andKeepsQuantityAndNotes() async throws {
         let before = try #require(store.records["apples"])
         let report = await model.rename([change("apples", "Äpfel", "Apples")])
-        #expect(report.renamed == [ShoppingModel.Renamed(id: "apples", oldName: "Äpfel", newName: "Apples")] && report.skipped == 0 && report.failed == 0)
+        #expect(report.renamed == [ShoppingModel.Renamed(id: "apples", listID: "shop", oldName: "Äpfel", newName: "Apples")] && report.skipped == 0 && report.failed == 0)
         var after = try #require(store.records["apples"])
         #expect(after.title == "Apples")
         #expect(after.notes == "6 Stück\nvom Markt, nicht die roten", "the whole note stays, also the lines after the quantity")
@@ -170,21 +170,57 @@ struct ShoppingRenameTests {
     @Test func undoRename_restoresTheOldTitles() async {
         let report = await model.rename([change("apples", "Äpfel", "Apples"), change("carrots", "Karotten", "Carrots")])
         let restored = await model.undoRename(report.renamed)
-        #expect(restored == 2 && store.records["apples"]?.title == "Äpfel" && store.records["carrots"]?.title == "Karotten")
+        #expect(restored == ShoppingModel.UndoRenameReport(restored: 2) && store.records["apples"]?.title == "Äpfel" && store.records["carrots"]?.title == "Karotten")
         #expect(store.records["apples"]?.notes == "6 Stück\nvom Markt, nicht die roten")
     }
 
     @Test func undoRename_itemChangedAgain_isLeftAlone() async throws {
         let report = await model.rename([change("carrots", "Karotten", "Carrots")])
         try await model.update(id: "carrots", name: "Baby carrots", quantity: "1 kg")
-        #expect(await model.undoRename(report.renamed) == 0)
+        #expect(await model.undoRename(report.renamed) == ShoppingModel.UndoRenameReport(skipped: 1))
         #expect(store.records["carrots"]?.title == "Baby carrots")
     }
 
     @Test func undoRename_checkedOffItem_isLeftAlone() async throws {
         let report = await model.rename([change("carrots", "Karotten", "Carrots")])
         try await model.checkOff(id: "carrots")
-        #expect(await model.undoRename(report.renamed) == 0)
+        #expect(await model.undoRename(report.renamed) == ShoppingModel.UndoRenameReport(skipped: 1))
         #expect(store.records["carrots"]?.title == "Carrots")
+    }
+
+    @Test(arguments: ["oat milk", "Oát milk", "Oat  milk", " Oat milk", "Oat milk "])
+    func undoRename_preservesSubsequentTitleEdits(_ edited: String) async {
+        let report = await model.rename([change("milk", "Milch", "Oat milk")])
+        store.records["milk"]?.title = edited
+        let result = await model.undoRename(report.renamed)
+        #expect(result == ShoppingModel.UndoRenameReport(skipped: 1))
+        #expect(store.records["milk"]?.title == edited && store.saveCount == 1)
+    }
+
+    @Test func undoRename_usesExactOriginalTitleAndKeepsLaterNotes() async {
+        store.records["milk"]?.title = "MILCH"
+        let report = await model.rename([change("milk", "Milch", "Milk")])
+        store.records["milk"]?.notes = "2 l"
+        let result = await model.undoRename(report.renamed)
+        #expect(result == ShoppingModel.UndoRenameReport(restored: 1))
+        #expect(store.records["milk"]?.title == "MILCH" && store.records["milk"]?.notes == "2 l")
+    }
+
+    @Test func undoRename_skipsDeletedAndMovedItemsEvenWhenTheNewListIsSelected() async {
+        let report = await model.rename([change("milk", "Milch", "Milk"), change("apples", "Äpfel", "Apples")])
+        store.records["milk"] = nil
+        store.records["apples"]?.listID = "uni"
+        settings.shoppingListID = "uni"
+        let result = await model.undoRename(report.renamed)
+        #expect(result == ShoppingModel.UndoRenameReport(skipped: 2))
+        #expect(store.records["milk"] == nil && store.records["apples"]?.title == "Apples")
+    }
+
+    @Test func undoRename_continuesAfterWriteFailure() async {
+        let report = await model.rename([change("milk", "Milch", "Milk"), change("apples", "Äpfel", "Apples")])
+        store.failingSaveIDs = ["milk"]
+        let result = await model.undoRename(report.renamed)
+        #expect(result == ShoppingModel.UndoRenameReport(restored: 1, failed: 1))
+        #expect(store.records["milk"]?.title == "Milk" && store.records["apples"]?.title == "Äpfel")
     }
 }
