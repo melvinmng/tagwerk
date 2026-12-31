@@ -97,6 +97,10 @@ final class HabitsModel {
 
     /// Automatic sources already used by another habit (paused ones included).
     func sourceOwners(excluding id: UUID?) -> [HabitSource: Habit] {
+        sourceOwners(in: habits, excluding: id)
+    }
+
+    private func sourceOwners(in habits: [Habit], excluding id: UUID?) -> [HabitSource: Habit] {
         var owners: [HabitSource: Habit] = [:]
         for habit in habits where habit.id != id && habit.source != .manual {
             owners[habit.source] = habit
@@ -262,7 +266,23 @@ final class HabitsModel {
         return plan
     }
 
-    func save(_ habit: Habit) { store.save(habit); changedList() }
+    enum SaveResult: Equatable {
+        case saved
+        case sourceTaken(by: Habit)
+    }
+
+    @discardableResult
+    func save(_ habit: Habit) -> SaveResult {
+        // The picker may predate a change in the store. Check again without yielding before the write.
+        if habit.source != .manual, let owner = sourceOwners(in: store.habits(), excluding: habit.id)[habit.source] {
+            refreshLocal(notify: false)
+            return .sourceTaken(by: owner)
+        }
+        store.save(habit)
+        changedList()
+        return .saved
+    }
+
     func delete(_ id: UUID, undo: UndoCenter? = nil) {
         store.delete(id, undo: undo) { [weak self] in self?.changedList() }
         changedList()

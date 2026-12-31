@@ -14340,6 +14340,16 @@
         }
       }
     },
+    "Das Training wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Training erneut, falls es noch vorhanden ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The workout was changed or deleted while you were editing it. Your draft stays open. Reopen the workout if it still exists."
+          }
+        }
+      }
+    },
     "Das Zeitfenster ist zu kurz für die gewählte Dauer.": {
       "localizations": {
         "en": {
@@ -16560,6 +16570,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The task is saved, the reminders are not: %@"
+          }
+        }
+      }
+    },
+    "Die Aufgabe ist schon für diesen Tag geplant. Wähle ein anderes Datum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task is already scheduled for that day. Choose another date."
           }
         }
       }
@@ -39581,6 +39601,16 @@
         }
       }
     },
+    "Ohne Erinnerung wiederhergestellt – alle vier Plätze sind belegt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restored without a reminder – all four slots are taken"
+          }
+        }
+      }
+    },
     "Ohne Fahrzeit gerechnet.": {
       "localizations": {
         "en": {
@@ -48237,6 +48267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete workout"
+          }
+        }
+      }
+    },
+    "Training nicht gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workout not saved"
           }
         }
       }

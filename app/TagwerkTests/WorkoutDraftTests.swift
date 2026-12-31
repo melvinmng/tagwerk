@@ -140,7 +140,7 @@ struct WorkoutDraftTests {
         #expect(store.workouts(in: interval) == [original])
         #expect(model.undo == nil)
 
-        await model.saveWorkout(draft.value, isNew: true)
+        await model.saveWorkout(draft.value, original: nil)
         #expect(store.workouts(in: interval) == [original, draft.value])
         await model.undoLast()
         #expect(store.workouts(in: interval) == [original])
@@ -243,7 +243,7 @@ struct WorkoutDraftTests {
         draft.kilocaloriesText = "239,006"
         draft.end = midnight.addingTimeInterval(10 * 60)
         #expect(draft.start == midnight.addingTimeInterval(-35 * 60))
-        await model.saveWorkout(draft.value, isNew: true)
+        await model.saveWorkout(draft.value, original: nil)
 
         let reader = IntakeStore(context: ModelContext(container))
         let saved = try #require(reader.latestWorkout())
@@ -254,7 +254,7 @@ struct WorkoutDraftTests {
 
         reopened.end = midnight.addingTimeInterval(5 * 60)
         reopened.minutes = 25
-        await model.saveWorkout(reopened.value, isNew: false)
+        await model.saveWorkout(reopened.value, original: saved)
         let interval = DateInterval(start: midnight.addingTimeInterval(-3_600), end: clock.now)
         let records = IntakeStore(context: ModelContext(container)).workouts(in: interval)
         #expect(records.count == 1)

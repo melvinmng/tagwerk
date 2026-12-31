@@ -5740,5 +5740,9 @@
   "Aktuelle Konflikte prüfen": "Review current conflicts",
   "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": "The conflicts have changed. Review the updated list.",
   "Dieser Termin wurde abgesagt. Du kannst ihn nicht hinzufügen. Bestehende Termine bleiben unverändert.": "This event was cancelled. You can’t add it to your calendar. Existing events remain unchanged.",
-  "Zeitblock nicht gespeichert. %@": "Time block not saved. %@"
+  "Zeitblock nicht gespeichert. %@": "Time block not saved. %@",
+  "Die Aufgabe ist schon für diesen Tag geplant. Wähle ein anderes Datum.": "This task is already scheduled for that day. Choose another date.",
+  "Das Training wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Training erneut, falls es noch vorhanden ist.": "The workout was changed or deleted while you were editing it. Your draft stays open. Reopen the workout if it still exists.",
+  "Training nicht gesichert": "Workout not saved",
+  "Ohne Erinnerung wiederhergestellt – alle vier Plätze sind belegt": "Restored without a reminder – all four slots are taken"
 }

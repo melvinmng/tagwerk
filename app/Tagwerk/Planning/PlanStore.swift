@@ -57,6 +57,13 @@ final class PlanStore {
         record(for: id)?.planDay
     }
 
+    /// A failed save can leave the requested day visible only in the editing context.
+    func confirmsAssignment(_ id: TaskID, to day: PlanDay) -> Bool {
+        guard assignment(for: id) == day else { return false }
+        let reader = PlanStore(context: ModelContext(context.container))
+        return reader.assignment(for: id) == day
+    }
+
     func assignedTaskIDs() -> Set<TaskID> {
         Set(allAssignments().compactMap { TaskID(key: $0.taskKey) })
     }
