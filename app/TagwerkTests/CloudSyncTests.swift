@@ -249,6 +249,37 @@ struct CloudSyncTests {
         #expect(db.files.count == 2)
     }
 
+    @Test func confirmedRemoteDeletionSurvivesConcurrentPauseOfAnotherBook() async throws {
+        let db = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let source = BookLibrary(folder: first.directory.appending(path: "library"))
+        let target = BookLibrary(folder: second.directory.appending(path: "library"))
+        source.connect(db, cloud: first.sync)
+        target.connect(db, cloud: second.sync)
+        let book = try installBook("Alpha", in: source)
+        await source.waitForSync()
+        target.requestSync()
+        await target.waitForSync()
+        source.update(book, delete: true)
+        await source.waitForSync()
+        target.update(book) { $0.recordSession(through: 8, on: book.position.next, calendar: .tagwerk) }
+        let other = try installBook("Beta", in: target)
+        await target.waitForSync()
+        let review = try #require(target.review)
+        db.afterNextPublish = { target.update(other, activate: false) }
+        target.requestSync(CloudResolution(review: review, choice: .remote))
+        await target.waitForSync()
+        #expect(target.syncError == nil && target.review == nil && !target.pending)
+        #expect(target.book(book.id) == nil && target.activeIDs.isEmpty)
+        #expect(target.book(other.id) == other && target.uploaded(other.id))
+        source.requestSync()
+        await source.waitForSync()
+        #expect(try source.snapshot() == target.snapshot())
+        #expect(db.files.count == 1)
+    }
+
     @Test(arguments: [false, true])
     func remoteDeletionAndMissingFilePreserveLocalProgressUntilReimport(concurrentPause: Bool) async throws {
         let db = Database()
