@@ -419,25 +419,74 @@ final class FinanceStore {
         return true
     }
 
-    /// Removes the goal; a recurring item that pointed at it stays and loses the link.
-    func deleteGoal(_ id: UUID, undo: UndoCenter? = nil) {
-        guard let record = goalRecords().first(where: { $0.id == id }) else { return }
-        let copy = FinanceGoalRecord(title: record.title, targetCents: record.targetCents, targetDayKey: record.targetDayKey,
-                                     createdAt: record.createdAt)
-        copy.savedCents = record.savedCents
-        copy.accountID = record.accountID
-        let linked = Set(recurringRecords().filter { $0.goalID == id }.map(\.id))
-        copy.id = id
-        for item in recurringRecords() where item.goalID == id { item.goalID = nil }
-        context.delete(record)
-        save()
-        undo?.showDeletion(copy.title) { [self] in
-            guard !goalRecords().contains(where: { $0.id == id }) else { return }
-            if let accountID = copy.accountID, accountRecord(accountID) == nil { copy.accountID = nil }
-            for item in recurringRecords() where linked.contains(item.id) && item.goalID == nil { item.goalID = id }
-            context.insert(copy)
-            save()
+    struct GoalDeletion: Equatable {
+        let id: UUID
+        let draft: FinanceGoalDraft
+        let createdAt: Date
+        let paymentIDs: Set<UUID>
+    }
+
+    private func goalDeletionTargets(_ id: UUID) throws -> (FinanceGoalRecord, [FinanceRecurringRecord])? {
+        let goals = FetchDescriptor<FinanceGoalRecord>(predicate: #Predicate { $0.id == id })
+        guard let goal = try context.fetch(goals).first else { return nil }
+        let payments = try context.fetch(FetchDescriptor<FinanceRecurringRecord>()).filter { $0.goalID == id }
+        return (goal, payments)
+    }
+
+    func goalDeletion(_ id: UUID) -> GoalDeletion? {
+        guard let (goal, payments) = try? goalDeletionTargets(id) else { return nil }
+        return GoalDeletion(id: id, draft: goal.editDraft, createdAt: goal.createdAt, paymentIDs: Set(payments.map(\.id)))
+    }
+
+    /// Reject a stale confirmation even when the number of linked payments stayed the same.
+    func deleteGoal(_ deletion: GoalDeletion, undo: UndoCenter? = nil) -> Bool {
+        guard let (goal, payments) = try? goalDeletionTargets(deletion.id),
+              goal.editDraft == deletion.draft, goal.createdAt == deletion.createdAt,
+              Set(payments.map(\.id)) == deletion.paymentIDs else { return false }
+        guard commitRecurringChange({
+            for payment in payments { payment.goalID = nil }
+            context.delete(goal)
+        }) else { return false }
+        undo?.showDeletion(deletion.draft.title) { [self, weak undo] in
+            if let undo { restoreGoal(deletion, undo: undo) }
         }
+        return true
+    }
+
+    private func restoreGoalIfAbsent(_ deletion: GoalDeletion) throws -> Bool {
+        let id = deletion.id
+        let goals = FetchDescriptor<FinanceGoalRecord>(predicate: #Predicate { $0.id == id })
+        guard try context.fetch(goals).isEmpty else { return true }
+        var draft = deletion.draft
+        if let accountID = draft.accountID {
+            let accounts = FetchDescriptor<FinanceAccountRecord>(predicate: #Predicate { $0.id == accountID })
+            if try context.fetch(accounts).isEmpty { draft.accountID = nil }
+        }
+        let payments = try context.fetch(FetchDescriptor<FinanceRecurringRecord>()).filter {
+            deletion.paymentIDs.contains($0.id) && $0.goalID == nil && $0.direction == .saving
+        }
+        let goal = FinanceGoalRecord(title: draft.title, targetCents: draft.targetCents,
+                                     targetDayKey: draft.targetDayKey, createdAt: deletion.createdAt)
+        goal.id = id
+        goal.savedCents = draft.savedCents
+        goal.accountID = draft.accountID
+        return commitRecurringChange {
+            context.insert(goal)
+            for payment in payments { payment.goalID = id }
+        }
+    }
+
+    private func restoreGoal(_ deletion: GoalDeletion, undo: UndoCenter) {
+        guard (try? restoreGoalIfAbsent(deletion)) != true else { return }
+        var notice = UndoCenter.Notice(title: deletion.draft.title) { [self, weak undo] in
+            if let undo { restoreGoal(deletion, undo: undo) }
+        }
+        notice.caption = "Speichern fehlgeschlagen"
+        notice.symbol = "exclamationmark.triangle"
+        notice.actionTitle = "Erneut versuchen"
+        notice.actionSymbol = "arrow.clockwise"
+        notice.actionHint = "Gelöschten Eintrag wiederherstellen"
+        undo.show(notice)
     }
 
     // MARK: Calculations

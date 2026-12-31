@@ -422,7 +422,9 @@ struct FinanceStoreTests {
         let id = store.addRecurring(FinanceRecurringDraft(title: "Reserve", direction: .saving,
                                                           amountCents: 10, goalID: goalID)).id
         let deleted = try #require(store.deleteRecurring(id))
-        store.deleteGoal(goalID)
+        let deletion = try #require(store.goalDeletion(goalID))
+        #expect(deletion.paymentIDs.isEmpty)
+        #expect(store.deleteGoal(deletion))
         #expect(store.restoreRecurring(deleted))
         let restored = try #require(store.recurring().first)
         #expect(restored.id == id)
@@ -452,18 +454,90 @@ struct FinanceStoreTests {
 
     // MARK: Goals
 
-    @Test func deleteGoal_detachesItems() {
+    @Test func deleteGoal_detachesItems() throws {
         let goal = store.addGoal(FinanceGoalDraft(title: "Auto", targetCents: 500_000, targetDayKey: "2028-01-01", savedCents: -3))
         #expect(goal.savedCents == 0)
         let rate = store.addRecurring(FinanceRecurringDraft(title: "Rate", direction: .saving, amountCents: 20_000, goalID: goal.id))
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
         let goalID = goal.id
-        store.deleteGoal(goalID, undo: undo)
+        let deletion = try #require(store.goalDeletion(goalID))
+        #expect(deletion.paymentIDs == [rate.id])
+        #expect(store.deleteGoal(deletion, undo: undo))
         #expect(store.goals().isEmpty)
         #expect(rate.goalID == nil && rate.amountCents == 20_000 && store.recurring().count == 1)
         undo.perform()
         #expect(store.goals().first?.id == goalID)
         #expect(rate.goalID == goalID)
+    }
+
+    @Test func goalDeletionRejectsChangedLinksEvenWithTheSameCount() throws {
+        let id = store.addGoal(FinanceGoalDraft(title: "Travel")).id
+        let first = store.addRecurring(FinanceRecurringDraft(title: "First", direction: .saving, goalID: id))
+        let deletion = try #require(store.goalDeletion(id))
+        #expect(store.update(recurring: first.id, FinanceRecurringDraft(title: "First", direction: .saving)))
+        let second = store.addRecurring(FinanceRecurringDraft(title: "Second", direction: .saving, goalID: id))
+        let revision = store.revision
+        #expect(!store.deleteGoal(deletion))
+        #expect(store.revision == revision)
+        #expect(store.goals().first?.id == id && second.goalID == id)
+    }
+
+    @Test func goalDeletionFailureKeepsGoalAndAllLinksWithoutUndo() throws {
+        let id = store.addGoal(FinanceGoalDraft(title: "Travel")).id
+        let payment = store.addRecurring(FinanceRecurringDraft(title: "Rent", direction: .saving, goalID: id))
+        let paused = store.addRecurring(FinanceRecurringDraft(title: "Extra", direction: .saving, goalID: id))
+        store.setPaused(paused.id, true)
+        let failing = FinanceStore(context: container.mainContext, saveRecurringChange: { _ in
+            throw CocoaError(.fileWriteUnknown)
+        })
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let deletion = try #require(failing.goalDeletion(id))
+        #expect(deletion.paymentIDs == [payment.id, paused.id])
+        #expect(!failing.deleteGoal(deletion, undo: undo))
+        #expect(undo.notice == nil && failing.revision == 0)
+        #expect(!failing.context.hasChanges)
+        #expect(failing.goalDeletion(id) == deletion)
+        let reader = ModelContext(container)
+        #expect(try reader.fetch(FetchDescriptor<FinanceGoalRecord>()).map(\.id) == [id])
+        let persisted = try reader.fetch(FetchDescriptor<FinanceRecurringRecord>())
+        #expect(persisted.count == 2 && persisted.allSatisfy { $0.goalID == id })
+        payment.title = "Pending edit"
+        #expect(!store.deleteGoal(deletion, undo: undo))
+        #expect(store.context.hasChanges && payment.title == "Pending edit" && payment.goalID == id)
+    }
+
+    @Test func goalUndoRetriesAndOnlyRestoresStillAvailableSavingsPayments() throws {
+        let id = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 500, savedCents: 10)).id
+        let other = store.addGoal(FinanceGoalDraft(title: "Car")).id
+        let payments = (1...4).map { number in
+            store.addRecurring(FinanceRecurringDraft(title: "Rate \(number)", direction: .saving, amountCents: 50, goalID: id))
+        }
+        store.setPaused(payments[0].id, true)
+        var attempt = 0
+        let goals = FinanceStore(context: container.mainContext, saveRecurringChange: { context in
+            attempt += 1
+            if attempt == 2 { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        })
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let deletion = try #require(goals.goalDeletion(id))
+        #expect(goals.deleteGoal(deletion, undo: undo))
+        #expect(goals.recurring().count == 4 && payments.allSatisfy { $0.goalID == nil })
+        undo.perform()
+        #expect(undo.notice?.actionTitle.key == "Erneut versuchen")
+        #expect(goals.revision == 1 && goals.goalDeletion(id) == nil)
+        #expect(payments.allSatisfy { $0.goalID == nil })
+        #expect(store.update(recurring: payments[1].id, FinanceRecurringDraft(title: "Moved", direction: .saving, goalID: other)))
+        #expect(store.update(recurring: payments[2].id, FinanceRecurringDraft(title: "Expense", direction: .expense)))
+        #expect(store.deleteRecurring(payments[3].id) != nil)
+        let newPayment = store.addRecurring(FinanceRecurringDraft(title: "New", direction: .saving))
+        undo.perform()
+        #expect(undo.notice == nil && goals.revision == 2)
+        let restored = try #require(goals.goalDeletion(id))
+        #expect(restored.draft == deletion.draft && restored.paymentIDs == [payments[0].id])
+        #expect(payments[0].isPaused && payments[0].amountCents == 50)
+        #expect(payments[1].goalID == other && payments[2].goalID == nil)
+        #expect(newPayment.goalID == nil && goals.recurring().count == 4)
     }
 
     @Test func goals_areSortedByTargetDay() {
@@ -605,7 +679,9 @@ struct FinanceStoreTests {
         let planned = store.addPlannedItem(FinancePlannedItemDraft(title: "P")); expectBump("addPlannedItem")
         store.setIncluded(planned.id, false); expectBump("setIncluded")
         let goal = store.addGoal(FinanceGoalDraft(title: "G")); expectBump("addGoal")
-        store.deleteGoal(goal.id); expectBump("deleteGoal")
+        let deletion = try #require(store.goalDeletion(goal.id))
+        #expect(store.deleteGoal(deletion))
+        expectBump("deleteGoal")
         store.setCancelTaskKey("k", for: item.id); expectBump("setCancelTaskKey")
         store.noteExternalChange(); expectBump("noteExternalChange")
         store.archive(account.id); expectBump("archive")
