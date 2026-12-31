@@ -31111,6 +31111,16 @@
         }
       }
     },
+    "Keine Tagesausnahme gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No override saved for this day"
+          }
+        }
+      }
+    },
     "Keine Termine": {
       "localizations": {
         "en": {
@@ -46090,6 +46100,16 @@
         }
       }
     },
+    "Tagesausnahme gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Override saved for this day"
+          }
+        }
+      }
+    },
     "Tagesgeld oder Sparen": {
       "localizations": {
         "en": {
@@ -52441,6 +52461,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weekend (Sat)"
+          }
+        }
+      }
+    },
+    "Wochenplan für %@: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly schedule for %@: %@"
           }
         }
       }

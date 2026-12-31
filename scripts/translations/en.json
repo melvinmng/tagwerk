@@ -5689,5 +5689,8 @@
   "Schon auf der Liste: %lld": "Already on the list: %lld",
   "Wieder geöffnet: %lld": "Reopened: %lld",
   "Höchstens 30 Artikel je Aufruf abhaken.": "Check off at most 30 items per call.",
-  "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein.": "This text is too long to share. Paste it directly into the shopping list."
+  "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein.": "This text is too long to share. Paste it directly into the shopping list.",
+  "Wochenplan für %@: %@": "Weekly schedule for %@: %@",
+  "Tagesausnahme gespeichert": "Override saved for this day",
+  "Keine Tagesausnahme gespeichert": "No override saved for this day"
 }

@@ -68,7 +68,7 @@ struct MonthView: View {
         .overlay(alignment: .bottom) { UnplannedDrawer(model: model, handleHeight: $drawerHandleHeight) }
         .sheet(item: $newEventDay) { day in NewEventSheet(model: model, day: day) }
         .sheet(item: $hoursDay) { day in
-            DayOverrideSheet(day: day, calendar: model.calendar, current: model.workHours(on: day)) { value in
+            DayOverrideSheet(day: day, model: model) { value in
                 model.setDayOverride(value, on: day)
                 Task { await model.reload() }
             }
