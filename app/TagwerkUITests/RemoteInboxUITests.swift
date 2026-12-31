@@ -168,7 +168,18 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         XCTAssertTrue(onScreen(label: "Set due date").isEnabled)
         XCTAssertTrue(onScreen(label: "Done").isEnabled)
         onScreen(label: "Delete …").tap()
-        tapButton("Cancel")
+        let delete = onScreen(label: "Delete")
+        let backdrop = app.otherElements["PopoverDismissRegion"].firstMatch
+        if backdrop.exists {
+            let outside = backdrop.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75))
+            guard !delete.frame.contains(outside.screenPoint) else {
+                return XCTFail("The dismissal point overlaps the destructive action")
+            }
+            outside.tap()
+        } else {
+            tapButton("Cancel")
+        }
+        waitUntilGone(delete)
         XCTAssertTrue(reminder.waitForExistence(timeout: Self.timeout))
     }
 

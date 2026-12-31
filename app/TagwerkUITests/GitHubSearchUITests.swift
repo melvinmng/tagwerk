@@ -124,6 +124,11 @@ final class GitHubSearchUITests: UITestCase {
         openSearch(typing: "studium")
         let repository = hit(AccessibilityID.Search.repositoryHit("beispiel/studium"))
         XCTAssertTrue(repository.fastWaitForExistence(timeout: Self.timeout), "The repository is not among the hits")
+        // The project catalog can move the repository after its first appearance.
+        let project = hit(AccessibilityID.Search.projectHit("Studium und Klausuren"))
+        XCTAssertTrue(project.fastWaitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        XCTAssertTrue(repository.isHittable)
         repository.tap()
         XCTAssertTrue(app.navigationBars["beispiel/studium"].fastWaitForExistence(timeout: Self.timeout), "The page of the repository did not open")
         let plus = app.buttons[AccessibilityID.ProjectProgress.newTask].firstMatch

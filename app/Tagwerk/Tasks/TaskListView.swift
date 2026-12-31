@@ -14,6 +14,7 @@ struct TaskListView: View {
     @State private var showsParkedShares = false
     @State private var clipboardMail: ClipboardMail?
     @State private var showsEmptyClipboard = false
+    @State private var handledWaitingReveal = 0
     @State private var readingAnchor = ListReadingAnchor<TaskFilter>()
     @State private var reschedulingItem: TaskItem?
     /// The task whose follow-up date is being moved ("Nachfassen" swipe action).
@@ -52,6 +53,7 @@ struct TaskListView: View {
         let waitingHints = model.waitingDetached
         let waitingCount = waitingTasks.count + waitingHints.count
         let waitingExpanded = environment.settings.waitingSectionExpanded
+        let waitingRequest = isActive && waitingExpanded && waitingCount > 0 ? environment.waitingRevealRequests : 0
         let visibleIDs = isSelecting ? model.visibleTaskIDs(waitingExpanded: waitingExpanded) : []
         let selected = selection.intersection(visibleIDs)
         let lastRow: AnyHashable? = {
@@ -246,11 +248,20 @@ struct TaskListView: View {
                 }
             }
             // "n wartende Aufgaben ruhen" on the day page opens the section and shows its head.
-            .onChange(of: environment.waitingRevealRequests, initial: true) { _, request in
-                guard request > 0 else { return }
-                Task { @MainActor in
-                    await Task.yield()
-                    withAnimation { proxy.scrollTo(Self.waitingAnchor, anchor: .top) }
+            .task(id: waitingRequest) { @MainActor in
+                guard waitingRequest > handledWaitingReveal else { return }
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                proxy.scrollTo(Self.waitingAnchor, anchor: .top)
+                // During a tab transition List can ignore a section header until it lays out its rows.
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                handledWaitingReveal = waitingRequest
+                guard !readingAnchor.isVisible(Self.waitingAnchor, on: model.filter, at: typeSize) else { return }
+                if let first = model.waitingItems.first {
+                    proxy.scrollTo(first.id, anchor: .center)
+                } else if let hint = model.waitingDetached.first {
+                    proxy.scrollTo(hint.taskKey, anchor: .center)
                 }
             }
             }
