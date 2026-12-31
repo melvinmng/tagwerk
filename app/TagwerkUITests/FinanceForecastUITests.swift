@@ -82,8 +82,8 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         let title = app.textFields["financeRecurring.title"]
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
         let cancellation = app.switches["Kündigungsfrist"].firstMatch
-        scrollTo(cancellation, maxSwipes: 20)
-        tapSettingsSwitch(cancellation)
+        dragUntilClearOfBars(cancellation, towardsTopWhileAbsent: false, what: "Cancellation deadline switch")
+        enableSwitchByDragging(cancellation)
         eventually("The cancellation deadline is disabled") { cancellation.value as? String == "1" }
         let save = app.buttons["financeRecurring.save"]
         XCTAssertTrue(save.isEnabled && save.isHittable)
