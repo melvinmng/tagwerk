@@ -84,6 +84,7 @@ final class BackupService {
         case writeFailed
         case restoreFailed
         case wakePlansRestoreFailed
+        case readingLibraryUnavailable
         case sleepHistoryUnavailable
         /// The restore failed and so did putting the previous state back from the safety copy.
         case recoveryFailed
@@ -365,8 +366,10 @@ final class BackupService {
     /// never reports a recovery that did not happen.
     func restore(_ inspection: Inspection, recoveringFrom safetyCopy: Data? = nil) throws {
         if let metadata = inspection.readingLibrary {
-            guard let books else { throw BackupError.restoreFailed }
-            try books.checkRestore(metadata)
+            guard let books else { throw BackupError.readingLibraryUnavailable }
+            do { try books.checkRestore(metadata) }
+            catch is ReadingLibraryBackup.Failure { throw BackupError.damaged }
+            catch { throw BackupError.readingLibraryUnavailable }
         }
         let replacesFinance = inspection.header.includesFinance == true
         let recoveryCopy = try safetyCopy ?? (replacesFinance ? makeBackupData(includePrivate: true) : nil)
@@ -671,6 +674,8 @@ final class BackupService {
         case .noFolder: String(localized: "Wähle zuerst einen Ordner für die automatische Sicherung.")
         case .folderUnavailable: String(localized: "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.")
         case .writeFailed: String(localized: "Die Sicherung ließ sich nicht schreiben. Prüfe den Ordner und den freien Speicher.")
+        case .readingLibraryUnavailable:
+            String(localized: "Die Buchbibliothek ist nicht bereit. Prüfe den Abgleich und offene Konflikte unter Bücher. Es wurde nichts ersetzt.")
         case .sleepHistoryUnavailable: String(localized: "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.")
         case .wakePlansRestoreFailed: String(localized: "Die Wiederherstellung ist fehlgeschlagen. Die bisherigen Wecker bleiben unverändert.")
         case .passwordRequired: String(localized: "Diese Sicherung ist mit einem Passwort verschlüsselt.")

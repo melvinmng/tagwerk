@@ -314,6 +314,9 @@ struct BackupSettingsView: View {
         }
         do {
             try service.restore(inspection, recoveringFrom: safetyCopy)
+        } catch BackupService.BackupError.readingLibraryUnavailable {
+            alertText = BackupService.message(for: .readingLibraryUnavailable)
+            return
         } catch {
             let failure = error as? BackupService.BackupError ?? .restoreFailed
             Task {

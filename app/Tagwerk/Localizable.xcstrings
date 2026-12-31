@@ -17500,6 +17500,16 @@
         }
       }
     },
+    "Die Buchbibliothek ist nicht bereit. Prüfe den Abgleich und offene Konflikte unter Bücher. Es wurde nichts ersetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The book library is not ready. Check sync and unresolved conflicts in Books. Nothing was replaced."
+          }
+        }
+      }
+    },
     "Die Buchdatei ist unvollständig. Lade sie erneut.": {
       "localizations": {
         "en": {

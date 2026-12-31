@@ -68,6 +68,31 @@ struct ReadingBackupServiceTests {
         #expect(try target.backupMetadata() == beforeLegacy)
     }
 
+    @Test func unreadableLibraryStopsRestoreBeforeTasksOrAlarmsChange() throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = BookLibrary(folder: root.appending(path: "source"))
+        let sourceStore = try ModelContainerFactory.make(inMemory: true)
+        let writer = try service(sourceStore, books: source)
+        _ = try install(in: source, content: bytes)
+        let archive = try writer.makeBackupFile().data
+        let folder = root.appending(path: "target")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: "library.plist")
+        let damaged = Data("invalid property list".utf8)
+        try damaged.write(to: file)
+        let target = try ModelContainerFactory.make(inMemory: true)
+        target.mainContext.insert(LocalTask(title: "Keep this task"))
+        try target.mainContext.save()
+        let reader = try service(target, books: BookLibrary(folder: folder), failAlarms: true)
+        let incoming = try reader.inspectFile(archive)
+        #expect(throws: BackupService.BackupError.readingLibraryUnavailable) {
+            try reader.restore(incoming)
+        }
+        #expect(try target.mainContext.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Keep this task"])
+        #expect(try Data(contentsOf: file) == damaged)
+    }
+
     @Test func laterAlarmFailureRollsBackMetadataAndPreservesTheLocalPDF() throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
