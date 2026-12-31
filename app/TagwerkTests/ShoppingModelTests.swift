@@ -502,7 +502,9 @@ struct ShoppingModelTests {
     @Test func checkOff_ofAnItemThatIsCompletedAlreadyOffersNothing() async throws {
         let log = logOffers()
         await model.reload()
+        let saves = store.saveCount
         try await model.checkOff(id: "eggs-new")
+        #expect(store.saveCount == saves)
         #expect(log.offers.isEmpty)
     }
 

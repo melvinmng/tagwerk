@@ -304,6 +304,9 @@ enum AccessibilityID {
     }
 
     enum Search {
+        static func shoppingHit(_ name: String) -> String { "search.shopping.\(name)" }
+        static func shoppingCheck(_ name: String) -> String { "search.shopping.check.\(name)" }
+
         /// A hit among the repositories of the GitHub account in the search; the full name "owner/name" makes it unique.
         static func repositoryHit(_ fullName: String) -> String { "search.repository.\(fullName)" }
         /// A hit among the GitHub projects in the search; the title makes it unique.

@@ -823,6 +823,31 @@ struct SearchModelTests {
         #expect(model.results.isEmpty)
     }
 
+    @Test func shoppingCheckOffIgnoresOverlappingAndStaleActions() async {
+        let item = ShoppingSearchItem(id: "1", name: "Hafermilch", quantity: nil)
+        probe.shopping = [item]
+        let gate = Gate()
+        var writes = 0
+        var sources = probe.sources()
+        sources.checkOffShopping = { _ in
+            writes += 1
+            if writes == 1 { await gate.wait() }
+            self.probe.shopping = []
+        }
+        let model = SearchModel(sources: sources)
+        model.text = "hafermilch"
+        let first = Task { await model.checkOff(item) }
+        await gate.waitUntilEntered()
+        #expect(model.isCheckingOffShopping)
+        await model.checkOff(item)
+        gate.open()
+        await first.value
+        await model.checkOff(item)
+        #expect(writes == 1)
+        #expect(!model.isCheckingOffShopping)
+        #expect(model.results.isEmpty)
+    }
+
     @Test func checkOffWithoutAShoppingListDoesNothing() async {
         probe.shopping = [ShoppingSearchItem(id: "1", name: "Hafermilch", quantity: nil)]
         let model = probe.model()

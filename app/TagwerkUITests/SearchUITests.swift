@@ -2,12 +2,80 @@ import XCTest
 
 final class SearchUITests: UITestCase {
     override var extraLaunchArguments: [String] {
+        if name.contains("Shopping") { return ["-TagwerkUITestFailFirstSearchCheckOff"] }
         if name.contains("FutureBlock") {
             // The probe seeds tomorrow's block with the reminder's committed ID.
             let readOnly = name.contains("ReadOnly") ? ["-TagwerkUITestReadOnlyCalendar", "Demo Tagwerk"] : []
             return Self.morningClockArguments + ["-TagwerkUITestProbe", "displaced"] + readOnly
         }
         return name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+    }
+
+    func testShoppingCircleRetriesAndUndoRestoresTheHit() {
+        exerciseShoppingRetry(usingMenu: false)
+    }
+
+    func testShoppingMenuCanCancelThenCheckOffWithoutOpeningTheList() {
+        exerciseShoppingRetry(usingMenu: true)
+    }
+
+    private func exerciseShoppingRetry(usingMenu: Bool) {
+        openShoppingList()
+        let input = app.textFields["Artikel hinzufügen"].firstMatch
+        input.tap()
+        input.typeText("Testmilch\n")
+        waitFor("Testmilch, nicht erledigt")
+        app.navigationBars["Einkaufsliste"].buttons.element(boundBy: 0).tap()
+        waitUntilGone(input)
+        tab("Planen")
+        openSearch(typing: "Testmilch\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        let hit = app.buttons[AccessibilityID.Search.shoppingHit("Testmilch")].firstMatch
+        let circle = app.buttons[AccessibilityID.Search.shoppingCheck("Testmilch")].firstMatch
+        let query = app.textFields["Suchen"].firstMatch
+        let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
+        guard hit.waitForExistence(timeout: Self.timeout), circle.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing shopping result or completion control")
+        }
+        XCTAssertFalse(hit.frame.intersects(circle.frame))
+        XCTAssertGreaterThanOrEqual(circle.frame.width, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(circle.frame.height, Self.minimumTapTarget)
+        func checkOff() {
+            if usingMenu {
+                hit.press(forDuration: 1)
+                let action = app.buttons["Abhaken"].firstMatch
+                guard action.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing menu action") }
+                action.tap()
+            } else {
+                circle.tap()
+            }
+        }
+        checkOff()
+        let alert = app.alerts["Einkaufsliste"].firstMatch
+        guard alert.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing write failure") }
+        XCTAssertTrue(alert.staticTexts["„Testmilch“ konnte nicht abgehakt werden."].exists)
+        XCTAssertTrue(alert.buttons["Erneut versuchen"].exists)
+        if usingMenu {
+            alert.buttons["Abbrechen"].tap()
+            waitUntilGone(alert)
+            XCTAssertTrue(hit.isHittable)
+            XCTAssertEqual(query.value as? String, "Testmilch")
+            XCTAssertFalse(input.exists)
+            XCTAssertFalse(undo.exists)
+            checkOff()
+        } else {
+            alert.buttons["Erneut versuchen"].tap()
+        }
+        guard undo.waitForExistence(timeout: Self.timeout) else { return XCTFail("No shopping undo after retry") }
+        waitUntilGone(hit)
+        XCTAssertFalse(input.exists)
+        XCTAssertEqual(query.value as? String, "Testmilch")
+        undo.tap()
+        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(query.value as? String, "Testmilch")
+        hit.tap()
+        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout), "The title must still open the shopping list")
+        waitFor("Testmilch, nicht erledigt")
     }
 
     private func openLargeTextTaskResult(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {

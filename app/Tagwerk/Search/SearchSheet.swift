@@ -108,11 +108,26 @@ struct SearchSheet: View {
         } message: {
             Text("Für diese Aufgabe gibt es geplante Zeitblöcke im Kalender.")
         }
+        .alert("Einkaufsliste", isPresented: hasShoppingFailure,
+               presenting: model.failedShoppingItem) { item in
+            Button("Erneut versuchen") { checkOff(item) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { item in
+            Text("„\(item.name)“ konnte nicht abgehakt werden.")
+        }
         .alert("Hinweis", isPresented: hasAlert) {
             Button("OK") { clearAlert() }
         } message: {
             Text(alertMessage ?? "")
         }
+    }
+
+    private var hasShoppingFailure: Binding<Bool> {
+        Binding(get: { model.failedShoppingItem != nil }, set: { if !$0 { model.dismissShoppingFailure() } })
+    }
+
+    private func checkOff(_ item: ShoppingSearchItem) {
+        Task { await model.checkOff(item) }
     }
 
     private var alertMessage: String? {
@@ -681,15 +696,8 @@ struct SearchSheet: View {
                                                                    : AccessibilityID.Search.projectHit(item.title))
                 .accessibilityAddTraits(.isButton)
         case .shopping(let item, let match):
-            SearchShoppingRow(item: item, match: match, onCheckOff: { Task { await model.checkOff(item) } })
-                .onTapGesture { showsShopping = true }
-                .contextMenu {
-                    Button("Abhaken", systemImage: "checkmark.circle") { Task { await model.checkOff(item) } }
-                    Button("Einkaufsliste öffnen", systemImage: "cart") { showsShopping = true }
-                }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(named: Text("Abhaken")) { Task { await model.checkOff(item) } }
-                .accessibilityAction(named: Text("Einkaufsliste öffnen")) { showsShopping = true }
+            SearchShoppingRow(item: item, match: match, isBusy: model.isCheckingOffShopping,
+                              onCheckOff: { checkOff(item) }, onOpen: { showsShopping = true })
         }
     }
 

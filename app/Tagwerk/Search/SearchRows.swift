@@ -285,26 +285,41 @@ struct SearchFriendRow: View {
 struct SearchShoppingRow: View {
     let item: ShoppingSearchItem
     let match: SearchMatch
-    let onCheckOff: (() -> Void)?
+    let isBusy: Bool
+    let onCheckOff: () -> Void
+    let onOpen: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Button { onCheckOff?() } label: {
+        HStack(spacing: 4) {
+            Button(action: onCheckOff) {
                 Image(systemName: "circle").font(.title3).foregroundStyle(.secondaryText).touchTargetLabel()
             }
-            .buttonStyle(.plain)
-            .touchTargetInset(horizontal: 10, vertical: 9)
-            .disabled(onCheckOff == nil)
-            .accessibilityLabel("Abhaken")
-            VStack(alignment: .leading, spacing: 2) {
-                Text(SearchTexts.highlighted(item.name, ranges: match.titleRanges))
-                if let quantity = item.quantity { Text(quantity).font(.caption).foregroundStyle(.secondaryText) }
-                if let snippet = match.snippet, snippet.field != .quantity { SearchSnippetLine(snippet: snippet) }
+            .disabled(isBusy)
+            .accessibilityLabel("Abhaken: \(item.name)")
+            .accessibilityIdentifier(AccessibilityID.Search.shoppingCheck(item.name))
+
+            Button(action: onOpen) {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(SearchTexts.highlighted(item.name, ranges: match.titleRanges))
+                        if let quantity = item.quantity { Text(quantity).font(.caption).foregroundStyle(.secondaryText) }
+                        if let snippet = match.snippet, snippet.field != .quantity { SearchSnippetLine(snippet: snippet) }
+                    }
+                    Spacer(minLength: 0)
+                    Text("Einkauf").font(.caption).foregroundStyle(.secondaryText)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 8)
-            Text("Einkauf").font(.caption).foregroundStyle(.secondaryText)
+            .accessibilityIdentifier(AccessibilityID.Search.shoppingHit(item.name))
+            .accessibilityAction(named: Text("Abhaken"), onCheckOff)
+            .accessibilityAction(named: Text("Einkaufsliste öffnen"), onOpen)
         }
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Abhaken", systemImage: "checkmark.circle", action: onCheckOff).disabled(isBusy)
+            Button("Einkaufsliste öffnen", systemImage: "cart", action: onOpen)
+        }
     }
 }
 
