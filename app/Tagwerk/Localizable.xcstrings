@@ -179,6 +179,16 @@
         }
       }
     },
+    "%@ (nicht verfügbar)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (unavailable)"
+          }
+        }
+      }
+    },
     "%@ + %lld ml": {
       "extractionState": "stale",
       "localizations": {
@@ -11399,6 +11409,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Task details including notes and links"
+          }
+        }
+      }
+    },
+    "Aufgabenfilter · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task filter · %@"
           }
         }
       }
@@ -37434,6 +37454,16 @@
         }
       }
     },
+    "Labels · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Labels · %@"
+          }
+        }
+      }
+    },
     "Labels: %@": {
       "localizations": {
         "en": {
@@ -47848,6 +47878,16 @@
         }
       }
     },
+    "Projekte · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects · %@"
+          }
+        }
+      }
+    },
     "Projekte, Boards und Filter": {
       "localizations": {
         "en": {
@@ -48636,6 +48676,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sources and permissions"
+          }
+        }
+      }
+    },
+    "Quellen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sources · %@"
           }
         }
       }
@@ -61533,6 +61583,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "During work periods, iOS may block all eligible apps, including those in Always Allowed. Select any essential apps you need in Tagwerk."
+          }
+        }
+      }
+    },
+    "Während des Fokus ersetzt dieser Filter die manuelle Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This filter replaces your manual selection during focus."
           }
         }
       }

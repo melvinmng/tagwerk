@@ -32,6 +32,10 @@ struct FocusProfileControls: View {
                 Text("Das Fokusprofil wurde geändert oder gelöscht. Wähle das Profil erneut.")
                     .foregroundStyle(.redText)
             } else if let profile {
+                if !profile.taskFilter.isEmpty {
+                    FocusTaskFilterSummary(name: profile.name, filter: profile.taskFilter)
+                        .accessibilityIdentifier("focus.profile.filter")
+                }
                 Button { editing = profile } label: {
                     FormActionLabel("Profil bearbeiten", systemImage: "pencil")
                 }
@@ -151,7 +155,7 @@ private struct FocusProfileTaskPicker: View {
     let choose: (TaskItem?) -> Void
 
     var body: some View {
-        let matches = environment.taskList.items.filter(profile.matches)
+        let matches = environment.taskList.focusItems(matching: profile.taskFilter)
         List {
             Button("Ohne Aufgabe") { choose(nil); dismiss() }
                 .accessibilityAddTraits(selected == nil ? .isSelected : [])

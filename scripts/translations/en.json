@@ -6462,5 +6462,11 @@
   "Fehlende Zeit · %@": "Shortfall · %@",
   "Ohne Standarddauer · %@": "Without default duration · %@",
   "Epic · %@": "Epic · %@",
-  "Projektfrist · %@": "Project deadline · %@"
+  "Projektfrist · %@": "Project deadline · %@",
+  "Aufgabenfilter · %@": "Task filter · %@",
+  "Quellen · %@": "Sources · %@",
+  "Labels · %@": "Labels · %@",
+  "Projekte · %@": "Projects · %@",
+  "Während des Fokus ersetzt dieser Filter die manuelle Auswahl.": "This filter replaces your manual selection during focus.",
+  "%@ (nicht verfügbar)": "%@ (unavailable)"
 }

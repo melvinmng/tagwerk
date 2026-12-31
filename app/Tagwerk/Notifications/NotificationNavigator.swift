@@ -30,7 +30,7 @@ final class NotificationNavigator {
     }
 
     /// The route for the pending target once the data is there; `nil` while the task's source is still loading.
-    /// Makes a hidden task visible by switching the list filter to "Alle".
+    /// Reveal a manually hidden task, but never override a running focus profile.
     func takeRoute(taskList: TaskListModel) -> NotificationRoute? {
         guard let target = pendingTarget else { return nil }
         switch target {
@@ -46,7 +46,11 @@ final class NotificationNavigator {
             guard exists || sourceSettled else { return nil }
             pendingTarget = nil
             guard exists else { return .tasksTab }
-            if !taskList.shownSources.contains(id.source) { taskList.filter = .all }
+            if taskList.activeTaskProfile != nil {
+                guard taskList.listItems.contains(where: { $0.id == id }) else { return .tasksTab }
+            } else if !taskList.shownSources.contains(id.source) {
+                taskList.revealAllSources()
+            }
             return .task(id)
         }
     }

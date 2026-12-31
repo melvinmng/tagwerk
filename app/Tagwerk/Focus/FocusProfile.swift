@@ -35,14 +35,11 @@ struct FocusProfile: Identifiable, Codable, Equatable, Sendable {
 
     var choice: FocusStartChoice { timer.isPomodoro ? .pomodoro : .minutes(timer.workMinutes) }
 
-    /// Alternatives within a group, intersection across groups. A task may belong to multiple boards.
-    func matches(_ item: TaskItem) -> Bool {
-        guard !item.isCompleted, sources.isEmpty || sources.contains(item.id.source),
-              projectKeys.isEmpty || !projectKeys.isDisjoint(with: ProjectProgressReference.keys(of: item)) else { return false }
-        return labels.isEmpty || (item.labels ?? []).contains { candidate in
-            labels.contains { $0.caseInsensitiveCompare(candidate) == .orderedSame }
-        }
+    var taskFilter: FocusTaskFilter {
+        FocusTaskFilter(sources: sources, labels: labels, projectKeys: projectKeys)
     }
+
+    func matches(_ item: TaskItem) -> Bool { taskFilter.matches(item) }
 
     func normalized() throws -> Self {
         var copy = self
@@ -68,9 +65,36 @@ struct FocusProfileCatalog: Codable, Equatable, Sendable {
     }
 }
 
+/// The same predicate drives the start picker and the session's task list.
+struct FocusTaskFilter: Codable, Equatable, Sendable {
+    let sources: Set<TaskSource>
+    let labels: Set<String>
+    let projectKeys: Set<String>
+
+    var isEmpty: Bool { sources.isEmpty && labels.isEmpty && projectKeys.isEmpty }
+
+    /// Alternatives within a group, intersection across groups. A task may belong to multiple boards.
+    func matches(_ item: TaskItem) -> Bool {
+        guard !item.isCompleted, sources.isEmpty || sources.contains(item.id.source),
+              projectKeys.isEmpty || !projectKeys.isDisjoint(with: ProjectProgressReference.keys(of: item)) else { return false }
+        return labels.isEmpty || (item.labels ?? []).contains { candidate in
+            labels.contains { $0.caseInsensitiveCompare(candidate) == .orderedSame }
+        }
+    }
+}
+
 /// The local snapshot for one running session. An explicit profile without a selection always means no shield.
 struct FocusProfileRun: Codable, Equatable, Sendable {
     let name: String
     let load: CognitiveLoad?
     let selectionID: UUID?
+    /// Older sessions and profiles without task criteria leave the manual controls in place.
+    let taskFilter: FocusTaskFilter?
+
+    init(name: String, load: CognitiveLoad?, selectionID: UUID?, taskFilter: FocusTaskFilter? = nil) {
+        self.name = name
+        self.load = load
+        self.selectionID = selectionID
+        self.taskFilter = taskFilter?.isEmpty == false ? taskFilter : nil
+    }
 }

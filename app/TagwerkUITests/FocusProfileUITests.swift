@@ -78,6 +78,23 @@ final class FocusProfileUITests: UITestCase {
         XCTAssertTrue(active.label.contains("Listen"))
         XCTAssertTrue(onScreen(.staticText, label: title).exists)
         XCTAssertTrue(app.buttons[AccessibilityID.Focus.done].firstMatch.exists)
+        tapButton("Schließen")
+        let summary = app.descendants(matching: .any)["tasks.focus.filter"].firstMatch
+        dragUntilClearOfBars(summary, towardsTopWhileAbsent: true, what: "Active task filter")
+        XCTAssertTrue(summary.label.contains("Aufgabenfilter · Listen"))
+        XCTAssertTrue(summary.label.contains("Quellen · Lokal"))
+        XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.Tasks.sourceFilter].firstMatch.exists)
+        let reminder = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Bericht überarbeiten")].firstMatch
+        XCTAssertFalse(reminder.exists)
+        _ = scrollClearOfTabBar(row)
+        tapButton(AccessibilityID.Focus.bar)
+        tapButton(AccessibilityID.Focus.done)
+        waitUntilGone(app.buttons[AccessibilityID.Focus.done].firstMatch)
+        let manual = app.segmentedControls[AccessibilityID.Tasks.sourceFilter].buttons["Alle"].firstMatch
+        dragUntilClearOfBars(manual, towardsTopWhileAbsent: true, what: "Manual task filter")
+        XCTAssertTrue(manual.isSelected)
+        XCTAssertFalse(summary.exists)
+        _ = scrollClearOfTabBar(reminder)
     }
 
     func testEnglishDefaultAtAX5AppliesToTheNextFreeStartOnly() throws {
@@ -128,6 +145,9 @@ final class FocusProfileUITests: UITestCase {
         XCTAssertEqual(picker.value as? String, "No profile")
         let name = "Reading and reviewing a long report"
         openEditor(name: name)
+        app.navigationBars["Focus profile"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        waitUntilGone(app.keyboards.firstMatch)
+        toggleSource("local")
         save(name)
         let edit = app.buttons["focus.profile.edit"].firstMatch
         dragUntilClearOfBars(edit, towardsTopWhileAbsent: false, what: "Edit profile")
@@ -135,5 +155,17 @@ final class FocusProfileUITests: UITestCase {
         XCTAssertGreaterThanOrEqual(edit.frame.height, Self.minimumTapTarget)
         XCTAssertTrue(app.buttons[AccessibilityID.Focus.startSheetStart].isHittable)
         try AuditAllowlist.audit(app, screen: "Focus profile AX5", for: [.textClipped, .elementDetection])
+        let preview = app.descendants(matching: .any)["focus.profile.filter"].firstMatch
+        XCTAssertTrue(preview.label.contains("Sources · Local"))
+        tapButton(AccessibilityID.Focus.startSheetStart)
+        XCTAssertTrue(app.buttons[AccessibilityID.Focus.pause].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        tapButton("Close")
+        tab("Tasks")
+        let summary = app.descendants(matching: .any)["tasks.focus.filter"].firstMatch
+        XCTAssertTrue(summary.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(summary.label.contains("Task filter · " + name))
+        XCTAssertTrue(summary.label.contains("Sources · Local"))
+        XCTAssertTrue(summary.label.contains("manual selection"))
+        try AuditAllowlist.audit(app, screen: "Task filter AX5", for: [.textClipped, .elementDetection])
     }
 }
