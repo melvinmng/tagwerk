@@ -579,3 +579,16 @@ final class NoteStore {
         return true
     }
 }
+
+extension NoteStore {
+    /// A reviewed outline becomes a separate free note. Leave the routine entry untouched.
+    func saveLocalOutline(_ text: String) -> Bool {
+        let note = NoteRecord(text: text, now: now())
+        context.insert(note)
+        guard save(affectsHabits: false) else {
+            context.delete(note)
+            return false
+        }
+        return true
+    }
+}

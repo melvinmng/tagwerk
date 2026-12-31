@@ -169,7 +169,13 @@ final class LocalTaskProvider: TaskProvider {
         task.estimateMinutes = draft.estimateMinutes
         task.recurrence = draft.recurrence
         context.insert(task)
-        try save()
+        do {
+            try save()
+        } catch {
+            // A later save must not commit a failed creation alongside a retry.
+            context.delete(task)
+            throw error
+        }
         return Self.item(task)
     }
 

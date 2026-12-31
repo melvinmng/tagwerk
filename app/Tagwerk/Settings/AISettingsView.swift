@@ -126,8 +126,12 @@ struct AISettingsView: View {
         } header: {
             Text("Lokales Apple-Modell (auf dem Gerät)").foregroundStyle(.secondaryText)
         } footer: {
-            Text("\(ai.appleModelAvailability.detailText) Unterstützte Text-Hilfen (Mail-Zusammenfassungen, Einkaufssortierung, Übersetzung, Text-Rezepte und Mahlzeitenschätzungen aus Text) laufen damit ausschließlich lokal auf deinem iPhone, ohne Daten an OpenAI zu senden und ohne ChatGPT-Freigabe. Fotos, Web-Links und ChatGPT-Planung erfordern weiterhin ChatGPT und deine jeweilige Freigabe.")
-                .foregroundStyle(.secondaryText)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(ai.appleModelAvailability.detailText)
+                Text("Mit diesem Schalter kannst du Brain Dumps gliedern, Mails zusammenfassen und die Tagesübersicht erklären lassen. Wähle dafür die lokale Aktion. Sie sendet nichts an ChatGPT, auch bei Fehlern.")
+                Text("Andere unterstützte Texthilfen können bei fehlender Verbindung auf das Apple-Modell ausweichen. Fotos, Weblinks und ChatGPT-Planung benötigen eine eigene Freigabe.")
+            }
+            .foregroundStyle(.secondaryText)
         }
     }
 

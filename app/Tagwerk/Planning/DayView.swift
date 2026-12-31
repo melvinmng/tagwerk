@@ -117,6 +117,7 @@ struct DayView: View {
     private func summary(_ plan: DayPlan) -> some View {
         let today = model.scope == .day && plan.day == model.today
         CapacityCard(model: model, plan: plan) { editingHours = true }
+        LocalHelperButton(source: .day(model, plan.day))
         ExperimentDayCard(planning: model, plan: plan)
         if today {
             RoutineCard(model: environment.routines, plan: plan)

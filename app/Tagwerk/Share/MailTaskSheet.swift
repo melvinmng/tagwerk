@@ -66,6 +66,7 @@ struct MailTaskSheet: View {
             DisclosureGroup(isExpanded: $showsMail) {
                 if !model.bodyText.isEmpty { bodyText }
                 summaryControl
+                LocalHelperButton(source: .mail(model))
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.subject.isEmpty ? String(localized: "Ohne Betreff") : model.subject)
@@ -124,21 +125,9 @@ struct MailTaskSheet: View {
                     }
                 }
             }
+            .buttonStyle(.borderless)
             .disabled(model.phase == .loading || model.bodyText.isEmpty)
-        } else if environment.ai.hasLocalFallback {
-            Button {
-                model.summarizeLocally()
-            } label: {
-                HStack {
-                    Label("Lokal zusammenfassen", systemImage: "cpu")
-                    if model.phase == .loading {
-                        Spacer()
-                        ProgressView()
-                    }
-                }
-            }
-            .disabled(model.phase == .loading || model.bodyText.isEmpty)
-        } else {
+        } else if !environment.ai.hasLocalFallback {
             Text("Für die Zusammenfassung melde dich unter Einstellungen › KI bei ChatGPT an.")
                 .foregroundStyle(.secondaryText)
         }

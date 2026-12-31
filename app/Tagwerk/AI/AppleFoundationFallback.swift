@@ -43,6 +43,19 @@ enum AppleModelAvailability: Equatable, Sendable {
 protocol AppleLanguageModelGenerating: Sendable {
     var availability: AppleModelAvailability { get }
     func generate(instructions: String, prompt: String) async throws -> String
+    func generatePreview(instructions: String, prompt: String) async throws -> String
+}
+
+extension AppleLanguageModelGenerating {
+    func generatePreview(instructions: String, prompt: String) async throws -> String {
+        try await generate(instructions: instructions, prompt: prompt)
+    }
+}
+
+@Generable
+private struct AppleLocalPreview {
+    var text: String
+    var tasks: [String]
 }
 
 /// Deterministic stub for test hosts so unit and UI tests never contact the host's live system language model.
@@ -79,6 +92,14 @@ struct SystemAppleLanguageModel: AppleLanguageModelGenerating {
         let session = LanguageModelSession(instructions: instructions)
         let response = try await session.respond(to: prompt)
         return response.content
+    }
+
+    func generatePreview(instructions: String, prompt: String) async throws -> String {
+        guard availability == .available else { throw LocalHelperError.unavailable }
+        let session = LanguageModelSession(instructions: instructions)
+        let reply = try await session.respond(to: prompt, generating: AppleLocalPreview.self).content
+        let data = try JSONSerialization.data(withJSONObject: ["text": reply.text, "tasks": reply.tasks])
+        return String(decoding: data, as: UTF8.self)
     }
 }
 

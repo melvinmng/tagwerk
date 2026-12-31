@@ -4,12 +4,36 @@ final class RoutineUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] {
+        if name.contains("LocalBrainDump") {
+            return Self.morningClockArguments + ["-TagwerkLocalPreview", "-TagwerkUITestTextSize", "accessibility5"]
+        }
         if name.contains("RecordingBar") { return Self.morningClockArguments + ["-TagwerkDemoVoice"] }
         // The planner and demo entries use the calendar date. A weekday override only affects which cards are offered.
         if name.contains("WeeklyPlanningOnSunday") { return ["-TagwerkUITestNow", "2026-12-27T09:30"] }
         if name.contains("WeeklyPlanningHasOneForwardAction") { return ["-TagwerkUITestNow", "2026-12-24T09:30"] }
         if name.contains("LongEveningChecklist") { return Self.morningClockArguments + ["-TagwerkUITestSparseLog"] }
         return Self.morningClockArguments
+    }
+
+    func testLocalBrainDumpPreviewAtAX5() throws {
+        tab("Erfassen")
+        captureButton("Tagesstart").tap()
+        let field = app.textFields["Brain Dump"]
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
+        scrollTo(field)
+        field.tap()
+        field.typeText("Raum buchen")
+        tapButton("local.outline_brain_dump")
+        waitFor("Teamtreffen am Freitag")
+        let save = app.buttons["Als neue Notiz sichern"]
+        XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "AX5 Lokale Vorschau", for: [.textClipped, .contrast])
+        let task = app.buttons["Lokale Aufgabe anlegen: Raum buchen"]
+        scrollTo(task)
+        XCTAssertTrue(task.isHittable)
+        tapButton("Schließen")
+        waitUntilGone(app.navigationBars["Lokale Vorschau"])
+        XCTAssertEqual(field.value as? String, "Raum buchen")
     }
 
     // The deep links `tagwerk://routine/start` and `tagwerk://routine/evening` are covered by the AppRoute unit tests;
