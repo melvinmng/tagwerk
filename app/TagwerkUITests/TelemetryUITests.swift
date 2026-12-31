@@ -44,13 +44,13 @@ final class TelemetryUITests: UITestCase {
         let event = try XCTUnwrap(events.first { $0["kind"] as? String == "task_saved" })
         XCTAssertEqual(Set(event.keys), ["seq", "offset", "kind", "duration"])
         XCTAssertEqual(event["kind"] as? String, "task_saved")
-        // A scrollable switch can report hittable even with its thumb behind the pinned bar.
-        let bar = app.navigationBars["Tagwerk verbessern"].firstMatch
-        for _ in 0..<6 {
-            if usage.exists && usage.isHittable && usage.frame.minY > bar.frame.maxY { break }
-            dragPage(towardsTop: true)
-        }
-        XCTAssertGreaterThan(usage.frame.minY, bar.frame.maxY)
+        // Reopen at the top so expanding the receipt cannot move the switch during withdrawal.
+        app.navigationBars["Tagwerk verbessern"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Datenschutz"].waitForExistence(timeout: Self.timeout))
+        tapButton("Tagwerk verbessern")
+        XCTAssertTrue(usage.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(usage.value as? String, "1")
+        XCTAssertTrue(show.waitForExistence(timeout: Self.timeout))
         tapSettingsSwitch(usage)
         eventually("Usage did not withdraw") { usage.value as? String == "0" }
         scrollTo(pending)
