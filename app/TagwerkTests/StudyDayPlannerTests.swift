@@ -52,6 +52,31 @@ extension DayPlannerFlowTests {
         #expect(!calendarStore.storedEvents.contains { StudyBlock.key(of: $0) == session.id })
     }
 
+    @Test(arguments: ["notes", "title", "version", "location", "attendees", "legacy"])
+    func undoKeepsEditedStudyEventsEvenWhenTheirTimeDidNotChange(change: String) async throws {
+        let (_, service, session) = try await studyFixture()
+        try await dayPlanner.selectStudy(session, using: service)
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let outcome = try #require(await dayPlanner.apply(day: today))
+        #expect(outcome.applied == 1)
+        let index = try #require(calendarStore.storedEvents.firstIndex { StudyBlock.key(of: $0) == session.id })
+        switch change {
+        case "notes": calendarStore.storedEvents[index].notes = "Edited note"
+        case "title": calendarStore.storedEvents[index].title = "Edited title"
+        case "location": calendarStore.storedEvents[index].location = "New room"
+        case "attendees": calendarStore.storedEvents[index].attendeeNames = ["Example"]
+        case "version": calendarStore.storedEvents[index].version = "changed"
+        default:
+            var applied = try #require(planning.appliedPlans.plan(on: today))
+            applied.blocks[0].revision = nil
+            planning.appliedPlans.save(applied)
+        }
+        let edited = calendarStore.storedEvents[index]
+        await dayPlanner.undo(day: today)
+        #expect(calendarStore.storedEvents.contains(edited))
+        #expect(planning.appliedPlans.plan(on: today) == nil)
+    }
+
     @Test func rejectedOrWithdrawnStudyTimeDoesNotReturnOnRecompute() async throws {
         let (_, service, session) = try await studyFixture()
         try await dayPlanner.selectStudy(session, using: service)

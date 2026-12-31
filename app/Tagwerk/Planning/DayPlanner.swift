@@ -536,7 +536,8 @@ final class DayPlanner {
             for event in created {
                 guard let key = appliedKey(for: event) else { continue }
                 plan.blocks.append(AppliedDayPlan.Block(taskKey: key, eventID: event.id, start: event.start,
-                                                        minutes: Int(event.end.timeIntervalSince(event.start) / 60)))
+                                                        minutes: Int(event.end.timeIntervalSince(event.start) / 60),
+                                                        revision: AppliedDayPlan.Block.revision(of: event)))
             }
             for assignment in before where !plan.previousAssignments.contains(where: { $0.taskKey == assignment.taskKey }) {
                 plan.previousAssignments.append(assignment)
@@ -592,16 +593,13 @@ final class DayPlanner {
         let mine = events.filter { event in
             (plan.links[event.id]?.key ?? appliedKey(for: event)) == block.taskKey
         }
-        func matchesTime(_ event: CalendarEvent) -> Bool {
-            abs(event.start.timeIntervalSince(block.start)) < 1 && abs(event.end.timeIntervalSince(block.end)) < 1
-        }
         if let original = mine.first(where: { $0.id == block.eventID }) {
-            return matchesTime(original) ? .unchanged(original) : .changed
+            return block.isUnedited(original) ? .unchanged(original) : .changed
         }
         // The original can still exist outside this day, or have been moved to another calendar or relinked.
         if planning.event(id: block.eventID) != nil { return .changed }
-        // Calendar identifiers can change during sync. Use the original task and time when the match is unique.
-        let matches = mine.filter(matchesTime)
+        // Calendar identifiers can change during sync. Require a unique match of both content and time.
+        let matches = mine.filter(block.isUnedited)
         if matches.count == 1, let match = matches.first { return .unchanged(match) }
         return mine.isEmpty ? .gone : .changed
     }
