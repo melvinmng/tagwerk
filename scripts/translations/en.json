@@ -6154,5 +6154,14 @@
   "Lernkarten": "Flashcards",
   "Eigene Lernstapel und Lernkarten mit Bewertungsverlauf": "Personal study decks and flashcards with review history",
   "Eigene Lernstapel, Lernkarten und Bewertungen sind nur mit Backup-Passwort gesichert.": "Personal study decks, flashcards and reviews are backed up only when you set a backup password.",
-  "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.": "Without a backup password, the safety copy omits your existing study decks and flashcards."
+  "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.": "Without a backup password, the safety copy omits your existing study decks and flashcards.",
+  "Entscheidungen mit Prüfungen und Moduleinstellung": "Decisions with reviews and module setting",
+  "Entscheidungen, Prüfungen und Moduleinstellung werden nur mit Backup-Passwort gesichert.": "Decisions, reviews and the module setting are backed up only with a backup password.",
+  "Die Sperre für Entscheidungen und Verknüpfungen mit Erinnerungslisten bleiben auf diesem Gerät.": "The decision lock and links to reminder lists stay on this device.",
+  "Entscheidungen und Moduleinstellung werden ersetzt. Übernommene Karten sind zunächst gesperrt.": "Decisions and the module setting will be replaced. Imported cards start out locked.",
+  "Entscheidungen und Moduleinstellung": "Decisions and module setting",
+  "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Entscheidungen oder Prüfungen.": "Without a backup password, the safety copy will not include your previous decisions or reviews.",
+  "Auch gesperrte Entscheidungen und Prüfungen werden über dein privates iCloud-Konto abgeglichen. Übernommene Karten sind zunächst gesperrt.": "Locked decisions and reviews also sync through your private iCloud account. Imported cards start out locked.",
+  "Richte einen Gerätecode ein, um Entscheidungen geschützt wiederherzustellen. Es wurde nichts ersetzt.": "Set a device passcode to restore decisions securely. Nothing was replaced.",
+  "Wiederhergestellt. Die unverschlüsselte Sicherheitskopie enthält keine bisherigen Entscheidungen oder Prüfungen.": "Restored. The unencrypted safety copy does not include previous decisions or reviews."
 }

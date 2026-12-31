@@ -314,6 +314,9 @@ struct BackupSettingsView: View {
         }
         do {
             try service.restore(inspection, recoveringFrom: safetyCopy)
+        } catch BackupService.BackupError.decisionProtectionRequired {
+            alertText = BackupService.message(for: .decisionProtectionRequired)
+            return
         } catch BackupService.BackupError.readingLibraryUnavailable {
             alertText = BackupService.message(for: .readingLibraryUnavailable)
             return
@@ -325,10 +328,13 @@ struct BackupSettingsView: View {
             }
             return
         }
+        let decisionsExcludedFromCopy = inspection.entities.decisions != nil && !BackupCrypto.isEncrypted(safetyCopy)
         Task {
             await environment.reloadAfterRestore()
             refreshFolderSummary(service)
-            alertText = String(localized: "Wiederhergestellt. Eine Kopie des vorherigen Stands steht unter „Sicherheitskopien“ in der Datensicherung.")
+            alertText = decisionsExcludedFromCopy
+                ? String(localized: "Wiederhergestellt. Die unverschlüsselte Sicherheitskopie enthält keine bisherigen Entscheidungen oder Prüfungen.")
+                : String(localized: "Wiederhergestellt. Eine Kopie des vorherigen Stands steht unter „Sicherheitskopien“ in der Datensicherung.")
         }
     }
 

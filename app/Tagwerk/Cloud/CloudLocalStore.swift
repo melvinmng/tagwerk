@@ -16,6 +16,7 @@ final class CloudLocalStore {
     private let attachments: NoteAttachmentStore
     private let preferences = CloudPreferences()
     private let canProtect: () -> Bool
+    private let decisionsChanged: () -> Void
     private let requireSleepHistory: () throws -> Void
     private let encoder = JSONEncoder()
     private var adapters: [String: TableAdapter] = [:]
@@ -37,11 +38,13 @@ final class CloudLocalStore {
     private(set) var tableFetchCount = 0
 
     init(context: ModelContext, settings: AppSettings, attachments: NoteAttachmentStore,
+         decisionsChanged: @escaping () -> Void = {},
          requireSleepHistory: @escaping () throws -> Void = {}, canProtect: @escaping () -> Bool) {
         self.context = context
         self.settings = settings
         self.attachments = attachments
         self.canProtect = canProtect
+        self.decisionsChanged = decisionsChanged
         self.requireSleepHistory = requireSleepHistory
         encoder.outputFormatting = .sortedKeys
         registerTables()
@@ -191,7 +194,32 @@ final class CloudLocalStore {
         register(TaskLoadBackup.self) { $0.taskKey }
         register(RecallDeckBackup.self) { $0.id.uuidString }
         register(RecallCardBackup.self) { $0.id.uuidString }
+        registerDecisions()
         registerSleepHistory()
+    }
+
+    private func registerDecisions() {
+        let name = DecisionBackup.modelName
+        adapters[name] = TableAdapter(modelName: name, read: { [context, settings] in
+            do {
+                let current = try DecisionStorage(context: context, settings: settings)
+                return try DecisionCloud.rows(for: current.archive.records)
+            } catch DecisionStoreError.unsupportedVersion {
+                throw CloudFailure.newerVersion
+            } catch { throw CloudFailure.invalidData }
+        }, apply: { [context, settings] previous, incoming in
+            guard previous != incoming else { return }
+            let current = try DecisionStorage(context: context, settings: settings)
+            guard try DecisionCloud.rows(for: current.archive.records) == previous else { throw CloudFailure.changed }
+            try current.replace(with: DecisionCloud.records(in: incoming), in: context)
+        })
+    }
+
+    /// Check before a conditional publish as well as at the final local commit.
+    func requiresDecisionProtection(for merged: CloudRows) throws -> Bool {
+        let incoming = merged.contains { key, data in key.hasPrefix(DecisionCloud.prefix) && rows[key] != data }
+        if incoming && !canProtect() { throw CloudFailure.protectionRequired }
+        return incoming
     }
 
     private func registerSleepHistory() {
@@ -333,6 +361,9 @@ final class CloudLocalStore {
     func apply(_ merged: CloudRows, downloads: [String: URL]) throws {
         guard rows != merged else { return }
         _ = try RecallCloud.library(in: merged)
+        let protectDecisions = try requiresDecisionProtection(for: merged)
+        let changedDecisions = rows[DecisionCloud.preference] != merged[DecisionCloud.preference]
+            || protectDecisions || rows.keys.contains { $0.hasPrefix(DecisionCloud.prefix) && merged[$0] == nil }
         let groups = Dictionary(grouping: merged.keys) { String($0.prefix { $0 != "/" }) }
         guard Set(groups.keys).subtracting(["settings", "NoteAttachmentRecord", "protection"]).isSubset(of: adapters.keys) else {
             throw CloudFailure.newerVersion
@@ -355,6 +386,7 @@ final class CloudLocalStore {
                 throw CloudFailure.protectionRequired
             }
             if lockedNotes || protectFolders { settings.noteLockEnabled = true }
+            if protectDecisions { settings.decisionLockEnabled = true }
             if protectFolders { settings.noteLockPrivateFolders = true }
             for (key, record) in fileRecords where rows[key] != merged[key] {
                 obsolete.insert(attachments.fileURL(for: record))
@@ -387,6 +419,7 @@ final class CloudLocalStore {
             for (url, data) in undo { try data.write(to: url, options: [.atomic, .completeFileProtection]) }
             throw error
         }
+        if changedDecisions { decisionsChanged() }
         attachments.removeFiles(at: Array(obsolete))
         attachments.cloudFilesDidChange()
         markAllDirty()

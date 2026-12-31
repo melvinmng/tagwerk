@@ -381,6 +381,7 @@ final class AppEnvironment {
         self.decisions = DecisionStore(container: context.container, lock: decisionLock)
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() },
+                                    decisionsChanged: { decisionLock.externalChange() },
                                     books: books,
                                     requireSleepHistory: { try sleepSession.requireCompleteHistory() },
                                     wakePlansProvider: { WakeStore.shared.plans },
@@ -1272,6 +1273,7 @@ final class AppEnvironment {
         guard let attachments = notes.attachments else { return }
         let context = modelContainer.mainContext
         let store = CloudLocalStore(context: context, settings: settings, attachments: attachments,
+                                    decisionsChanged: { [decisionLock] in decisionLock.externalChange() },
                                     requireSleepHistory: { [sleepSession] in try sleepSession.requireCompleteHistory() },
                                     canProtect: { [noteLock] in noteLock.canAuthenticate })
         let service = CloudSync(local: store, database: PrivateCloudDatabase(identifier: identifier), freshInstall: freshInstall,
@@ -1283,6 +1285,7 @@ final class AppEnvironment {
         })
         books.connect(PrivateCloudDatabase(identifier: identifier, headName: "reading-books-v1"), cloud: service)
         service.observe(context)
+        decisions.onChange = { [weak service] in service?.decisionsDidChange() }
         cloud = service
     }
 

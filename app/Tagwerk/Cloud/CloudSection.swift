@@ -29,6 +29,7 @@ struct CloudSection: View {
         } footer: {
             Text("Standardmäßig gleicht Tagwerk Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Dazu gehören auch gesperrte Notizen und dein Tagebuch. Löschungen gelten auf allen verbundenen Geräten. Beim Ausschalten bleiben die Daten in iCloud.")
                 .foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Auch gesperrte Entscheidungen und Prüfungen werden über dein privates iCloud-Konto abgeglichen. Übernommene Karten sind zunächst gesperrt.")
             WrappingTextLabel.footnote("Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.")
         }
         .sheet(item: $presentedReview) { presented in
@@ -92,9 +93,11 @@ private struct CloudConflictSheet: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text(detailText(for: item))
                                     .font(.caption)
+                                    .fixedSize(horizontal: false, vertical: true)
                                     .foregroundStyle(.secondaryText)
                             }
                             .padding(.vertical, 2)
+                            .accessibilityElement(children: .combine)
                         }
                     } header: {
                         Text("Betroffene Einträge (\(review.items.count))")

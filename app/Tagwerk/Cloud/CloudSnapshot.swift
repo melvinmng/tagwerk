@@ -17,9 +17,12 @@ struct CloudSnapshot: Codable, Equatable {
 
     static func decode(_ data: Data) throws -> Self {
         let snapshot = try PropertyListDecoder().decode(Self.self, from: data)
-        guard snapshot.version == 1 || (snapshot.version == 2 && snapshot.rows.keys.contains(where: {
-            $0.hasPrefix(RecallDeckBackup.modelName + "/")
-        })) else { throw CloudFailure.newerVersion }
+        let decisions = snapshot.rows.keys.contains { $0.hasPrefix(DecisionCloud.prefix) }
+        let recall = snapshot.rows.keys.contains { $0.hasPrefix(RecallDeckBackup.modelName + "/") }
+        switch snapshot.version {
+        case 1 where !decisions, 2 where recall && !decisions, 3 where decisions: break
+        default: throw CloudFailure.newerVersion
+        }
         guard !snapshot.rows.isEmpty, Set(snapshot.files.keys) == Set(snapshot.rows.keys.filter(isFile)),
               Set(snapshot.files.values).count == snapshot.files.count else { throw CloudFailure.invalidData }
         return snapshot
@@ -124,6 +127,7 @@ enum CloudConflictDescriber {
         switch prefix {
         case "LocalTask", "LocalOccurrenceCompletion": String(localized: "Aufgabe")
         case "NoteRecord": String(localized: "Notiz")
+        case DecisionBackup.modelName: String(localized: "Entscheidungen")
         case RecallDeckBackup.modelName: String(localized: "Lernstapel")
         case RecallCardBackup.modelName: String(localized: "Lernkarten")
         case "NoteFolderRecord": String(localized: "Notizordner")
@@ -153,6 +157,7 @@ enum CloudConflictDescriber {
     }
 
     private static func extractTitle(prefix: String, suffix: String, localData: Data?, remoteData: Data?) -> String {
+        if prefix == DecisionBackup.modelName { return categoryName(for: prefix) }
         if prefix == "settings" || prefix == "protection" {
             return settingTitle(for: suffix)
         }
@@ -190,6 +195,7 @@ enum CloudConflictDescriber {
 
     private static func settingTitle(for key: String) -> String {
         switch key {
+        case "decisionsModuleEnabled": String(localized: "Entscheidungen")
         case "privateFolders": String(localized: "Schutz privater Ordner")
         default: key
         }

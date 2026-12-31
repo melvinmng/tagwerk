@@ -10444,6 +10444,16 @@
         }
       }
     },
+    "Auch gesperrte Entscheidungen und Prüfungen werden über dein privates iCloud-Konto abgeglichen. Übernommene Karten sind zunächst gesperrt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locked decisions and reviews also sync through your private iCloud account. Imported cards start out locked."
+          }
+        }
+      }
+    },
     "Auch ungesicherte Änderungen an der Aufgabe gehen verloren.": {
       "localizations": {
         "en": {
@@ -18744,6 +18754,16 @@
         }
       }
     },
+    "Die Sperre für Entscheidungen und Verknüpfungen mit Erinnerungslisten bleiben auf diesem Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The decision lock and links to reminder lists stay on this device."
+          }
+        }
+      }
+    },
     "Die Sperre schützt vor Mitlesen in Tagwerk, nicht die Sicherungsdatei. Bewahre die Datei an einem geschützten Ort auf.": {
       "localizations": {
         "en": {
@@ -22337,6 +22357,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could not load decisions."
+          }
+        }
+      }
+    },
+    "Entscheidungen mit Prüfungen und Moduleinstellung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decisions with reviews and module setting"
+          }
+        }
+      }
+    },
+    "Entscheidungen und Moduleinstellung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decisions and module setting"
+          }
+        }
+      }
+    },
+    "Entscheidungen und Moduleinstellung werden ersetzt. Übernommene Karten sind zunächst gesperrt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decisions and the module setting will be replaced. Imported cards start out locked."
+          }
+        }
+      }
+    },
+    "Entscheidungen, Prüfungen und Moduleinstellung werden nur mit Backup-Passwort gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decisions, reviews and the module setting are backed up only with a backup password."
           }
         }
       }
@@ -42573,6 +42633,16 @@
         }
       }
     },
+    "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Entscheidungen oder Prüfungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a backup password, the safety copy will not include your previous decisions or reviews."
+          }
+        }
+      }
+    },
     "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.": {
       "localizations": {
         "en": {
@@ -46019,6 +46089,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Set a device passcode to keep protected content locked."
+          }
+        }
+      }
+    },
+    "Richte einen Gerätecode ein, um Entscheidungen geschützt wiederherzustellen. Es wurde nichts ersetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set a device passcode to restore decisions securely. Nothing was replaced."
           }
         }
       }
@@ -56550,6 +56630,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reopen"
+          }
+        }
+      }
+    },
+    "Wiederhergestellt. Die unverschlüsselte Sicherheitskopie enthält keine bisherigen Entscheidungen oder Prüfungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restored. The unencrypted safety copy does not include previous decisions or reviews."
           }
         }
       }

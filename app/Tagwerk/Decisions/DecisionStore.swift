@@ -11,7 +11,7 @@ enum DecisionStoreError: Error, Equatable {
 final class DecisionStore {
     private let container: ModelContainer
     private let lock: DecisionLock
-    /// Future consumers can refresh their own projections after a successful local commit.
+    /// Invalidate projections only after a successful local commit.
     var onChange: (@MainActor () -> Void)?
 
     init(container: ModelContainer, lock: DecisionLock) {
@@ -24,6 +24,13 @@ final class DecisionStore {
         let context = ModelContext(container)
         let records = try context.fetch(FetchDescriptor<DecisionRecord>())
         return try records.map { try $0.card() }.sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
+    }
+
+    /// Revalidate a selection after a sync without loading unrelated cards.
+    func isCurrent(_ card: DecisionCard) throws -> Bool {
+        guard lock.canRead else { throw DecisionStoreError.unavailable }
+        let context = ModelContext(container)
+        return try record(id: card.id, in: context)?.card() == card
     }
 
     /// Only neutral metadata may leave the store for future reminder scheduling.

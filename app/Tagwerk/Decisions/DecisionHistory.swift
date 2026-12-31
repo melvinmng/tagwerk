@@ -52,6 +52,7 @@ struct DecisionHistory: View {
             }
         }
         .onAppear(perform: reload)
+        .onChange(of: environment.decisionLock.externalRevision) { reload() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = UITestMode.now() }
     }
 

@@ -10,6 +10,13 @@ enum BackupCoverage {
             : String(localized: "Lesepläne und Verlauf sind nur mit Backup-Passwort gesichert.")
     }
 
+    /// Coverage is independent of the number of cards and whether the module is unlocked.
+    static func decisions(encrypted: Bool) -> String {
+        encrypted
+            ? String(localized: "Entscheidungen mit Prüfungen und Moduleinstellung")
+            : String(localized: "Entscheidungen, Prüfungen und Moduleinstellung werden nur mit Backup-Passwort gesichert.")
+    }
+
     /// Models left out on purpose, with the reason.
     static let excluded: [String: String] = [
         "CachedGitHubIssue": "Cache of GitHub issues; loaded again after the next sync.",

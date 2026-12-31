@@ -1,4 +1,4 @@
-# NEU-06 · Lokales Entscheidungsprotokoll
+# NEU-06 · Entscheidungsprotokoll
 
 ## Einstieg und Verhalten
 
@@ -19,20 +19,30 @@ Ab zehn abgeschlossenen Prüfungen gruppiert `DecisionCalibration` die Prognosen
 
 ## Speicherung und Anschlussstellen
 
-Ausgangsstand ist `accbfbbe`. Im bisherigen lokalen Schema fehlen die Entscheidungstabelle und beide Schalter. Die automatische additive Migration von `TagwerkSchemaV1` ergänzt `DecisionRecord` sowie `AppSettings.decisionsModuleEnabled` und `AppSettings.decisionLockEnabled` mit dem Standardwert `false`. Bestehende Tabellen bleiben erhalten. Die Sitzungsfreigabe existiert nur im Speicher.
+Im lokalen Schema von `accbfbbe` fehlen die Entscheidungstabelle und beide Schalter. Die automatische additive Migration von `TagwerkSchemaV1` ergänzt `DecisionRecord` sowie `AppSettings.decisionsModuleEnabled` und `AppSettings.decisionLockEnabled` mit dem Standardwert `false`. Bestehende Tabellen bleiben erhalten. Die Sitzungsfreigabe existiert nur im Speicher.
 
 - `DecisionRecord` enthält UUID, Formatversion 1, JSON der `DecisionCard` und den abgeleiteten optionalen Schlüssel `pendingDayKey` im Format YYYY-MM-DD. `card()` prüft Version, Identität, Daten und Konsistenz des Schlüssels. Ein Lesefehler führt zu einem Fehlerzustand der Chronik. Keine automatische Löschung oder Überschreibung.
 - `DecisionStore.cards()` liefert freigegebene Werte. `create`, `complete` und `delete` speichern in eigenen kurzen Kontexten. Abschluss und Löschung prüfen den ursprünglichen Stand. `onChange` meldet erfolgreiche lokale Schreibvorgänge ohne Nutzdaten.
-- Für Sicherung und privaten Abgleich kann der nächste Schnitt die versionierten Karten nach ausdrücklicher Freigabe lesen. `DecisionRecord.validatedRecords(for:)` validiert eingehende Karten und doppelte UUIDs vor dem Einfügen. `replace(with:)` aktualisiert eine zuvor zugeordnete Zeile einschließlich des abgeleiteten Schlüssels. Einbindung, Verschlüsselung, Löschmarkierungen und Konfliktentscheidung stehen aus. Die lokale Sperre und Freigabe dürfen nicht übertragen werden. Der bestehende Test `BackupTests.everyModelOfTheSchema_isInTheBackupOrExcludedWithAReason` wird bis zur Einordnung von `DecisionRecord` im Folgeschnitt eine fehlende Abdeckung melden.
 - Für den Scheduler liefert `pendingReviews()` aufsteigend sortierte UUIDs und Kalendertage ohne Kartentexte, auch bei geschlossener Sitzung. Bei deaktiviertem Modul ist die Liste leer. Im Folgeschnitt nach erfolgreichem Schreiben, Umschalten, Wiederherstellung und Abgleich neu planen. Das gemeinsame Budget und Ruhezeiten berücksichtigen, nur neutrale Texte verwenden und beim Öffnen Modul und Sperre erneut prüfen. Benachrichtigungen und Wochenrückblick sind hier unverändert.
+
+## Verschlüsselte Sicherung und privater Abgleich
+
+Der Anschluss ab `e1ef7185` benötigt keine weitere Änderung am lokalen Schema. Die verschlüsselte Sicherung und der private iCloud-Abgleich dürfen gespeicherte Karten auch bei ausgeschaltetem Modul oder geschlossener Sitzung verarbeiten. Dieser interne Zugriff öffnet keine Sitzung. Die Oberfläche bleibt an `DecisionLock` gebunden.
+
+- `DecisionStorage` prüft die gespeicherten Zeilen einschließlich UUID, Version und Fälligkeit. `DecisionBackup` enthält die validierte Karte in Formatversion 1. Der Import erzeugt den Fälligkeitsschlüssel neu. Doppelte UUIDs, beschädigte Daten oder unbekannte Versionen stoppen die Übernahme.
+- Lokale Aufgaben, Finanzrechnungen und GitHub-Projekte behalten ihre portablen Referenzen, auch wenn die Quelle fehlt. Die gerätegebundene ID einer Erinnerungsliste entfällt bei der Übertragung einer Karte. Bei einer Prüfung derselben Prognose bleibt die vorhandene lokale Verknüpfung erhalten. Sperrschalter und Sitzungsfreigabe werden nie übertragen.
+- Eine Sicherung mit Passwort enthält die Gruppe `entities.decisions` mit Karten, Prüfungen und `decisionsModuleEnabled`. Das gilt auch für verschlüsselte Sicherheitskopien. Klartextdateien lassen die gesamte Gruppe aus. Enthalten sie trotzdem eine solche Gruppe, lehnt Tagwerk den Import ab. Bei fehlender Gruppe bleibt der lokale Stand erhalten. Eine ausdrücklich leere Liste entfernt die Karten.
+- Schlägt die Wiederherstellung nach dem Speichern der Karten fehl, stellt eine separate Rücknahme im Speicher die vorherigen Karten samt lokalen Verknüpfungen, Modulwahl und Sperre wieder her. Sie funktioniert auch bei einer Klartext-Sicherheitskopie. Nach erfolgreicher Wiederherstellung bietet eine solche Datei keine nachträgliche Rücknahme der Entscheidungen.
+- Der gemeinsame private iCloud-Stand verwendet für jede Karte einen Schlüssel `DecisionRecord/<UUID>`. Mit Karten gilt Version 3, ohne Karten weiterhin Version 1 oder bei vorhandenen Lernstapeln Version 2. Alte Stände ohne Moduleinstellung übernehmen die lokale Wahl. Fehlen neben dem Schalter auch zuvor abgeglichene Karten, hält der Abgleich an. Löschungen werden anhand des letzten erfolgreichen Abgleichs erkannt.
+- Getrennte Karten lassen sich unabhängig ändern. Gleichzeitige abweichende Prüfungen oder eine Löschung gegen eine Änderung erfordern eine Auswahl. Die Konfliktliste nennt nur den Bereich und den Änderungsstatus. Eine Auswahl gilt ausschließlich für die geprüften Fassungen. Die Sicherungsansicht zeigt weder Inhalte noch Kartenzahlen.
+- Eingehende neue oder geänderte Karten erfordern einen Gerätecode und aktivieren den lokalen Schutz. Das gilt auch bei ungeschützter Quelle. Eine bestehende Sperre bleibt bei Löschungen erhalten. Nach einer Übernahme verfallen die Sitzung und ausstehende Geräteprüfungen. Vor der erneuten Anzeige einer ausgewählten Karte prüft die Seite den Stand nach der Freigabe.
 
 ## Prüfstand
 
-Isoliert unter Linux mit Swift 6.1.3 ausgeführt wurden drei Tests in `DecisionCalibrationTests` und drei in `DecisionCardTests`. Alle sechs bestanden. Die Prüfung umfasst die Schwelle, alle ganzzahligen Prozentwerte, leere Bereiche, ungültige Karten, Schaltjahr, Fälligkeit, JSON-Rundlauf und abgeschlossene Prüfungen. Die statischen Prüfungen der String-Kataloge und des Testinventars bestanden. Die Farbprüfung meldet bereits im Ausgangsstand die Fußzeile in `BackupSettingsView.swift` bei Zeile 412.
+Unter Linux mit Swift 6.1.3 bestanden zwölf isolierte Tests aus `DecisionCalibrationTests`, `DecisionCardTests` und `DecisionTransferTests`. Sie prüfen unter anderem portable Referenzen, Versionsgrenzen, ältere Abgleichstände, unabhängige Änderungen und konkurrierende Prüfungen oder Löschungen. Der isolierte Lauf verwendete OpenSSL für SHA-256, deutsche Quelltexte für die Lokalisierung und die Modellnamen der Lernkarten. Er prüft keine Apple-Frameworks.
 
-Die zentrale iOS-Prüfung steht aus. Dazu gehören die folgenden Fälle.
+Für die iOS-Prüfung stehen folgende Fälle aus.
 
-1. `ModelStoreLocationTests`, `ModuleControllerTests` und `DecisionStoreTests` für Migration, erneutes Öffnen, Datenfehler, Konflikte, Modulwechsel, verspätete Authentifizierung und Metadaten.
-2. `DecisionReviewUITests` über den echten Einstieg für Aktivierung, Anlegen, fällige Prüfung, Chronik, Löschen, Hintergrund, abgelehnte Freigabe, Finanzverknüpfung und englische Darstellung bei AX5. Das Inventar enthält eine vorläufige Laufzeitschätzung.
-3. Am Gerät mit Deutsch und Englisch die VoiceOver-Reihenfolge, Auswahlzustände, Wahrscheinlichkeitsansage, den Kalender, lange Inhalte bei AX5 sowie App-Umschalter und reale Geräteprüfung kontrollieren. Die Xcode-Textextraktion und ein unabhängiger Review stehen aus.
-4. Im nächsten Schnitt Altarchive ohne Karten, verschlüsselten Rundlauf, abgebrochenen Import, fehlende Referenzen, parallele Prüfungen auf zwei Geräten, Löschung und Erinnerungslimits einschließlich Zeitumstellung prüfen.
+1. `ModelStoreLocationTests`, `ModuleControllerTests` und `DecisionStoreTests` für Migration, erneutes Öffnen, Datenfehler, Modulwechsel und Geräteprüfung.
+2. `BackupTests`, `DecisionBackupTests`, `CloudSyncTests` und `DecisionCloudTests` für verschlüsselte Dateien, Rücknahme, fehlenden Gerätecode, zwei synthetische Geräte, Konflikte und die Aktualisierung nach lokalen Schreibvorgängen.
+3. `BackupUITests` und `DecisionReviewUITests` für die deutschen und englischen Hinweise, den geschützten Einstieg und AX5. Am Gerät mit VoiceOver die Reihenfolge und Ansagen beim Wiederherstellen und bei Konflikten prüfen. Auch bei gesperrtem Modul dürfen dort keine Fragen, Ergebnisse, Referenzen oder technischen Kennungen hörbar sein. App-Umschalter, echte Geräteprüfung und Xcode-Textextraktion bleiben zu prüfen.

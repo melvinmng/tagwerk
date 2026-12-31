@@ -79,6 +79,12 @@ struct RestoreComparisonSheet: View {
         RestoreComparison.warnsAboutSleep(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
 
+    private var warnsAboutDecisions: Bool {
+        inspection.entities.decisions != nil && !encryptionEnabled
+    }
+
+    private var showsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutDecisions }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -106,6 +112,10 @@ struct RestoreComparisonSheet: View {
                             }
                         }
                     }
+                    if inspection.entities.decisions != nil {
+                        WrappingTextLabel(text: String(localized: "Entscheidungen und Moduleinstellung werden ersetzt. Übernommene Karten sind zunächst gesperrt."),
+                                          identifier: "restore.decisions")
+                    }
                     if !encryptionEnabled, device.decks > 0, inspection.entities.recall != nil {
                         Text("Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.")
                             .foregroundStyle(.orangeText)
@@ -126,10 +136,13 @@ struct RestoreComparisonSheet: View {
                             Text(verbatim: String(row.device)).foregroundStyle(.secondaryText)
                         }
                     }
+                    if inspection.entities.decisions == nil {
+                        Text("Entscheidungen und Moduleinstellung").fixedSize(horizontal: false, vertical: true)
+                    }
                     WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira."),
                                       style: .footnote, color: UIColor(Color.secondaryText))
                     WrappingTextLabel(text: addedLater, style: .subheadline)
-                    if warnsAboutFinance || warnsAboutSleep {
+                    if showsWarning {
                         VStack(alignment: .leading, spacing: 10) {
                             if warnsAboutFinance {
                                 Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
@@ -145,6 +158,12 @@ struct RestoreComparisonSheet: View {
                                     identifier: "restore.sleepWarning"
                                 )
                             }
+                            if warnsAboutDecisions {
+                                WrappingTextLabel(
+                                    text: String(localized: "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Entscheidungen oder Prüfungen."),
+                                    identifier: "restore.decisionWarning"
+                                )
+                            }
                             Button(action: onProtect) {
                                 Text("Abbrechen und Verschlüsselung öffnen")
                                     .multilineTextAlignment(.center)
@@ -158,7 +177,8 @@ struct RestoreComparisonSheet: View {
                         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
                     Button(role: .destructive, action: onReplace) {
-                        Text(warnsAboutFinance || warnsAboutSleep ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
+                        Text(showsWarning ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .secondaryFormAction()

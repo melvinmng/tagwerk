@@ -56,6 +56,9 @@ final class BackupUITests: UITestCase {
         openRow("Was wird gesichert?", in: "Datensicherung")
         XCTAssertTrue(app.navigationBars["Was wird gesichert?"].fastWaitForExistence(timeout: Self.timeout))
         try audit("Einstellungen › Datensicherung › Was wird gesichert?")
+        let decisions = app.descendants(matching: .any)["backup.decisions"].firstMatch
+        dragUntilClearOfBars(decisions, towardsTopWhileAbsent: false, what: "Decision backup coverage")
+        XCTAssertEqual(decisions.label, "Entscheidungen, Prüfungen und Moduleinstellung werden nur mit Backup-Passwort gesichert.")
         try auditRemoteBackupRows()
         app.navigationBars.buttons.firstMatch.tap()
 

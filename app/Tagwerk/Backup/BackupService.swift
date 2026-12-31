@@ -90,6 +90,7 @@ final class BackupService {
         case wakePlansRestoreFailed
         case readingLibraryUnavailable
         case sleepHistoryUnavailable
+        case decisionProtectionRequired
         /// The restore failed and so did putting the previous state back from the safety copy.
         case recoveryFailed
         /// The file is encrypted and neither the key of this device nor a password is available.
@@ -121,9 +122,9 @@ final class BackupService {
     @ObservationIgnored private let keyStore: BackupKeyStore
     /// Where safety copies go when no backup folder is reachable: the app documents, as before.
     @ObservationIgnored private let localSafetyCopyDirectory: URL
-    /// Whether the device can check its owner (a passcode is set). A restore that brings locked notes turns the protection on
-    /// only when it can; the settings of the lock are not part of a backup.
+    /// Device-owner authentication is shared by notes and decisions. Their lock settings remain local.
     @ObservationIgnored private let canProtectNotes: @MainActor () -> Bool
+    @ObservationIgnored private let decisionsChanged: @MainActor () -> Void
     @ObservationIgnored private let books: BookLibrary?
     @ObservationIgnored private let requireSleepHistory: @MainActor () throws -> Void
     @ObservationIgnored private let wakePlansProvider: @MainActor () -> [WakePlan]
@@ -137,11 +138,13 @@ final class BackupService {
     init(context: ModelContext, settings: AppSettings, calendar: Calendar = .tagwerk, appVersion: String? = nil,
          now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil, keyStore: BackupKeyStore = BackupKeyStore(),
          safetyCopyDirectory: URL = BackupService.safetyCopyDirectory, canProtectNotes: @escaping @MainActor () -> Bool = { false },
+         decisionsChanged: @escaping @MainActor () -> Void = {},
          books: BookLibrary? = nil,
          requireSleepHistory: @escaping @MainActor () throws -> Void = {},
          wakePlansProvider: @escaping @MainActor () -> [WakePlan] = { [] },
          wakePlansRestorer: @escaping @MainActor ([WakePlan]) throws -> Void = { _ in },
          afterRestore: @escaping @MainActor () -> Void = {}) {
+        self.decisionsChanged = decisionsChanged
         self.books = books
         self.keyStore = keyStore
         self.localSafetyCopyDirectory = safetyCopyDirectory
@@ -246,7 +249,7 @@ final class BackupService {
         return (try BackupCrypto.encrypt(plain, with: key), BackupRules.fileName(for: now(), calendar: calendar, encrypted: true))
     }
 
-    /// Plain exports and unencrypted safety copies never include financial records.
+    /// Plain exports and unencrypted safety copies never include financial records or decisions.
     func makeBackupData(includePrivate: Bool? = nil) throws -> Data {
         try encodeBackup(includePrivate: includePrivate, includeFinance: false, encrypted: false)
     }
@@ -257,8 +260,10 @@ final class BackupService {
                                       includeFinance: includeFinance, attachments: attachments, wakePlans: wakePlansProvider())
         if encrypted {
             entities.sleepNights = try collectSleepHistory()
-            do { entities.recall = try RecallStorage(context).archive }
-            catch { throw BackupError.writeFailed }
+            do {
+                entities.recall = try RecallStorage(context).archive
+                entities.decisions = try DecisionStorage(context: context, settings: settings).archive
+            } catch { throw BackupError.writeFailed }
         }
         let envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
                                 createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
@@ -301,6 +306,10 @@ final class BackupService {
                   entities.financeRecurring.isEmpty, entities.financePlannedItems.isEmpty,
                   entities.financeGoals.isEmpty, entities.financeCalculations.isEmpty else { throw BackupError.damaged }
         }
+        if let decisions = entities.decisions {
+            guard encrypted else { throw BackupError.damaged }
+            try Self.validateDecisions(decisions)
+        }
         if let archive = envelope.entities.recall {
             guard encrypted else { throw BackupError.damaged }
             try Self.validateRecall(archive)
@@ -312,6 +321,12 @@ final class BackupService {
             catch { throw BackupError.damaged }
         }
         return Inspection(header: header, entities: envelope.entities, readingLibrary: envelope.readingLibrary)
+    }
+
+    private static func validateDecisions(_ archive: DecisionArchive) throws {
+        do { _ = try archive.validatedCards() }
+        catch DecisionBackup.Failure.newerVersion(let version) { throw BackupError.newerVersion(version) }
+        catch { throw BackupError.damaged }
     }
 
     private static func validateRecall(_ archive: RecallArchive) throws {
@@ -411,6 +426,16 @@ final class BackupService {
             catch is ReadingLibraryBackup.Failure { throw BackupError.damaged }
             catch { throw BackupError.readingLibraryUnavailable }
         }
+        let currentDecisions: DecisionStorage?
+        if let archive = inspection.entities.decisions {
+            try Self.validateDecisions(archive)
+            guard archive.records.isEmpty || canProtectNotes() else { throw BackupError.decisionProtectionRequired }
+            do { currentDecisions = try DecisionStorage(context: context, settings: settings) }
+            catch { throw BackupError.restoreFailed }
+        } else {
+            currentDecisions = nil
+        }
+        var undoDecisions: DecisionStorage?
         let replacesFinance = inspection.header.includesFinance == true
         let recoveryCopy = try safetyCopy ?? makeBackupData(includePrivate: true)
         let previousFinance = try replacesFinance ? financeRecovery() : nil
@@ -455,6 +480,16 @@ final class BackupService {
                 catch { throw BackupError.restoreFailed }
                 undoRecall = currentRecall.archive
             }
+            if let currentDecisions, let archive = inspection.entities.decisions {
+                do {
+                    try currentDecisions.replace(with: archive.records, in: context)
+                    settings.decisionsModuleEnabled = archive.decisionsModuleEnabled
+                    if !archive.records.isEmpty { settings.decisionLockEnabled = true }
+                    try context.save()
+                } catch { throw BackupError.restoreFailed }
+                undoDecisions = currentDecisions
+                decisionsChanged()
+            }
             // Commit alarms last. On failure their previous state is still live, so recovery
             // must only roll back the database and attachments, never replace the tickets again.
             if let plans = inspection.entities.wakePlans {
@@ -470,6 +505,13 @@ final class BackupService {
             logger.error("Restore failed: \(error.localizedDescription, privacy: .public)")
             context.rollback()
             var recoveryError: Error?
+            if let undoDecisions {
+                do { try undoDecisions.recover(in: context, settings: settings) }
+                catch {
+                    context.rollback()
+                    recoveryError = error
+                }
+            }
             if let undoRecall {
                 do { try RecallStorage(context).save(undoRecall) }
                 catch { recoveryError = error }
@@ -737,6 +779,8 @@ final class BackupService {
         case .writeFailed: String(localized: "Die Sicherung ließ sich nicht schreiben. Prüfe den Ordner und den freien Speicher.")
         case .readingLibraryUnavailable:
             String(localized: "Die Buchbibliothek ist nicht bereit. Prüfe den Abgleich und offene Konflikte unter Bücher. Es wurde nichts ersetzt.")
+        case .decisionProtectionRequired:
+            String(localized: "Richte einen Gerätecode ein, um Entscheidungen geschützt wiederherzustellen. Es wurde nichts ersetzt.")
         case .sleepHistoryUnavailable: String(localized: "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.")
         case .wakePlansRestoreFailed: String(localized: "Die Wiederherstellung ist fehlgeschlagen. Die bisherigen Wecker bleiben unverändert.")
         case .passwordRequired: String(localized: "Diese Sicherung ist mit einem Passwort verschlüsselt.")

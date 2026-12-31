@@ -29,6 +29,7 @@ struct BackupCoverageView: View {
                 ForEach(backedUp, id: \.self) { Text($0) }
                 if environment.settings.backupEncryptionEnabled {
                     Text(BackupCoverage.readingPlans(encrypted: true))
+                    WrappingTextLabel(text: BackupCoverage.decisions(encrypted: true), identifier: "backup.decisions")
                     Text("Eigene Lernstapel und Lernkarten mit Bewertungsverlauf")
                 }
             } header: {
@@ -40,6 +41,9 @@ struct BackupCoverageView: View {
             }
 
             Section {
+                if !environment.settings.backupEncryptionEnabled {
+                    WrappingTextLabel(text: BackupCoverage.decisions(encrypted: false), identifier: "backup.decisions")
+                }
                 ForEach(notBackedUp, id: \.self) { Text($0) }
                 if !environment.settings.backupEncryptionEnabled {
                     Text(BackupCoverage.readingPlans(encrypted: false))
@@ -56,6 +60,8 @@ struct BackupCoverageView: View {
 
             Section {
                 ForEach(Self.deviceBound, id: \.self) { Text($0) }
+                Text("Die Sperre für Entscheidungen und Verknüpfungen mit Erinnerungslisten bleiben auf diesem Gerät.")
+                    .fixedSize(horizontal: false, vertical: true)
             } header: {
                 Text("An dieses Gerät gebunden")
                     .foregroundStyle(.secondaryText)
