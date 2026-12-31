@@ -167,12 +167,12 @@ struct StudyGoalStore {
         guard settings.studyGoalsModuleEnabled, settings.notesModuleEnabled != false else { return nil }
         let notes = try context.fetch(FetchDescriptor<NoteRecord>(predicate: #Predicate { $0.id == id }))
         guard notes.count == 1, let note = notes.first else { return nil }
-        return try Self.visibleTitle(note) { folderID in
+        return try visibleTitle(note) { folderID in
             try context.fetch(FetchDescriptor<NoteFolderRecord>(predicate: #Predicate { $0.id == folderID }))
         }
     }
 
-    static func visibleTitle(_ note: NoteRecord, folders: (UUID) throws -> [NoteFolderRecord]) rethrows -> String? {
+    func visibleTitle(_ note: NoteRecord, folders: (UUID) throws -> [NoteFolderRecord]) rethrows -> String? {
         guard note.deletedAt == nil, !note.isLocked,
               note.kindRaw == NoteKind.free.rawValue else { return nil }
         var parent = note.folderID
@@ -180,7 +180,8 @@ struct StudyGoalStore {
         while let folderID = parent {
             let folders = try folders(folderID)
             guard visited.insert(folderID).inserted, folders.count == 1, let folder = folders.first,
-                  folder.roleRaw == nil || folder.role?.isPrivate == false else { return nil }
+                  folder.roleRaw == nil || folder.role?.isPrivate == false,
+                  folder.role != .recipes || settings.shoppingModuleEnabled != false else { return nil }
             parent = folder.parentID
         }
         let title = NoteText.title(note.text)

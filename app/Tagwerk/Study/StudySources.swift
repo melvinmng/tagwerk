@@ -11,15 +11,28 @@ struct StudySourceTarget: Identifiable {
 }
 
 @MainActor
-private struct StudySources {
+struct StudySources {
     let environment: AppEnvironment
 
     var store: StudyGoalStore {
         StudyGoalStore(context: environment.modelContainer.mainContext, settings: environment.settings)
     }
 
+    /// Observe device changes for open views, but check live membership even before the next reload.
+    private var reminderListIDs: Set<String> {
+        _ = environment.deviceSources
+        return Set(TaskInboxSnapshot(environment: environment).reminderLists.map(\.id))
+    }
+
+    var availableTasks: [TaskItem] {
+        let tasks = environment.taskList.items
+        let byID = Dictionary(grouping: tasks, by: \.id)
+        let lists = tasks.contains { $0.id.source == .reminders } ? reminderListIDs : []
+        return tasks.filter { byID[$0.id]?.count == 1 && available($0, reminderLists: lists) }
+    }
+
     /// Re-evaluate the provider and selection when the user taps. Never reload remote data here.
-    func available(_ task: TaskItem) -> Bool {
+    private func available(_ task: TaskItem, reminderLists: Set<String>? = nil) -> Bool {
         let list = environment.taskList
         let settings = environment.settings
         guard !task.isCompleted, list.sourceStates[task.id.source] == .loaded,
@@ -28,8 +41,7 @@ private struct StudySources {
         switch task.id.source {
         case .local: return true
         case .reminders:
-            return environment.reminderStore.accessState == .fullAccess && settings.shoppingListID != task.container.id
-                && (settings.selectedReminderListIDs?.contains(task.container.id) ?? true)
+            return (reminderLists ?? reminderListIDs).contains(task.container.id)
         case .github:
             guard let provider = list.provider(for: .github) as? GitHubTaskProvider, provider.login != nil else { return false }
             let selected = settings.selectedProjectIDs.map(Set.init) ?? provider.defaultSelectedProjectIDs
@@ -154,9 +166,7 @@ struct StudySourcePicker: View {
     private var tasks: some View {
         List {
             if phase == .active && environment.modules.isEnabled(.studyGoals) {
-                let tasks = environment.taskList.items
-                let byID = Dictionary(grouping: tasks, by: \.id)
-                let items = tasks.filter { byID[$0.id]?.count == 1 && sources.available($0) }
+                let items = sources.availableTasks
                 if items.isEmpty { Text("Keine verfügbaren offenen Aufgaben.") }
                 ForEach(items) { item in
                     Button {
@@ -216,7 +226,7 @@ private struct StudyNotePicker: View {
         let duplicates = Dictionary(grouping: notes, by: \.id)
         return notes.compactMap { note in
             guard duplicates[note.id]?.count == 1,
-                  let title = StudyGoalStore.visibleTitle(note, folders: { byID[$0] ?? [] }) else { return nil }
+                  let title = store.visibleTitle(note, folders: { byID[$0] ?? [] }) else { return nil }
             return (note.id, title)
         }
     }
