@@ -1,4 +1,5 @@
 import Foundation
+import RemindersKit
 import SwiftData
 import TagwerkCore
 import Testing
@@ -116,12 +117,12 @@ struct StudyGoalStoreTests {
         let folder = NoteFolderRecord(name: "Folder")
         let note = NoteRecord(text: "Example")
         note.folderID = folder.id
-        #expect(StudyGoalStore.visibleTitle(note, folders: { _ in [folder, folder] }) == nil)
+        #expect(store.visibleTitle(note, folders: { _ in [folder, folder] }) == nil)
         folder.roleRaw = "unknown"
-        #expect(StudyGoalStore.visibleTitle(note, folders: { _ in [folder] }) == nil)
+        #expect(store.visibleTitle(note, folders: { _ in [folder] }) == nil)
         note.folderID = nil
         note.kindRaw = "unknown"
-        #expect(StudyGoalStore.visibleTitle(note, folders: { _ in [] }) == nil)
+        #expect(store.visibleTitle(note, folders: { _ in [] }) == nil)
         note.kindRaw = NoteKind.free.rawValue
         let other = NoteRecord(text: "Other")
         other.id = note.id
@@ -131,6 +132,89 @@ struct StudyGoalStoreTests {
         #expect(try store.noteTitle(note.id) == nil)
         #expect(throws: StudyGoalStore.Failure.sourceUnavailable) { try store.add(.note(note.id), in: original) }
         #expect(try store.load() == [original])
+    }
+
+    @Test(arguments: [false, true])
+    func recipeNotesRequireShoppingForSelectionDisplayAndLinking(nested: Bool) throws {
+        let original = try create()
+        modules.setEnabled(true, for: .notes)
+        modules.setEnabled(true, for: .shopping)
+        let recipes = NoteFolderRecord(name: "Recipes", role: .recipes)
+        let child = NoteFolderRecord(name: "Child", parentID: recipes.id)
+        let note = NoteRecord(text: "Example recipe")
+        let ordinary = NoteRecord(text: "Ordinary note")
+        note.folderID = nested ? child.id : recipes.id
+        let context = container.mainContext
+        context.insert(recipes)
+        context.insert(child)
+        context.insert(note)
+        context.insert(ordinary)
+        try context.save()
+        let source = StudySource.note(note.id)
+        let folders = [recipes, child]
+        func pickerTitle() -> String? {
+            store.visibleTitle(note) { id in folders.filter { $0.id == id } }
+        }
+        #expect(pickerTitle() == note.text)
+        try store.add(source, in: original)
+        let linked = try #require(store.load().first)
+        #expect(try store.noteTitle(note.id) == note.text)
+        modules.setEnabled(false, for: .shopping)
+        #expect(modules.isEnabled(.notes) && modules.isEnabled(.studyGoals))
+        #expect(pickerTitle() == nil)
+        #expect(try store.noteTitle(note.id) == nil)
+        #expect(try store.noteTitle(ordinary.id) == ordinary.text)
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) { try store.add(source, in: linked) }
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) {
+            try store.link(source, to: linked.goal.units[0].id, in: linked)
+        }
+        #expect(try store.load() == [linked])
+        modules.setEnabled(true, for: .shopping)
+        #expect(try store.noteTitle(note.id) == note.text)
+    }
+
+    @Test func removedReminderListHidesLoadedTaskAndBlocksStaleSelections() async throws {
+        let list = ListInfo(id: "practice", title: "Practice", colorHex: nil, kind: .local)
+        let record = ReminderRecord(id: "exercise", title: "Exercise", notes: nil, due: nil, ekPriority: 0,
+                                    isCompleted: false, listID: list.id, lastModified: nil)
+        let reminders = InMemoryReminderStore(lists: [list], records: [record])
+        let environment = try AppEnvironment(modelContainer: container, notificationCenter: FakeNotificationCenter(),
+                                             health: FakeHealthStore(), reminderStore: reminders)
+        let original = try create()
+        environment.settings.selectedReminderListIDs = [list.id]
+        await environment.taskList.reload(only: [.reminders])
+        let sources = StudySources(environment: environment)
+        let item = try #require(sources.availableTasks.first { $0.id.source == .reminders })
+        let source = StudySource.task(item.id)
+        let available: (TaskID) -> Bool = { sources.task($0) != nil }
+        try store.add(source, in: original, taskAvailable: available)
+        let linked = try #require(store.load().first)
+        #expect(sources.title(source) == record.title)
+        let loads = reminders.openReminderCalls
+        reminders.listInfos = []
+        #expect(environment.taskList.items.contains(item))
+        #expect(!sources.availableTasks.contains(item))
+        #expect(sources.title(source) == nil)
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) {
+            try store.add(source, in: linked, taskAvailable: available)
+        }
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) {
+            try store.link(source, to: linked.goal.units[0].id, in: linked, taskAvailable: available)
+        }
+        #expect(try store.load() == [linked])
+        environment.settings.selectedReminderListIDs = nil
+        #expect(sources.title(source) == nil)
+        reminders.listInfos = [list]
+        #expect(sources.title(source) == record.title)
+        environment.settings.selectedReminderListIDs = []
+        #expect(sources.title(source) == nil)
+        environment.settings.selectedReminderListIDs = [list.id]
+        environment.settings.shoppingListID = list.id
+        #expect(sources.title(source) == nil)
+        environment.settings.shoppingListID = nil
+        reminders.accessState = .denied
+        #expect(sources.title(source) == nil)
+        #expect(reminders.openReminderCalls == loads)
     }
 
     @Test func repeatedPracticeUnitsKeepDistinctIDsAndRejectStaleOrUnavailableTasks() throws {
