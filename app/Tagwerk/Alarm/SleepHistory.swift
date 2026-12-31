@@ -26,11 +26,23 @@ struct Night: Identifiable, Codable, Equatable {
     }
 }
 
+struct SleepTrim {
+    let original: Night
+    fileprivate let shortened: Night
+
+    func restoredHistory(in nights: [Night]) -> [Night]? {
+        guard let index = nights.firstIndex(of: shortened) else { return nil }
+        var restored = nights
+        restored[index] = original
+        return restored
+    }
+}
+
 extension Array where Element == Night {
-    mutating func shorten(_ night: Night, to newEnd: Date) -> Bool {
+    mutating func shorten(_ night: Night, to newEnd: Date) -> SleepTrim? {
         // An alarm may have inserted another night while the editor was open.
-        guard let updated = night.shortened(to: newEnd), let index = firstIndex(of: night) else { return false }
+        guard let updated = night.shortened(to: newEnd), let index = firstIndex(of: night) else { return nil }
         self[index] = updated
-        return true
+        return SleepTrim(original: night, shortened: updated)
     }
 }
