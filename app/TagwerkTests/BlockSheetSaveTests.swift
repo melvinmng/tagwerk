@@ -83,6 +83,19 @@ struct BlockSheetSaveTests {
         #expect(harness.planStore.assignment(for: issue.id) == tomorrow)
     }
 
+    @Test func failedDropReportsTheErrorOutsideTheSheet() async throws {
+        let task = makeTask("Review", source: .local)
+        let harness = try ProbeHarness(tasks: [task])
+        let model = await harness.makeModel()
+        harness.calendarStore.createBlockError = TaskWriteError.failed("Calendar unavailable")
+
+        await model.dropTask(key: task.id.key, atMinutes: 840, on: harness.today)
+
+        #expect(model.lastError?.contains("Calendar unavailable") == true)
+        #expect(harness.calendarStore.storedEvents.isEmpty)
+        #expect(harness.planStore.assignment(for: task.id) == nil)
+    }
+
     @Test func deniedAccessKeepsEmptyDurationAndExplainsCalendarPermission() async throws {
         let task = makeTask("Review", source: .local)
         let harness = try ProbeHarness(tasks: [task])

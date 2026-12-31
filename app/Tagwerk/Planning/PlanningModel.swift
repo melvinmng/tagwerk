@@ -1394,8 +1394,10 @@ final class PlanningModel {
         guard let id = TaskID(key: key), let task = taskList.items.first(where: { $0.id == id }) else { return }
         let length = suggestedBlockMinutes(for: task, on: day)
         let range = clampedBlock(startMinutes: snapped(minutes: startMinutes), duration: length, dayLength: dayLength(day))
-        await createBlock(for: task, start: day.startDate(in: calendar).addingTimeInterval(TimeInterval(range.lowerBound * 60)),
-                          minutes: range.count)
+        let start = day.startDate(in: calendar).addingTimeInterval(TimeInterval(range.lowerBound * 60))
+        if case .failed(let message) = await createBlock(for: task, start: start, minutes: range.count) {
+            lastError = message
+        }
     }
 
     /// All-day events of the day; all-day deadline events (deadline calendars and marked) appear as deadlines instead.

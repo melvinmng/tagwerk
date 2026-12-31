@@ -476,6 +476,7 @@
   "Dieser Monat · %@": "This month · %@",
   "Dieser Termin lässt sich nicht ändern.": "This event can’t be changed.",
   "Dieser Termin wiederholt sich": "This event repeats",
+  "Dieser Termin wurde abgesagt. Du kannst ihn nicht hinzufügen. Bestehende Termine bleiben unverändert.": "This event was cancelled. You can’t add it to your calendar. Existing events remain unchanged.",
   "Diktat": "Dictation",
   "Du": "You",
   "Du hast %@ gewählt": "You chose %@",
@@ -5717,6 +5718,5 @@
   "„%@“ konnte nicht abgehakt werden.": "Couldn’t check off “%@”.",
   "Lokal abgemeldet. GitHub-Zugangsdaten sind möglicherweise noch im Schlüsselbund gespeichert.": "Signed out locally. Your GitHub credentials may still be stored in the Keychain.",
   "Die Zugangsdaten konnten erneut nicht gelöscht werden. Versuche es später noch einmal.": "Your credentials still couldn’t be deleted. Try again later.",
-  "GitHub-Zugangsdaten erneut löschen": "Retry deleting GitHub credentials",
-  "Dieser Termin wurde abgesagt. Du kannst ihn nicht hinzufügen. Bestehende Termine bleiben unverändert.": "This event was cancelled. You can’t add it to your calendar. Existing events remain unchanged."
+  "GitHub-Zugangsdaten erneut löschen": "Retry deleting GitHub credentials"
 }
