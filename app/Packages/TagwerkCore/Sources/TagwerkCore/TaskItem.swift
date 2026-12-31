@@ -86,6 +86,12 @@ public struct BoardEstimate: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
+/// Repository issue state is independent of the status of each Project placement.
+public enum GitHubCloseReason: String, Sendable, Hashable {
+    case completed = "COMPLETED"
+    case notPlanned = "NOT_PLANNED"
+}
+
 /// Source-independent view of a task.
 public struct TaskItem: Identifiable, Sendable, Hashable {
     /// Lower bound for planning, independent of a day assignment and any calendar block.
@@ -98,6 +104,7 @@ public struct TaskItem: Identifiable, Sendable, Hashable {
     public var estimateMinutes: Int?
     public var boardEstimates: [BoardEstimate] = []
     public var isCompleted: Bool
+    public var gitHubCloseReason: GitHubCloseReason?
     public var container: TaskContainer
     public var url: URL?
     /// Opaque change marker of the source, compared before every write.

@@ -85,6 +85,16 @@
         }
       }
     },
+    "Dieses Issue wird gerade geändert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This issue is being updated."
+          }
+        }
+      }
+    },
     "Ein neues Issue kann nicht mit dem Status „Done“ beginnen." : {
       "localizations" : {
         "en" : {
@@ -101,6 +111,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GitHub responded with error %lld."
+          }
+        }
+      }
+    },
+    "GitHub hat den gewählten Issue-Status nicht bestätigt. Lade das Issue neu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub did not confirm the selected issue state. Reload the issue."
           }
         }
       }

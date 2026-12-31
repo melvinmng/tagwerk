@@ -14,6 +14,9 @@ struct JiraInboxView: View {
     let source: JiraTaskProvider
     @State private var filter: String?
     @State private var issue: String?
+    @State private var workflow = false
+    @State private var claiming = false
+    @State private var claimFailure: String?
     private var inbox: JiraInbox { source.inbox }
     private var offline: Bool { source.offlineSince != nil || inbox.isOffline }
 
@@ -23,7 +26,7 @@ struct JiraInboxView: View {
             Section {
                 Picker("Projekt, Board oder Filter", selection: $filter) {
                     if source.selection == nil {
-                        Text("Quelle wählen").tag(String?.none)
+                        Text("Alle Projekte").tag(String?.none)
                     } else {
                         Text("Alle ausgewählten Quellen").tag(String?.none)
                     }
@@ -41,23 +44,34 @@ struct JiraInboxView: View {
                     Text(fetchedAt, style: .relative).foregroundStyle(.secondaryText)
                 }
             }
-            if scopes.isEmpty || (filter == nil && source.selection == nil) {
-                Text("Wähle für den Posteingang ein Jira-Projekt, Board oder einen Filter aus.")
+            if environment.taskList.loadingSources.contains(.jira) && scopes.isEmpty {
+                ProgressView()
+            } else if case .failed(let reason) = environment.taskList.sourceStates[.jira] {
+                Text(verbatim: reason)
+                retry
+            } else if source.selection?.isEmpty == true {
+                Text("Keine Jira-Quellen ausgewählt. Ändere die Auswahl in den Einstellungen.")
             } else if inbox.filter == filter {
                 if let failure = inbox.failure {
                     Text(verbatim: failure.message)
-                    Button("Erneut versuchen") { Task { await reload() } }
+                    retry
                 }
-                if inbox.isLoading {
+                if inbox.isLoading || claiming {
                     ProgressView().frame(maxWidth: .infinity)
-                } else if inbox.rows.isEmpty && inbox.failure == nil && !inbox.hasMore && inbox.fetchedAt != nil {
-                    Text("Keine unzugewiesenen Vorgänge")
+                } else if inbox.failure == nil && !offline && inbox.rows.isEmpty && !inbox.hasMore {
+                    if inbox.fetchedAt != nil {
+                        Text("Keine unzugewiesenen Vorgänge")
+                            .accessibilityIdentifier("jira.inbox.empty")
+                    } else if filter == nil && source.selection == nil && source.catalog.projects.isEmpty {
+                        Text("Keine zugänglichen Jira-Projekte")
+                        retry
+                    }
                 }
                 let groups = Dictionary(grouping: inbox.rows, by: \.project)
                 ForEach(groups.keys.sorted { ($0.title, $0.id) < ($1.title, $1.id) }) { project in
                     Section {
                         ForEach(groups[project] ?? [], id: \.id) { row in
-                            Button { issue = row.id } label: {
+                            Button { workflow = false; issue = row.id } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(verbatim: row.title).font(.headline)
                                     Text(verbatim: "\(row.key) · \(row.status)").font(.subheadline).foregroundStyle(.secondaryText)
@@ -67,6 +81,17 @@ struct JiraInboxView: View {
                                 .accessibilityElement(children: .combine)
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                if source.account.site.canWrite && !offline && !claiming && inbox.contains(row) {
+                                    Button("Mir zuweisen", systemImage: "person.badge.plus") { claim(row) }
+                                    Button("Zuweisen", systemImage: "person.2") { workflow = false; issue = row.id }
+                                    Button("Status ändern", systemImage: "arrow.triangle.2.circlepath") {
+                                        workflow = true
+                                        issue = row.id
+                                    }
+                                }
+                                if let link = TaskIssueLink(source.item(row)) { TaskIssueLinkButtons(link: link) }
+                            }
                             .accessibilityIdentifier("jira.inbox.issue.\(row.id)")
                         }
                     } header: { Text(verbatim: project.title).textCase(nil) }
@@ -80,7 +105,7 @@ struct JiraInboxView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $issue) { id in
             if let row = inbox.rows.first(where: { $0.id == id }) {
-                JiraInboxDetail(source: source, row: row, offline: offline) {
+                JiraInboxDetail(source: source, row: row, offline: offline, workflow: workflow) {
                     issue = nil
                     await environment.taskList.reload(only: [.jira])
                     await reload()
@@ -100,7 +125,35 @@ struct JiraInboxView: View {
             if let filter, !scopes.contains(where: { $0.id == filter }) { self.filter = nil; return }
             await reload()
         }
-        .refreshable { await reload() }
+        .refreshable { await refreshSources() }
+        .alert("Zuweisung fehlgeschlagen", isPresented: Binding(get: { claimFailure != nil },
+               set: { if !$0 { claimFailure = nil } })) {
+            Button("OK") {}
+        } message: { Text(verbatim: claimFailure ?? "") }
+    }
+
+    private var retry: some View {
+        Button("Erneut versuchen") { Task { await refreshSources() } }
+    }
+
+    private func refreshSources() async {
+        await environment.taskList.reload(only: [.jira])
+        await reload()
+    }
+
+    private func claim(_ row: JiraRecord) {
+        guard !claiming, !offline, environment.activeJiraInboxSource === source else { return }
+        claiming = true
+        Task {
+            defer { claiming = false }
+            do {
+                try await source.assignFromInbox(row, to: source.account.accountID)
+                await refreshSources()
+            } catch {
+                claimFailure = (error as? JiraFailure)?.message ?? TaskListModel.message(for: error, from: .jira)
+                await reload()
+            }
+        }
     }
 
     private struct Request: Equatable {
@@ -119,6 +172,10 @@ private struct JiraInboxDetail: View {
     let source: JiraTaskProvider
     let row: JiraRecord
     let offline: Bool
+    let workflow: Bool
+    @State private var transitions: [JiraTransition] = []
+    @State private var selected: String?
+    @State private var inputs: [String: String] = [:]
     let finish: @MainActor () async -> Void
     @State private var person: JiraChoice?
     @State private var canAssign = false
@@ -135,6 +192,24 @@ private struct JiraInboxDetail: View {
             if let failure { Text(verbatim: failure) }
             if checking || saving {
                 ProgressView()
+            } else if workflow && !offline && failure == nil {
+                if transitions.isEmpty {
+                    Text(verbatim: JiraFailure.noTransition.message)
+                } else {
+                    Picker("Status", selection: $selected) {
+                        Text(verbatim: row.status).tag(String?.none)
+                        ForEach(transitions) { step in
+                            Text(verbatim: step.label == row.status ? step.name : step.label).tag(Optional(step.id))
+                        }
+                    }
+                    .accessibilityIdentifier("jira.inbox.workflow")
+                    .onChange(of: selected) { _, _ in inputs.removeAll() }
+                    if let action = transitions.first(where: { $0.id == selected }) {
+                        JiraRequiredControls(fields: action.controls, inputs: $inputs)
+                        Button("Status ändern") { transition(action) }
+                            .disabled((try? JiraRequiredField.encode(inputs, for: action.controls)) == nil)
+                    }
+                }
             } else if canAssign && !offline {
                 JiraAssigneeRow(source: source, project: row.project, issue: row.key, person: $person, required: true)
                 Button("Mir zuweisen") { assign(source.account.accountID) }
@@ -151,11 +226,31 @@ private struct JiraInboxDetail: View {
             checking = true
             defer { checking = false }
             do {
-                let fresh = try await source.fresh(row.taskID, transitions: false, resolvingBlockers: false, requireUnassigned: true)
+                let fresh = try await source.fresh(row.taskID, transitions: workflow, resolvingBlockers: false, requireUnassigned: true)
                 guard fresh.version == row.version, !fresh.done else { throw JiraFailure.changed }
-                canAssign = source.item(fresh).editableFields.contains(.assignees)
+                if workflow {
+                    guard fresh.permissions?.contains("TRANSITION_ISSUES") == true else { throw JiraFailure.access }
+                    transitions = fresh.transitions.filter(\.supportsEditor)
+                    if transitions.count < fresh.transitions.count && transitions.isEmpty { throw JiraFailure.transitionForm }
+                } else {
+                    canAssign = source.item(fresh).editableFields.contains(.assignees)
+                }
             } catch {
                 failure = (error as? JiraFailure ?? .unavailable).message
+            }
+        }
+    }
+
+    private func transition(_ action: JiraTransition) {
+        guard !saving, !offline, transitions.contains(action) else { return }
+        saving = true
+        Task {
+            defer { saving = false }
+            do {
+                try await source.transitionFromInbox(row, action: action, inputs: inputs)
+                await finish()
+            } catch {
+                failure = (error as? JiraFailure)?.message ?? TaskListModel.message(for: error, from: .jira)
             }
         }
     }

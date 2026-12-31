@@ -31,7 +31,7 @@ enum ProjectsQuery {
     """
 
     private static let issueFields = """
-    id number title body state updatedAt url
+    id number title body state updatedAt url stateReason viewerCanClose viewerCanReopen viewerCanAssign
     repository { nameWithOwner }
     assignees(first: 10) { nodes { login } }
     issueDependenciesSummary { blockedBy }
@@ -247,6 +247,7 @@ enum ProjectsQuery {
         }
 
         enum CodingKeys: String, CodingKey {
+            case stateReason, viewerCanClose, viewerCanReopen, viewerCanAssign
             case __typename, id, number, title, body, state, updatedAt, url, repository, assignees, labels, parent, blockedBy, issueDependenciesSummary
         }
 
@@ -260,6 +261,10 @@ enum ProjectsQuery {
             title = try container.decodeIfPresent(String.self, forKey: .title)
             body = try container.decodeIfPresent(String.self, forKey: .body)
             state = try container.decodeIfPresent(String.self, forKey: .state)
+            stateReason = try container.decodeIfPresent(String.self, forKey: .stateReason)
+            viewerCanClose = try container.decodeIfPresent(Bool.self, forKey: .viewerCanClose)
+            viewerCanReopen = try container.decodeIfPresent(Bool.self, forKey: .viewerCanReopen)
+            viewerCanAssign = try container.decodeIfPresent(Bool.self, forKey: .viewerCanAssign)
             updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
             url = try container.decodeIfPresent(URL.self, forKey: .url)
             repository = try container.decodeIfPresent(Repository.self, forKey: .repository)
@@ -284,6 +289,10 @@ enum ProjectsQuery {
         let title: String?
         let body: String?
         let state: String?
+        let stateReason: String?
+        let viewerCanClose: Bool?
+        let viewerCanReopen: Bool?
+        let viewerCanAssign: Bool?
         let updatedAt: Date?
         let url: URL?
         let repository: Repository?
@@ -294,12 +303,17 @@ enum ProjectsQuery {
         func record(placements: [ProjectPlacement]) -> GitHubIssueRecord? {
             guard __typename == "Issue", let id, let number, let title, let state, let updatedAt, let url,
                   let repository else { return nil }
-            return GitHubIssueRecord(
+            var record = GitHubIssueRecord(
                 issueID: id, number: number, repository: repository.nameWithOwner, title: title,
                 body: body.flatMap { $0.isEmpty ? nil : $0 }, isOpen: state == "OPEN", url: url, updatedAt: updatedAt,
                 labels: labels?.nodes.map(\.name) ?? [], assignees: assignees?.nodes.map(\.login) ?? [],
                 placements: placements, parent: parent?.parent, blockerLogins: blockerLogins, openBlockerReferences: openBlockerReferences
             )
+            record.stateReason = stateReason
+            record.viewerCanClose = viewerCanClose
+            record.viewerCanReopen = viewerCanReopen
+            record.viewerCanAssign = viewerCanAssign
+            return record
         }
     }
 

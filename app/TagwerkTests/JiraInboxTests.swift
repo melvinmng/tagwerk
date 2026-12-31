@@ -22,7 +22,11 @@ struct JiraInboxTests {
         let calls = await network.recorded().count
         let scope = try #require(source.catalog.projects.first)
         await source.inbox.load(source)
-        #expect(await network.recorded().count == calls)
+        let automatic = await network.recorded().dropFirst(calls)
+        #expect(automatic.count == 1)
+        #expect(automatic.first?.body["jql"].text == "(assignee IS EMPTY AND statusCategory != Done) AND project = 10")
+        #expect(source.inbox.count(at: Date()) == 0)
+        #expect(source.cachedTasks == mine)
         let closed = DemoJira.Service.issue(id: "84", done: true, changes: ["assignee": .null])
         let unknown = DemoJira.Service.issue(id: "85", changes: ["assignee": .object([:])])
         try await network.respond("/search/jql", .issueList([issue, closed, unknown, DemoJira.Service.issue()]), method: "POST")
@@ -37,6 +41,78 @@ struct JiraInboxTests {
         let count = await network.recorded().count
         await source.inbox.load(source, filter: scope.id)
         #expect(await network.recorded().count == count)
+        #expect(source.inbox.rows.isEmpty)
+    }
+
+    @Test func automaticIncludesPagedProjectsWithoutAssignedWorkAndKeepsManualRestrictions() async throws {
+        let source = DemoJira.provider(transport: network)
+        let second = JiraJSON.object(["id": .string("11"), "name": .string("Team"), "key": .string("TEAM")])
+        try await network.respond("/project/search", .object(["values": .array([DemoJira.Service.project]), "isLast": .bool(false)]))
+        try await network.respond("/project/search", .object(["values": .array([second]), "isLast": .bool(true)]))
+        let mine = try await source.openTasks()
+        let other = issue.replacing("fields", with: issue["fields"].replacing("project", with: second))
+            .replacing("key", with: .string("TEAM-81"))
+        try await network.respond("/search/jql", .issueList([other, other]), method: "POST")
+        await source.inbox.load(source)
+        let project = try #require(source.catalog.projects.last)
+        #expect(source.catalog.projects.count == 2)
+        #expect(await network.recorded().last?.body["jql"].text == "(project in (10,11) AND assignee IS EMPTY AND statusCategory != Done)")
+        #expect(source.inbox.rows.map(\.id) == ["81"])
+        #expect(source.inbox.rows.first?.memberships == [project])
+        #expect(source.cachedTasks == mine)
+        source.choose([project.id])
+        try await network.respond("/search/jql", .issueList([issue, other]), method: "POST")
+        await source.inbox.load(source)
+        #expect(source.inbox.rows.map(\.key) == ["TEAM-81"])
+        #expect(await network.recorded().last?.body["jql"].text?.contains("project = 11") == true)
+        source.choose([])
+        let count = await network.recorded().count
+        await source.inbox.load(source)
+        #expect(await network.recorded().count == count)
+        #expect(source.inbox.fetchedAt == nil && source.inbox.failure == nil)
+    }
+
+    @Test(arguments: [200, 403, 500])
+    func missingDirectoryIsNeverAnEmptyInbox(status: Int) async throws {
+        let source = DemoJira.provider(transport: network)
+        try await network.respond("/project/search", .object(["values": .array([]), "isLast": .bool(true)]), status: status)
+        try await network.respond("/search/jql", .issueList([]), method: "POST")
+        _ = try await source.openTasks()
+        let calls = await network.recorded().count
+        await source.inbox.load(source)
+        #expect(await network.recorded().count == calls)
+        #expect(source.inbox.count(at: Date()) == nil)
+        let expected: JiraFailure? = status == 200 ? nil : (status == 403 ? .access : .incomplete)
+        #expect(source.inbox.failure == expected)
+    }
+
+    @Test(arguments: [true, false])
+    func inboxWorkflowRechecksRightsBeforePosting(allowed: Bool) async throws {
+        let source = DemoJira.provider(transport: network)
+        _ = try await source.openTasks()
+        for _ in 0..<2 { try await network.respond("/search/jql", .issueList([issue]), method: "POST") }
+        await source.inbox.load(source)
+        let row = try #require(source.inbox.rows.first)
+        let steps = DemoJira.Service.actions(done: false)
+        let action = try #require(JiraTransition.available(steps.values ?? [], expanded: true).first)
+        if !allowed { try await network.respond("/mypermissions", .object(["permissions": .object([:])])) }
+        try await network.respond("/issue/81/transitions", .object(["transitions": steps]))
+        try await network.respond("/issue/81", issue)
+        if !allowed {
+            do {
+                try await source.transitionFromInbox(row, action: action, inputs: [:])
+                Issue.record("A transition without permission succeeded")
+            } catch {}
+            #expect(await network.writes().isEmpty)
+            return
+        }
+        try await network.respond("/issue/81/transitions", method: "POST", status: 204)
+        try await network.respond("/issue/81/transitions", .object(["transitions": .array([])]))
+        try await network.respond("/issue/81", DemoJira.Service.issue(id: "81", done: true, changes: ["assignee": .null]))
+        try await source.transitionFromInbox(row, action: action, inputs: [:])
+        let writes = await network.writes()
+        #expect(writes.count == 1)
+        #expect(writes.first?.body == .object(["transition": .object(["id": .string("21")])]))
         #expect(source.inbox.rows.isEmpty)
     }
 

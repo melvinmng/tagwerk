@@ -33,7 +33,7 @@ enum DemoJira {
         private var revision = 1
         private let allowsDueDateOnCreate: Bool
 
-        init(due: PlanDay? = nil, blocked: Bool = false, allowsDueDateOnCreate: Bool = true) {
+        init(due: PlanDay? = nil, blocked: Bool = false, allowsDueDateOnCreate: Bool = true, inbox: Bool = false) {
             self.allowsDueDateOnCreate = allowsDueDateOnCreate
             var changes = due.map { ["duedate": JiraJSON.string(TaskActivityRules.dayText($0))] } ?? [:]
             if blocked {
@@ -42,6 +42,9 @@ enum DemoJira {
                 changes["issuelinks"] = .array([.object(["type": .object(["name": .string("Blocks")]), "inwardIssue": blocker])])
             }
             issues = ["42": Self.issue(changes: changes)]
+            if inbox {
+                issues["81"] = Self.issue(id: "81", changes: ["assignee": .null, "summary": .string("Testvorgang")])
+            }
         }
 
         static let project = JiraJSON.object(["id": .string("10"), "key": .string("APP"), "name": .string("Entwicklung")])

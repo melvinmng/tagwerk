@@ -5,7 +5,7 @@ import TagwerkCore
 struct GitHubPersonalInboxView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var planning: GitHubInboxIssue?
-    @State private var editing: TaskItem?
+    @State private var editing: GitHubInboxEdit?
     @State private var justClosed: TaskItem?
     @State private var plannedOnly = false
     @State private var query = ""
@@ -23,7 +23,7 @@ struct GitHubPersonalInboxView: View {
             if list.loadingSources.contains(.github) { ProgressView() }
             Toggle("Nur persönlich geplant", isOn: $plannedOnly)
             if let justClosed {
-                Button("Geschlossenes Issue öffnen") { editing = justClosed }
+                Button("Geschlossenes Issue öffnen") { editing = GitHubInboxEdit(item: justClosed) }
             }
             if issues.isEmpty {
                 ContentUnavailableView {
@@ -51,9 +51,12 @@ struct GitHubPersonalInboxView: View {
         .sheet(item: $planning) { issue in
             PersonalDatesSheet(issue: issue, session: source.account)
         }
-        .sheet(item: $editing) { item in
+        .onChange(of: source.account) { _, _ in editing = nil; justClosed = nil; planning = nil }
+        .sheet(item: $editing) { request in
+            let item = request.item
             TaskEditorView(item: item, provider: source, calendar: list.calendar, containers: [],
-                           addComment: AppTaskEditorSheet.commentAction(for: source), isReadOnly: offline) { saved, requested in
+                           addComment: AppTaskEditorSheet.commentAction(for: source), isReadOnly: offline,
+                           inboxIntent: request.intent) { saved, requested in
                 if list.items.contains(where: { $0.id == saved.id }) || (item.isCompleted && source.cachedTasks.contains(where: { $0.id == saved.id })) {
                     list.didSave(saved, requestedAssignees: requested, wasCompleted: item.isCompleted)
                 }
@@ -64,7 +67,7 @@ struct GitHubPersonalInboxView: View {
 
     private func row(_ issue: GitHubInboxIssue) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button { editing = issue.item } label: {
+            Button { editing = GitHubInboxEdit(item: issue.item) } label: {
                 Text(verbatim: issue.item.title).font(.headline).multilineTextAlignment(.leading)
             }
             .accessibilityIdentifier("github.personalInbox.edit")
@@ -100,6 +103,11 @@ struct GitHubPersonalInboxView: View {
         }
         .buttonStyle(.borderless)
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .contextMenu {
+            GitHubInboxMenu(issue: issue.item, readOnly: offline || list.loadingSources.contains(.github),
+                            edit: { editing = $0 }, plan: issue.needsProject || issue.personalPlan != nil ? { planning = issue } : nil)
+        }
     }
 }
 

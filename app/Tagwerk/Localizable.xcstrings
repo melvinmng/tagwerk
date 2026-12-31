@@ -8199,6 +8199,16 @@
         }
       }
     },
+    "Als erledigt schließen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close as completed"
+          }
+        }
+      }
+    },
     "Als nicht geplant schließen": {
       "localizations": {
         "en": {
@@ -11829,6 +11839,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "You can also switch the language right at the field when dictating and in the shopping list. ChatGPT translates recipes into the chosen language; items on the shopping list are created in the language of the shopping list."
+          }
+        }
+      }
+    },
+    "Beim Sichern wird das Issue auf GitHub geschlossen und in beschreibbaren Projekten auf „Done“ gesetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving will close the issue on GitHub and mark it as Done in writable projects."
+          }
+        }
+      }
+    },
+    "Beim Sichern wird das Issue auf GitHub geschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving will close the issue on GitHub."
+          }
+        }
+      }
+    },
+    "Beim Sichern wird das Issue auf GitHub wieder geöffnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving will reopen the issue on GitHub."
           }
         }
       }
@@ -20782,6 +20822,16 @@
         }
       }
     },
+    "Erledigt in %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark done in %@"
+          }
+        }
+      }
+    },
     "Erledigt und neu je Woche": {
       "localizations": {
         "en": {
@@ -28551,6 +28601,16 @@
         }
       }
     },
+    "Issue-Status": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issue state"
+          }
+        }
+      }
+    },
     "Issues und Projekte": {
       "localizations": {
         "en": {
@@ -30250,6 +30310,16 @@
         }
       }
     },
+    "Keine Jira-Quellen ausgewählt. Ändere die Auswahl in den Einstellungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Jira sources selected. Change your selection in Settings."
+          }
+        }
+      }
+    },
     "Keine Kalender": {
       "localizations": {
         "en": {
@@ -30953,6 +31023,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No assigned issues in open projects"
+          }
+        }
+      }
+    },
+    "Keine zugänglichen Jira-Projekte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No accessible Jira projects"
           }
         }
       }
@@ -36127,6 +36207,16 @@
         }
       }
     },
+    "Nicht geplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not planned"
+          }
+        }
+      }
+    },
     "Nicht geschrieben, später noch einmal versuchen: %lld": {
       "localizations": {
         "en": {
@@ -40456,16 +40546,6 @@
         }
       }
     },
-    "Quelle wählen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a source"
-          }
-        }
-      }
-    },
     "Quelle: Fotos (%lld)": {
       "localizations": {
         "en": {
@@ -41789,6 +41869,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close"
+          }
+        }
+      }
+    },
+    "Schließgrund": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reason for closing"
           }
         }
       }
@@ -51470,16 +51560,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a folder, for example in iCloud Drive. When the app moves to the background, Tagwerk backs up if the last backup is older than 24 hours. The last %lld files are kept; older ones named “Tagwerk-Sicherung-…” are deleted. Tagwerk doesn’t touch other files in the folder."
-          }
-        }
-      }
-    },
-    "Wähle für den Posteingang ein Jira-Projekt, Board oder einen Filter aus.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a Jira project, board or filter for the inbox."
           }
         }
       }
