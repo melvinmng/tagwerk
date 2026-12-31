@@ -108,6 +108,32 @@ struct FinanceForecastModelTests {
         #expect(tracked.progress == Decimal(1) / 4)
     }
 
+    @Test func deletingAccountUsesEachManualAmountAndUndoRestoresLinks() throws {
+        let id = try #require(store.addAccount(name: "Reserve", kind: .savings)).id
+        let otherID = try #require(store.addAccount(name: "Cash", kind: .cash)).id
+        store.setBalance(accountID: id, day: today, cents: 30_000)
+        let travel = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 120_000, targetDayKey: "2027-07-15",
+                                                    savedCents: 7_500, accountID: id))
+        let bike = store.addGoal(FinanceGoalDraft(title: "Bike", targetCents: 80_000, targetDayKey: "2027-08-15", accountID: id))
+        let other = store.addGoal(FinanceGoalDraft(title: "Other", targetCents: 5_000, targetDayKey: "2027-09-15", accountID: otherID))
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let expectedIDs = Set([travel.id, bike.id])
+        #expect(Set(store.goals(linkedTo: id).map(\.id)) == expectedIDs)
+        #expect(model.trackedGoal(travel)?.saved.cents == 30_000)
+
+        store.deleteAccount(id, undo: undo)
+        #expect(store.goals(linkedTo: id).isEmpty)
+        #expect(model.trackedGoal(travel)?.saved.cents == 7_500)
+        #expect(model.trackedGoal(bike)?.saved.cents == 0)
+        #expect(other.accountID == otherID)
+
+        undo.perform()
+        #expect(Set(store.goals(linkedTo: id).map(\.id)) == expectedIDs)
+        #expect(model.trackedGoal(travel)?.saved.cents == 30_000)
+        #expect(model.trackedGoal(bike)?.saved.cents == 30_000)
+        #expect(other.accountID == otherID)
+    }
+
     @Test func excludingAPlannedExpenseUpdatesTheTableAndTheFollowingMonths() throws {
         let cash = try #require(store.addAccount(name: "Cash", kind: .cash))
         store.setBalance(accountID: cash.id, day: today, cents: 500_000)

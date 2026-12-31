@@ -4163,6 +4163,8 @@
   "Konto löschen": "Delete account",
   "Konto löschen?": "Delete account?",
   "Das Konto und alle seine Stände werden gelöscht.": "The account and all its balances will be deleted.",
+  "Das Konto und alle seine Stände werden gelöscht. 1 verknüpftes Sparziel bleibt erhalten und verwendet danach den manuell gespeicherten Betrag.": "The account and all its balances will be deleted. 1 linked savings goal will be kept and will use its manually saved amount.",
+  "Das Konto und alle seine Stände werden gelöscht. %lld verknüpfte Sparziele bleiben erhalten und verwenden danach ihre manuell gespeicherten Beträge.": "The account and all its balances will be deleted. %lld linked savings goals will be kept and will use their manually saved amounts.",
   "Trägt den Stand wieder ein": "Enters the balance again",
   "zuletzt %@ am %@": "last %@ on %@",
   "Sparplan": "Savings plan",

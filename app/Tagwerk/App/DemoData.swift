@@ -288,6 +288,13 @@ enum DemoData {
         }
         let goal = store.addGoal(FinanceGoalDraft(title: "Urlaub", targetCents: 120_000,
                                                   targetDayKey: dayKey(today.day, in: month.adding(months: 7))))
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceLinkedGoals"),
+           let account = store.accounts().first(where: { $0.name == "Girokonto" }) {
+            store.addGoal(FinanceGoalDraft(title: "Fahrrad", targetCents: 300_000, targetDayKey: dayKey(1, in: month.adding(months: 2)),
+                                           savedCents: 12_300, accountID: account.id))
+            store.addGoal(FinanceGoalDraft(title: "Umzug", targetCents: 400_000, targetDayKey: dayKey(1, in: month.adding(months: 3)),
+                                           accountID: account.id))
+        }
         let drafts: [FinanceRecurringDraft] = [
             .init(title: "Gehalt", direction: .income, amountCents: 245_000, anchorDayKey: dayKey(30, in: month), category: .income),
             .init(title: "Miete", amountCents: 78_000, anchorDayKey: dayKey(1, in: month), adjustBasisPointsPerYear: 200, category: .housing),

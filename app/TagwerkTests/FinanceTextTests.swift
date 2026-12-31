@@ -8,6 +8,12 @@ struct FinanceTextTests {
     let calendar = testCalendar()
     let german = Locale(identifier: "de_DE")
 
+    @Test func accountDeletionMessageReflectsLinkedGoalCount() {
+        #expect(FinanceText.accountDeletionMessage(linkedGoalCount: 0) == "Das Konto und alle seine Stände werden gelöscht.")
+        #expect(FinanceText.accountDeletionMessage(linkedGoalCount: 1) == "Das Konto und alle seine Stände werden gelöscht. 1 verknüpftes Sparziel bleibt erhalten und verwendet danach den manuell gespeicherten Betrag.")
+        #expect(FinanceText.accountDeletionMessage(linkedGoalCount: 12) == "Das Konto und alle seine Stände werden gelöscht. 12 verknüpfte Sparziele bleiben erhalten und verwenden danach ihre manuell gespeicherten Beträge.")
+    }
+
     @Test func balanceChange_distinguishesDirectionNoChangeAndMissingHistory() {
         let increase = FinanceText.balanceChange(123, locale: german)
         let decrease = FinanceText.balanceChange(-123, locale: german)
