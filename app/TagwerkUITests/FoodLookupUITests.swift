@@ -291,6 +291,16 @@ final class FoodResultLayoutUITests: UITestCase {
             XCTAssertLessThanOrEqual(vanilla.frame.width, 320)
             XCTAssertGreaterThan(vanilla.frame.height, 450)
             try AuditAllowlist.audit(app, screen: online ? "AX5 Online suchen" : "AX5 Meine Lebensmittel", for: [.textClipped])
+            // The clipping audit resizes text and can leave the list beyond its last realized cell.
+            // Reacquire the same flavor before opening its detail, even if the audit moved the viewport.
+            let auditedRow = result("Vanille")
+            if !auditedRow.exists || !auditedRow.isHittable {
+                dragPage(towardsTop: true)
+                waitUntilScreenIsStable()
+                scrollTo(auditedRow, maxSwipes: 16)
+            }
+            XCTAssertTrue(auditedRow.isHittable)
+            return auditedRow
         } else {
             XCTAssertLessThan(vanilla.frame.height, 115)
         }
