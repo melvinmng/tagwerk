@@ -44,7 +44,13 @@ final class TelemetryUITests: UITestCase {
         let event = try XCTUnwrap(events.first { $0["kind"] as? String == "task_saved" })
         XCTAssertEqual(Set(event.keys), ["seq", "offset", "kind", "duration"])
         XCTAssertEqual(event["kind"] as? String, "task_saved")
-        for _ in 0..<6 where !usage.isHittable { dragPage(towardsTop: true) }
+        // Reopen at the top so expanding the receipt cannot move the switch during withdrawal.
+        app.navigationBars["Tagwerk verbessern"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Datenschutz"].waitForExistence(timeout: Self.timeout))
+        tapButton("Tagwerk verbessern")
+        XCTAssertTrue(usage.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(usage.value as? String, "1")
+        XCTAssertTrue(show.waitForExistence(timeout: Self.timeout))
         tapSettingsSwitch(usage)
         eventually("Usage did not withdraw") { usage.value as? String == "0" }
         scrollTo(pending)
@@ -219,7 +225,9 @@ final class LabelUsageUITests: UITestCase {
         eventually("Usage is disabled") { usage.value as? String == "1" }
         app.navigationBars["Tagwerk verbessern"].buttons.firstMatch.tap()
         tapButton("github.labels")
-        let label = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ExampleMarker")).firstMatch
+        // The presenting button repeats the chip name once the draft includes the label.
+        let row = NSPredicate(format: "identifier != %@ AND label CONTAINS %@", "github.labels", "ExampleMarker")
+        let label = app.buttons.matching(row).firstMatch
         XCTAssertTrue(label.waitForExistence(timeout: Self.timeout))
         for _ in 0..<2 {
             label.tap()
