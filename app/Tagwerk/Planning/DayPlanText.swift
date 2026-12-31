@@ -34,6 +34,11 @@ enum DayPlanText {
 
     static var historyAdjustment: String { String(localized: "Dauer nach Historie angepasst.") }
 
+    static func manualBlockReason(adjusted: Bool) -> String {
+        adjusted ? String(localized: "Block von Hand festgelegt. Gesamtaufwand nach Historie angepasst.")
+            : String(localized: "Block von Hand festgelegt.")
+    }
+
     static func explainEffort(_ reason: String, task: PlanInputTask?) -> String {
         guard task?.expectedMinutes != nil else { return reason }
         return historyAdjustment + " " + reason
@@ -122,6 +127,14 @@ enum DayPlanText {
     static func previewSummary(blocks: Int, minutes: Int) -> String {
         let count = blockCount(blocks)
         return String(localized: "\(count) · \(CapacityText.duration(minutes)) · noch nichts im Kalender")
+    }
+
+    static func leftOutSummary(_ entries: [UnscheduledTask], tasks: [TaskItem], defaultMinutes: Int) -> String {
+        let minutes = entries.compactMap { entry in
+            entry.adjustedRemainingMinutes ?? tasks.first { $0.id.key == entry.taskKey }
+                .map { $0.estimateMinutes ?? defaultMinutes }
+        }.reduce(0, +)
+        return leftOutLine(count: entries.count, firstTitle: entries.first?.title, minutes: minutes)
     }
 
     static func leftOutLine(count: Int, firstTitle: String?, minutes: Int) -> String {

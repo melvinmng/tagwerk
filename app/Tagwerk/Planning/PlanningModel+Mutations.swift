@@ -109,17 +109,19 @@ extension PlanningModel {
         case .current:
             blocked = blockedMinutes(of: task.id, on: target)
         case .loaded:
-            if recurrenceRules[task.id] != nil {
-                let window = blockLookupWindow(of: task.id, on: target)
-                blocked = (recurringBlocks[task.id] ?? []).reduce(0) { total, block in
-                    window.contains(block.start) ? total + Int(block.duration / 60) : total
-                }
-            } else {
-                blocked = blockedMinutesByTask[task.id] ?? 0
-            }
+            blocked = loadedBlockedMinutes(of: task.id, on: target)
         }
         return blockMinutes(estimate: estimate, alreadyBlocked: blocked,
                             defaultMinutes: settings.defaultTaskMinutes, largestFreeSlot: slot)
+    }
+
+    /// Reuse the reload snapshot, counting only blocks for the occurrence being planned.
+    func loadedBlockedMinutes(of id: TaskID, on day: PlanDay) -> Int {
+        guard recurrenceRules[id] != nil else { return blockedMinutesByTask[id] ?? 0 }
+        let window = blockLookupWindow(of: id, on: day)
+        return (recurringBlocks[id] ?? []).reduce(0) { total, block in
+            window.contains(block.start) ? total + Int(block.duration / 60) : total
+        }
     }
 
     private func loadedEffort(of task: TaskItem, on day: PlanDay) -> Int? {

@@ -979,9 +979,14 @@ final class AIPlanner {
         let dayStart = today.startDate(in: planning.calendar)
         // Repeating tasks take part with their effort of the planned day (their time is reserved for them).
         let effortDay = scope == .day ? max(today, planning.anchor) : today
+        var blocked = planning.blockedMinutesByTask
+        let useDayHistory = forRulePlanner && scope == .day && planning.settings.effortHistoryInPlanning
         // Resting waiting tasks are not planned (WA10a); their person and note are not part of any TaskItem sent here.
         let tasks = planning.taskList.activeItems.map { task -> TaskItem in
             guard let recurring = planning.recurringItem(for: task, on: effortDay) else { return task }
+            if useDayHistory && effortDay != today {
+                blocked[task.id] = planning.loadedBlockedMinutes(of: task.id, on: effortDay)
+            }
             var copy = task
             copy.estimateMinutes = recurring.minutes > 0 ? recurring.minutes : task.estimateMinutes
             return copy
@@ -994,12 +999,12 @@ final class AIPlanner {
             only: only,
             excluding: excluding,
             lookaheadDays: workAhead() ? lookahead : [],
-            blockedMinutes: planning.blockedMinutesByTask,
+            blockedMinutes: blocked,
             // Once today's working time is over, the plan of the next planning day may take today's leftovers and
             // work due today (decision 6); the re-check on accepting uses the same rule.
             earliestWorkDay: scope == .day && planning.isTodayOver && planning.anchor == planning.nextPlanDay
                 ? planning.nextPlanDay : nil,
-            expectedMinutes: forRulePlanner && !planning.settings.effortHistoryInPlanning ? [:] : expectedMinutes(tasks),
+            expectedMinutes: forRulePlanner && !useDayHistory ? [:] : expectedMinutes(tasks),
             applyHistoryToDay: forRulePlanner,
             calendar: planning.calendar
         )

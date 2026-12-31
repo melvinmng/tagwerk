@@ -13338,6 +13338,26 @@
         }
       }
     },
+    "Block von Hand festgelegt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block set manually."
+          }
+        }
+      }
+    },
+    "Block von Hand festgelegt. Gesamtaufwand nach Historie angepasst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block set manually. Total effort adjusted based on past activity."
+          }
+        }
+      }
+    },
     "Blockdauer · %lld min": {
       "localizations": {
         "en": {

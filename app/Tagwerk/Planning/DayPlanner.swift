@@ -104,13 +104,17 @@ final class DayPlanner {
             rejected = previous.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }
         }
         let excluded = Set(pinned.map(\.taskKey) + rejected.map(\.taskKey))
-        let keys = candidateKeys(in: plan).subtracting(excluded)
+        let keys = candidateKeys(in: plan).union(excluded)
         guard var request = makeRequest(plan: plan, keys: keys, pinned: pinned) else { return }
-        // A task whose blocks already hold its whole effort has nothing left to plan.
-        request.input.tasks.removeAll { $0.remainingMinutes == 0 }
+        // Keep the user's decisions fixed, but resolve their effort from the same snapshot as the other tasks.
+        let fixedTasks = extractFixedTasks(excluded, from: &request)
+        for index in rejected.indices {
+            let task = fixedTasks[rejected[index].taskKey]
+            rejected[index].adjustedRemainingMinutes = task?.expectedMinutes == nil ? nil : task?.remainingMinutes
+        }
         if excluded.contains(MovementRule.key(for: day)) { request.input.days[0].hasMovement = true }
         let waiting = planning.taskList.separateWaitingTasks(from: &request.input)
-        let extras = waiting.isEmpty ? Set<String>() : addUnassigned(to: &request, plan: plan, excluding: keys.union(excluded))
+        let extras = waiting.isEmpty ? Set<String>() : addUnassigned(to: &request, plan: plan, excluding: keys)
         runCount += 1
         let work = request
         let capacity = planning.localCapacity(plan)
@@ -150,6 +154,11 @@ final class DayPlanner {
             var kept = suggestion
             kept.dependsOn = nil
             kept.previousPosition = nil
+            let adjusted = fixedTasks[suggestion.taskKey]?.expectedMinutes
+            if kept.adjustedTotalMinutes != nil || adjusted != nil {
+                kept.adjustedTotalMinutes = adjusted
+                kept.reason = DayPlanText.manualBlockReason(adjusted: adjusted != nil)
+            }
             return kept
         }
         for placement in proposal.placements {
@@ -180,7 +189,7 @@ final class DayPlanner {
             batch.warnings = warnings(of: batch, request: all, inheriting: proposal.warnings)
         }
         batch.waitingKeys = waiting
-        batch.basis = signature(of: plan, request: request)
+        batch.basis = signature(of: plan, request: request, fixedTasks: fixedTasks)
         store.replace(with: batch)
         if !proposal.placements.isEmpty { outcome = .dayGenerated }
         await planning.reload()
@@ -188,6 +197,13 @@ final class DayPlanner {
     }
 
     // MARK: The request
+
+    /// Both proposal and staleness checks need the same separation of manual decisions and open work.
+    private func extractFixedTasks(_ keys: Set<String>, from request: inout DayPlanRequest) -> [String: PlanInputTask] {
+        let fixed = request.input.tasks.filter { keys.contains($0.id) }
+        request.input.tasks.removeAll { keys.contains($0.id) || $0.remainingMinutes == 0 }
+        return Dictionary(fixed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
 
     /// Once a task has a block on this day, the rule-based planner keeps it as fixed work.
     private func candidateKeys(in plan: DayPlan) -> Set<String> {
@@ -298,7 +314,7 @@ final class DayPlanner {
 
     /// A text that changes when something the proposal was computed from changes: hours, lunch, events, blocks, the open tasks
     /// of the day with their effort and demand, and the rules.
-    private func signature(of plan: DayPlan, request: DayPlanRequest) -> String {
+    private func signature(of plan: DayPlan, request: DayPlanRequest, fixedTasks: [String: PlanInputTask]) -> String {
         guard let day = plan.planInput else { return "" }
         var parts: [String] = []
         parts.append("hours:\(day.hours.map { "\($0.startMinutes)-\($0.endMinutes)" } ?? "off")")
@@ -316,6 +332,11 @@ final class DayPlanner {
             return "\(task.id)=\(effort)/\(priority)/\(load)/\(due)/\(anchor)\(history)"
         }
         parts.append("tasks:" + tasks.joined(separator: ","))
+        for task in fixedTasks.values.sorted(by: { $0.id.utf8.lexicographicallyPrecedes($1.id.utf8) }) {
+            if let expected = task.expectedMinutes {
+                parts.append("fixed:\(task.id)=\(expected)/\(task.remainingMinutes ?? -1)")
+            }
+        }
         let rules = request.rules
         let movement = rules.movement
         parts.append("movement:\(movement.isEnabled)/\(movement.durationMinutes)/\(movement.windowStartMinutes)/\(movement.windowEndMinutes)/\(movement.weekdays.sorted())/\(day.hasMovement)")
@@ -335,18 +356,17 @@ final class DayPlanner {
 
     /// The signature of the day as it is now, for the keys of `batch`. `nil` when the day is not shown.
     private func currentSignature(of batch: SuggestionBatch) -> String? {
-        guard let day = batch.days.first, let plan = planning.days.first(where: { $0.day == day }),
-              var request = makeRequest(plan: plan, keys: candidateKeys(in: plan), pinned: []) else { return nil }
-        request.input.tasks.removeAll { $0.remainingMinutes == 0 }
-        // The batch was computed without the fixed suggestions and rejected tasks; compare like with like.
+        guard let day = batch.days.first, let plan = planning.days.first(where: { $0.day == day }) else { return nil }
         let excluded = Set(batch.suggestions.filter(\.isMovedByUser).map(\.taskKey)
                            + batch.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }.map(\.taskKey))
-        request.input.tasks.removeAll { excluded.contains($0.id) }
+        let keys = candidateKeys(in: plan).union(excluded)
+        guard var request = makeRequest(plan: plan, keys: keys, pinned: []) else { return nil }
+        let fixedTasks = extractFixedTasks(excluded, from: &request)
         let waiting = planning.taskList.separateWaitingTasks(from: &request.input)
         if !waiting.isEmpty {
-            _ = addUnassigned(to: &request, plan: plan, excluding: candidateKeys(in: plan).union(excluded))
+            _ = addUnassigned(to: &request, plan: plan, excluding: keys)
         }
-        return signature(of: plan, request: request)
+        return signature(of: plan, request: request, fixedTasks: fixedTasks)
     }
 
     /// Whether the data changed since the proposal. A stale preview stays as it is; this only shows the hint and the button
@@ -380,8 +400,12 @@ final class DayPlanner {
         AppTelemetry.client.record(.proposalDiscarded)
         batch.suggestions.removeAll { $0.id == suggestion.id }
         if !batch.unscheduled.contains(where: { $0.taskKey == suggestion.taskKey }) {
+            let remaining = suggestion.adjustedTotalMinutes.flatMap { total in
+                suggestion.taskID.map { max(0, total - planning.loadedBlockedMinutes(of: $0, on: suggestion.day)) }
+            }
             batch.unscheduled.append(UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
-                                                     reason: DayPlanText.rejectedByUserReason, code: UnscheduledCode.rejectedByUser))
+                                                     reason: DayPlanText.rejectedByUserReason, code: UnscheduledCode.rejectedByUser,
+                                                     adjustedRemainingMinutes: remaining))
         }
         batch.revisionUndo = nil
         batch.warnings = refreshedWarnings(of: batch)

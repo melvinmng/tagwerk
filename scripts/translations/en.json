@@ -5889,5 +5889,7 @@
   "Name oder Uhrzeit": "Name or time",
   "Nicht verfügbare Einträge entfernen?": "Remove unavailable items?",
   "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history.",
-  "Dauer nach Historie angepasst.": "Duration adjusted based on past activity."
+  "Dauer nach Historie angepasst.": "Duration adjusted based on past activity.",
+  "Block von Hand festgelegt.": "Block set manually.",
+  "Block von Hand festgelegt. Gesamtaufwand nach Historie angepasst.": "Block set manually. Total effort adjusted based on past activity."
 }
