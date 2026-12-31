@@ -12,8 +12,10 @@ final class KeyboardDismissalUITests: UITestCase {
         }
         // Send text to the initial responder without tapping the field or switching sources.
         app.typeText("Skyr")
-        let field = app.descendants(matching: .any)["Was hast du gegessen?"].firstMatch
-        XCTAssertEqual(field.value as? String, "Skyr")
+        let field = app.textFields["Was hast du gegessen?"].firstMatch
+        eventually("The focused meal field did not receive the complete query") {
+            field.exists && field.value as? String == "Skyr"
+        }
         let done = app.buttons[AccessibilityID.Common.hideKeyboard].firstMatch
         guard done.waitForExistence(timeout: Self.timeout), done.isHittable else {
             return XCTFail("The initial meal keyboard has no reachable dismissal button")

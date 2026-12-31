@@ -177,9 +177,7 @@ extension View {
     func keyboardDoneButton() -> some View { modifier(OwnFocusDoneButton()) }
 
     /// Same as `keyboardDoneButton()` for a field that already tracks its focus.
-    func keyboardDoneButton(focus: FocusState<Bool>.Binding, singleInput: Bool = false) -> some View {
-        modifier(KeyboardDoneButton(focus: focus, singleInput: singleInput))
-    }
+    func keyboardDoneButton(focus: FocusState<Bool>.Binding) -> some View { modifier(KeyboardDoneButton(focus: focus)) }
 }
 
 private struct KeepsKeyboardOnTap: ViewModifier {
@@ -211,12 +209,11 @@ private struct KeepZoneAnchor: UIViewRepresentable {
 
 private struct KeyboardDoneButton: ViewModifier {
     let focus: FocusState<Bool>.Binding
-    var singleInput = false
 
     func body(content: Content) -> some View {
         content.toolbar {
-            // Register before autofocus in a single-input form. Multiple inputs share the toolbar by focus.
-            if singleInput || focus.wrappedValue {
+            // Only while this field has focus, so two fields never show two buttons.
+            if focus.wrappedValue {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button { focus.wrappedValue = false } label: { Image(systemName: "keyboard.chevron.compact.down") }

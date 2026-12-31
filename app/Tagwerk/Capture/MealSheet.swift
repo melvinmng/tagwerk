@@ -245,7 +245,21 @@ struct MealSheet: View {
             listSections
                 .disabled(phase == .estimating || saving)
         }
-        .keyboardDoneButton(focus: $textFocused, singleInput: true)
+        // The system keyboard toolbar can be absent on the sheet's first automatic focus.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if textFocused {
+                HStack {
+                    Spacer()
+                    Button { textFocused = false } label: {
+                        Image(systemName: "keyboard.chevron.compact.down").minimumTapTarget()
+                    }
+                    .accessibilityLabel("Tastatur ausblenden")
+                    .accessibilityIdentifier(AccessibilityID.Common.hideKeyboard)
+                }
+                .padding(.horizontal)
+                .background(.bar)
+            }
+        }
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
             textFocused = existing == nil && copyForToday == nil
