@@ -10,6 +10,7 @@ struct SafetyCopiesView: View {
     /// comparison, the password question and the result on the visible level.
     let onRestore: (Data) -> Void
     @State private var copies: [SafetyCopy] = []
+    @State private var copyNumbers: [String: Int] = [:]
     @State private var isInBackupFolder = false
     @State private var document: BackupDocument?
     @State private var exportFileName = ""
@@ -66,9 +67,10 @@ struct SafetyCopiesView: View {
     }
 
     private func row(_ copy: SafetyCopy, service: BackupService) -> some View {
-        HStack {
+        let title = copyTitle(copy)
+        return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(copy.createdAt.formatted(date: .abbreviated, time: .shortened))
+                Text(title)
                 Text(detail(copy)).font(.footnote).foregroundStyle(.secondaryText)
             }
             Spacer(minLength: 8)
@@ -81,9 +83,15 @@ struct SafetyCopiesView: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("Aktionen für die Kopie vom \(copy.createdAt.formatted(date: .abbreviated, time: .shortened))"))
+            .accessibilityLabel(Text("Aktionen für die Kopie vom \(title)"))
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private func copyTitle(_ copy: SafetyCopy) -> String {
+        let date = copy.createdAt.formatted(date: .abbreviated, time: .shortened)
+        guard let number = copyNumbers[copy.id] else { return date }
+        return String(localized: "\(date) · Kopie \(number)")
     }
 
     private var retentionText: String {
@@ -111,6 +119,7 @@ struct SafetyCopiesView: View {
     private func reload(_ service: BackupService) {
         isInBackupFolder = service.safetyCopiesAreInBackupFolder
         copies = service.safetyCopies()
+        copyNumbers = SafetyCopy.numbersByID(newestFirst: copies)
     }
 
     private func restore(_ copy: SafetyCopy, service: BackupService) {

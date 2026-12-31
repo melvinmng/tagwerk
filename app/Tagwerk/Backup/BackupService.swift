@@ -366,10 +366,8 @@ final class BackupService {
     @discardableResult
     func writeSafetyCopy(into directory: URL) throws -> URL {
         let data = try makeSafetyCopyData()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent(BackupRules.safetyCopyName(for: now(), calendar: calendar, encrypted: BackupCrypto.isEncrypted(data)))
-        try data.write(to: url, options: [.atomic, .completeFileProtection])
-        return url
+        let store = SafetyCopyStore(localDirectory: directory, hiddenDirectory: nil, now: now, calendar: calendar)
+        return directory.appendingPathComponent(try store.write(data).id)
     }
 
     /// Writes the safety copy of the current state into the hidden folder of the backup folder (or, without one, the app documents)

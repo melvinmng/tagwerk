@@ -2467,6 +2467,39 @@ struct BackupTests {
         #expect(backup.safetyCopies().isEmpty)
     }
 
+    @Test func safetyCopy_twoRestoresInOneMinute_surviveFolderReconnection() throws {
+        let folder = try makeFolder()
+        let directory = try makeFolder()
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: directory)
+            try? FileManager.default.removeItem(at: sourceDirectory)
+        }
+        let target = try makeTarget(directory: directory)
+        let service = target.service
+        target.settings.goalKilocalories = 1800
+        try service.chooseFolder(folder)
+        let incoming = try service.inspect(backup.makeBackupData(includePrivate: true))
+        let first = try service.saveSafetyCopy()
+        try service.restore(incoming, recoveringFrom: first)
+        #expect(target.settings.goalKilocalories == 2100)
+
+        service.clearFolder()
+        let previous = try service.inspectFile(first)
+        let second = try service.saveSafetyCopy()
+        try service.restore(previous, recoveringFrom: second)
+        #expect(target.settings.goalKilocalories == 1800)
+
+        try service.chooseFolder(folder)
+        let copies = service.safetyCopies()
+        try #require(copies.count == 2)
+        #expect(try service.safetyCopyData(copies[0]) == second)
+        #expect(try service.safetyCopyData(copies[1]) == first)
+        service.deleteSafetyCopy(copies[0])
+        #expect(service.safetyCopies() == [copies[1]])
+        #expect(try service.inspectFile(service.safetyCopyData(copies[1])).entities.settings?.goalKilocalories == 1800)
+    }
+
     @Test func safetyCopy_withoutAFolder_staysOnThisPhone() throws {
         defer { try? FileManager.default.removeItem(at: sourceSafetyDirectory) }
         backup.clearFolder()

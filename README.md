@@ -205,6 +205,12 @@ Halte unter **Aufgaben** ein GitHub-Issue oder einen Jira-Vorgang gedrückt. Üb
 
 Bei einer wartenden Aufgabe öffnest du **Nachfassen verschieben → Datum wählen …**. Ist bereits ein zukünftiges Nachfassdatum gesetzt, ist es vorausgewählt. Bei einem heute fälligen, überfälligen oder fehlenden Nachfassdatum schlägt Tagwerk morgen vor. Mit **Abbrechen** bleibt der Vermerk unverändert. Bestätigst du das bestehende Datum, bleiben auch ein Fristbezug wie **3 Tage vorher** und die Einplanung erhalten. Ein neu gewähltes Datum gilt als fester Termin und lässt sich mit **Rückgängig** zurücksetzen.
 
+## Sicherheitskopien vor dem Wiederherstellen
+
+Unter **Einstellungen → Datensicherung → Sicherheitskopien** findest du den Stand vor jeder Wiederherstellung. Bei mehreren Kopien aus derselben Minute steht die neueste oben. Die Nummerierung beginnt bei der ältesten sichtbaren Kopie dieser Minute mit **Kopie 1**. Über das Menü der jeweiligen Zeile kannst du genau diesen Stand zurückholen, als Datei sichern oder löschen.
+
+Ist der Sicherungsordner nicht erreichbar, speichert Tagwerk die neue Kopie lokal auf dem iPhone. Sobald der Ordner wieder erreichbar ist, erscheinen beide Stände zusammen. Mit Sicherungsordner bleiben die drei neuesten Kopien bis zu 30 Tage erhalten. Ohne Sicherungsordner bleiben lokale Kopien erhalten, bis du sie löschst.
+
 ## iCloud-Synchronisation
 
 In einem Build mit CloudKit ist der Abgleich bei der ersten Nutzung und nach einem Update standardmäßig eingeschaltet. Hast du ihn auf diesem Gerät ausgeschaltet, bleibt er aus. Bei der Einrichtung oder unter **Einstellungen → Datensicherung → iCloud-Synchronisation** kannst du das jederzeit ändern. Tagwerk nutzt deinen auf dem Gerät angemeldeten Apple Account. Das erste Gerät speichert die Daten in dessen privater iCloud-Datenbank. Eine Neuinstallation mit demselben Account übernimmt einen vorhandenen Stand automatisch. Für einen Gerätewechsel prüfe vor dem Löschen der App den letzten erfolgreichen Abgleich und tippe bei Bedarf auf **Jetzt abgleichen**.
