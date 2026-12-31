@@ -64,7 +64,8 @@ struct FocusStartSheet: View {
     init(request: FocusTimerModel.StartRequest, base: FocusTimerSettings, lastMinutes: Int?, suggestion: ExperimentArm?) {
         self.request = request
         _suggestion = State(initialValue: suggestion)
-        _draft = State(initialValue: Draft(request: request, base: base, lastMinutes: lastMinutes, suggestion: suggestion))
+        _draft = State(initialValue: Draft(request: request, base: base, lastMinutes: lastMinutes,
+                                           suggestion: suggestion, profile: request.initialProfile))
     }
 
     private var base: FocusTimerSettings { draft.profile?.timer ?? environment.settings.focusTimerSettings }

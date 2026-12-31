@@ -17,6 +17,7 @@ final class FocusTestClock {
 final class FakeFocusActivity: FocusActivityControlling {
     /// An activity that exists before the app starts (survived a restart).
     var existing = false
+    var onStart: (() -> Void)?
     private(set) var started: [FocusActivityContent] = []
     private(set) var updated: [FocusActivityContent] = []
     private(set) var endCount = 0
@@ -35,6 +36,7 @@ final class FakeFocusActivity: FocusActivityControlling {
         started.append(content)
         existing = true
         endCount = 0
+        onStart?()
     }
 
     func update(_ content: FocusActivityContent) async { updated.append(content) }

@@ -18,6 +18,7 @@ struct ControlTextTests {
             "Öffnet Erfassen für Essen, Wasser und Training.",
             "Öffnet morgens den Tagesstart, sonst den Tagesabschluss.",
             "Öffnet die Einkaufsliste.",
+            "Fokusprofil", "Vorausgewählt", "Wählt ein Profil für den nächsten Fokus-Timer.",
         ]
         // The tests run in German; a missing entry here means a text was added without a decision about its privacy.
         let found = Set(ControlText.allFixedTexts.map(text))

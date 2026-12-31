@@ -30,8 +30,8 @@ extension FocusTimerModel {
             if snapshot(at: now())?.phase == .finished { await stop() }
             // Running or paused already: leave it as it is (a second start would only show the sheet).
             guard !isRunning else { return false }
-            await start(task: nil, block: nil)
-            isPresented = false
+            // Resolve after restore/stop. A later selection affects only the next session.
+            await start(task: nil, block: nil, profile: profiles.preferred, present: false)
             return true
         } else {
             guard isRunning else { return false }

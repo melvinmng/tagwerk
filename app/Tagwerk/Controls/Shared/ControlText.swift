@@ -12,6 +12,10 @@ enum ControlText {
     static let routineName: LocalizedStringResource = "Tagesroutine"
     static let shoppingName: LocalizedStringResource = "Einkaufsliste"
 
+    static let profileName: LocalizedStringResource = "Fokusprofil"
+    static let profileSelected: LocalizedStringResource = "Vorausgewählt"
+    static let profileDescription: LocalizedStringResource = "Wählt ein Profil für den nächsten Fokus-Timer."
+
     static let focusOn: LocalizedStringResource = "Läuft"
     static let focusOff: LocalizedStringResource = "Aus"
 
@@ -34,6 +38,6 @@ enum ControlText {
     static let allFixedTexts: [LocalizedStringResource] = [
         waterName, habitName, dictateName, focusName, captureName, routineName, shoppingName, focusOn, focusOff,
         waterDescription, habitDescription, dictateDescription, focusDescription, captureDescription, routineDescription,
-        shoppingDescription,
+        shoppingDescription, profileName, profileSelected, profileDescription,
     ]
 }

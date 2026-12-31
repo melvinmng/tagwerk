@@ -32,6 +32,23 @@ struct IntentServicesTests {
         return (IntentServices(environment: environment), environment)
     }
 
+    @Test func profileFilterAndQuietHoursOperateIndependentlyWithoutStartingATimer() async throws {
+        let (services, environment) = try make()
+        let profiles = environment.focus.profiles
+        let manual = try profiles.save(FocusProfile(name: "Read"), selectionID: nil)
+        let temporary = try profiles.save(FocusProfile(name: "Write"), selectionID: nil)
+        try profiles.select(.manual(manual.id))
+        try await services.applyFocusFilter(silence: false, profileID: temporary.id)
+        #expect(profiles.preferred == temporary && environment.settings.focusQuietSince == nil)
+        try await services.applyFocusFilter(silence: true, profileID: temporary.id)
+        #expect(profiles.preferred == temporary && environment.settings.focusQuietSince != nil)
+        try await services.applyFocusFilter(silence: true, profileID: nil)
+        #expect(profiles.preferred == manual && environment.settings.focusQuietSince != nil)
+        try await services.applyFocusFilter(silence: false, profileID: nil)
+        #expect(profiles.preferred == manual && environment.settings.focusQuietSince == nil)
+        #expect(!environment.focus.isRunning && environment.focus.pendingStart == nil)
+    }
+
     @Test func focusFilter_remembersStartAndEnd_forTheNotificationPlan() async throws {
         let (services, environment) = try make()
         let start = Date(timeIntervalSince1970: 1_800_000_000)

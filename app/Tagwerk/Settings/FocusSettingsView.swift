@@ -62,8 +62,9 @@ struct FocusSettingsView: View {
 
             Section {
                 Toggle("Dauer beim Start fragen", isOn: timerSelection($settings.focusAsksDurationAtStart))
+                FocusProfilePreferenceLink()
             } footer: {
-                Text("In der App wählst du die Dauer vor dem Start. Siri, Kontrollzentrum und Kurzbefehle verwenden immer die Werte von oben.")
+                Text("In der App kannst du die Dauer vor dem Start ändern. Siri, Kontrollzentrum und Kurzbefehle verwenden das vorgewählte Profil oder die Werte von oben.")
                     .foregroundStyle(.secondaryText)
             }
 

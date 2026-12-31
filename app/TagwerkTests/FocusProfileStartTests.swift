@@ -16,10 +16,88 @@ struct FocusProfileStartTests {
         container = try ModelContainerFactory.make(inMemory: true)
     }
 
-    private func timer() -> FocusTimerModel {
+    private func timer(asksDuration: Bool = true) -> FocusTimerModel {
         FocusTimerModel(store: FocusStore(context: container.mainContext), settings: { .init() }, activity: activity,
                         notifications: FakeFocusNotifications(), now: { [clock] in clock.now }, wakesAtPhaseEnd: false,
-                        profiles: library, taskLoad: { $0.id.source == .reminders ? .low : nil })
+                        profiles: library, taskLoad: { $0.id.source == .reminders ? .low : nil },
+                        asksDurationAtStart: { asksDuration })
+    }
+
+    @Test func controlAndSystemChangesOnlyAffectNewSessionsEvenAfterRestore() async throws {
+        let model = timer()
+        let key = UUID()
+        var study = FocusProfile(name: "Study", timer: .init(workMinutes: 45, isPomodoro: false))
+        study.defaultLoad = .high
+        try library.save(study, selectionID: key)
+        let rest = try library.save(FocusProfile(name: "Rest"), selectionID: nil)
+        try model.setFocusProfile(id: study.id, enabled: true)
+        #expect(!model.isRunning && !model.shield.usesProfile && model.pendingStart == nil)
+        #expect(await model.setRunning(true))
+        let session = try #require(model.session)
+        #expect(session.state.settings == study.timer)
+        #expect(session.profile == FocusProfileRun(name: study.name, load: .high, selectionID: key))
+        #expect(!model.isPresented && model.shield.usesProfile)
+        try library.select(.focusFilter(rest.id))
+        #expect(model.session == session && activity.started.count == 1)
+        let restored = timer()
+        #expect(await restored.setRunning(true) == false)
+        #expect(restored.session == session && restored.shield.usesProfile)
+        #expect(await restored.setRunning(false))
+        #expect(await restored.setRunning(true))
+        #expect(restored.session?.profile == FocusProfileRun(name: rest.name, load: nil, selectionID: nil))
+        #expect(restored.session?.state.settings == rest.timer && restored.shield.usesProfile)
+        try restored.setFocusProfile(id: rest.id, enabled: false)
+        #expect(restored.session?.profile?.name == rest.name && library.preferred == nil)
+    }
+
+    @Test func aChangeDuringActivityStartKeepsTheCapturedSessionAndNewerPresentation() async throws {
+        let model = timer()
+        let first = try library.save(FocusProfile(name: "Read"), selectionID: nil)
+        let second = try library.save(FocusProfile(name: "Write"), selectionID: nil)
+        try model.setFocusProfile(id: first.id, enabled: true)
+        activity.onStart = { [weak model] in
+            guard let model else { return }
+            #expect(!model.isPresented)
+            #expect(throws: Never.self) { try model.setFocusProfile(id: second.id, enabled: true) }
+            model.isPresented = true
+        }
+        #expect(await model.setRunning(true))
+        #expect(model.session?.profile?.name == first.name && model.isPresented)
+        #expect(library.preferred == second && activity.started.count == 1)
+    }
+
+    @Test func pendingAndSubmittedDraftsKeepTheirChoiceWhenTheDefaultChanges() async throws {
+        let model = timer()
+        let first = try library.save(FocusProfile(name: "First"), selectionID: nil)
+        let second = try library.save(FocusProfile(name: "Second"), selectionID: nil)
+        try model.setFocusProfile(id: first.id, enabled: true)
+        await model.requestStart(task: task, block: nil)
+        try library.select(.focusFilter(second.id))
+        let request = try #require(model.pendingStart)
+        #expect(request.initialProfile == first)
+        model.submit(request, task: task, choice: .minutes(42), profile: nil)
+        try library.select(.focusFilter(nil))
+        await model.startSubmitted()
+        #expect(model.session?.profile == nil && model.session?.state.settings.workMinutes == 42)
+        #expect(library.preferred == first)
+    }
+
+    @Test func quickStartUsesTheDefaultAndRequestsConfirmationForAnExcludedTask() async throws {
+        let model = timer(asksDuration: false)
+        var profile = FocusProfile(name: "Work", timer: .init(workMinutes: 40, isPomodoro: false))
+        profile.sources = [.reminders]
+        try library.save(profile, selectionID: nil)
+        try model.setFocusProfile(id: profile.id, enabled: true)
+        await model.requestStart(task: task, block: nil)
+        #expect(model.pendingStart?.initialProfile == profile && !model.isRunning)
+        let block = CalendarEvent(id: "block", externalID: nil, calendarID: "test", title: "Test", start: clock.now,
+                                  end: clock.now.addingTimeInterval(600), isAllDay: false, url: nil, isBusy: true, version: "1")
+        await model.requestStart(task: task, block: block, quickChoice: .untilBlockEnd)
+        #expect(model.pendingStart?.block == block && !model.isRunning)
+        let other = makeTask("Other", source: .reminders)
+        await model.requestStart(task: other, block: block, quickChoice: .untilBlockEnd)
+        #expect(model.pendingStart == nil && model.session?.state.settings == profile.timer)
+        #expect(model.session?.taskKey == other.id.key && model.session?.profile?.load == .low)
     }
 
     @Test func switchingProfilesReplacesAllDraftChoicesDespiteAnExperiment() {

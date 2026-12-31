@@ -11,11 +11,12 @@ struct FocusFilterGuideView: View {
                 step(2, "Wähle einen Fokus, zum Beispiel „Arbeiten“.")
                 step(3, "Tippe unter „Fokusfilter“ auf „Filter hinzufügen“ und wähle „Tagwerk“.")
                 step(4, "Schalte „Aufgaben und Deadlines zurückhalten“ ein.")
+                step(5, "Optional kannst du für die Dauer des Fokus ein Fokusprofil vorwählen. Das geht auch ohne das Zurückhalten von Mitteilungen.")
             } header: {
                 WrappingTextLabel(text: String(localized: "So richtest du ihn ein"), style: .headline, color: UIColor(Color.secondaryText))
             }
             Section {
-                WrappingTextLabel(text: String(localized: "Solange der Fokus läuft, hält Tagwerk Mitteilungen zu Aufgaben und Deadline-Terminen zurück. Sie kommen, sobald der Fokus endet. Meldet iOS das Ende nicht, kommen sie spätestens nach 4 Stunden. Fällt dieser Zeitpunkt in die Ruhezeit, kommen sie an deren Ende. Nichts entfällt."))
+                WrappingTextLabel(text: String(localized: "Bei aktivierter Option hält Tagwerk während des Fokus Mitteilungen zu Aufgaben und Deadline-Terminen zurück. Sie kommen, sobald der Fokus endet. Meldet iOS das Ende nicht, kommen sie spätestens nach 4 Stunden. Fällt dieser Zeitpunkt in die Ruhezeit, kommen sie an deren Ende. Nichts entfällt."))
             } header: {
                 WrappingTextLabel(text: String(localized: "Was passiert"), style: .headline, color: UIColor(Color.secondaryText))
             }

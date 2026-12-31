@@ -2,7 +2,7 @@ import SwiftUI
 import TagwerkCore
 
 /// "▶ Fokus" on the time block that is running now, or else on the next one of the day (FO4b). A tap starts the timer at
-/// once for the rest of the block, without the start sheet. While a session runs, the block of that session shows a timer
+/// once for the selected profile or the rest of the block. An excluded task opens the picker. A running block shows a timer
 /// symbol instead and every other block shows nothing. In a narrow column only the symbol is shown.
 struct FocusPlanButton: View {
     @Environment(AppEnvironment.self) private var environment
@@ -23,7 +23,7 @@ struct FocusPlanButton: View {
             Button {
                 AppTelemetry.client.record(.focusStart)
                 let task = model.linkedTask(eventID: event.id)
-                Task { await environment.focus.start(task: task, block: event, choice: .untilBlockEnd) }
+                Task { await environment.focus.requestStart(task: task, block: event, quickChoice: .untilBlockEnd) }
             } label: {
                 label.frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
                     .contentShape(Rectangle())

@@ -51,9 +51,14 @@ final class IntentServices {
         environment.router.open(.notesDictate)
     }
 
-    /// The Focus filter "Mitteilungen zurückhalten" (plan quiet-hours, decision 5): iOS runs it when a Focus with the
-    /// filter starts (`active`) and, with the default value, when it ends. Remembers the state and plans the
-    /// notifications again; the plan holds them back while active and lets those that came due fire after the end.
+    /// iOS supplies independent notification and profile choices, and their defaults when the Focus ends.
+    func applyFocusFilter(silence: Bool, profileID: UUID?) async throws {
+        // Commit before suspending. A storage error must not prevent the notification filter from ending.
+        let result = Result { try environment.focus.profiles.select(.focusFilter(profileID)) }
+        if silence || environment.settings.focusQuietSince != nil { await setFocusQuiet(active: silence) }
+        try result.get()
+    }
+
     func setFocusQuiet(active: Bool, now: Date = .now) async {
         let settings = environment.settings
         settings.focusQuietState = FocusQuiet.applying(active: active, now: now, to: settings.focusQuietState,
