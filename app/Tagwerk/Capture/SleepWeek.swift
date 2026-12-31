@@ -4,7 +4,8 @@ import HealthBridge
 /// Elapsed durations and local wake clocks answer different questions. Never add time in bed to sleep.
 struct SleepWeek: Equatable, Sendable {
     struct Series: Equatable, Sendable {
-        let days: Int
+        let durationsByDay: [Date: TimeInterval]
+        var days: Int { durationsByDay.count }
         let meanDuration: TimeInterval
         let meanWakeChangeMinutes: Int?
     }
@@ -12,6 +13,13 @@ struct SleepWeek: Equatable, Sendable {
     let inBed: Series?
     let asleep: Series?
     var isEmpty: Bool { inBed == nil && asleep == nil }
+
+    // Include neighboring nights before merging intervals across report boundaries.
+    static func queryInterval(for interval: DateInterval, calendar: Calendar) -> DateInterval? {
+        guard let from = calendar.date(byAdding: .day, value: -1, to: interval.start),
+              let until = calendar.date(byAdding: .day, value: 1, to: interval.end) else { return nil }
+        return DateInterval(start: from, end: until)
+    }
 
     init(nights: [Night], samples: [HealthSleepInterval], endingIn range: Range<Date>, calendar: Calendar, now: Date) {
         let timers = nights.map { Span(start: $0.start, end: $0.end, zone: $0.timeZoneID) }
@@ -99,8 +107,10 @@ struct SleepWeek: Equatable, Sendable {
             let delta = abs(minutes - previous)
             return min(delta, 24 * 60 - delta)
         }
+        let durations = days.mapValues { entries in entries.reduce(0.0) { $0 + $1.duration } }
         let total = completed.reduce(0.0) { $0 + $1.duration }
         let meanChange = changes.isEmpty ? nil : Int((Double(changes.reduce(0, +)) / Double(changes.count)).rounded())
-        return Series(days: days.count, meanDuration: total / Double(days.count), meanWakeChangeMinutes: meanChange)
+        return Series(durationsByDay: durations, meanDuration: total / Double(days.count),
+                      meanWakeChangeMinutes: meanChange)
     }
 }

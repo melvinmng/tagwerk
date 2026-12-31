@@ -7,29 +7,62 @@ import TagwerkCore
 @MainActor
 struct PatternSignalReaderTests {
     private let container: ModelContainer
+    private let defaults: UserDefaults
+    private let session: SleepSession
     private var context: ModelContext { container.mainContext }
     private let day = PlanDay(year: 2027, month: 1, day: 10)
     private var midnight: Date { day.startDate(in: .tagwerk) }
 
     init() throws {
-        container = try ModelContainerFactory.make(inMemory: true)
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        self.container = container
+        self.defaults = defaults
+        session = SleepSession(history: SleepHistoryStore(context: container.mainContext), defaults: defaults)
     }
 
-    private func reader(sleep: Bool = true, foreign: Bool = false, excluded: Set<String> = []) -> PatternSignalReader {
-        PatternSignalReader(context: context, calendar: .tagwerk, allowsSleep: sleep, countsForeignNutrition: foreign,
+    private func reader(sleep: Bool = true, foreign: Bool = false, excluded: Set<String> = [], now: Date? = nil) -> PatternSignalReader {
+        PatternSignalReader(context: context, calendar: .tagwerk, sleepSession: sleep ? session : nil,
+                            now: now ?? midnight.addingTimeInterval(12 * 3600), countsForeignNutrition: foreign,
                             steps: [day: 0], excludedTaskKeys: { excluded })
     }
 
-    @Test func sleepUsesWakeDateAndRequiresModule() throws {
+    @Test func timeInBedUsesEndDateAndRequiresModule() throws {
         let night = Night(start: midnight.addingTimeInterval(-3600), end: midnight, snores: nil)
         let next = day.adding(days: 1, calendar: .tagwerk).startDate(in: .tagwerk)
         try SleepHistoryStore(context: context).insert([night, Night(start: next.addingTimeInterval(-1200), end: next, snores: 5)])
-        let selected: Set<DailySignal> = [.sleepMinutes, .steps]
+        let selected: Set<DailySignal> = [.inBedMinutes, .steps]
         let table = try reader().table(window: day...day, selected: selected, period: .day)
-        #expect(table.rows[0].values == [.sleepMinutes: 60, .steps: 0])
+        #expect(table.rows[0].values == [.inBedMinutes: 60, .steps: 0])
         #expect(throws: PatternSignalReader.Failure.self) {
             try reader(sleep: false).table(window: day...day, selected: selected, period: .day)
         }
+    }
+
+    @Test func pendingHistoryBlocksTimerComparisonButNotOtherPairs() throws {
+        let night = Night(start: midnight.addingTimeInterval(-3600), end: midnight, snores: nil)
+        try session.history.insert([night])
+        for key in [SleepHistoryStore.legacyKey, SleepSession.pendingKey] {
+            defaults.set(Data([0]), forKey: key)
+            defer { defaults.removeObject(forKey: key) }
+            #expect(throws: SleepHistoryStore.Failure.pendingMigration) {
+                try reader().table(window: day...day, selected: [.steps, .inBedMinutes], period: .day)
+            }
+            let other = try reader().table(window: day...day, selected: [.waterMilliliters, .steps], period: .day)
+            #expect(other.rows[0].values == [.steps: 0])
+        }
+    }
+
+    @Test func neighboringTimersAreMergedBeforeFilteringByEndDate() throws {
+        let next = day.adding(days: 1, calendar: .tagwerk).startDate(in: .tagwerk)
+        try session.history.insert([
+            Night(start: midnight.addingTimeInterval(-7200), end: midnight.addingTimeInterval(-600), snores: nil),
+            Night(start: midnight.addingTimeInterval(-3600), end: midnight.addingTimeInterval(3600), snores: nil),
+            Night(start: next.addingTimeInterval(-7200), end: next.addingTimeInterval(-600), snores: nil),
+            Night(start: next.addingTimeInterval(-3600), end: next, snores: nil)
+        ])
+        let table = try reader(now: next).table(window: day...day, selected: [.inBedMinutes, .steps], period: .day)
+        #expect(table.rows[0].values[.inBedMinutes] == 180)
     }
 
     @Test func onlyManualHabitsCountOnceEvenWithDuplicateChecks() throws {

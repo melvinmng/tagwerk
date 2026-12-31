@@ -26,6 +26,15 @@ struct PatternObservations {
         values[day, default: [:]][signal, default: 0] += value
     }
 
+    mutating func addTimers(_ nights: [Night], now: Date) {
+        let bounds = interval
+        let report = SleepWeek(nights: nights, samples: [], endingIn: bounds.start..<bounds.end, calendar: calendar, now: now)
+        guard let bed = report.inBed else { return }
+        for (day, duration) in bed.durationsByDay {
+            add(duration / 60, for: .inBedMinutes, on: PlanDay(date: day, calendar: calendar))
+        }
+    }
+
     mutating func addWork(_ work: DateInterval) {
         let bounds = interval
         var cursor = max(bounds.start, work.start)

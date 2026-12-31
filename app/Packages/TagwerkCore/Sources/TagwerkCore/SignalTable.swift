@@ -3,8 +3,8 @@ import Foundation
 /// Closed schema for already reduced local days. No record identifiers, labels or arbitrary keys.
 /// An absent key means unknown. Zero must be explicitly observed.
 public enum DailySignal: String, CaseIterable, Sendable {
-    /// Total minutes of nights ending on the date.
-    case sleepMinutes
+    /// Time in bed from local timers, merged before assignment to the final end date.
+    case inBedMinutes
     case steps
     case eatenKcal
     case waterMilliliters

@@ -19,9 +19,17 @@ struct PatternResults: View {
         let comparison: SignalComparison
     }
 
+    private var needsTimers: Bool { request.first == .inBedMinutes || request.second == .inBedMinutes }
+
+    private var historyIncomplete: Bool {
+        guard needsTimers, environment.modules.isEnabled(.alarm) else { return false }
+        let session = environment.sleepSession
+        return session.historyError || (try? session.requireCompleteHistory()) == nil
+    }
+
     private var allowed: Bool {
         UIApplication.shared.isProtectedDataAvailable && environment.modules.isEnabled(.capture)
-            && (environment.modules.isEnabled(.alarm) || (request.first != .sleepMinutes && request.second != .sleepMinutes))
+            && (!needsTimers || environment.modules.isEnabled(.alarm)) && !historyIncomplete
     }
 
     private var canDraft: Bool {
@@ -54,6 +62,8 @@ struct PatternResults: View {
                     }
                 }
                 if snapshot.comparison.n > 0 { exportSection(snapshot.table) }
+            } else if historyIncomplete {
+                WrappingTextLabel.footnote("Der lokale Schlafverlauf ist unvollständig. Prüfe ihn unter Wecker.")
             } else if failed || !allowed {
                 Text("Die lokalen Daten sind nicht verfügbar.")
             } else {
@@ -62,7 +72,16 @@ struct PatternResults: View {
         }
         .navigationTitle("Vergleich")
         .navigationBarTitleDisplayMode(.inline)
-        .task { if snapshot == nil { load() } }
+        .task(id: allowed) {
+            if !allowed {
+                snapshot = nil
+                document = nil
+                exporting = false
+                showingDraft = false
+            } else if snapshot == nil {
+                load()
+            }
+        }
         .sheet(isPresented: $showingDraft) {
             if allowed && environment.modules.isEnabled(.experiments) {
                 let planning = environment.planning
@@ -88,7 +107,8 @@ struct PatternResults: View {
             }
         }
         let reader = PatternSignalReader(context: environment.modelContainer.mainContext, calendar: model.calendar,
-                                         allowsSleep: environment.modules.isEnabled(.alarm),
+                                         sleepSession: environment.modules.isEnabled(.alarm) ? environment.sleepSession : nil,
+                                         now: UITestMode.now(),
                                          countsForeignNutrition: environment.settings.countsForeignNutrition, steps: steps) {
             var excluded = try environment.financeStore.cancellationTaskKeysToExclude()
             excluded.insert(environment.settings.financeBalanceTaskKey)

@@ -7,7 +7,8 @@ import TagwerkCore
 struct PatternSignalReader {
     let context: ModelContext
     let calendar: Calendar
-    let allowsSleep: Bool
+    let sleepSession: SleepSession?
+    let now: Date
     let countsForeignNutrition: Bool
     let steps: [PlanDay: Int]
     let excludedTaskKeys: () throws -> Set<String>
@@ -15,13 +16,14 @@ struct PatternSignalReader {
     enum Failure: Error { case unavailable }
 
     func table(window: ClosedRange<PlanDay>, selected: Set<DailySignal>, period: SignalTable.Period) throws -> SignalTable {
-        guard allowsSleep || !selected.contains(.sleepMinutes) else { throw Failure.unavailable }
         var result = PatternObservations(window: window, calendar: calendar, selected: selected)
-        let interval = result.interval
-        if selected.contains(.sleepMinutes) {
-            for night in try SleepHistoryStore(context: context).nights(endingIn: interval.start..<interval.end) {
-                result.add(night.duration / 60, for: .sleepMinutes, on: PlanDay(date: night.end, calendar: calendar))
+        if selected.contains(.inBedMinutes) {
+            guard let sleepSession, let query = SleepWeek.queryInterval(for: result.interval, calendar: calendar) else {
+                throw Failure.unavailable
             }
+            try sleepSession.requireCompleteHistory()
+            let nights = try sleepSession.history.nights(endingIn: query.start..<query.end)
+            result.addTimers(nights, now: now)
         }
         if selected.contains(.steps) {
             for (day, count) in steps { result.add(Double(count), for: .steps, on: day) }

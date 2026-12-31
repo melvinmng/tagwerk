@@ -7,6 +7,7 @@ final class PatternLabUITests: UITestCase {
         if name.contains("English") {
             arguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-TagwerkUITestTextSize", "accessibility5"]
         }
+        if name.contains("GermanTimeInBed") { arguments += ["-TagwerkUITestTextSize", "accessibility5"] }
         if name.contains("Disabled") { arguments += ["-TagwerkUITestModules", "capture"] }
         return arguments
     }
@@ -24,7 +25,7 @@ final class PatternLabUITests: UITestCase {
         dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Pattern lab toggle")
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertFalse(app.buttons["patterns.open"].exists)
-        if english { XCTAssertFalse(app.buttons["experiment.create"].exists) }
+        if name.contains("Disabled") { XCTAssertFalse(app.buttons["experiment.create"].exists) }
         tapSettingsSwitch(toggle)
         reveal("patterns.open").tap()
         XCTAssertTrue(app.navigationBars[english ? "Pattern lab" : "Musterlabor"].fastWaitForExistence(timeout: Self.timeout))
@@ -72,6 +73,29 @@ final class PatternLabUITests: UITestCase {
         XCTAssertFalse(app.descendants(matching: .any)["patterns.spearman"].exists)
     }
 
+    func testGermanTimeInBedAX5() throws { try checkTimeInBed(english: false) }
+    func testEnglishTimeInBedAX5() throws { try checkTimeInBed(english: true) }
+
+    private func checkTimeInBed(english: Bool) throws {
+        openLab(english: english)
+        let first = reveal("patterns.first")
+        first.tap()
+        let title = english ? "Time in bed (min)" : "Bettzeit (Min.)"
+        onScreen(label: title).tap()
+        eventually("Missing accessible timer value") { first.value as? String == title }
+        XCTAssertEqual(first.label, english ? "First signal" : "Erstes Signal")
+        let source = app.staticTexts["patterns.first.source"].firstMatch
+        XCTAssertTrue(source.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(source.label.contains(english ? "not sleep" : "keine Schlafdauer"), source.label)
+        XCTAssertTrue(source.label.contains(english ? "count once" : "zählen einmal"), source.label)
+        try AuditAllowlist.audit(app, screen: "Pattern time in bed AX5", for: [.textClipped])
+        reveal("patterns.compare").tap()
+        XCTAssertTrue(reveal("patterns.n").label.contains("0"))
+        _ = reveal("patterns.small")
+        XCTAssertFalse(app.buttons["patterns.csv"].exists)
+        XCTAssertFalse(app.buttons["patterns.json"].exists)
+    }
+
     func testEnglishDailyComparisonAtLargestTextWithModulesDisabled() throws {
         openLab(english: true)
         let first = reveal("patterns.first")
@@ -79,7 +103,7 @@ final class PatternLabUITests: UITestCase {
         XCTAssertEqual(first.value as? String, "Water (ml)")
         first.tap()
         XCTAssertTrue(app.buttons["Steps"].fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertFalse(app.buttons["Sleep duration (min)"].exists)
+        XCTAssertFalse(app.buttons["Time in bed (min)"].exists)
         onScreen(label: "Water (ml)").tap()
         reveal("patterns.compare").tap()
         XCTAssertTrue(reveal("patterns.n").label.contains("112"))

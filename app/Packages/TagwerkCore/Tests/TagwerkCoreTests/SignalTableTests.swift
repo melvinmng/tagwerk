@@ -9,10 +9,10 @@ struct SignalTableTests {
 
     private func comparison(_ x: [Double], _ y: [Double], threshold: Double = 0) throws -> SignalComparison {
         let observations = Dictionary(uniqueKeysWithValues: x.indices.map {
-            (day($0 + 1), [DailySignal.sleepMinutes: x[$0], .focusMinutes: y[$0]])
+            (day($0 + 1), [DailySignal.inBedMinutes: x[$0], .focusMinutes: y[$0]])
         })
         return try SignalTable(window: day(1)...day(x.count), observations: observations)
-            .compare(.sleepMinutes, with: .focusMinutes, threshold: threshold)
+            .compare(.inBedMinutes, with: .focusMinutes, threshold: threshold)
     }
 
     @Test func weeklyStartCannotCrossIntoThePreviousEra() throws {
@@ -136,10 +136,10 @@ struct SignalTableTests {
         var input: [PlanDay: [DailySignal: Double]] = [:]
         for offset in 0..<49 {
             let date = monday.adding(days: offset, calendar: calendar)
-            input[date] = [.sleepMinutes: 400 + Double(offset), .focusMinutes: 100 - Double(offset)]
+            input[date] = [.inBedMinutes: 400 + Double(offset), .focusMinutes: 100 - Double(offset)]
         }
         let table = try SignalTable(window: monday...sunday, observations: input, period: .week)
-        let result = try table.compare(.sleepMinutes, with: .focusMinutes, threshold: 424)
+        let result = try table.compare(.inBedMinutes, with: .focusMinutes, threshold: 424)
         #expect(result.n == 7)
         #expect(result.atOrBelowCount == 4)
         #expect(result.missingDays.isEmpty)
@@ -175,7 +175,7 @@ struct SignalTableTests {
         let last: [DailySignal: Double] = [.eatenKcal: 1250]
         let a = try SignalTable(window: day(1)...day(3), observations: [day(3): last, day(1): first])
         let b = try SignalTable(window: day(1)...day(3), observations: [day(1): first, day(3): last])
-        let header = "period,start,firstDay,lastDay,sleepMinutes,steps,eatenKcal,waterMilliliters,focusMinutes,"
+        let header = "period,start,firstDay,lastDay,inBedMinutes,steps,eatenKcal,waterMilliliters,focusMinutes,"
             + "estimationErrorMinutes,highLoadShare,manualHabitCount"
         let expected = [header, "day,2026-01-01,2026-01-01,2026-01-01,,0.0,,,,-3.5,0.25,",
                         "day,2026-01-02,2026-01-02,2026-01-02,,,,,,,,",
