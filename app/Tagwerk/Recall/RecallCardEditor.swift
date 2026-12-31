@@ -8,7 +8,8 @@ struct RecallCardEditor: View {
     var deckID: UUID?
     var cardID: UUID?
     var source: RecallSource?
-    var proposedSides: () -> (front: String, back: String) = { ("", "") }
+    var proposedSides: @MainActor () -> (front: String, back: String) = { ("", "") }
+    var permitsProposal: @MainActor () -> Bool = { true }
     @State private var failure: String?
 
     var body: some View {
@@ -19,7 +20,7 @@ struct RecallCardEditor: View {
                     Text("Quelle oder Karte nicht verfügbar").onAppear { dismiss() }
                 } else {
                     RecallDraftForm(library: library, deckID: deckID, card: card,
-                                    source: source, proposedSides: proposedSides, failure: $failure)
+                                    source: source, proposedSides: proposedSides, permitsProposal: permitsProposal, failure: $failure)
                 }
             }
             .navigationTitle("Lernkarte")
@@ -29,7 +30,7 @@ struct RecallCardEditor: View {
 
     private func available(_ reference: RecallSource?) -> Bool {
         guard let reference else { return true }
-        return (try? environment.recall.target(for: reference)) != nil
+        return environment.recall.canDetach(reference) && permitsProposal()
     }
 }
 
@@ -40,7 +41,9 @@ private struct RecallDraftForm: View {
     let deckID: UUID?
     let card: RecallCard?
     let source: RecallSource?
-    let proposedSides: () -> (front: String, back: String)
+    let proposedSides: @MainActor () -> (front: String, back: String)
+    let permitsProposal: @MainActor () -> Bool
+    @State private var includePage = true
     @Binding var failure: String?
     @State private var expected: RecallCard?
     @State private var deck: UUID?
@@ -58,7 +61,10 @@ private struct RecallDraftForm: View {
     private var authorized: Bool {
         guard initialized else { return true }
         guard !invalidated, expected == card else { return false }
-        guard let reference else { return true }
+        guard let reference else { return source == nil }
+        if let source {
+            return source == reference && environment.recall.canDetach(source) && permitsProposal()
+        }
         return (try? environment.recall.target(for: reference)) != nil
     }
 
@@ -78,6 +84,7 @@ private struct RecallDraftForm: View {
                         .pickerStyle(.navigationLink)
                     }
                     Button("Stapel anlegen") { addingDeck = true }
+                        .accessibilityIdentifier("recall.addDeck")
                 }
                 Section("Vorderseite") {
                     TextField("Vorderseite", text: $front, axis: .vertical)
@@ -91,6 +98,10 @@ private struct RecallDraftForm: View {
                     if let reference {
                         if let name = title(for: reference) {
                             Text(verbatim: name)
+                        }
+                        if source?.kind == .book, let page = reference.page {
+                            Toggle("Seite \(page) verknüpfen", isOn: $includePage)
+                                .accessibilityIdentifier("recall.includePage")
                         }
                         Button("Quelle öffnen") { opening = true }
                             .accessibilityIdentifier("recall.openSource")
@@ -132,7 +143,7 @@ private struct RecallDraftForm: View {
                 if let card {
                     front = card.front
                     back = card.back
-                } else if let source, (try? environment.recall.target(for: source)) != nil {
+                } else if let source, environment.recall.canDetach(source), permitsProposal() {
                     let sides = proposedSides()
                     front = sides.front
                     back = sides.back
@@ -165,12 +176,18 @@ private struct RecallDraftForm: View {
     }
 
     private func save() {
-        guard authorized, !saved, let deck else { return }
+        guard initialized, !saved, let deck else { return }
+        guard authorized else {
+            invalidated = true
+            failure = recallMessage(RecallStore.Failure.sourceUnavailable)
+            return
+        }
         do {
             if let expected {
                 try environment.recall.editCard(expected, deckID: deck, front: front, back: back, source: reference)
             } else {
-                try environment.recall.createCard(deckID: deck, front: front, back: back, source: reference)
+                let link = try reference.map { try RecallPrefill.reference($0, includePage: includePage) }
+                try environment.recall.createCard(deckID: deck, front: front, back: back, source: link)
             }
             saved = true
             dismiss()

@@ -88,4 +88,58 @@ final class RecallUITests: UITestCase {
         tapRow("recall.openSource")
         XCTAssertTrue(app.buttons["books.reader.close"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
+
+    func testNoteMenuProposesEditableSidesAndCreatesDeck() {
+        openNotes()
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen, ")).firstMatch
+        XCTAssertTrue(folder.fastWaitForExistence(timeout: Self.timeout))
+        folder.tap()
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ideen Hausarbeit")).firstMatch
+        XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout))
+        note.tap()
+        tapButton("Mehr")
+        let action = app.buttons["recall.fromNote"].firstMatch
+        XCTAssertTrue(action.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(action.label, "Als Lernkarte sichern")
+        action.tap()
+        let front = app.descendants(matching: .any)["recall.front"].firstMatch
+        XCTAssertTrue(front.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(front.value as? String, "Ideen Hausarbeit")
+        let back = app.descendants(matching: .any)["recall.back"].firstMatch
+        XCTAssertEqual(back.value as? String, "Gliederung überarbeiten\nZwei weitere Quellen suchen")
+        tapRow("recall.addDeck")
+        typeIn("recall.name", text: "Studium")
+        tapRow("recall.saveDeck")
+        XCTAssertTrue(front.fastWaitForExistence(timeout: Self.timeout))
+        replaceText(of: front, with: "Was fehlt?")
+        tapRow("recall.saveCard")
+        waitUntilGone(front)
+        XCTAssertTrue(app.buttons["Mehr"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+    }
+
+    func testEnglishBookSummaryUsesLocalPagesAtAX5() throws {
+        tab("Plugins")
+        tapRow("plugins.books")
+        let summary = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "books.summary.")).firstMatch
+        scrollTo(summary, maxSwipes: 24)
+        summary.tap()
+        let action = app.buttons["recall.fromBook"].firstMatch
+        scrollTo(action, maxSwipes: 24)
+        XCTAssertEqual(action.label, "Save as flashcard")
+        XCTAssertGreaterThanOrEqual(action.frame.height, Self.minimumTapTarget)
+        action.tap()
+        let front = app.descendants(matching: .any)["recall.front"].firstMatch
+        XCTAssertTrue(front.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(front.value as? String, "Coast")
+        let answer = app.descendants(matching: .any)["recall.back"].firstMatch
+        scrollTo(answer, maxSwipes: 16)
+        XCTAssertTrue((answer.value as? String)?.contains("Island 1") == true)
+        let page = app.switches["recall.includePage"].firstMatch
+        scrollTo(page, maxSwipes: 16)
+        XCTAssertEqual(page.label, "Link page 1")
+        XCTAssertEqual(page.value as? String, "1")
+        tapSettingsSwitch(page)
+        eventually("The page remained linked") { page.value as? String == "0" }
+        try AuditAllowlist.audit(app, screen: "Flashcard book source AX5", for: [.textClipped, .elementDetection])
+    }
 }

@@ -25,6 +25,27 @@ extension NoteEditorView {
                     } label: { Label("Bewegen", systemImage: "folder") }
                 }
             }
+            if let note, isLoaded, !wasDeleted, environment.modules.isEnabled(.recall),
+               environment.modules.isEnabled(.notes), !note.isLocked, !store.isPrivate(note),
+               let source = try? RecallSource(kind: .note, id: noteID), environment.recall.canDetach(source) {
+                Button {
+                    guard isLoaded, !wasDeleted, environment.recall.canDetach(source),
+                          case .present(let current) = store.noteState(id: noteID),
+                          current.text == lastSavedText || current.text == text else {
+                        failureText = recallMessage(RecallStore.Failure.changed)
+                        return
+                    }
+                    saveText()
+                    guard current.text == text,
+                          let proposal = RecallNoteProposal.make(noteID: noteID, notes: store, recall: environment.recall) else {
+                        failureText = String(localized: "Dieser Text kann nicht als Lernkarte übernommen werden.")
+                        return
+                    }
+                    isTextFocused = false
+                    recallProposal = proposal
+                } label: { Label("Als Lernkarte sichern", systemImage: "rectangle.stack.badge.plus") }
+                .accessibilityIdentifier("recall.fromNote")
+            }
             if let note { lockItems(note) }
             if let note, isRecipeNote(note) {
                 Button {

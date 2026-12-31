@@ -26,6 +26,7 @@ struct BookSummary: View {
     @State private var response = ""
     @State private var failure: String?
     @State private var checked = false
+    @State private var creatingCard = false
     @State private var request: Task<Void, Never>?
 
     private var ai: AIEnvironment { environment.ai }
@@ -66,6 +67,16 @@ struct BookSummary: View {
                         Text("Melde dich für Zusammenfassungen unter Einstellungen › KI an.")
                     }
                 }
+                if request == nil, environment.modules.isEnabled(.recall), environment.modules.isEnabled(.books),
+                   excerpt.cardSource(books: environment.books, recall: environment.recall) != nil {
+                    Button {
+                        guard excerpt.cardSource(books: environment.books, recall: environment.recall) != nil else { return }
+                        creatingCard = true
+                    } label: {
+                        FormActionLabel("Als Lernkarte sichern", systemImage: "rectangle.stack.badge.plus")
+                    }
+                    .accessibilityIdentifier("recall.fromBook")
+                }
                 if let failure { Text(failure).foregroundStyle(.secondaryText) }
                 if !response.isEmpty {
                     Section {
@@ -78,6 +89,9 @@ struct BookSummary: View {
             .navigationTitle("Zusammenfassung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Schließen") { dismiss() } }
+        }
+        .sheet(isPresented: $creatingCard) {
+            RecallBookEditor(excerpt: excerpt, summary: response)
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { checked = false; request?.cancel(); return }

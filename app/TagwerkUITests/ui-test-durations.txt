@@ -92,9 +92,9 @@ NotesUITests 240
 NowMarkerUITests 50
 PagedNeighboursAccessibilityUITests 180
 # Full setup, planning and report journey plus template selection in run 52093045274.
-# Initial estimates for the four pattern tests and three flashcard tests.
+# Initial estimates for the four pattern tests and five flashcard tests.
 PatternLabUITests 180
-RecallUITests 155
+RecallUITests 250
 PersonalExperimentsUITests 259
 # Day controls: 146.5 s in 52346934118 and 219 s at the year boundary in 52353317033.
 PlanDayControlsUITests 225
