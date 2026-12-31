@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import HealthBridge
 import Observation
@@ -9,13 +10,32 @@ final class SleepHealthSync {
     private enum Key {
         static let read = "wake.health.read"
         static let write = "wake.health.write"
-        static let exports = "wake.health.exports.v1"
+        static let legacyExports = "wake.health.exports.v1"
+        static let exports = "wake.health.exports.v2"
     }
 
     private struct Export: Codable, Equatable {
         enum Action: String, Codable { case save, delete, complete }
         let version: Int
         var action: Action
+        let fingerprint: Data
+
+        init(night: Night, version: Int, action: Action) {
+            self.version = version
+            self.action = action
+            fingerprint = Self.fingerprint(of: night)
+        }
+
+        func matches(_ night: Night) -> Bool { fingerprint == Self.fingerprint(of: night) }
+
+        // Bind exactly the fields sent to Health. Absolute instants retain subsecond precision
+        // across launches without putting dates or the time zone in the preferences.
+        private static func fingerprint(of night: Night) -> Data {
+            let start = night.start.timeIntervalSinceReferenceDate.bitPattern
+            let end = night.end.timeIntervalSinceReferenceDate.bitPattern
+            let payload = "\(night.id.uuidString)|\(start)|\(end)|\(night.timeZoneID ?? "")"
+            return Data(SHA256.hash(data: Data(payload.utf8)))
+        }
     }
 
     private let health: (any SleepHealthStoring)?
@@ -44,6 +64,9 @@ final class SleepHealthSync {
         reads = health != nil && defaults.bool(forKey: Key.read)
         writes = health != nil && defaults.bool(forKey: Key.write)
         exports = defaults.data(forKey: Key.exports).flatMap { try? JSONDecoder().decode([UUID: Export].self, from: $0) } ?? [:]
+        // The previous format cannot prove which times were confirmed locally. Never
+        // reconstruct a fingerprint from the current store, which may have been replaced.
+        defaults.removeObject(forKey: Key.legacyExports)
     }
 
     func enable(_ permission: SleepPermission) async {
@@ -113,16 +136,28 @@ final class SleepHealthSync {
     /// Enqueue before committing the staged stop, so a failed local save can still be retried.
     func stageStop(_ night: Night) {
         guard writes, night.duration > 0, exports[night.id] == nil else { return }
-        exports[night.id] = Export(version: 1, action: .save)
+        exports[night.id] = Export(night: night, version: 1, action: .save)
     }
 
-    func changed(_ nights: [Night], deleted: Bool = false) {
-        guard writes else { return }
-        for night in nights {
-            guard let previous = exports[night.id] else { continue }
-            exports[night.id] = Export(version: previous.version + 1, action: deleted ? .delete : .save)
-        }
+    func changedEnd(from original: Night, to updated: Night) {
+        guard original.id == updated.id, original.start == updated.start, original.timeZoneID == updated.timeZoneID else { return }
+        enqueue(updated, replacing: original, action: .save)
         schedule()
+    }
+
+    func setDeleted(_ deleted: Bool, for nights: [Night]) {
+        for night in nights { enqueue(night, replacing: night, action: deleted ? .delete : .save) }
+        schedule()
+    }
+
+    private func enqueue(_ night: Night, replacing original: Night, action: Export.Action) {
+        guard writes, let previous = exports[original.id] else { return }
+        // A local edit of an imported replacement must not inherit the previous timer's enrollment.
+        guard previous.matches(original) else {
+            exports[original.id] = nil
+            return
+        }
+        exports[night.id] = Export(night: night, version: previous.version + 1, action: action)
     }
 
     func schedule() {
@@ -160,11 +195,17 @@ final class SleepHealthSync {
             guard exports[id] == export else { continue }
             do {
                 let success: Bool
+                // Recheck after the suspended access check and pass the same immutable
+                // snapshot to Health. Restore and cloud sync may reuse the UUID.
+                let current = try history.night(id: id)
                 if export.action == .delete {
+                    guard current == nil else {
+                        exports[id] = nil
+                        continue
+                    }
                     success = try await health.deleteTimeInBed(id: id)
                 } else {
-                    guard let night = try history.night(id: id) else {
-                        // A replacement may have removed this timer. Never infer a Health deletion from an import.
+                    guard let night = current, export.matches(night) else {
                         exports[id] = nil
                         continue
                     }

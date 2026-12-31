@@ -169,6 +169,132 @@ struct SleepHealthTests {
         #expect(health.sleepWrites.isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func failedExportCannotFollowRestoredTimesWithTheSameID(relaunch: Bool) async throws {
+        defer { cleanUp() }
+        let session = timer(started: true)
+        health.sleepAccess = .allowed
+        await session.healthSync.enable(.write)
+        health.failWrites = true
+        session.stop()
+        await session.healthSync.flush()
+        let own = try #require(session.nights.first)
+        #expect(session.healthSync.writeFailed)
+        let data = try #require(defaults.data(forKey: "wake.health.exports.v2"))
+        let pairs = try #require(JSONSerialization.jsonObject(with: data) as? [Any])
+        let entry = try #require(pairs.last as? [String: Any])
+        #expect(Set(entry.keys) == ["version", "action", "fingerprint"])
+
+        let restored = try #require(own.shortened(to: own.end.addingTimeInterval(-0.25)))
+        let context = container.mainContext
+        try SleepNightBackup.replace([SleepNightBackup(SleepNightRecord(restored))], in: context)
+        try context.save()
+        health.failWrites = false
+        let active = relaunch ? timer() : session
+        if !relaunch { active.reloadHistory(afterReplacement: true) }
+        #expect(active.nights == [restored])
+        await active.healthSync.flush()
+        #expect(defaults.object(forKey: "wake.health.exports.v2") == nil)
+        await timer().healthSync.flush()
+        #expect(health.sleepWrites.map(\.end) == [own.end])
+        #expect(health.sleepDeletes.isEmpty)
+    }
+
+    @Test func cloudReplacementDuringAccessCheckCannotChangeTheQueuedStart() async throws {
+        let directory = URL.temporaryDirectory.appending(path: suite)
+        defer { cleanUp(); try? FileManager.default.removeItem(at: directory) }
+        let session = timer(started: true)
+        health.sleepAccess = .allowed
+        await session.healthSync.enable(.write)
+        health.failWrites = true
+        session.stop()
+        await session.healthSync.flush()
+        #expect(session.healthSync.writeFailed)
+        let own = try #require(session.nights.first)
+        let imported = Night(id: own.id, start: own.start.addingTimeInterval(60), end: own.end,
+                             snores: own.snores, timeZoneID: own.timeZoneID)
+        let context = container.mainContext
+        let cloud = CloudLocalStore(context: context, settings: try AppSettings.current(in: context),
+                                    attachments: NoteAttachmentStore(context: context, directory: directory), canProtect: { true })
+        var rows = try cloud.read()
+        rows["SleepNightRecord/" + own.id.uuidString] = try JSONEncoder().encode(SleepNightBackup(SleepNightRecord(imported)))
+        health.failWrites = false
+        let gate = Gate()
+        health.sleepAccessGate = gate
+        defer { gate.open() }
+        session.healthSync.schedule()
+        await gate.waitUntilEntered()
+        try cloud.apply(rows, downloads: [:])
+        session.reloadHistory()
+        gate.open()
+        await session.healthSync.flush()
+        #expect(session.nights == [imported])
+        #expect(health.sleepWrites.map(\.start) == [own.start])
+        #expect(health.sleepDeletes.isEmpty)
+    }
+
+    @Test func restoredRecordCancelsAQueuedDeletion() async throws {
+        defer { cleanUp() }
+        let session = timer(started: true)
+        health.sleepAccess = .allowed
+        await session.healthSync.enable(.write)
+        session.stop()
+        await session.healthSync.flush()
+        let own = try #require(session.nights.first)
+        let restored = try #require(own.shortened(to: own.end.addingTimeInterval(-120)))
+        let context = container.mainContext
+        let gate = Gate()
+        health.sleepAccessGate = gate
+        defer { gate.open() }
+        session.delete([own], undo: UndoCenter(timersEnabled: { false }, announce: { _ in }))
+        await gate.waitUntilEntered()
+        try SleepNightBackup.replace([SleepNightBackup(SleepNightRecord(restored))], in: context)
+        try context.save()
+        session.reloadHistory(afterReplacement: true)
+        gate.open()
+        await session.healthSync.flush()
+        #expect(session.nights == [restored])
+        #expect(health.sleepDeletes.isEmpty)
+        #expect(health.sleepWrites.map(\.end) == [own.end])
+    }
+
+    @Test func localEditOfAnImportedTimeZoneCannotInheritACompletedExport() async throws {
+        defer { cleanUp() }
+        let session = timer(started: true)
+        health.sleepAccess = .allowed
+        await session.healthSync.enable(.write)
+        session.stop()
+        await session.healthSync.flush()
+        let own = try #require(session.nights.first)
+        let zone = own.timeZoneID == "Europe/Berlin" ? "America/New_York" : "Europe/Berlin"
+        let imported = Night(id: own.id, start: own.start, end: own.end, snores: own.snores, timeZoneID: zone)
+        let context = container.mainContext
+        try SleepNightBackup.replace([SleepNightBackup(SleepNightRecord(imported))], in: context)
+        try context.save()
+        let active = timer()
+        let trim = try #require(active.shorten(imported, to: imported.end.addingTimeInterval(-60)))
+        await active.healthSync.flush()
+        active.delete([trim.shortened], undo: UndoCenter(timersEnabled: { false }, announce: { _ in }))
+        await active.healthSync.flush()
+        #expect(health.sleepWrites.map(\.version) == [1])
+        #expect(health.sleepDeletes.isEmpty)
+    }
+
+    @Test func oldQueueWithoutLocalFingerprintCannotEnrollExistingHistory() async throws {
+        defer { cleanUp() }
+        let night = Night(start: now.addingTimeInterval(-3600), end: now, snores: nil)
+        try SleepHistoryStore(context: container.mainContext).insert([night])
+        let legacy: [Any] = [night.id.uuidString, ["version": 1, "action": "save"] as [String: Any]]
+        defaults.set(try JSONSerialization.data(withJSONObject: legacy), forKey: "wake.health.exports.v1")
+        defaults.set(true, forKey: "wake.health.write")
+        health.sleepAccess = .allowed
+        let session = timer()
+        await session.healthSync.flush()
+        #expect(session.healthSync.writes)
+        #expect(defaults.object(forKey: "wake.health.exports.v1") == nil)
+        #expect(health.sleepWrites.isEmpty && health.sleepChecks == 0)
+    }
+
     @Test func onlyNewStopsExportAndRetriesReuseIdentityWhileEditsAdvanceTheVersion() async throws {
         defer { cleanUp() }
         let old = Night(start: now.addingTimeInterval(-90000), end: now.addingTimeInterval(-86400), snores: 5)
