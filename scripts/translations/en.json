@@ -4365,6 +4365,7 @@
   "Kontostände eintragen": "Record account balances",
   "Kündigungsaufgabe angelegt": "Cancellation task created",
   "Die Aufgabe konnte nicht angelegt werden.": "The task could not be created.",
+  "Die Aufgabe konnte nicht geladen werden.": "The task could not be loaded.",
   "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant.": "The task contains no amount. If AI planning is on, it is included like any other task.",
   "Monatliche Aufgabe angelegt": "Monthly task created",
   "Monatlich an die Stände erinnern": "Remind me monthly to enter balances",

@@ -13,11 +13,7 @@ struct ProjectBoardView: View {
     /// How many closed cards each column shows (rule 7), by the id of the column.
     @State private var shownClosed: [String: Int] = [:]
     @State private var query = ""
-    /// The task whose editor is open, and the containers the editor offers (like the search reads them).
-    @State private var editing: TaskItem?
-    @State private var editingContainers: [TaskContainer] = []
-    /// The state of the store when the editor opened (`ProjectProgressStore.editMark`).
-    @State private var editingMark: ProjectProgressStore.EditMark?
+    @State private var opening = ProjectTaskOpening()
     @Environment(\.openURL) private var openURL
     /// The reason a card was not moved, shown in an alert.
     @State private var failureText: String?
@@ -48,15 +44,7 @@ struct ProjectBoardView: View {
         }
         .navigationTitle(ProjectBoardTexts.title)
         .navigationBarTitleDisplayMode(.inline)
-        // What the editor changed (the due date, the state) shows on the board after it closes. A completion or reopening has caused a
-        // reading of the project already (`reloadAfterEditing`).
-        .sheet(item: $editing, onDismiss: { [editingMark] in
-            Task {
-                if let editingMark { await store.reloadAfterEditing(reference, since: editingMark) } else { await store.load(reference, force: true) }
-            }
-        }) { item in
-            AppTaskEditorSheet(item: item, measuresUsage: true, containers: editingContainers, allowsComments: true, respectsOffline: true)
-        }
+        .modifier(ProjectTaskEditor(reference: reference, opening: $opening))
         .alert(ProjectBoardTexts.moveFailedTitle, isPresented: Binding(get: { failureText != nil }, set: { if !$0 { failureText = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -262,30 +250,10 @@ struct ProjectBoardView: View {
         switch action {
         case .openLoaded:
             guard let loaded else { return nil }
-            return { open(loaded) }
-        case .fetch(let id, let fallback): return { openFetched(id, fallback: fallback) }
-        case .openURL(let url): return { openURL(url) }
+            return { opening.begin(.loaded(loaded)) }
+        case .fetch(let id, let fallback): return { opening.begin(.fetch(id, fallback: fallback)) }
+        case .openURL(let url): return { if opening.pending == nil { openURL(url) } }
         case nil: return nil
-        }
-    }
-
-    /// The completed tasks are not in the task list, so the source is asked for the task. A task that cannot be read opens its link, if
-    /// the card has one, and otherwise nothing.
-    private func openFetched(_ id: TaskID, fallback: URL?) {
-        Task {
-            if let item = try? await environment.taskList.provider(for: id.source)?.task(id: id) {
-                open(item)
-            } else if let fallback {
-                openURL(fallback)
-            }
-        }
-    }
-
-    private func open(_ item: TaskItem) {
-        Task {
-            editingContainers = item.editableFields.contains(.container) ? await environment.taskList.containers(for: item.id.source) : []
-            editingMark = store.editMark(of: reference, task: item.id.rawValue)
-            editing = item
         }
     }
 }

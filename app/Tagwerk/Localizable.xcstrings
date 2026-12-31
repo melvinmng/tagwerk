@@ -16814,6 +16814,16 @@
         }
       }
     },
+    "Die Aufgabe konnte nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task could not be loaded."
+          }
+        }
+      }
+    },
     "Die Aufgabe wurde inzwischen geändert.": {
       "localizations": {
         "en": {

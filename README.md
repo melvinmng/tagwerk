@@ -264,6 +264,8 @@ Für Jira enthält die Übersicht standardmäßig Projekte mit eigenen offenen V
 
 Unter **Offene Aufgaben** öffnet ein Tipp auf eine geladene Aufgabe direkt den Aufgabeneditor. Nach dem Schließen aktualisiert Tagwerk den Projektfortschritt. Ist ein Eintrag nur über seine externe URL verfügbar, führt die Zeile dorthin.
 
+Kann Tagwerk eine Aufgabe auf dem **Board** oder unter **Offene Aufgaben** nicht nachladen, öffnet sich der hinterlegte Link. Fehlt der Link, kannst du mit **Erneut versuchen** dieselbe Aufgabe noch einmal laden oder mit **Abbrechen** in der Ansicht bleiben. Während die Aufgabe lädt, lösen weitere Tipps auf Aufgaben keinen zweiten Ladevorgang aus.
+
 **Aufgaben → Projektfortschritt** zeigt je GitHub-Projekt, Repository, Erinnerungsliste und für die lokalen Aufgaben eine Seite mit Verlauf, Zeit und Änderungen; die Zeile **Board** darauf öffnet das Board. Die Spalten sind die der ersten Board-Ansicht des GitHub-Projekts samt den Feldern ihrer Karten (die Frist zeigt jede Karte, auch wenn die Ansicht sie ausblendet; Datumsfelder wie **Start date** stehen mit der Frist vorne, vor den übrigen Feldern), ohne Board-Ansicht das Feld **Status**, sonst **Offen | Erledigt**. Eine Karte verschiebst du über das Menü **Verschieben nach**, per VoiceOver-Aktion oder durch Ziehen auf die Spaltenleiste; das schreibt das Spaltenfeld nach GitHub, auch bei fremden Issues. Verschieben nach **Done** schließt das Issue und Verschieben aus **Done** heraus öffnet es wieder; das gilt nur auf dem Board und weicht vom Abhaken in der Aufgabenliste ab, das **Done** in allen zugehörigen Projects setzt. Der geladene Stand liegt auf dem Gerät und gehört nicht zur Datensicherung.
 
 ## Aufwand schätzen

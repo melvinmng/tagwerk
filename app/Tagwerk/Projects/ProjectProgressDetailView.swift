@@ -8,7 +8,6 @@ struct ProjectProgressDetailView: View {
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.openURL) private var openURL
     @State private var showsProjectHeading = false
     @State private var choice = ProjectPeriodChoice.fourWeeks
     @State private var customStart = Calendar.tagwerk.date(byAdding: .weekOfYear, value: -8, to: UITestMode.now()) ?? UITestMode.now()
@@ -24,9 +23,7 @@ struct ProjectProgressDetailView: View {
     @State private var statusHistory: (load: TimeLoad, value: ProjectStatusHistory)?
     /// The "Neue Aufgabe" sheet opened with "+" for this project (#348).
     @State private var creating: NewTaskDestination?
-    @State private var editing: TaskItem?
-    @State private var editingContainers: [TaskContainer] = []
-    @State private var editingMark: ProjectProgressStore.EditMark?
+    @State private var opening = ProjectTaskOpening()
 
     /// Entries of the history added by each tap on "Weitere zeigen", and rows shown per group of open items at first.
     static let eventPageSize = 25
@@ -95,6 +92,7 @@ struct ProjectProgressDetailView: View {
             if destination.isAvailable(in: environment.taskList) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { creating = destination } label: { Label(destination.actionName, systemImage: "plus") }
+                        .disabled(opening.pending != nil)
                         .accessibilityIdentifier(AccessibilityID.ProjectProgress.newTask)
                 }
             }
@@ -104,9 +102,7 @@ struct ProjectProgressDetailView: View {
             NewTaskSheet(model: environment.taskList, usageSource: .projectOrSearch, onCreated: { Task { await store.load(reference, force: true) } },
                          destination: destination)
         }
-        .sheet(item: $editing, onDismiss: reloadAfterEditing) { item in
-            AppTaskEditorSheet(item: item, measuresUsage: true, containers: editingContainers, allowsComments: true, respectsOffline: true)
-        }
+        .modifier(ProjectTaskEditor(reference: reference, opening: $opening))
     }
 
     /// Reads the recorded time for the tasks of the project and the period. Local data only, so it needs no waiting state.
@@ -405,35 +401,18 @@ struct ProjectProgressDetailView: View {
                                           hasProvider: { taskList.provider(for: $0) != nil }) {
         case .openLoaded:
             if let loaded {
-                Button { Task { await edit(loaded) } } label: { label }.foregroundStyle(.primary)
+                Button { opening.begin(.loaded(loaded)) } label: { label }.foregroundStyle(.primary)
             }
         case .fetch(let id, let fallback):
             Button {
-                Task {
-                    if let task = try? await taskList.provider(for: id.source)?.task(id: id) {
-                        await edit(task)
-                    } else if let fallback {
-                        openURL(fallback)
-                    }
-                }
+                opening.begin(.fetch(id, fallback: fallback))
             } label: { label }
                 .foregroundStyle(.primary)
         case .openURL(let url):
-            Link(destination: url) { label }.foregroundStyle(.primary)
+            Link(destination: url) { label }.foregroundStyle(.primary).disabled(opening.pending != nil)
         case nil:
             label
         }
-    }
-
-    private func edit(_ item: TaskItem) async {
-        editingContainers = item.editableFields.contains(.container) ? await environment.taskList.containers(for: item.id.source) : []
-        editingMark = store.editMark(of: reference, task: item.id.rawValue)
-        editing = item
-    }
-
-    private func reloadAfterEditing() {
-        guard let editingMark else { return }
-        Task { await store.reloadAfterEditing(reference, since: editingMark) }
     }
 
     // MARK: History
