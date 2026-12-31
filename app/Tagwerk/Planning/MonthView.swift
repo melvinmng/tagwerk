@@ -249,7 +249,7 @@ struct PlanTaskPicker: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .adaptiveListSearch(text: $search, prompt: Text("Titel, #42 oder ABC-7"))
+            .adaptiveListSearch(text: $search, prompt: Text("Titel, Liste, Unterprojekt, #42 oder ABC-7"))
             .autocorrectionDisabled()
             .navigationTitle(day.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))
             .navigationBarTitleDisplayMode(.inline)

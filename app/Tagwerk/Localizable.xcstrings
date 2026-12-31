@@ -47681,16 +47681,6 @@
         }
       }
     },
-    "Titel, #42 oder ABC-7": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Title, #42 or ABC-7"
-          }
-        }
-      }
-    },
     "Titel, Inhalt, Abschnitt oder Quelle": {
       "localizations": {
         "en": {
@@ -47707,6 +47697,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Title, list, #42 or ABC-7"
+          }
+        }
+      }
+    },
+    "Titel, Liste, Unterprojekt, #42 oder ABC-7": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title, list, subproject, #42 or ABC-7"
           }
         }
       }
