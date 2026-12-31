@@ -11,19 +11,27 @@ extension AppEnvironment {
     ///   destination, notes and checklist. Pass only explicitly approved steps. Keep meeting
     ///   identifiers, participants and template metadata out of the draft.
     /// - Use a stable batch ID for this confirmation and a stable ID for each selected step.
-    ///   Store the record in the feature's private journal. Repeated starts return that record.
+    ///   Retain the ID in the owning feature. The device journal stores the exact approval.
+    ///   After relaunch use restoreTaskBatch and explicitly select steps for resumeTaskBatch.
     /// - Stage meeting completion and links by step ID in stageLocal, without saving the context.
     ///   This hook runs only when creating local tasks. With no local tasks the caller owns
     ///   its separate, idempotent completion. An external retry never repeats local work.
     /// - Display progress.active and the saved outcomes. Resume only explicitly selected
     ///   pendingIDs or retryableIDs. Reconcile unconfirmed writes and Jira receipts separately.
     ///   A checkpoint error carries the latest result. Never restart it under a new ID.
-    /// - Playbooks can preview localUndoCandidates after a fresh read. Revalidate all links
-    ///   and versions before a later undo transaction. This API never deletes tasks.
+    /// - Use previewTaskBatchUndo and show its local selection. Only after the user confirms
+    ///   that exact list, call undoConfirmedTasks. No external item is ever removed.
     func createConfirmedTasks(_ batch: ConfirmedTaskBatch, request: ConfirmedTaskBatchService.Request = .start,
-                              journal: any TaskBatchJournal, stageLocal: TaskBatchAppWriter.StageLocal? = nil,
+                              journal: any TaskBatchJournal = DeviceTaskBatchJournal(),
+                              stageLocal: TaskBatchAppWriter.StageLocal? = nil,
                               progress: (ConfirmedTaskBatchService.Progress) -> Void = { _ in }) async throws -> TaskBatchRecord {
-        let writer = TaskBatchAppWriter(
+        let writer = batchWriter(stageLocal: stageLocal)
+        return try await taskList.confirmedBatches.run(batch, request: request, journal: journal, writer: writer,
+                                                     calendar: taskList.calendar, progress: progress)
+    }
+
+    private func batchWriter(stageLocal: TaskBatchAppWriter.StageLocal? = nil) -> TaskBatchAppWriter {
+        TaskBatchAppWriter(
             model: taskList, container: modelContainer,
             remoteAllowed: { source in
                 guard self.modules.isEnabled(.remote) else { return false }
@@ -41,8 +49,44 @@ extension AppEnvironment {
             },
             stageLocal: stageLocal
         )
-        return try await taskList.confirmedBatches.run(batch, request: request, journal: journal, writer: writer,
-                                                     calendar: taskList.calendar, progress: progress)
+    }
+
+    private var batchStorage: LocalTaskBatchStorage {
+        LocalTaskBatchStorage(model: taskList, container: modelContainer)
+    }
+
+    /// Opening a meeting or playbook after relaunch is read-only for task sources.
+    func restoreTaskBatch(_ id: UUID) throws -> TaskBatchRecord {
+        try taskList.confirmedBatches.restore(id, journal: DeviceTaskBatchJournal(), local: batchStorage)
+    }
+
+    func resumeTaskBatch(_ id: UUID, confirmedSteps: Set<UUID>, stageLocal: TaskBatchAppWriter.StageLocal? = nil,
+                         progress: (ConfirmedTaskBatchService.Progress) -> Void = { _ in }) async throws -> TaskBatchRecord {
+        let saved = try restoreTaskBatch(id)
+        return try await createConfirmedTasks(saved.batch, request: .resume(confirmedSteps),
+                                              stageLocal: stageLocal, progress: progress)
+    }
+
+    func previewTaskBatchUndo(_ id: UUID) throws -> TaskBatchUndoPreview {
+        try taskList.confirmedBatches.previewUndo(id, journal: DeviceTaskBatchJournal(), local: batchStorage)
+    }
+
+    func undoConfirmedTasks(_ preview: TaskBatchUndoPreview) throws -> TaskBatchRecord {
+        try taskList.confirmedBatches.undoConfirmed(preview, journal: DeviceTaskBatchJournal(), local: batchStorage)
+    }
+
+    /// Have the user refresh the original source, check the exact destination, title and
+    /// contents (including the Jira key if known), and explicitly select the existing task.
+    /// Missing, ambiguous or hidden results stay unresolved. Never infer absence from a list.
+    /// This action records only a receipt. It cannot change the matched item or its rating.
+    func confirmTaskBatchMatch(_ item: TaskItem, stepID: UUID, in batchID: UUID) throws -> TaskBatchRecord {
+        let saved = try restoreTaskBatch(batchID)
+        guard let step = saved.batch.steps.first(where: { $0.id == stepID }), step.target != .local,
+              taskList.sourceStates[item.id.source] == .loaded, taskList.items.contains(item) else {
+            throw TaskBatchError.invalidMatch
+        }
+        _ = try batchWriter().authorizedProvider(for: step)
+        return try taskList.confirmedBatches.confirmMatch(item, stepID: stepID, in: batchID, journal: DeviceTaskBatchJournal())
     }
 }
 
@@ -56,7 +100,7 @@ struct TaskBatchAppWriter: TaskBatchWriter {
     let reminderAllowed: (String) -> Bool
     var stageLocal: StageLocal?
 
-    private func authorizedProvider(for step: Step) throws -> any TaskProvider {
+    fileprivate func authorizedProvider(for step: Step) throws -> any TaskProvider {
         let source = step.target.source
         guard let provider = model.provider(for: source), NewTaskSheet.availableTargets(in: model).contains(source),
               provider.offlineSince == nil, !source.isRemote || remoteAllowed(source) else { throw TaskWriteError.accessDenied }
@@ -104,7 +148,7 @@ struct TaskBatchAppWriter: TaskBatchWriter {
         guard try authorizedProvider(for: step) === provider else { throw TaskWriteError.accessDenied }
     }
 
-    func createLocal(_ steps: [Step]) async throws -> [TaskItem] {
+    func createLocal(_ steps: [Step], reservations: [UUID: TaskBatchRecord.Reservation]) async throws -> [TaskItem] {
         // LocalTaskProvider.create saves every individual task. Stage the same single-task
         // fields in a separate context and use the provider's projection before committing.
         let context = ModelContext(container)
@@ -114,10 +158,11 @@ struct TaskBatchAppWriter: TaskBatchWriter {
         var ids: [UUID: TaskID] = [:]
         do {
             for step in steps {
-                guard step.target == .local else { throw TaskWriteError.accessDenied }
+                guard step.target == .local, let reservation = reservations[step.id],
+                      try await reader.task(id: reservation.taskID) == nil else { throw TaskWriteError.accessDenied }
                 _ = try authorizedProvider(for: step)
                 let draft = step.draft
-                let task = LocalTask(title: draft.title, createdAt: model.now())
+                let task = LocalTask(id: reservation.id, title: draft.title, createdAt: reservation.date)
                 task.notes = draft.notes
                 task.due = draft.due
                 task.priority = draft.priority
@@ -125,7 +170,7 @@ struct TaskBatchAppWriter: TaskBatchWriter {
                 context.insert(task)
                 let id = TaskID(source: .local, rawValue: task.id.uuidString)
                 if let load = step.load {
-                    context.insert(TaskLoadRecord(taskKey: id.key, level: load, source: .manual, updatedAt: model.now()))
+                    context.insert(TaskLoadRecord(taskKey: id.key, level: load, source: .manual, updatedAt: reservation.date))
                 }
                 guard let item = try await reader.task(id: id) else { throw TaskWriteError.notFound }
                 items.append(item)
