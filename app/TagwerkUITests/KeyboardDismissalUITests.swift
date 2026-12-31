@@ -3,6 +3,26 @@ import XCTest
 /// The window-wide tap that closes the keyboard (`KeyboardDismissal.swift`) must not swallow the tap on a control: with the keyboard
 /// open, one tap on a button, a segment or a row performs its action (and still closes the keyboard).
 final class KeyboardDismissalUITests: UITestCase {
+    func testMealAutofocusDismissesKeyboardWithoutLosingInput() {
+        tab("Erfassen")
+        onScreen(label: "Essen").tap()
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("The new meal did not focus its input")
+        }
+        // Send text to the initial responder without tapping the field or switching sources.
+        app.typeText("Skyr")
+        let field = app.descendants(matching: .any)["Was hast du gegessen?"].firstMatch
+        XCTAssertEqual(field.value as? String, "Skyr")
+        let done = app.buttons[AccessibilityID.Common.hideKeyboard].firstMatch
+        guard done.waitForExistence(timeout: Self.timeout), done.isHittable else {
+            return XCTFail("The initial meal keyboard has no reachable dismissal button")
+        }
+        done.tap()
+        waitUntilGone(keyboard)
+        XCTAssertEqual(field.value as? String, "Skyr")
+    }
+
     /// The meal sheet puts the focus into its text field on its own. The first tap on the segment "Meine Lebensmittel" has to select
     /// it; before the fix it only closed the keyboard, the sheet re-laid out and the touch-up landed outside the segment.
     func testSegmentTap_withKeyboardOpen_selectsSegmentInOneTap() throws {

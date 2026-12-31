@@ -170,7 +170,6 @@ struct MealSheet: View {
                         WrappingFieldPrompt(prompt, isEmpty: text.isEmpty) {
                             TextField("", text: $text, axis: .vertical)
                                 .focused($textFocused)
-                                .keyboardDoneButton(focus: $textFocused)
                                 .lineLimit(1...4)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .disabled(phase == .estimating)
@@ -246,6 +245,7 @@ struct MealSheet: View {
             listSections
                 .disabled(phase == .estimating || saving)
         }
+        .keyboardDoneButton(focus: $textFocused, singleInput: true)
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
             textFocused = existing == nil && copyForToday == nil
