@@ -17515,6 +17515,16 @@
         }
       }
     },
+    "Die Notiz wurde auch an anderer Stelle geändert. Welche Fassung möchtest du behalten?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The note was also edited elsewhere. Which version do you want to keep?"
+          }
+        }
+      }
+    },
     "Die Notiz wurde inzwischen geändert.": {
       "localizations": {
         "en": {
@@ -21321,6 +21331,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Draft · %@"
+          }
+        }
+      }
+    },
+    "Entwurf übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use draft"
           }
         }
       }
@@ -26083,6 +26103,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saved foods and their nutrition facts"
+          }
+        }
+      }
+    },
+    "Gespeicherte Notiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved note"
+          }
+        }
+      }
+    },
+    "Gespeicherte Notiz behalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep saved note"
           }
         }
       }
@@ -33593,6 +33633,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Empty fields use the latest balance on or before the selected date. Enter debts as negative amounts."
+          }
+        }
+      }
+    },
+    "Leere Notiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty note"
           }
         }
       }

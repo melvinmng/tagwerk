@@ -5828,5 +5828,10 @@
   "Für eine Zusammenfassung mit ChatGPT wird nur der Text des gewählten Abschnitts oder Kapitels verwendet. Ohne Anmeldung kannst du auf unterstützten Geräten lokal zusammenfassen. Die Zusammenfassung wird nicht im Chat gespeichert.": "ChatGPT summaries use only the text of the selected section or chapter. When signed out, you can summarize locally on supported devices. Summaries are not saved to chat history.",
   "Bücher und Lesepläne folgen dem iCloud-Abgleich. Dateisicherungen enthalten sie nicht. Du kannst PDF und Plan unter Bücher einzeln exportieren.": "Books and reading plans sync with iCloud. File backups exclude them. Export the PDF and plan separately under Books.",
   "Bücher verwalten": "Manage books",
-  "PDF öffnen": "Open PDF"
+  "PDF öffnen": "Open PDF",
+  "Die Notiz wurde auch an anderer Stelle geändert. Welche Fassung möchtest du behalten?": "The note was also edited elsewhere. Which version do you want to keep?",
+  "Entwurf übernehmen": "Use draft",
+  "Gespeicherte Notiz": "Saved note",
+  "Gespeicherte Notiz behalten": "Keep saved note",
+  "Leere Notiz": "Empty note"
 }

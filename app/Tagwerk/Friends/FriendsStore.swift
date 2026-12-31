@@ -22,6 +22,7 @@ final class FriendsStore {
     @ObservationIgnored private var snoozeClearedBy: [UUID: UUID] = [:]
     /// Bumped by every write (and by `noteExternalChange()`); views read it to follow changes.
     private(set) var revision = 0
+    var noteDrafts = FriendNoteDrafts()
 
     init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk) {
         self.context = context
@@ -265,6 +266,20 @@ final class FriendsStore {
         change(id) { $0.note = note }
     }
 
+    func finishNote(_ id: UUID) {
+        let friend = friendRecord(id)
+        guard let text = noteDrafts.finish(id, saved: friend?.note), let friend else { return }
+        friend.note = text
+        save()
+    }
+
+    func resolveNote(_ id: UUID, shown: FriendNoteDrafts.Conflict, choice: FriendNoteDrafts.Choice) {
+        guard let friend = friendRecord(id),
+              let text = noteDrafts.resolve(id, shown: shown, choice: choice, saved: friend.note) else { return }
+        friend.note = text
+        save()
+    }
+
     /// Month and day without a year; `nil` removes it. An impossible month or day is refused (`false`).
     @discardableResult
     func setBirthday(_ id: UUID, _ birthday: FriendBirthday?) -> Bool {
@@ -348,6 +363,7 @@ final class FriendsStore {
         for record in ignored { context.delete(record) }
         for record in people {
             snoozeClearedBy[record.id] = nil
+            noteDrafts.discard(record.id)
             context.delete(record)
         }
         save()
