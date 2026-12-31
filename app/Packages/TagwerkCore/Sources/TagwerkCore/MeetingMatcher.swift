@@ -2,6 +2,36 @@ import Foundation
 
 /// Read-only associations for a single occurrence. Never infer people from the subject or an email address.
 public enum MeetingMatcher {
+    /// Redact whole address tokens before constructing visible text or accessibility labels.
+    public static func displayText(_ text: String) -> String {
+        text.replacingOccurrences(of: #"(?<!\S)\S*[@＠]\S*"#, with: "…", options: .regularExpression)
+    }
+
+    /// Consider all references together. A manual association takes precedence over subject heuristics.
+    public static func linkedTask(title: String, tasks: [TaskItem], manual: TaskID?) -> TaskID? {
+        if let manual { return manual }
+        let numbers = Set(title.matches(of: /#([0-9]+)/).map { String($0.1) })
+        guard numbers.count <= 1 else { return nil }
+        let tokens = Set(title.uppercased().split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "_" }.map(String.init))
+        func normalized(_ value: String) -> String {
+            value.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }
+        let subject = normalized(title)
+        guard !subject.isEmpty else { return nil }
+        var matches = Set<TaskID>()
+        for item in tasks {
+            switch item.id.source {
+            case .github:
+                if let number = item.url?.lastPathComponent, numbers.contains(number) { matches.insert(item.id) }
+            case .jira:
+                if let key = item.jiraKey, tokens.contains(key.uppercased()) { matches.insert(item.id) }
+            case .local, .reminders:
+                if normalized(item.title) == subject { matches.insert(item.id) }
+            }
+        }
+        return matches.count == 1 ? matches.first : nil
+    }
+
     public static func participants(attendees: [String], friends: [FriendName]) -> Set<UUID> {
         func normalized(_ name: String) -> String {
             name.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")

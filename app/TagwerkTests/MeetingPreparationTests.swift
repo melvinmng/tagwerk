@@ -113,6 +113,80 @@ struct MeetingPreparationTests {
         #expect(provider.deleted.isEmpty && calendar.writes.isEmpty)
     }
 
+    @Test func regularPlanCalendarEventsResolveScopedIDsButExcludeWorkAndMovementBlocks() async throws {
+        let preparation = try await preparation(tasks: FakeTaskProvider(source: .local))
+        defer { preparation.defaults.removePersistentDomain(forName: suite) }
+        let settings = preparation.environment.settings
+        settings.planCalendarID = "plan"
+        settings.selectedCalendarIDs = []
+        let hit = meeting(in: "plan")
+        var live = hit
+        live.id = hit.id.replacingOccurrences(of: "series|", with: "series#plan|")
+        calendar.storedEvents = [live]
+        let note = try #require(preparation.openNote(for: hit))
+        #expect(preparation.openNote(for: live)?.id == note.id)
+        live.url = TaskLinkURL.make(TaskID(source: .local, rawValue: "work"))
+        calendar.storedEvents = [live]
+        #expect(preparation.briefing(for: hit) == nil)
+        live.url = URL(string: "tagwerk://recovery/walk")
+        #expect(!preparation.canPrepare(live))
+        #expect(calendar.writes.isEmpty)
+    }
+
+    @Test func detachedOccurrenceUsesItsOriginalDateAndStableSeriesOnlyWithinItsCalendar() async throws {
+        let preparation = try await preparation(tasks: FakeTaskProvider(source: .local))
+        defer { preparation.defaults.removePersistentDomain(forName: suite) }
+        func occurrence(_ base: String, _ original: TimeInterval, _ start: TimeInterval, _ calendarID: String) -> CalendarEvent {
+            let id = CalendarBlockRules.occurrenceID(eventIdentifier: base, occurrence: testNow().addingTimeInterval(original),
+                                                     isRecurring: true)
+            var event = CalendarEvent(id: id, externalID: "stable", calendarID: calendarID, title: "Test",
+                                      start: testNow().addingTimeInterval(start), end: testNow().addingTimeInterval(start + 600),
+                                      isAllDay: false, url: nil, isBusy: true, version: "1")
+            event.isDetached = base != "series"
+            event.isRecurring = !event.isDetached
+            return event
+        }
+        let original = occurrence("series", -7200, -7200, "office")
+        let detached = occurrence("exception", -7200, -3600, "office")
+        let next = occurrence("series", 0, 0, "office")
+        let copy = occurrence("series", 0, 0, "other")
+        calendar.storedEvents = [original, next, copy]
+        let first = try #require(preparation.openNote(for: original))
+        calendar.storedEvents = [detached, next, copy]
+        #expect(preparation.openNote(for: detached)?.id == first.id)
+        #expect(preparation.briefing(for: next)?.previous?.id == first.id)
+        #expect(preparation.briefing(for: copy)?.previous == nil)
+        calendar.storedEvents = [occurrence("exception", -1800, -3600, "office")]
+        #expect(preparation.openNote(for: detached) == nil)
+    }
+
+    @Test func folderReadFailuresMissingParentsAndStalePrivacyCachesNeverRevealNotes() async throws {
+        let preparation = try await preparation(tasks: FakeTaskProvider(source: .local))
+        defer { preparation.defaults.removePersistentDomain(forName: suite) }
+        let earlier = meeting(-3600)
+        let current = meeting()
+        let environment = preparation.environment
+        let store = environment.notes
+        let editor = try #require(preparation.openNote(for: earlier))
+        let note = try #require(store.note(id: editor.id))
+        var index = MeetingNotes(event: current, store: store, lock: environment.noteLock, defaults: preparation.defaults)
+        index.fetchFolders = { _ in throw CocoaError(.fileReadUnknown) }
+        #expect(index.previous(before: testNow()) == nil)
+        let folder = NoteFolderRecord(name: "Child")
+        store.context.insert(folder)
+        note.folderID = folder.id
+        #expect(store.save())
+        #expect(!store.privateFolderIDs().contains(folder.id))
+        #expect(preparation.briefing(for: current)?.previous?.id == note.id)
+        folder.parentID = UUID()
+        #expect(preparation.openNote(for: earlier) == nil)
+        let parent = NoteFolderRecord(name: "Private", role: .journal)
+        store.context.insert(parent)
+        folder.parentID = parent.id
+        #expect(preparation.briefing(for: current)?.previous == nil)
+        #expect(preparation.openNote(for: earlier) == nil)
+    }
+
     @Test func noteIsReusedAndPreviousNotesRespectScopeTrashAndLocks() async throws {
         let preparation = try await preparation(tasks: FakeTaskProvider(source: .local, tasks: []))
         defer { preparation.defaults.removePersistentDomain(forName: suite) }
