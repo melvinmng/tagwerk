@@ -5689,5 +5689,8 @@
   "Schon auf der Liste: %lld": "Already on the list: %lld",
   "Wieder geöffnet: %lld": "Reopened: %lld",
   "Höchstens 30 Artikel je Aufruf abhaken.": "Check off at most 30 items per call.",
-  "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein.": "This text is too long to share. Paste it directly into the shopping list."
+  "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein.": "This text is too long to share. Paste it directly into the shopping list.",
+  "Lokal abgemeldet. GitHub-Zugangsdaten sind möglicherweise noch im Schlüsselbund gespeichert.": "Signed out locally. Your GitHub credentials may still be stored in the Keychain.",
+  "Die Zugangsdaten konnten erneut nicht gelöscht werden. Versuche es später noch einmal.": "Your credentials still couldn’t be deleted. Try again later.",
+  "GitHub-Zugangsdaten erneut löschen": "Retry deleting GitHub credentials"
 }

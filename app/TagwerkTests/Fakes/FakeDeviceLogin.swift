@@ -25,10 +25,19 @@ final class MemoryCredentials: CredentialStore {
     var current: GitHubCredentials? { stored.withLock { $0 } }
     func load() throws -> GitHubCredentials? { stored.withLock { $0 } }
     func save(_ credentials: GitHubCredentials) throws { stored.withLock { $0 = credentials } }
-    func delete() throws { stored.withLock { $0 = nil } }
-}
+    private let deletionFailures = Mutex(0)
 
-func makeTokenManager(_ store: MemoryCredentials) -> TokenManager {
-    let client = DeviceFlowClient(clientID: "client", transport: URLSessionTransport())
-    return TokenManager(store: store, client: client)
+    func failDeletions(_ count: Int) {
+        deletionFailures.withLock { $0 = count }
+    }
+
+    func delete() throws {
+        try deletionFailures.withLock { remaining in
+            if remaining > 0 {
+                remaining -= 1
+                throw GitHubAuthError.credentialsUnreadable
+            }
+        }
+        stored.withLock { $0 = nil }
+    }
 }
