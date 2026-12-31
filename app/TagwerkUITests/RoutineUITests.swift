@@ -11,7 +11,10 @@ final class RoutineUITests: UITestCase {
         // The planner and demo entries use the calendar date. A weekday override only affects which cards are offered.
         if name.contains("WeeklyPlanningOnSunday") { return ["-TagwerkUITestNow", "2026-12-27T09:30"] }
         if name.contains("WeeklyPlanning") {
-            let clock = ["-TagwerkUITestNow", "2026-12-24T09:30"]
+            var clock = ["-TagwerkUITestNow", "2026-12-24T09:30"]
+            if name.contains("AssignsOnce") || name.contains("EnglishLargestText") {
+                clock.append("-TagwerkUITestWeeklySeries")
+            }
             if name.contains("EnglishLargestText") {
                 return clock + ["-TagwerkUITestTextSize", "accessibility5", "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
             }
@@ -285,6 +288,18 @@ final class RoutineUITests: UITestCase {
         )).firstMatch
     }
 
+    private func checkTrainingDetails(english: Bool) {
+        let training = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label CONTAINS %@", AccessibilityID.WeekPlanning.task, "Training"
+        )).firstMatch
+        scrollTo(training, maxSwipes: 18)
+        let label = training.label
+        XCTAssertTrue(label.contains(english ? "Recurring · 45 min remaining" : "Wiederholung · 45 min offen"), label)
+        XCTAssertTrue(label.contains(english ? "Planned for Fri 25/12" : "Geplant am Fr. 25.12."), label)
+        XCTAssertTrue(label.contains(english ? "Time blocks · Fri 25/12" : "Zeitblöcke · Fr. 25.12."), label)
+        XCTAssertTrue(label.contains(english ? "Due on Fri 25/12 16:45" : "Fällig am Fr. 25.12. 16:45"), label)
+    }
+
     func testWeeklyPlanningAssignsOnceAndReturnsFromTheRealCalendarToFinish() {
         openCapacityStep()
         for day in 21...24 {
@@ -310,6 +325,7 @@ final class RoutineUITests: UITestCase {
                 scrollTo(plannedLiterature)
                 XCTAssertTrue(plannedLiterature.label.contains("Fällig am Do. 24.12."))
                 XCTAssertFalse(literatureMenu.exists)
+                checkTrainingDetails(english: false)
             }
         }
         let open = app.buttons[AccessibilityID.WeekPlanning.openCalendar].firstMatch
@@ -344,6 +360,9 @@ final class RoutineUITests: UITestCase {
         XCTAssertGreaterThanOrEqual(menu.frame.height, Self.minimumTapTarget)
         XCTAssertTrue(menu.label.contains("Assign “Literatur sichten” to a day"))
         XCTAssertTrue((menu.value as? String)?.contains("Due on Thu 24/12") == true)
+        checkTrainingDetails(english: true)
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "Weekly recurring task at AX5", for: [.textClipped, .contrast])
         XCTAssertTrue(app.buttons["Continue"].firstMatch.isHittable)
         tapButton("Continue")
         XCTAssertTrue(planningLabel("Step 5 of 5").fastWaitForExistence(timeout: Self.timeout))

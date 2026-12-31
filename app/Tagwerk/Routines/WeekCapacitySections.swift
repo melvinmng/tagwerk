@@ -28,16 +28,8 @@ struct WeekCapacitySections: View {
             Section {
                 daySummary(day)
                 ForEach(day.rows) { row in taskRow(row) }
-                ForEach(day.source.occurrences) { item in
-                    Label {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.title)
-                            Text("Wiederholung · \(CapacityText.duration(item.minutes)) offen")
-                                .font(.subheadline).foregroundStyle(.secondaryText)
-                        }
-                    } icon: { Image(systemName: "repeat") }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityElement(children: .combine)
+                ForEach(day.additionalOccurrences) { item in
+                    occurrenceRow(title: item.title, minutes: item.minutes)
                 }
                 ForEach(day.events) { event in
                     Label {
@@ -78,17 +70,37 @@ struct WeekCapacitySections: View {
         .accessibilityIdentifier(AccessibilityID.WeekPlanning.day(day.id.dayKey))
     }
 
+    private func occurrenceRow(title: String, minutes: Int, detail: String? = nil) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                Text("Wiederholung · \(CapacityText.duration(minutes)) offen")
+                    .font(.subheadline).foregroundStyle(.secondaryText)
+                if let detail {
+                    Text(detail).font(.subheadline).foregroundStyle(.secondaryText)
+                }
+            }
+        } icon: { Image(systemName: "repeat") }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(AccessibilityID.WeekPlanning.task)
+    }
+
     @ViewBuilder
     private func taskRow(_ row: WeekCapacityOverview.Row) -> some View {
         let detail = details(row)
         VStack(alignment: .leading, spacing: 6) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(row.task.title).font(.body.weight(.medium))
-                Text(detail).font(.subheadline).foregroundStyle(.secondaryText)
+            if let minutes = row.occurrenceMinutes {
+                occurrenceRow(title: row.task.title, minutes: minutes, detail: detail.isEmpty ? nil : detail)
+            } else {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(row.task.title).font(.body.weight(.medium))
+                    Text(detail).font(.subheadline).foregroundStyle(.secondaryText)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier(AccessibilityID.WeekPlanning.task)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(AccessibilityID.WeekPlanning.task)
             if !row.choices.isEmpty {
                 Menu {
                     ForEach(overview.days.filter { row.choices.contains($0.id) }) { day in
@@ -152,7 +164,7 @@ struct WeekCapacitySections: View {
             parts.append(String(localized: "Fällig am \(when)"))
         }
         if row.isRecurring {
-            parts.append(String(localized: "Wiederholung"))
+            if row.occurrenceMinutes == nil { parts.append(String(localized: "Wiederholung")) }
         } else if let minutes = row.effort?.remainingMinutes {
             parts.append(String(localized: "\(CapacityText.duration(minutes)) offen"))
             if row.effort?.adjustedTotalMinutes != nil { parts.append(String(localized: "Dauer nach Historie angepasst.")) }

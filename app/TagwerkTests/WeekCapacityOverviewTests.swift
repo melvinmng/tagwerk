@@ -21,6 +21,7 @@ struct WeekCapacityOverviewTests {
 
     private func overview(_ tasks: [TaskItem], assignments: [TaskID: PlanDay] = [:], blocked: TaskID? = nil,
                           active: Set<TaskID>? = nil, rules: [TaskID: RecurrenceRule] = [:],
+                          occurrences: [PlanDay: [RecurringItem]] = [:],
                           worked: [TaskID: Int] = [:], expected: [String: Int] = [:],
                           events: [ImportantDeadline] = [], eventLinks: [String: TaskID] = [:],
                           outside: [TaskID: Set<PlanDay>] = [:]) -> WeekCapacityOverview {
@@ -35,12 +36,30 @@ struct WeekCapacityOverviewTests {
             let input = DeadlineDayInput(day: date, calendar: calendar, schedule: .standard,
                                          events: links.isEmpty ? [] : [block], links: links)
             return .init(input: input, capacity: input.netCapacity(asOf: now, calendar: calendar), isDayOff: number >= 21,
-                         blockTaskIDs: Set(links.values), pendingBlockTaskIDs: Set(links.values), occurrences: [])
+                         blockTaskIDs: Set(links.values), pendingBlockTaskIDs: Set(links.values), occurrences: occurrences[date] ?? [])
         }
         let snapshot = DeadlineCapacitySnapshot(calendar: calendar, asOf: now, hasCalendarAccess: true, days: days,
                                                 tasks: tasks, assignments: assignments, recurrenceRules: rules, events: events,
                                                 anchors: [:], eventLinks: eventLinks, workedMinutes: worked, expectedMinutes: expected)
         return WeekCapacityOverview(snapshot: snapshot, week: day(16), activeIDs: active ?? Set(tasks.map(\.id)), otherBlockDays: outside)
+    }
+
+    @Test func overdueSeriesKeepsOneDeadlineAlongsideItsFirstRemainingOccurrence() throws {
+        var repeatTask = task("Review", due: 15, estimate: 120)
+        repeatTask.due = DueDate(year: 2026, month: 11, day: 15, hour: 16, minute: 45)
+        let hidden = TaskID(source: .reminders, rawValue: repeatTask.id.rawValue)
+        let first = RecurringItem(taskID: repeatTask.id, title: repeatTask.title, minutes: 0)
+        let second = RecurringItem(taskID: repeatTask.id, title: repeatTask.title, minutes: 45)
+        let other = RecurringItem(taskID: hidden, title: repeatTask.title, minutes: 15)
+        let result = overview([repeatTask], assignments: [repeatTask.id: day(20)], blocked: repeatTask.id,
+                              rules: [repeatTask.id: .daily(interval: 1), hidden: .daily(interval: 1)],
+                              occurrences: [day(18): [first, other], day(19): [second]], outside: [repeatTask.id: [day(23)]])
+        let row = try #require(result.days[2].rows.first)
+        #expect(row.task.due == repeatTask.due && row.occurrenceMinutes == 0)
+        #expect(row.assigned == day(20) && row.blocks == [day(19), day(23)])
+        #expect(row.choices.isEmpty && row.effort == nil)
+        #expect(result.earlier.isEmpty && result.days.flatMap(\.rows).count == 1)
+        #expect(result.days.flatMap(\.additionalOccurrences) == [other, second])
     }
 
     @Test func oneRowPerIdentityKeepsBothDatesAndOnlyUncoveredCorrectedEffort() throws {

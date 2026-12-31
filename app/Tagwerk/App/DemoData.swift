@@ -31,6 +31,10 @@ enum DemoData {
 
     private static var seedPretestWithReminder: Bool { UITestMode.probeScenario != nil || isBusyAgenda }
 
+    private static var weeklySeries: Bool {
+        UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestWeeklySeries")
+    }
+
     enum SeedResult: Equatable {
         case notRequested
         case reusedEventKit
@@ -699,6 +703,7 @@ enum DemoData {
            planning.canAssign(training.id, to: tomorrow) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(7 * 3600)
             _ = try? planning.blocks.createBlock(for: training, start: start, minutes: 30)
+            if weeklySeries { planning.efforts.setForDay(45, task: training.id, day: tomorrow) }
         }
         if let shopping = items.first(where: { $0.title == "Einkaufen" }),
            planning.canAssign(shopping.id, to: tomorrow), planning.futureBlockCount(for: shopping.id) == 0 {
@@ -908,19 +913,22 @@ enum DemoData {
         try store.save(sport, span: .futureEvents, commit: false)
 
         @discardableResult
-        func reminder(_ title: String, due: Int?, priority: Int = 0, recurrence: EKRecurrenceRule? = nil) throws -> EKReminder {
+        func reminder(_ title: String, due: Int?, priority: Int = 0, recurrence: EKRecurrenceRule? = nil,
+                      timedDue: Date? = nil) throws -> EKReminder {
             let item = EKReminder(eventStore: store)
             item.calendar = list
             item.title = title
             item.priority = priority
-            item.dueDateComponents = due.map(dayComponents)
+            item.dueDateComponents = timedDue.map { calendar.dateComponents([.year, .month, .day, .hour, .minute], from: $0) }
+                ?? due.map(dayComponents)
             if let recurrence { item.addRecurrenceRule(recurrence) }
             try store.save(item, commit: false)
             return item
         }
         // The planner fixture has exactly six candidates. Daily repeats also qualify for planning.
         if !plannerDay {
-            try reminder("Training", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
+            try reminder("Training", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil),
+                         timedDue: weeklySeries ? at(1, 16, 45) : nil)
             try reminder("Karteikarten", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
         }
         // The rules added with the recurrence editor: the n-th weekday of the month and yearly.

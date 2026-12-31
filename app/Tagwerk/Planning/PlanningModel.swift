@@ -695,11 +695,11 @@ final class PlanningModel {
     /// After the reminder read the calendar, tasks, overrides and series can be sampled without a suspension point.
     func resolvedDayPlans(in range: ClosedRange<PlanDay>, series: [RecurringSeries], withDeadlines: Bool = true,
                           hypothetical: [CalendarEvent] = [], extraTravelOverrides: [TravelOverride] = [],
-                          pageRead: PageRead? = nil, recordsMerges: Bool = false)
+                          pageRead: PageRead? = nil, recordsMerges: Bool = false, openTasks: [TaskItem]? = nil)
         -> (plans: [DayPlan], mergeSuggestions: [MergeSuggestion], deadlineEventIDs: Set<String>,
             preparationTargets: [String: PreparationTarget], trimmedBlocks: [String: TrimmedBlock], links: [String: TaskID]) {
-        let open = taskList.items.filter { !$0.isCompleted }
-        let active = taskList.activeItems.filter { !$0.isCompleted }
+        let open = openTasks ?? taskList.items.filter { !$0.isCompleted }
+        let active = taskList.activeItems(in: open)
         let recurringIDs = Set(series.map(\.id))
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
                                     end: range.upperBound.adding(days: 1, calendar: calendar).startDate(in: calendar))

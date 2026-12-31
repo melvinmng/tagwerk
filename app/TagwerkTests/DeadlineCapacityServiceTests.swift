@@ -11,6 +11,160 @@ struct DeadlineCapacityServiceTests {
         DueDate(year: 2026, month: 11, day: day, hour: hour)
     }
 
+    private func weekPlanner(_ harness: ProbeHarness, planning: PlanningModel) async -> WeekPlanningModel {
+        let context = harness.container.mainContext
+        let review = WeekReviewModel(store: IntakeStore(context: context), health: FakeHealthStore(),
+                                     settings: harness.settings, calendar: harness.calendar, now: testNow,
+                                     completedReminders: { _ in [] }, completedLocalTasks: { _ in [] },
+                                     routineStore: RoutineStore(context: context))
+        let planner = WeekPlanningModel(weekReview: review, calendar: harness.calendar, now: testNow,
+                                        capacityService: DeadlineCapacityService(planning: planning))
+        await planner.load()
+        planner.skip()
+        planner.skip()
+        return planner
+    }
+
+    @Test func completingMondayAdvancesTheLocalSeriesWithoutCreditingItsWorkToWednesday() async throws {
+        let harness = try ProbeHarness()
+        let monday = PlanDay(due(16)), wednesday = harness.today
+        let completedAt = harness.at(16, 11)
+        let local = LocalTaskProvider(context: harness.container.mainContext, calendar: harness.calendar, now: { completedAt })
+        let rule = Recurrence(rule: .weekly(interval: 1, weekdays: [2, 4]), start: monday, end: nil, count: 2)
+        let task = try await local.create(TaskDraft(title: "Review", due: due(16, hour: 16), recurrence: rule))
+        await harness.taskList.register(local)
+        let planning = await harness.makeModel()
+        planning.efforts.setForAll(90, task: task.id, from: monday)
+        harness.store("finished", from: harness.at(16, 9))
+        harness.calendarStore.storedEvents[0].url = TaskLinkURL.make(task.id)
+        let service = DeadlineCapacityService(planning: planning)
+        let advanced = try #require(await harness.taskList.complete(task.id))
+        #expect(advanced.due == due(18, hour: 16) && advanced.recurrence?.start == wednesday)
+        #expect(advanced.recurrence?.count == 1)
+        let current = try await service.snapshot(in: wednesday...wednesday)
+        #expect(current.days[0].capacity.recurringByTask[task.id] == 90)
+        #expect(try current.forecast(for: [advanced]).days[0].recurringMinutes == 90)
+
+        harness.store("prepare", from: harness.at(17, 10), minutes: 20)
+        harness.calendarStore.storedEvents[1].url = TaskLinkURL.make(task.id)
+        harness.store("laterMonday", from: harness.at(16, 14), minutes: 30)
+        harness.calendarStore.storedEvents[2].url = TaskLinkURL.make(task.id)
+        let early = try await service.snapshot(in: monday...wednesday, asOf: completedAt)
+        #expect(try early.forecast(for: [advanced]).days.last?.recurringMinutes == 70)
+        let week = try await service.weekOverview(start: monday)
+        #expect(week.row(for: task.id)?.occurrenceMinutes == 70)
+        await harness.taskList.undoComplete()
+        let restored = try await service.snapshot(in: monday...wednesday, asOf: completedAt)
+        #expect(restored.tasks.first?.due == task.due)
+        #expect(restored.days[0].occurrences.first?.minutes == 0)
+        #expect(restored.days.last?.capacity.recurringMinutes == 70)
+    }
+
+    @Test func recurringDeadlineRetainsItsTimeAssignmentAndBlocksInThePlanningStep() async throws {
+        let rule = Recurrence(rule: .daily(interval: 1), start: PlanDay(due(19)), end: nil, count: 2)
+        let task = ProbeHarness.task("Review", due: due(19, hour: 16), estimate: 240, recurrence: rule)
+        let harness = try ProbeHarness(tasks: [task])
+        let planning = await harness.makeModel()
+        planning.efforts.setForAll(90, task: task.id, from: rule.start)
+        try planning.blocks.createBlock(for: task, start: harness.at(19, 10), minutes: 30)
+        try planning.blocks.createBlock(for: task, start: harness.at(20, 10), minutes: 15)
+        harness.planStore.assign(task.id, to: harness.today)
+        let planner = await weekPlanner(harness, planning: planning)
+        #expect(planner.step == .deadlines && planner.deadlines.first?.time == harness.at(19, 16))
+        planner.skip()
+        await planner.reloadDeadlines()
+        let overview = try #require(planner.overview)
+        let row = try #require(overview.row(for: task.id))
+        #expect(planner.step == .plan && row.task.due == task.due)
+        #expect(row.assigned == harness.today && row.blocks == [PlanDay(due(19)), PlanDay(due(20))])
+        #expect(row.choices.isEmpty && row.effort == nil && row.occurrenceMinutes == 60)
+        #expect(overview.days.flatMap(\.rows).count == 1 && overview.days[3].rows.first?.id == task.id)
+        #expect(overview.days.flatMap(\.additionalOccurrences).map(\.minutes) == [75])
+        #expect(overview.days.allSatisfy { $0.assignedMinutes == 0 })
+    }
+
+    @Test func weeklyAssignmentRejectsChangesDuringTheReminderRead() async throws {
+        let harness = try ProbeHarness()
+        let store = harness.accessStore
+        store.accessState = .fullAccess
+        store.listInfos = [ListInfo(id: "work", title: "Work", colorHex: nil, kind: .local)]
+        let record = ReminderRecord(id: "external", title: "Report", notes: nil, due: due(20), ekPriority: 0,
+                                    isCompleted: false, listID: "work", lastModified: nil)
+        store.openRecords = [record]
+        await harness.taskList.register(RemindersTaskProvider(store: store, selectedListIDs: { nil }))
+        let planning = await harness.makeModel()
+        let planner = await weekPlanner(harness, planning: planning)
+        planner.skip()
+        let task = try #require(planner.deadlineTasks.first)
+        let day = PlanDay(due(19))
+        let previous = PlanDay(due(16))
+        harness.planStore.assign(task.id, to: previous)
+        await planner.reloadDeadlines()
+        try #require(planner.overview?.row(for: task.id)?.choices.contains(day) == true)
+
+        let gate = Gate()
+        store.reminderGate = gate
+        let assignment = Task { await planner.assign(task, to: day) }
+        await gate.waitUntilEntered()
+        store.openRecords[0].isCompleted = true
+        gate.open()
+        #expect(await assignment.value == false)
+        #expect(planner.assignmentError != nil && planner.overview?.row(for: task.id) == nil)
+        #expect(planner.deadlineTasks.isEmpty && harness.taskList.items == [task])
+        #expect(harness.planStore.confirmsAssignment(task.id, to: previous))
+
+        store.openRecords = [record]
+        await planner.reloadDeadlines()
+        store.openRecords = []
+        #expect(await planner.assign(task, to: day) == false)
+        #expect(planner.deadlineTasks.isEmpty)
+        store.openRecords = [record]
+        await planner.reloadDeadlines()
+        store.accessState = .denied
+        #expect(await planner.assign(task, to: day) == false)
+        #expect(planner.deadlineTasks.isEmpty && planner.overview?.row(for: task.id) == nil)
+        #expect(harness.planStore.confirmsAssignment(task.id, to: previous))
+
+        store.accessState = .fullAccess
+        await planner.reloadDeadlines()
+        harness.calendarStore.calendarAccessState = .writeOnly
+        #expect(await planner.assign(task, to: day) == false)
+        #expect(planner.overview?.row(for: task.id)?.choices.isEmpty == true)
+        #expect(harness.planStore.confirmsAssignment(task.id, to: previous))
+        harness.calendarStore.calendarAccessState = .fullAccess
+        await planner.reloadDeadlines()
+        store.openRecords[0].due = due(21, hour: 15)
+        #expect(await planner.assign(task, to: day) == false)
+        let refreshed = try #require(planner.deadlineTasks.first)
+        #expect(refreshed.due == due(21, hour: 15))
+        #expect(await planner.assign(refreshed, to: day))
+        #expect(harness.planStore.confirmsAssignment(task.id, to: day))
+        #expect(harness.calendarStore.writes.isEmpty && store.reminderRequests == 0)
+    }
+
+    @Test func aCachedSeriesCannotRestoreAnExternallyCompletedReminder() async throws {
+        let harness = try ProbeHarness()
+        let store = harness.accessStore
+        store.accessState = .fullAccess
+        store.listInfos = [ListInfo(id: "work", title: "Work", colorHex: nil, kind: .local)]
+        let rule = Recurrence(rule: .daily(interval: 1), start: harness.today, end: nil, count: nil)
+        store.openRecords = [ReminderRecord(id: "daily", title: "Review", notes: nil, due: due(18), ekPriority: 0,
+                                            isCompleted: false, listID: "work", lastModified: nil, recurrence: rule)]
+        await harness.taskList.register(RemindersTaskProvider(store: store, selectedListIDs: { nil }))
+        let planning = await harness.makeModel()
+        let task = try #require(harness.taskList.items.first)
+        planning.efforts.setForAll(45, task: task.id, from: harness.today)
+        let service = DeadlineCapacityService(planning: planning)
+        let range = harness.today...PlanDay(due(19))
+        let before = try await service.snapshot(in: range)
+        #expect(before.days.map { $0.capacity.recurringMinutes } == [45, 45])
+        store.openRecords = []
+        let after = try await service.snapshot(in: range)
+        #expect(harness.taskList.items == [task] && after.tasks.isEmpty)
+        #expect(after.recurringTaskIDs.isEmpty && after.days.flatMap(\.occurrences).isEmpty)
+        #expect(after.days.map { $0.capacity.recurringMinutes } == [0, 0])
+    }
+
     @Test func arbitraryDaysUseCalendarExceptionsLunchTravelAndBothBuffersWithoutChangingThePage() async throws {
         let harness = try ProbeHarness(travel: true)
         let model = await harness.makeModel()
