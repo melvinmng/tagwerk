@@ -2463,8 +2463,31 @@ struct BackupTests {
         sourceSettings.backupIncludesPrivateNotes = false
         let inspection = try backup.inspectFile(try backup.safetyCopyData(copies[0]))
         #expect(inspection.header.includesPrivateNotes)
-        backup.deleteSafetyCopy(copies[0])
+        try backup.deleteSafetyCopy(copies[0])
         #expect(backup.safetyCopies().isEmpty)
+    }
+
+    @Test func safetyCopy_deleteRetriesAfterReconnectionWithoutAdoptingOrPruning() throws {
+        let folder = try makeFolder()
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: sourceSafetyDirectory)
+        }
+        try backup.chooseFolder(folder)
+        _ = try backup.saveSafetyCopy()
+        let selected = try #require(backup.safetyCopies().first)
+        backup.clearFolder()
+        for _ in 1...4 { _ = try backup.saveSafetyCopy() }
+        let offline = backup.safetyCopies()
+        #expect(throws: (any Error).self) { try backup.deleteSafetyCopy(selected) }
+        #expect(backup.safetyCopies() == offline)
+
+        try backup.chooseFolder(folder)
+        try backup.deleteSafetyCopy(selected)
+        let hidden = folder.appendingPathComponent(SafetyCopyStore.hiddenFolderName)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: hidden.path).isEmpty)
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: sourceSafetyDirectory.path)
+        #expect(remaining.sorted() == offline.map(\.id).sorted())
     }
 
     @Test func safetyCopy_twoRestoresInOneMinute_surviveFolderReconnection() throws {
@@ -2495,7 +2518,7 @@ struct BackupTests {
         try #require(copies.count == 2)
         #expect(try service.safetyCopyData(copies[0]) == second)
         #expect(try service.safetyCopyData(copies[1]) == first)
-        service.deleteSafetyCopy(copies[0])
+        try service.deleteSafetyCopy(copies[0])
         #expect(service.safetyCopies() == [copies[1]])
         #expect(try service.inspectFile(service.safetyCopyData(copies[1])).entities.settings?.goalKilocalories == 1800)
     }

@@ -209,6 +209,8 @@ Bei einer wartenden Aufgabe öffnest du **Nachfassen verschieben → Datum wähl
 
 Unter **Einstellungen → Datensicherung → Sicherheitskopien** findest du den Stand vor jeder Wiederherstellung. Bei mehreren Kopien aus derselben Minute steht die neueste oben. Die Nummerierung beginnt bei der ältesten sichtbaren Kopie dieser Minute mit **Kopie 1**. Über das Menü der jeweiligen Zeile kannst du genau diesen Stand zurückholen, als Datei sichern oder löschen.
 
+Schlägt das Löschen fehl, bleibt die betroffene Kopie mit einer Fehlermeldung in der Liste. Prüfe den Zugriff auf den Ordner und wähle bei dieser Kopie **Erneut löschen**. Fehlt die Datei bereits und ist der Ordner lesbar, gilt die Kopie als gelöscht.
+
 Ist der Sicherungsordner nicht erreichbar, speichert Tagwerk die neue Kopie lokal auf dem iPhone. Sobald der Ordner wieder erreichbar ist, erscheinen beide Stände zusammen. Mit Sicherungsordner bleiben die drei neuesten Kopien bis zu 30 Tage erhalten. Ohne Sicherungsordner bleiben lokale Kopien erhalten, bis du sie löschst.
 
 ## iCloud-Synchronisation

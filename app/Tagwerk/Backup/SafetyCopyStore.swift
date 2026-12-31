@@ -5,6 +5,8 @@ import TagwerkCore
 struct SafetyCopy: Identifiable, Equatable {
     /// The file name identifies one copy across both storage locations.
     let id: String
+    /// A retry must never target a different backup folder with a matching file name.
+    let directory: URL
     let createdAt: Date
     let bytes: Int
     /// Days until the copy is deleted (30 for a new one).
@@ -62,18 +64,22 @@ final class SafetyCopyStore {
         let qualifiedName = nextName(for: date, encrypted: encrypted, existing: sameMinute)
         let preferredName = sameMinute.isEmpty ? bareName : qualifiedName
         let name: String
+        let directory: URL
         let inBackupFolder: Bool
         if let hiddenDirectory, (try? writeFile(data, named: preferredName, into: hiddenDirectory, protected: false)) != nil {
+            directory = hiddenDirectory
             name = preferredName
             inBackupFolder = true
         } else {
             try writeFile(data, named: qualifiedName, into: localDirectory, protected: true)
+            directory = localDirectory
             name = qualifiedName
             inBackupFolder = false
         }
         prune()
-        return entry(named: name, in: inBackupFolder ? hiddenDirectory : localDirectory, isInBackupFolder: inBackupFolder)
-            ?? SafetyCopy(id: name, createdAt: now(), bytes: data.count, daysLeft: BackupRules.safetyCopyRetentionDays, isInBackupFolder: inBackupFolder)
+        return entry(named: name, in: directory, isInBackupFolder: inBackupFolder)
+            ?? SafetyCopy(id: name, directory: directory, createdAt: now(), bytes: data.count,
+                          daysLeft: BackupRules.safetyCopyRetentionDays, isInBackupFolder: inBackupFolder)
     }
 
     /// All copies of both places, newest first; a name that is in both places is listed once, the hidden one.
@@ -95,8 +101,23 @@ final class SafetyCopyStore {
         return try Data(contentsOf: hiddenDirectory.appendingPathComponent(copy.id))
     }
 
-    func delete(_ copy: SafetyCopy) {
-        for (directory, _) in places { try? fileManager.removeItem(at: directory.appendingPathComponent(copy.id)) }
+    func delete(_ copy: SafetyCopy) throws {
+        guard let directory = copy.isInBackupFolder ? hiddenDirectory : localDirectory,
+              directory.standardizedFileURL == copy.directory.standardizedFileURL else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let file = directory.appendingPathComponent(copy.id)
+        do {
+            // Never recursively remove a folder that has replaced the file.
+            guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            try fileManager.removeItem(at: file)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            // A missing parent also yields "no such file". Only a readable listing can confirm deletion.
+            let names = try fileManager.contentsOfDirectory(atPath: directory.path)
+            if names.contains(copy.id) { throw error }
+        }
     }
 
     /// Removes what the rules name, from both places. Without a backup folder nothing is ever deleted: the copies stay where they
@@ -143,11 +164,11 @@ final class SafetyCopyStore {
         ((try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []).filter(BackupRules.isSafetyCopy)
     }
 
-    private func entry(named name: String, in directory: URL?, isInBackupFolder: Bool) -> SafetyCopy? {
-        guard let directory, let createdAt = BackupRules.safetyCopyDate(name, calendar: calendar) else { return nil }
+    private func entry(named name: String, in directory: URL, isInBackupFolder: Bool) -> SafetyCopy? {
+        guard let createdAt = BackupRules.safetyCopyDate(name, calendar: calendar) else { return nil }
         let size = (try? directory.appendingPathComponent(name).resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-        return SafetyCopy(id: name, createdAt: createdAt, bytes: size, daysLeft: BackupRules.safetyCopyDaysLeft(createdAt: createdAt, now: now()),
-                          isInBackupFolder: isInBackupFolder)
+        return SafetyCopy(id: name, directory: directory, createdAt: createdAt, bytes: size,
+                          daysLeft: BackupRules.safetyCopyDaysLeft(createdAt: createdAt, now: now()), isInBackupFolder: isInBackupFolder)
     }
 
     private func nextName(for date: Date, encrypted: Bool, existing: [String]) -> String {
