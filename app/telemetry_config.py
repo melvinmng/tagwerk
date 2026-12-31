@@ -84,6 +84,11 @@ def main(operation, *args):
     expected = read(APP / ("TelemetryTest" if enabled else "Tagwerk") / MANIFEST)
     require(expected["NSPrivacyTracking"] is False)
     require(len(expected["NSPrivacyCollectedDataTypes"]) == (4 if enabled else 0))
+    if enabled:
+        interactions = [item for item in expected["NSPrivacyCollectedDataTypes"]
+                        if item["NSPrivacyCollectedDataType"] == "NSPrivacyCollectedDataTypeProductInteraction"]
+        require(len(interactions) == 1 and interactions[0]["NSPrivacyCollectedDataTypeTracking"] is False)
+        require(interactions[0]["NSPrivacyCollectedDataTypePurposes"] == ["NSPrivacyCollectedDataTypePurposeAnalytics"])
     if operation == "prepare":
         # Only the release helper's disposable git archive is eligible for this operation.
         require(Path.cwd().resolve() == APP and APP.parent.name.startswith("work."))

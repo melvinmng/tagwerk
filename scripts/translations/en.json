@@ -5176,7 +5176,6 @@
   "Telemetrie, Nutzungsstatistik, technische Fehlerdiagnose, Statistik, Widerruf, Einwilligung, Datenschutz, Analyse": "Telemetry, Usage statistics, Technical diagnostics, Statistics, Withdraw, Consent, Privacy, Analytics",
   "Beides ist freiwillig. Alle Funktionen bleiben verfügbar. Du kannst jede Freigabe unter Einstellungen › Datenschutz › Tagwerk verbessern jederzeit widerrufen.": "Both options are voluntary. All features remain available. Withdraw either permission at any time under Settings › Privacy › Improve Tagwerk.",
   "Nutzungsstatistik": "Usage statistics",
-  "Wie oft Planung, Vorschläge, Aufgaben, Kalender und Synchronisierung gelingen oder abgebrochen werden und wie lange Vorgänge ungefähr dauern.": "How often planning, suggestions, tasks, calendar events and syncing succeed or are cancelled, and roughly how long operations take.",
   "Technische Fehlerdiagnose": "Technical diagnostics",
   "Nur feste Fehlergruppen und grobe Laufzeiten, um Fehler ohne Absturz zu beheben. Keine Fehlermeldungen oder Protokolle.": "Only predefined error groups and approximate durations to help fix nonfatal errors. No error messages or logs.",
   "In dieser Version sind Erfassung und Versand ausgeschaltet.": "Collection and delivery are turned off in this version.",
@@ -5686,5 +5685,10 @@
   "Nachname": "Last name",
   "Ein Vorname oder ein Nachname genügt.": "A first name or a last name is enough.",
   "Der Name konnte nicht geändert werden.": "Couldn’t change the name.",
-  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor."
+  "Die Person wurde inzwischen geändert oder gelöscht.": "This person has been updated or deleted since you opened the editor.",
+  "Mit deiner Zustimmung zählt Tagwerk, welche Funktionen du nutzt, auch wenn ein Vorgang abbricht oder scheitert. Für einzelne Vorgänge kommt die grobe Dauer hinzu. Die separate Diagnose meldet feste Fehlergruppen mit grober Dauer.": "With your permission, Tagwerk counts which features you use, including cancellations and failures. Some operations include an approximate duration. Separate diagnostics report fixed error groups with an approximate duration.",
+  "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben und Filtern, Kalender, Erinnerungen, Suche, GitHub einschließlich Labels, Jira, Projekten, Fokus und Timer-Einstellungen, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Inhalte, Suchbegriffe, Labeldaten, Filterwerte, Sperrlisten, Timerwerte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.": "Usage statistics count visits and actions in Plan, Tasks and filters, Calendar, Reminders, Search, GitHub including labels, Jira, projects, Focus and timer settings, alarms, shopping, the assistant, setup, plugins, settings and backup. No content, search terms, label data, filter values, block lists, timer values, module choices or events from Log, sleep, notes, religion or finances.",
+  "Die Nutzungsstatistik umfasst jetzt mehr Funktionen. Bitte entscheide neu. Deine Wahl zur Fehlerdiagnose bleibt unverändert.": "Usage statistics now cover more features. Please choose again. Your diagnostics choice stays the same.",
+  "Nutzung erlauben": "Allow usage statistics",
+  "Nutzung ablehnen": "Decline usage statistics"
 }

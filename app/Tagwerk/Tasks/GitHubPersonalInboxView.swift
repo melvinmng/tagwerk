@@ -59,6 +59,7 @@ struct GitHubPersonalInboxView: View {
                 }
                 justClosed = saved.isCompleted ? saved : nil
             }
+            .measureTaskUsage(true)
         }
     }
 
@@ -236,6 +237,7 @@ struct PersonalDatesSheet: View {
     }
 
     private func save(_ plan: PersonalIssuePlan?, unassignDay: Bool = false) {
+        AppTelemetry.client.record(.remotePersonal)
         do {
             try environment.taskList.setPersonalPlan(plan, issue: issue, session: session)
             let planning = environment.planning

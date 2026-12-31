@@ -162,6 +162,7 @@ private struct JiraInboxDetail: View {
 
     private func assign(_ id: String) {
         guard !saving, canAssign, !offline else { return }
+        AppTelemetry.client.record(.remoteJira)
         saving = true
         Task {
             defer { saving = false }

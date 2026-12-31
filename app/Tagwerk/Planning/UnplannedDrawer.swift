@@ -220,6 +220,7 @@ private struct UnplannedDrawerList: View {
                 Menu {
                     ForEach(days, id: \.self) { day in
                         Button(day.startDate(in: model.calendar).formatted(.dateTime.weekday(.wide).day().month())) {
+                            AppTelemetry.client.record(.planningAssign)
                             Task { await model.assign(task.id, to: day) }
                         }
                     }

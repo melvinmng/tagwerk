@@ -65,6 +65,8 @@ def status(root: Path) -> list[str]:
 
 
 if __name__ == "__main__":
+    if "--require-ingest" in sys.argv:
+        sys.exit(0 if available("ingest") else 1)
     if "--check" in sys.argv:
         failures = status(ROOT)
         print("Unavailable: " + ", ".join(failures) if failures else "Healthy")

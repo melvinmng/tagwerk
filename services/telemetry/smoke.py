@@ -74,6 +74,7 @@ def verify(project, folder):
         "nginx.conf",
         "requirements.txt",
         "schema.sql",
+        "usage-v2.sql",
     ):
         shutil.copy(ROOT / name, folder)
     for name in ("telemetry", "dashboard"):

@@ -16,6 +16,7 @@ services:
         bind: {create_host_path: false}
       - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./bootstrap.sql:/docker-entrypoint-initdb.d/02-credentials.sql:ro
+      - ./usage-v2.sql:/docker-entrypoint-initdb.d/03-usage-v2.sql:ro
   ingest:
     <<: *pilot
     environment:

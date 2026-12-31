@@ -69,7 +69,7 @@ python3 -B deploy.py audit "$revision"
 systemd-analyze verify --man=no /etc/systemd/system/tagwerk-{telemetry.service,checkpoint.service,checkpoint.timer}
 ```
 
-Das Installationsverzeichnis bleibt für root reserviert (0700). Für die vier einzeln eingebundenen SQL- und Nginx-Dateien sowie die Python-Quellen im Image setzt der Installer beim ersten Kopieren 0644 und für den Python-Paketordner 0755. Eine spätere Abweichung stoppt Wiederholung, Auswahl und Audit. Die Installation veröffentlicht keinen Port und aktiviert keinen Empfang. Sie speichert die aufgelösten Image-Identitäten pro Commit und prüft sie vor jedem Start. Upstream-Basistags können sich zwischen Erstinstallationen ändern. Die geprüften Image-IDs separat dokumentieren. Geänderte Binaries erfordern eine neue Abnahme. Bei einer unterbrochenen Unit-Installation genau dieselbe Revision wiederholen. Keine fremden Units oder defekten Links überschreiben. Der Commit wird als Verzeichnisname verwendet. Ein wiederholter Lauf mit demselben Paket erhält die Images und fasst den Datenbestand nicht an.
+Das Installationsverzeichnis bleibt für root reserviert (0700). Für die fünf einzeln eingebundenen SQL- und Nginx-Dateien sowie die Python-Quellen im Image setzt der Installer beim ersten Kopieren 0644 und für den Python-Paketordner 0755. Eine spätere Abweichung stoppt Wiederholung, Auswahl und Audit. Die Installation veröffentlicht keinen Port und aktiviert keinen Empfang. Sie speichert die aufgelösten Image-Identitäten pro Commit und prüft sie vor jedem Start. Upstream-Basistags können sich zwischen Erstinstallationen ändern. Die geprüften Image-IDs separat dokumentieren. Geänderte Binaries erfordern eine neue Abnahme. Bei einer unterbrochenen Unit-Installation genau dieselbe Revision wiederholen. Keine fremden Units oder defekten Links überschreiben. Der Commit wird als Verzeichnisname verwendet. Ein wiederholter Lauf mit demselben Paket erhält die Images und fasst den Datenbestand nicht an.
 
 ## 3. Schlüssel und Erstinitialisierung
 
@@ -84,7 +84,7 @@ python3 -B storage.py create
 
 `create` legt eine neue 4-GiB-Datei auf der separaten SSD an und formatiert ausschließlich den daraus geöffneten neuen Mapper. Es gibt keinen Parameter für eine existierende Blockpartition. Bei vorhandenem Volume erfolgt eine Prüfung. Bei unvollständiger Erstellung abbrechen und kontrolliert untersuchen. `/data/tagwerk-telemetry/unlock.age` getrennt sichern und entschlüsselt nur per Pipe mit `cryptsetup open --test-passphrase --type luks2 --key-file - /data/tagwerk-telemetry/database.luks` prüfen. Nach Verlust der Systemkarte den verifizierten Strom auf dem neu geprüften Host an `systemd-creds encrypt --with-key=host --name=tagwerk-telemetry - /etc/credstore.encrypted/tagwerk-telemetry` leiten und die Rechte auf 0600 setzen. Weder Schlüssel noch entschlüsselten Strom ausgeben. Ein verlorener oder nicht entschlüsselbarer Schlüssel darf keine Neuanlage auslösen.
 
-Aus [approved.env.example](approved.env.example) außerhalb des Quellbaums eine root-eigene Datei mit Modus 0600 unter `/etc/tagwerk-telemetry/approved.env` erstellen. Die UUID ergibt sich aus `cryptsetup luksUUID /data/tagwerk-telemetry/database.luks`. Den freigegebenen Servercommit, die konkrete Versionsliste und zunächst `held` eintragen. Nur für die getrennte synthetische Abnahme `1.0:42` zulassen. Vor jedem Einlesen die fünf Zuweisungen prüfen. Keine Shellausdrücke oder zusätzlichen Variablen zulassen.
+Aus [approved.env.example](approved.env.example) außerhalb des Quellbaums eine root-eigene Datei mit Modus 0600 unter `/etc/tagwerk-telemetry/approved.env` erstellen. Die UUID ergibt sich aus `cryptsetup luksUUID /data/tagwerk-telemetry/database.luks`. Den freigegebenen Servercommit, die konkrete Versionsliste und zunächst `held` eintragen. Nur für die getrennte synthetische Abnahme `1.0:42` (v1) oder `1.0:43:v2` (v2) zulassen. Vor jedem Einlesen alle Zuweisungen prüfen. Keine Shellausdrücke oder zusätzlichen Variablen zulassen.
 
 ```bash
 cd /opt/tagwerk-telemetry/current
@@ -95,18 +95,48 @@ python3 -B storage.py initialize
 python3 -B storage.py initialize
 ```
 
-Bei der ersten Initialisierung richtet PostgreSQL 16 [Schema](schema.sql) und [Rollen](bootstrap.sql) auf dem leeren Volume ein. Weitere Aufrufe prüfen den vorhandenen Bestand. Ein abgebrochener Erststart mit unvollständigem Datenverzeichnis erfordert Prüfung. Das vorhandene Schema ist Version 1. Der Installer blockiert Schemawechsel und Wechsel der Rolleninitialisierung, bis für eine neue Version ein geprüfter Migrationsweg existiert. Keine Wiederverwendung einer alten Testdatenbank mit echten Meldungen.
+Bei der ersten Initialisierung richtet PostgreSQL 16 [Schema](schema.sql) und [Rollen](bootstrap.sql) auf dem leeren Volume ein. Weitere Aufrufe prüfen den vorhandenen Bestand. Ein abgebrochener Erststart mit unvollständigem Datenverzeichnis erfordert Prüfung. Auf leeren Volumes folgt jetzt [usage-v2.sql](usage-v2.sql) als dritter Schritt. Bei bestehenden Datenbanken führt PostgreSQL keine Initialisierungsskripte nachträglich aus. Die Sperre gegen Änderungen an Schema und Rolleninitialisierung bleibt bestehen. Keine Wiederverwendung einer alten Testdatenbank mit echten Meldungen.
+
+### Bestehenden v1-Bestand offline umstellen
+
+Nur nach Abnahme der konkreten Revision und des betroffenen Bestands. Zuerst mit einer isolierten v1-Installation prüfen. Bei bestehendem Betrieb Abschnitt 5 Schritte 1 und 2 bis einschließlich Stilllegung ausführen. Alte vollständige SHA als `previous` festhalten. Keine ausstehende Wiederherstellung, kein offener Mapper und keine weitere Instanz. Die neue Revision nach Abschnitt 2 installieren, in der geprüften Betreiberdatei deren Commit und `PILOT_REPORTS=held` setzen. Die bisherige v1-Liste bis zum Erfolg beibehalten. In einer administrativen Shell mit Abbruch bei Fehlern ausführen.
+
+```bash
+set -eu
+cd /opt/tagwerk-telemetry/current
+set -a
+. /etc/tagwerk-telemetry/approved.env
+set +a
+test "$PILOT_REPORTS" = held
+python3 -B deploy.py audit "$PILOT_COMMIT"
+python3 -B storage.py upgrade-usage
+```
+
+Der Befehl startet nur die Datenbank, prüft die Wiederherstellung, ersetzt die Positivliste in einer Transaktion und führt die Wartung aus. Ein unerwarteter Ausgangszustand führt zum Abbruch. Nur die abgenommene v2-Fassung mit 99 Nutzungsarten installieren. Vorläufige v2-Prüfstände mit kleinerer Positivliste sind keine zulässige Vorgängerversion und gehören ausschließlich auf getrennte Testvolumes. Keine manuelle Umbenennung von Constraints und keine Wiederholung auf einem bereits migrierten Volume. Bei unterbrochenem Ablauf zuerst Zustand prüfen. Die Migration ändert weder Rollen noch Fristen oder Tagesbudget. Der Eingang bleibt zu. Beim späteren genehmigten Start prüft der Watchdog unmittelbar vor der öffentlichen Route zusätzlich den aktuellen internen Bereitschaftsstatus. Zwei tolerierte Fehlzyklen im laufenden Betrieb reichen dafür nicht. Fehlende v2-Migration bei v2-Freigabe sperrt den Start.
+
+Für die Rücknahme vor v2-Eingang nochmals stilllegen, v2-Freigaben entfernen, `held` und die aktuelle v2-Revision wie oben laden. Zuerst die [Rückmigration](usage-v2-down.sql) mit der neuen Revision ausführen. Erst danach die geprüfte Vorversion mit deren eigenem Installer und ihrer damaligen Liste von Containerdateien auswählen. Die folgenden Befehle setzen eine bestätigte, vollständig installierte Vorversion voraus.
+
+```bash
+set -eu
+cd /opt/tagwerk-telemetry/current
+python3 -B storage.py rollback-usage
+cd "/opt/tagwerk-telemetry/$previous"
+python3 -B deploy.py select "$previous"
+python3 -B deploy.py audit "$previous"
+```
+
+Vor jedem Neustart Betreiberdatei und Image-Identitäten passend zur ausgewählten Revision prüfen. Die Rückmigration scheitert absichtlich bei erhaltenen v2-Rohdaten, Tages- oder Monatszellen. Dann v2-kompatible Revision behalten, Empfang und Berichte gesperrt lassen und eine kompatible Korrektur abnehmen. Keine Löschung, Umetikettierung oder Rücksicherung zur Erzwingung des Downgrades. Auch bei einer Wiederherstellung zuerst das Zielschema für die zu importierende Generation prüfen. Siehe [Migrationstest](tests/test_usage_v2.py), [Offline-Befehle](tests/test_checkpoint.py) und [Versionsauswahl](tests/test_deploy.py).
 
 ## 4. Abnahme und Anmeldung
 
 Nach Netz- und Betriebsfreigabe `systemctl enable --now tagwerk-telemetry.service tagwerk-checkpoint.timer` ausführen. `systemctl is-active tagwerk-telemetry.service tagwerk-checkpoint.timer` und `python3 -B deploy.py audit "$PILOT_COMMIT"` prüfen. Im Fehlerfall die Checks aus [PILOT.md](PILOT.md) einzeln ausführen. Der öffentliche Eingang wird ausschließlich durch die Unit verwaltet. Dashboard nur über den dort beschriebenen SSH-Tunnel und mit geprüfter TLS-Kette öffnen. TLS-Schlüssel und Dashboard-Zugang werden beim Boot aus dem verschlüsselten Volume geladen. Vor Ablauf des lokalen Zertifikats eine isolierte Erneuerung mit neuem Schlüsselpaar und erneuter Vertrauensprüfung vorsehen.
 
-Vor dem ersten Login von einem autorisierten externen Netz ohne Tailnet gegen den isolierten Testbestand `python3 external_check.py --isolated-synthetic-only /geschuetzter/pfad/target.plist` ausführen. Die Datei enthält ausschließlich den geprüften Host. Das Skript verwendet keine private Erweiterungsroute und gibt den Namen nicht aus. Zwei neue Zeilen trotz Wiederholung, keine Auswertung einer einzelnen Sitzung, Zugangssperren und Rücknahme kontrollieren. Für die vollständige lokale Kette im frischen Checkout zuerst in `dashboard` mit Node 24 `npm ci --ignore-scripts --no-audit --no-fund`, `npm test` und `npm run build` ausführen. Danach die [Tests](README.md) mit Swift-Fixture, PostgreSQL, Nginx und gebautem Dashboard verwenden. Keine Testdaten mit dem echten Bestand zusammenführen.
+Vor dem ersten Login von einem autorisierten externen Netz ohne Tailnet gegen den isolierten Testbestand `python3 external_check.py --isolated-synthetic-only /geschuetzter/pfad/target.plist` ausführen. Für v2 stattdessen `python3 external_check.py --isolated-synthetic-only --schema 2 /geschuetzter/pfad/target.plist` gegen den eigenen isolierten Testbestand mit `PILOT_RELEASES=1.0:43:v2` und `PILOT_REPORTS=held` ausführen. Erwartet werden ein Planungsergebnis und ein Fokusstart der Version 2. Die Datei enthält ausschließlich den geprüften Host. Das Skript verwendet keine private Erweiterungsroute und gibt den Namen nicht aus. Zwei neue Zeilen trotz Wiederholung, keine Auswertung einer einzelnen Sitzung, Zugangssperren und Rücknahme kontrollieren. Für die vollständige lokale Kette im frischen Checkout zuerst in `dashboard` mit Node 24 `npm ci --ignore-scripts --no-audit --no-fund`, `npm test` und `npm run build` ausführen. Danach die [Tests](README.md) mit Swift-Fixture, PostgreSQL, Nginx und gebautem Dashboard verwenden. Keine Testdaten mit dem echten Bestand zusammenführen.
 
 ## 5. Betriebswechsel und Rücknahme
 
 1. Im gesunden Zustand `systemctl start tagwerk-checkpoint.service` und den letzten erfolgreichen Lauf kontrollieren. Für eine unmittelbare Sicherung `CHECKPOINT_DIR=/data/tagwerk-telemetry/checkpoints ./checkpoint.sh save-compose` ausführen. Eine eigenständige Kopie nach dem geprüften Löschkonzept auf getrenntem verschlüsseltem Speicher vorhalten, ältere Generationen verwerfen. Die Uhr und Löschung unabhängig überwachen.
-2. `systemctl stop tagwerk-checkpoint.timer tagwerk-checkpoint.service tagwerk-telemetry.service` ausführen. Prüfen, dass nur der Telemetrieeingang geschlossen, die Datenbank gestoppt und der Mapper geschlossen ist. Vorherigen Commit festhalten. Bei einem Rollout die neue Revision gemäß Abschnitt 2 installieren, den freigegebenen Commit anpassen und einmal `storage.py initialize` zur Prüfung ausführen. Bei Rücknahme mit `python3 -B deploy.py select "$previous"` auf die vorherige installierte Revision mit identischem Schema wechseln und die Freigabe zurücksetzen. Keinen früheren Datenbestand durch einen Codewechsel zurückspielen.
+2. `systemctl stop tagwerk-checkpoint.timer tagwerk-checkpoint.service tagwerk-telemetry.service` ausführen. Prüfen, dass nur der Telemetrieeingang geschlossen, die Datenbank gestoppt und der Mapper geschlossen ist. Vorherigen Commit festhalten. Bei einem Rollout die neue Revision gemäß Abschnitt 2 installieren, den freigegebenen Commit anpassen und einmal `storage.py initialize` zur Prüfung ausführen. Beim Wechsel zwischen v1 und v2 zuerst die Offline-Anleitung oben beachten. Bei sonstiger Rücknahme mit `python3 -B deploy.py select "$previous"` auf die vorherige installierte Revision mit identischem Schema wechseln und die Freigabe zurücksetzen. Keinen früheren Datenbestand durch einen Codewechsel zurückspielen.
 3. Audit und Freigabe erneut prüfen. Zuerst Dienst, dann Timer starten. Erneut Erreichbarkeit, echten Archivstand, Dashboard-Zugriff, Wartung und unveränderte Bestandsdienste prüfen. Zur dauerhaften Abschaltung beide Units mit `systemctl disable --now tagwerk-telemetry.service tagwerk-checkpoint.timer` deaktivieren und die Freigabedatei aus dem aktiven Pfad nehmen.
 
 ## 6. Wiederherstellung und Löschung

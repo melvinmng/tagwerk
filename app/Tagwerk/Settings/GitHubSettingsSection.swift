@@ -64,6 +64,7 @@ struct GitHubProjectsPage: View {
                       settings.selectedProjectIDs.map(Set.init) == original.active else { return }
                 if let key { settings.rememberSelection(draft.manual, for: key) }
                 guard draft.active != original.active else { return }
+                AppTelemetry.client.record(.sourcesGithub)
                 settings.selectedProjectIDs = draft.active?.sorted()
                 Task {
                     await environment.taskList.reload(only: [.github])

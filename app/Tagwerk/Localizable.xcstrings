@@ -17115,6 +17115,26 @@
         }
       }
     },
+    "Die Nutzungsstatistik umfasst jetzt mehr Funktionen. Bitte entscheide neu. Deine Wahl zur Fehlerdiagnose bleibt unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage statistics now cover more features. Please choose again. Your diagnostics choice stays the same."
+          }
+        }
+      }
+    },
+    "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben und Filtern, Kalender, Erinnerungen, Suche, GitHub einschließlich Labels, Jira, Projekten, Fokus und Timer-Einstellungen, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Inhalte, Suchbegriffe, Labeldaten, Filterwerte, Sperrlisten, Timerwerte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage statistics count visits and actions in Plan, Tasks and filters, Calendar, Reminders, Search, GitHub including labels, Jira, projects, Focus and timer settings, alarms, shopping, the assistant, setup, plugins, settings and backup. No content, search terms, label data, filter values, block lists, timer values, module choices or events from Log, sleep, notes, religion or finances."
+          }
+        }
+      }
+    },
     "Die Packung nennt nur Werte je Portion, nicht je 100 g.": {
       "localizations": {
         "en": {
@@ -35087,6 +35107,16 @@
         }
       }
     },
+    "Mit deiner Zustimmung zählt Tagwerk, welche Funktionen du nutzt, auch wenn ein Vorgang abbricht oder scheitert. Für einzelne Vorgänge kommt die grobe Dauer hinzu. Die separate Diagnose meldet feste Fehlergruppen mit grober Dauer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With your permission, Tagwerk counts which features you use, including cancellations and failures. Some operations include an approximate duration. Separate diagnostics report fixed error groups with an approximate duration."
+          }
+        }
+      }
+    },
     "Mit dem Linksymbol öffnest oder kopierst du den Issue-Link. Tippe zum Zuweisen auf ein Issue mit Personensymbol.": {
       "localizations": {
         "en": {
@@ -38498,16 +38528,6 @@
         }
       }
     },
-    "Nur mit deiner Zustimmung meldet Tagwerk, welche Vorgänge gelingen, scheitern oder abgebrochen werden und wie lange sie ungefähr dauern (Nutzung), oder sendet feste Fehlergruppen mit grober Dauer (Diagnose). Du kannst beides einzeln wählen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only with your permission, Tagwerk reports which actions succeed, fail or are cancelled and their approximate duration (usage), or predefined error categories and approximate duration (diagnostics). You can choose each separately."
-          }
-        }
-      }
-    },
     "Nur mit „Notizen mit ChatGPT“ kann der Assistent auf Notizen zugreifen. Du kannst einzelne Inhalte auch für Vorschläge, Rezepte oder Übersetzungen freigeben. Private Ordner bleiben ausgeschlossen.": {
       "localizations": {
         "en": {
@@ -38607,6 +38627,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use “Tomorrow” below or “Schedule” in a task’s menu."
+          }
+        }
+      }
+    },
+    "Nutzung ablehnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline usage statistics"
+          }
+        }
+      }
+    },
+    "Nutzung erlauben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow usage statistics"
           }
         }
       }
@@ -51665,16 +51705,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "How are my goals, projects and tasks going?"
-          }
-        }
-      }
-    },
-    "Wie oft Planung, Vorschläge, Aufgaben und Synchronisierung gelingen oder abgebrochen werden und wie lange Vorgänge ungefähr dauern.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How often planning, suggestions, tasks and syncing succeed or are cancelled, and roughly how long operations take."
           }
         }
       }

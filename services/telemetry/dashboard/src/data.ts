@@ -3,6 +3,7 @@ export type RateName = 'planning' | 'adoption' | 'cancellation'
 export type Rates = Record<RateName, Rate | null>
 export type Timing = { kind: string; n: number; median: string; p95: string; bins: number[] }
 export type Summary = {
+  usageSchemas: number[]
   actions: number
   features: { key: string; n: number }[]
   outcomes: Record<string, number>

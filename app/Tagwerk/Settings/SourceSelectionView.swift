@@ -188,6 +188,11 @@ struct SourceSelectionView: View {
         var updated = current
         if updated.contains(id) { updated.remove(id) } else { updated.insert(id) }
         selection = updated.sorted()
+        switch source {
+        case .calendars: AppTelemetry.client.record(.sourcesCalendars)
+        case .reminders: AppTelemetry.client.record(.sourcesReminders)
+        case .projects: AppTelemetry.client.record(.sourcesGithub)
+        }
     }
 }
 
@@ -365,6 +370,7 @@ private struct AddCalendarSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.create) {
                         guard let accountID else { return }
+                        AppTelemetry.client.record(.eventsCreate)
                         do {
                             try create(name, accountID)
                             dismiss()

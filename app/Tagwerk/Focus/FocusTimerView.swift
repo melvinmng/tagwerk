@@ -37,7 +37,7 @@ struct FocusTimerView: View {
                 }
             }
             .confirmationDialog("Fokus beenden?", isPresented: $askingToStop, titleVisibility: .visible) {
-                Button("Beenden", role: .destructive) { Task { await focus.stop() } }
+                Button("Beenden", role: .destructive) { AppTelemetry.client.record(.focusFinish); Task { await focus.stop() } }
                 Button("Weitermachen", role: .cancel) {}
             } message: {
                 Text(FocusTimerText.stopMessage(focusedSeconds: focus.snapshot(at: focus.now())?.focusedSeconds ?? 0,
@@ -116,10 +116,11 @@ struct FocusTimerView: View {
         let pause = FocusRoundButton(title: snapshot.isPaused ? "Fortsetzen" : "Pausieren",
                                      systemImage: snapshot.isPaused ? "play.fill" : "pause.fill", isProminent: true,
                                      identifier: AccessibilityID.Focus.pause) {
+            AppTelemetry.client.record(snapshot.isPaused ? .focusResume : .focusPause)
             Task { await snapshot.isPaused ? focus.resume() : focus.pause() }
         }
         let done = FocusRoundButton(title: "Erledigt", systemImage: "checkmark", identifier: AccessibilityID.Focus.done) {
-            Task { await focus.finish(.complete) }
+            AppTelemetry.client.record(.focusFinish); Task { await focus.finish(.complete) }
         }
         let hasTask = session.taskKey != nil
         let layout = typeSize.isAccessibilitySize
@@ -137,22 +138,22 @@ struct FocusTimerView: View {
     private func finishedChoices(session: FocusTimerModel.Session) -> some View {
         VStack(spacing: 12) {
             if session.taskKey != nil {
-                Button { Task { await focus.finish(.complete) } } label: {
+                Button { AppTelemetry.client.record(.focusFinish); Task { await focus.finish(.complete) } } label: {
                     Label("Aufgabe abschließen", systemImage: "checkmark").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
             }
-            Button { Task { await focus.finish(.keepGoing) } } label: {
+            Button { AppTelemetry.client.record(.focusStart); Task { await focus.finish(.keepGoing) } } label: {
                 Label("Neue Fokusrunde starten", systemImage: "forward.fill").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
             if session.taskKey != nil {
-                Button { Task { await focus.finish(.postpone) } } label: {
+                Button { AppTelemetry.client.record(.focusFinish); Task { await focus.finish(.postpone) } } label: {
                     Label("Aufgabe verschieben", systemImage: "calendar").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
             }
-            Button("Nur Timer schließen") { Task { await focus.stop() } }
+            Button("Nur Timer schließen") { AppTelemetry.client.record(.focusFinish); Task { await focus.stop() } }
                 .buttonStyle(.borderless)
         }
     }
@@ -215,7 +216,7 @@ struct FocusTimerView: View {
     /// Within the first minute nothing is left of the session, so no question is needed.
     private func askToStop(_ snapshot: FocusTimerSnapshot) {
         if snapshot.focusedSeconds < FocusReward.discardSeconds {
-            Task { await focus.stop() }
+            AppTelemetry.client.record(.focusFinish); Task { await focus.stop() }
         } else {
             askingToStop = true
         }

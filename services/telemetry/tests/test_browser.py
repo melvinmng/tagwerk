@@ -52,12 +52,15 @@ def populate(database, ingest, maintenance):
                 ("proposal_discarded", 30 if high else 10, None),
                 ("calendar_saved", scale - 20, [0, scale - 20, 0, 0, 0]),
                 ("calendar_system_saved", 10, None),
+                ("v2focus_start", 12 if high else 0, None),
                 ("sync_completed", scale + 30, [scale - 10, 20, 10, 10, 0]),
                 ("sync_offline", 10 + (days % 4), None),
                 ("calendar_write", 10 if days in (3, 9, 13) else 0, None),
             ]:
                 if count:
                     channel = "diagnostics" if kind in {"sync_offline", "calendar_write"} else "usage"
+                    if high and channel == "usage" and not kind.startswith("v2"):
+                        kind = "v2" + kind
                     rows.append((days, build, channel, kind, count, hist))
         with db.cursor() as cur:
             cur.executemany(
@@ -129,6 +132,17 @@ def test_dashboard_mobile_and_desktop(database, ingest, maintenance, reporting, 
             page.get_by_role("button", name="84 days").click()
             expect(page.locator(".columns button")).to_have_count(84)
             expect(page.locator(".filters select option")).to_have_count(4)
+            page.get_by_label("Filter features").fill("Focus timer")
+            expect(page.locator(".feature summary")).to_have_count(1)
+            page.locator(".feature summary").click()
+            expect(page.locator(".feature dd").first).not_to_have_text("—")
+            expect(page.locator(".feature dd").nth(1)).to_have_text("0")
+            page.locator("#builds select").first.select_option("focus_pause")
+            cells = page.locator('#builds td[data-label="Feature"]')
+            expect(cells.first).to_have_text("0")
+            expect(cells.last).to_have_text("Outside scope")
+            page.locator(".feature summary").click()
+            page.get_by_label("Filter features").fill("")
             page.locator(".feature summary").first.click()
             expect(page.locator(".feature[open] dl")).to_be_visible()
             page.locator(".months summary").click()

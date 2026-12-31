@@ -90,9 +90,9 @@ function Insights({ report }: { report: Report }) {
     </div>
     <Activity period={period} summary={summary} key={range + build}/>
     <Notes report={report}/>
-    <Breakdown summary={summary}/>
+    <Breakdown summary={summary} synthetic={report.synthetic}/>
     <Performance summary={summary}/>
-    <Comparison period={period} months={report.months}/>
+    <Comparison synthetic={report.synthetic} period={period} months={report.months}/>
     <Review report={report}/>
   </>
 }

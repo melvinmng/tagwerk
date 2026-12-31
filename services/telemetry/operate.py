@@ -191,6 +191,18 @@ def prepare():
     )
     run(*COMPOSE, "up", "--pull", "never", "--no-build", "--wait", "--wait-timeout", "150", timeout=180)
     healthy()
+    # Startup must observe the current schema, even during the watchdog's runtime grace period.
+    run(
+        *COMPOSE,
+        "exec",
+        "-T",
+        "watchdog",
+        "python",
+        "-m",
+        "telemetry.watchdog",
+        "--require-ingest",
+        timeout=15,
+    )
 
 
 def active_edge(dns):

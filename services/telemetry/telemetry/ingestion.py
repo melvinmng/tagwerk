@@ -62,7 +62,12 @@ def application() -> FastAPI:
 
 
 def create_ingest(
-    store: Store, releases: frozenset, key: bytes | None, limit: int = 120, *, pilot: bool = False
+    store: Store,
+    releases: dict[tuple[str, int], int],
+    key: bytes | None,
+    limit: int = 120,
+    *,
+    pilot: bool = False,
 ) -> FastAPI:
     valid_admission = key is None if pilot else key is not None and len(key) == 32
     if not releases or not valid_admission:
@@ -75,6 +80,8 @@ def create_ingest(
     def ready():
         try:
             store.ready()
+            if 2 in releases.values():
+                store.require_usage_v2()
             return Response(status_code=204)
         except Exception:
             return Response(status_code=503)
@@ -129,7 +136,11 @@ def create_ingest(
             ):
                 return Response(status_code=401)
             batch = parse(bytes(body), releases)
-            if pilot and any(event["kind"] not in PILOT_EVENTS for event in batch.events):
+            if (
+                pilot
+                and batch.schema == 1
+                and any(event["kind"] not in PILOT_EVENTS for event in batch.events)
+            ):
                 return Response(status_code=400)
         except Exception:
             # Validation details can contain private text. Never use a framework validation response for this route.

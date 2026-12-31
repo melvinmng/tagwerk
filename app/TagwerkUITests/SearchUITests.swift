@@ -190,5 +190,10 @@ final class SearchUITests: UITestCase {
         // The search sheet closes and the tab "Einstellungen" shows the page.
         XCTAssertTrue(app.navigationBars["Fokus-Timer"].waitForExistence(timeout: Self.timeout), "The settings page did not open")
         XCTAssertFalse(app.textFields["Suchen"].exists, "The search sheet is still open")
+        let timer = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Pomodoro")).firstMatch
+        XCTAssertTrue(timer.waitForExistence(timeout: Self.timeout))
+        let initial = timer.value as? String
+        tapSettingsSwitch(timer)
+        eventually("Timer setting did not change") { timer.value as? String != initial }
     }
 }

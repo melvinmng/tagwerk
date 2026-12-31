@@ -11,7 +11,23 @@ from pathlib import Path
 from uuid import uuid4
 
 
-def probe(host):
+def synthetic_batch(schema):
+    return json.dumps(
+        {
+            "schema": schema,
+            "version": "1.0",
+            "build": 43 if schema == 2 else 42,
+            "channel": "usage",
+            "session": str(uuid4()).upper(),
+            "events": [
+                {"seq": 1, "offset": 0, "kind": "day_generated", "duration": "lt1000"},
+                {"seq": 2, "offset": 1, "kind": "focus_start" if schema == 2 else "proposal_accepted"},
+            ],
+        }
+    ).encode()
+
+
+def probe(host, schema):
     if not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", host):
         raise ValueError("Invalid host")
     context = ssl.create_default_context()
@@ -44,19 +60,7 @@ def probe(host):
     assert send(token=None)[0] == 403
     assert send(b"x" * 8193)[0] == 413
     assert send(b'{"note":"synthetic"}', ticket())[0] == 400
-    body = json.dumps(
-        {
-            "schema": 1,
-            "version": "1.0",
-            "build": 42,
-            "channel": "usage",
-            "session": str(uuid4()).upper(),
-            "events": [
-                {"seq": 1, "offset": 0, "kind": "day_generated", "duration": "lt1000"},
-                {"seq": 2, "offset": 1, "kind": "proposal_accepted"},
-            ],
-        }
-    ).encode()
+    body = synthetic_batch(schema)
     permit = ticket()
     assert send(body, permit)[0] == 204
     assert send(body, permit)[0] == 409
@@ -86,10 +90,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", type=Path)
     parser.add_argument("--isolated-synthetic-only", action="store_true", required=True)
+    parser.add_argument("--schema", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
     if not __debug__:
         raise SystemExit("Assertions required")
     try:
-        probe(plistlib.loads(args.target.read_bytes())["host"])
+        probe(plistlib.loads(args.target.read_bytes())["host"], args.schema)
     except Exception as error:
         raise SystemExit("External synthetic check failed: " + type(error).__name__) from None

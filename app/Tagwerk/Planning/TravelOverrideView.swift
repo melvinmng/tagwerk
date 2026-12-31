@@ -169,6 +169,7 @@ struct TravelOverrideView: View {
     }
 
     private func apply(series: Bool) {
+        AppTelemetry.client.record(.planningTravel)
         let chosen = choice
         Task {
             await model.setTravelChoice(chosen, for: event, series: series)

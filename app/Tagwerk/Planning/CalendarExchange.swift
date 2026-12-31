@@ -55,6 +55,7 @@ struct CalendarImportSheet: View {
                             Text("Dieser Termin ist in diesem Kalender bereits vorhanden.")
                         } else {
                             Button("Zum Kalender hinzufügen") {
+                                AppTelemetry.client.record(.eventsImport)
                                 saving = true
                                 Task {
                                     do {

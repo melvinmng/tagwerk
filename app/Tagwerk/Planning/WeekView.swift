@@ -114,6 +114,7 @@ struct WeekView: View {
                 }
                 .dropDestination(for: String.self) { keys, _ in
                     let ids = keys.compactMap(TaskID.init(key:))
+                    AppTelemetry.client.record(.planningAssign)
                     Task { await model.moveTasks(ids, to: plan.day) }
                     return !ids.isEmpty
                 } isTargeted: { targeted in

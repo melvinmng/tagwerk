@@ -25,7 +25,7 @@ Das folgende Beispiel startet eine neue **synthetische** Umgebung. Es setzt eine
 
 ```sh
 ./init-test-secrets.sh
-export RELEASES='1.0:1,1.0:42,1.0:43'
+export RELEASES='1.0:1:v2,1.0:42,1.0:43:v2'
 export RELEASE_AGGREGATES=held
 docker compose config --quiet
 docker compose build ingest report
@@ -35,9 +35,9 @@ docker compose exec -T watchdog python -m telemetry.watchdog --check
 ```
 
 * [init-test-secrets.sh](init-test-secrets.sh) legt sechs unabhängige Zufallswerte und ein 14 Tage gültiges lokales Zertifikat für localhost, 127.0.0.1 und den internen Namen edge an. Ein bestehender Ordner wird nicht überschrieben. Das übergeordnete Verzeichnis hat Modus 0700. Die Dateien sind innerhalb des Verzeichnisses nur lesbar, damit die einzeln eingehängten Secrets auch für die Dienstkonten funktionieren. Nie das Verzeichnis freigeben, synchronisieren, archivieren oder als Image-Inhalt verwenden.
-* Die Umgebungsvariable `RELEASES` ist die Positivliste aus bis zu 32 Paaren aus Version und Build. Der reguläre App-Stand verwendet 1.0 und Build 1. Die automatischen Tests verwenden 42 und 43. Standardmäßig sind nur die beiden Testbuilds freigeschaltet. Eine individuelle Buildnummer pro Teilnehmer wäre ein Identifikator und ist unzulässig.
+* Die Umgebungsvariable `RELEASES` ist die Positivliste aus bis zu 32 Paaren aus Version und Build. Jedes Paar ist eindeutig. Ohne Zusatz gilt Nutzung v1, mit `:v2` ausschließlich Nutzung v2. Diagnose bleibt jeweils v1. Im Beispiel ist 1 der lokale Simulator-Build. Compose verwendet die fiktiven Builds 42 und 43. Standardmäßig sind nur die beiden Testbuilds freigeschaltet. Eine individuelle Buildnummer pro Teilnehmer wäre ein Identifikator und ist unzulässig.
 * `RELEASE_AGGREGATES=held` sperrt Berichte und Entwürfe. Der Empfang bleibt für signierte Testereignisse möglich. Zur Auswertung ausschließlich der synthetischen Testdaten im selben Terminal `export RELEASE_AGGREGATES=approved` setzen und `docker compose up --no-build -d report maintenance` ausführen. Für kleine reale Gruppen keine Auswertung aktivieren. Bei einer Rücknahme beide Rollen wieder mit `held` starten. Ein bloßer Neustart übernimmt keine geänderten Umgebungsvariablen.
-* Die Datenbank wird beim ersten Start des leeren Volumes mit [schema.sql](schema.sql) und [bootstrap.sql](bootstrap.sql) eingerichtet. Spätere Änderungen der Initialisierungsskripte oder Passwortdateien ändern eine bestehende Datenbank nicht. Schemaänderungen und Schlüsselwechsel müssen gesondert geplant und kontrolliert werden. Im Testbetrieb ein neues, separates Projekt mit leerem Volume verwenden.
+* Die Datenbank wird beim ersten Start des leeren Volumes mit [schema.sql](schema.sql), [bootstrap.sql](bootstrap.sql) und [usage-v2.sql](usage-v2.sql) eingerichtet. Spätere Änderungen der Initialisierungsskripte oder Passwortdateien ändern eine bestehende Datenbank nicht. Schemaänderungen und Schlüsselwechsel müssen gesondert geplant und kontrolliert werden. Im Testbetrieb ein neues, separates Projekt mit leerem Volume verwenden.
 * Der Watchdog braucht nach dem Start einen vollständigen Prüfzyklus. Das Dashboard ist unter `https://localhost:9443/` nur mit dem Benutzernamen `review` und dem lokalen Secret `dashboard` verfügbar. Der Browser muss dem geprüften Testzertifikat vertrauen. Keine Zertifikatsprüfung abschalten. Zum Beenden `docker compose down` im richtigen Projekt ausführen. Dies lässt das Datenbankvolume bestehen und ist keine Löschung.
 
 Für den privaten Zugriff von einem anderen Rechner die SSH-Zieladresse auf den eigenen, autorisierten Host setzen. Die Weiterleitung bleibt im Vordergrund und endet mit Strg+C. Sie setzt einen dort laufenden Testdienst voraus.
@@ -92,6 +92,10 @@ Bei einer Playwright-eigenen Chromium-Installation die Variable `CHROME_CHANNEL`
 Der [Workflow](../../.github/workflows/telemetry.yml) verwendet einen nativen Linux-ARM64-Runner für Docker Compose und einen unabhängigen Linux-Runner für Datenvertrag, PostgreSQL, Dashboard und Browser. Die [GitHub-Runnerübersicht](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) beschreibt die verfügbare Architektur. Es gibt keinen Deployment-Schritt.
 
 Der [Belastungstest](tests/test_storage.py) belegt für 32 Builds alle Ereignisarten über 88 Eingangstage und 22 abgeschlossene Monate mit synthetischen Zellen. Zwölf gleichzeitige Aufrufe des Berichts teilen sich einen Datenbankstand. Jeder Aufruf muss sich unabhängig anmelden. Die Monatsübersicht liest nur Nutzungszahlen über alle Builds. Sobald die Antwort berechnet ist, verwendet der nächste Aufruf wieder die Datenbank. Bei einem Ausfall liefert der Dienst keinen zuvor berechneten Bericht als aktuellen Stand aus.
+
+## Vertragswechsel
+
+Die [Funktionsinventur](../../docs/telemetry-features.md) ordnet alle 25 Gruppen den Einstiegen zu. Die beiden Swift-Fixtures mit Build 42 sind getrennte Vertragsbeispiele. Sie dürfen nie zusammen für dasselbe Paar freigegeben werden. Für gemeinsame Tests haben die Versionen verschiedene Builds. Der Pfad `/v1/events`, die Transportsignatur und das Ticketverfahren bleiben unverändert. Neue Arten haben keine Dauer. Die Datenbank bewahrt die Herkunft durch das interne Präfix `v2` vor dem Gruppennamen. Der Eingang akzeptiert nur die unpräfigierten vertraglichen Namen. Berichte gewinnen die Schemaversion ausschließlich aus freigegebenen Zellen. Bei fehlender Migration und konfiguriertem v2-Build ist der Eingang nicht bereit. V2-Schreibversuche erhalten 503.
 
 ## Datenweg und Berechtigungen
 

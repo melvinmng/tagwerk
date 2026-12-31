@@ -23,7 +23,20 @@ struct RootView: View {
 
     /// K1 (the separate place of the tab bar) did not hold on iOS 27: the search tab sits inside the bar.
     /// The fallback K2 puts the button top right in every tab (`AssistantButton`).
-    private var tabSelection: Binding<Int> { $selectedTab }
+    private var tabSelection: Binding<Int> {
+        Binding(get: { selectedTab }, set: { tab in
+            guard tab != selectedTab else { return }
+            // Only explicit tab selections. Never record the health log or programmatic routes.
+            switch tab {
+            case 0: AppTelemetry.client.record(.tabsPlan)
+            case 1: AppTelemetry.client.record(.tabsTasks)
+            case 2: AppTelemetry.client.record(.tabsSettings)
+            case 4: AppTelemetry.client.record(.tabsPlugins)
+            default: break
+            }
+            selectedTab = tab
+        })
+    }
 
     private var assistantPresented: Binding<Bool> {
         Binding(get: { environment.assistant.isPresented }, set: { environment.assistant.isPresented = $0 })

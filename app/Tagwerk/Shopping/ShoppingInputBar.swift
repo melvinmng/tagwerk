@@ -227,6 +227,7 @@ struct ShoppingInputBar: View {
 
     private func submit() {
         guard !draft.batch.isEmpty, !isAdding else { return }
+        AppTelemetry.client.record(.shoppingAdd)
         let submitted = draft
         isAdding = true
         Task {

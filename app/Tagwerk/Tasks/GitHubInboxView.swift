@@ -303,7 +303,7 @@ private struct GitHubInboxAssignmentView: View {
         .sheet(isPresented: $editingIssue, onDismiss: {
             if !list.unassignedIssues.contains(where: { $0.id == issue.id && $0.version == issue.version }) { dismiss() }
         }) {
-            AppTaskEditorSheet(item: issue, allowsComments: true, respectsOffline: true)
+            AppTaskEditorSheet(item: issue, measuresUsage: true, allowsComments: true, respectsOffline: true)
         }
         .navigationTitle("Zuweisen")
         .navigationBarTitleDisplayMode(.inline)
@@ -344,6 +344,7 @@ private struct GitHubInboxAssignmentView: View {
 
     private func assign(_ login: String, isMe: Bool) {
         guard !writing else { return }
+        AppTelemetry.client.record(.remoteAssign)
         writing = true
         let removesBlocks = !isMe && blocks > 0
         Task {

@@ -113,6 +113,7 @@ public final class TelemetryLane {
             session = Session(id: clock.newSession(), start: now, last: now)
         }
         guard var current = session else { return }
+        if signal.oncePerSession && !current.entries.insert(signal).inserted { return }
         let sample = current.record(signal, at: now, elapsed: elapsed)
         session = current
         // Never mutate a batch that might already have been delivered.
@@ -121,7 +122,7 @@ public final class TelemetryLane {
            last != sendingIndex {
             queue[last].batch.events.append(sample)
         } else {
-            let batch = Batch(schema: 1, channel: channel, version: release.version, build: release.build,
+            let batch = Batch(schema: channel.schema, channel: channel, version: release.version, build: release.build,
                               session: current.id, events: [sample])
             queue.append(Envelope(batch: batch, day: today))
         }
@@ -233,13 +234,13 @@ public final class TelemetryClient {
 
     init(release: TelemetryRelease?, transport: (any TelemetryTransport)?, directory: URL?,
          clock: TelemetryClock, automatic: Bool, delay: Duration = .seconds(30),
-         pilot: Bool = false, restore: Bool = true) {
+         pilot: Bool = false, restore: Bool = true, restoreDiagnostics: Bool? = nil) {
         self.clock = clock
         available = release != nil && transport != nil
         usage = TelemetryLane(.usage, release: release, transport: transport, directory: directory,
                               clock: clock, automatic: automatic, delay: delay, pilot: pilot, restore: restore)
         diagnostics = TelemetryLane(.diagnostics, release: release, transport: transport, directory: directory,
-                                    clock: clock, automatic: automatic, delay: delay, pilot: pilot, restore: restore)
+                                    clock: clock, automatic: automatic, delay: delay, pilot: pilot, restore: restoreDiagnostics ?? restore)
     }
 
     public func setEnabled(_ channel: TelemetryChannel, _ enabled: Bool) {
