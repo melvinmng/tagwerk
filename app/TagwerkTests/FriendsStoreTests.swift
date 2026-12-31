@@ -43,6 +43,32 @@ struct FriendsStoreTests {
         #expect(store.addFriend(givenName: "", familyName: "Roth", circle: .friends) != nil)
     }
 
+    @Test func detailNoteChecksTheLatestRecordOnExitAndBeforeResolving() throws {
+        let friend = try addJonas()
+        let id = friend.id
+        store.setNote(id, "Newer")
+        let untouched = store.revision
+        store.finishNote(id)
+        #expect(store.revision == untouched)
+        #expect(friend.note == "Newer")
+
+        store.noteDrafts.edit(id, displayed: friend.note, text: "Mine")
+        store.setNote(id, "Other")
+        let beforeExit = store.revision
+        store.finishNote(id)
+        store.finishNote(id)
+        #expect(store.revision == beforeExit)
+        #expect(friend.note == "Other")
+        let shown = try #require(store.noteDrafts.conflict(for: id, saved: friend.note))
+        store.setNote(id, "Latest")
+        store.resolveNote(id, shown: shown, choice: .mine)
+        #expect(friend.note == "Latest")
+        let latest = try #require(store.noteDrafts.conflict(for: id, saved: friend.note))
+        store.resolveNote(id, shown: latest, choice: .mine)
+        #expect(friend.note == "Mine")
+        #expect(store.noteDrafts.conflict(for: id, saved: friend.note) == nil)
+    }
+
     // MARK: History
 
     @Test func logContact_storesDayKindAndSource() throws {
