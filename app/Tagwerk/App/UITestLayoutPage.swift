@@ -98,8 +98,10 @@ struct UITestLayoutSheet: View {
             payload: books ? .bibleStudy([]) : .journal(NotionJournalPlan(entries: [], skipped: [])),
             counts: NotionImportPreview(newCount: 2, conflictCount: 1, alreadyImportedCount: 1), foundCount: 5,
             firstDay: books ? nil : day.adding(days: -5, calendar: planning.calendar), lastDay: books ? nil : day,
-            leftOutTitles: ["An entry without a date or book association"], conflicts: books ? [] : [conflict])
-        let summary = NotionImportModel.Summary(created: 2, appended: 1, skipped: 2, leftOutTitles: review.leftOutTitles)
+            leftOutTitles: ["An entry without a date or book association"], conflicts: books ? [] : [conflict],
+            fileIssues: .init(tooLarge: 1, unreadable: 2, invalidEncoding: 3))
+        let summary = NotionImportModel.Summary(created: 2, appended: 1, skipped: 2, leftOutTitles: review.leftOutTitles,
+                                                fileIssues: review.fileIssues)
         return NotionImportModel(store: environment.notes, calendar: planning.calendar, target: books ? .bibleStudy : .journal,
                                  layoutPhase: page == .importSummary ? .done(summary) : .preview(review))
     }

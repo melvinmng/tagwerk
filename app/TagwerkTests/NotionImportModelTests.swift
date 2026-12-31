@@ -45,6 +45,78 @@ struct NotionImportModelTests {
 
     private enum PhaseError: Error { case notAPreview }
 
+    // MARK: File errors
+
+    private func addBrokenFiles(to folder: URL) throws {
+        try Data(repeating: 0xff, count: 2_000_001).write(to: folder.appendingPathComponent("large.MD"))
+        for name in ["invalid.md", "invalid.CSV", "ignored.png"] {
+            try Data([0xff]).write(to: folder.appendingPathComponent(name))
+        }
+    }
+
+    @Test func reader_countsEachFailureOnceAndAcceptsExactLimit() throws {
+        let folder = try exportFolder([])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try addBrokenFiles(to: folder)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("nested.md"), withIntermediateDirectories: true)
+        try Data(repeating: 65, count: 2_000_000).write(to: folder.appendingPathComponent("nested.md/valid.csv"))
+        try Data().write(to: folder.appendingPathComponent("denied.csv"))
+        let export = try NotionExportReader.readFiles(in: folder) { url in
+            if url.lastPathComponent == "denied.csv" { throw CocoaError(.fileReadNoPermission) }
+            #expect(url.lastPathComponent != "large.MD")
+            return try Data(contentsOf: url)
+        }
+        #expect(export.files.map(\.name) == ["valid.csv"])
+        #expect(export.issues == .init(tooLarge: 1, unreadable: 1, invalidEncoding: 2))
+        #expect(export.issues.warning?.contains("Nicht lesbar: 1") == true)
+    }
+
+    @Test(arguments: NotionImportTarget.allCases)
+    func mixedExport_keepsFileWarningsThroughImport(_ target: NotionImportTarget) async throws {
+        let folder = try exportFolder(target == .journal ? [("16.03.2024", "Ruhig.")] : [])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        if target == .bibleStudy {
+            let page = "# Römer\n\n🗄️ Resource / FACH: 📚 Bible Studies (https://www.notion.so/x-2)\n\n## NOTIZEN:\n\n3,23: alle haben gesündigt\n"
+            try page.write(to: folder.appendingPathComponent("Römer 00000000000000000000000000000009.md"), atomically: true, encoding: .utf8)
+        }
+        try addBrokenFiles(to: folder)
+        let model = model(fixedTarget: target)
+        await model.load(folder: folder)
+        let review = try preview(of: model)
+        #expect(review.importCount == 1 && review.foundCount == 1)
+        #expect(review.fileIssues == .init(tooLarge: 1, invalidEncoding: 2))
+        model.runImport()
+        guard case .done(let result) = model.phase else { Issue.record("Missing result"); return }
+        #expect(result.created == 1 && result.skipped == 0)
+        #expect(result.fileIssues == review.fileIssues)
+    }
+
+    @Test(arguments: NotionImportTarget.allCases)
+    func noReadableFiles_explainsReasonsAndClearsOnRetry(_ target: NotionImportTarget) async throws {
+        let folder = try exportFolder([])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try addBrokenFiles(to: folder)
+        let model = model(fixedTarget: target)
+        await model.load(folder: folder)
+        guard case .failed(let message) = model.phase else { Issue.record("Missing read failure"); return }
+        #expect(message.contains("Keine Markdown- oder CSV-Datei konnte gelesen werden"))
+        #expect(message.contains("Zu groß (über 2 MB): 1"))
+        #expect(message.contains("Ungültige UTF-8-Kodierung: 2"))
+        #expect(!message.contains("Nicht lesbar"))
+        try Data().write(to: folder.appendingPathComponent("index.csv"))
+        await model.load(folder: folder)
+        guard case .failed(let partial) = model.phase else { Issue.record("Missing warning"); return }
+        #expect(partial.contains("Ungültige UTF-8-Kodierung: 2"))
+        #expect(!partial.contains("Keine Markdown- oder CSV-Datei konnte gelesen werden"))
+        let other = try exportFolder([])
+        defer { try? FileManager.default.removeItem(at: other) }
+        try Data([0xff]).write(to: other.appendingPathComponent("image.jpg"))
+        await model.load(folder: other)
+        guard case .failed(let empty) = model.phase else { Issue.record("Missing empty folder message"); return }
+        #expect(empty.contains("Im gewählten Ordner"))
+        #expect(!empty.contains("Übersprungene"))
+    }
+
     // MARK: Steps (TB4b)
 
     @Test func fixedTarget_hidesTargetChoice() {
