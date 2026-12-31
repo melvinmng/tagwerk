@@ -100,13 +100,63 @@ final class ShareInboxTests {
         let inbox = makeInbox()
         var future = item("neu")
         future.version = ShareInboxItem.currentVersion + 1
-        try inbox.write(future)
-        try Data("not json".utf8).write(to: inboxDirectory.appending(path: "\(UUID().uuidString).json"))
+        let source = ShareInboxSource(url: try makeSourceFile("a.txt"), name: "a.txt", typeIdentifier: "public.plain-text")
+        try inbox.write(future, copying: [source])
+        let broken = try inbox.write(item("Broken"), copying: [source])
+        try Data("not json".utf8).write(to: inboxDirectory.appending(path: "\(broken.id.uuidString).json"))
         try inbox.write(item("gut"))
         #expect(inbox.pending().map(\.title) == ["gut"])
         // The broken files are gone, not just skipped.
         let remaining = try FileManager.default.contentsOfDirectory(atPath: inboxDirectory.path)
         #expect(remaining.count == 1)
+    }
+
+    @Test func unreadableManifestsReserveSpaceAndProtectOldFolders() throws {
+        let inbox = makeInbox()
+        let manager = FileManager.default
+        let source = ShareInboxSource(url: try makeSourceFile("a.txt"), name: "a.txt", typeIdentifier: "public.plain-text")
+        let stored = try inbox.write(item("Protected", target: .note), copying: [source])
+        let file = try #require(stored.files.first)
+        let copy = try #require(inbox.fileURL(for: file, in: stored))
+        let manifest = inboxDirectory.appending(path: "\(stored.id.uuidString).json")
+        // A corrupt sibling claiming this ID must never make the protected share an eviction candidate.
+        let duplicate = inboxDirectory.appending(path: "\(UUID().uuidString).json")
+        try manager.copyItem(at: manifest, to: duplicate)
+        let orphan = inboxDirectory.appending(path: UUID().uuidString)
+        try manager.createDirectory(at: orphan, withIntermediateDirectories: true)
+        let old = clock.addingTimeInterval(-ShareInbox.orphanAge - 1)
+        for folder in [orphan, copy.deletingLastPathComponent()] {
+            try manager.setAttributes([.modificationDate: old], ofItemAtPath: folder.path)
+        }
+        try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: manifest.path)
+        #expect(inbox.pending().isEmpty)
+        #expect(!manager.fileExists(atPath: orphan.path))
+        #expect(!manager.fileExists(atPath: duplicate.path))
+        for index in 1...ShareInbox.maximumItems {
+            try inbox.write(item("n\(index)", at: clock.addingTimeInterval(Double(index))))
+        }
+        #expect(inbox.pending().count == ShareInbox.maximumItems - 1)
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: manifest.path)
+        let recovered = makeInbox().pending()
+        #expect(recovered.count == ShareInbox.maximumItems)
+        #expect(recovered.filter { $0.id == stored.id } == [stored])
+        #expect(!recovered.contains { $0.title == "n1" })
+        #expect(try Data(contentsOf: copy) == Data(contentsOf: source.url))
+    }
+
+    @Test func fullUnreadableInboxRejectsWriteWithoutDeletingShares() throws {
+        let inbox = makeInbox()
+        let items = (0..<ShareInbox.maximumItems).map { item("n\($0)") }
+        for entry in items { try inbox.write(entry) }
+        let manifests = items.map { inboxDirectory.appending(path: "\($0.id.uuidString).json") }
+        for manifest in manifests {
+            try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: manifest.path)
+        }
+        #expect(throws: ShareInbox.Failure.inboxUnavailable) { try inbox.write(self.item("Overflow")) }
+        for manifest in manifests {
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: manifest.path)
+        }
+        #expect(Set(inbox.pending()) == Set(items))
     }
 
     @Test func full_dropsOldest() throws {
