@@ -39,6 +39,7 @@ final class RoutinesModel {
         case resumeWeek(PlanDay)
         /// The card of the daily advice (#364).
         case advice
+        case recallStudy
 
         var id: String {
             switch self {
@@ -48,6 +49,7 @@ final class RoutinesModel {
             case .week: "week"
             case .resumeWeek(let day): "week-\(day.dayKey)"
             case .advice: "advice"
+            case .recallStudy: "recallStudy"
             }
         }
     }

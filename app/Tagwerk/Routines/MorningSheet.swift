@@ -33,6 +33,7 @@ struct MorningSheet: View {
     @State private var isEnteringWeight = false
     @State private var weight = WeightOverview()
     @State private var isAdviceFlipped = false
+    @State private var isStudying = false
 
     /// The first field, then one more each time the previous one is filled (at most three).
     private var visibleFields: Int {
@@ -70,6 +71,14 @@ struct MorningSheet: View {
                 } header: {
                     FolderSectionHeader(title: "Dankbar für", symbol: NotesFoldersView.symbol(for: .morningRoutine), role: .morningRoutine)
                 }
+                if day == model.today {
+                    RecallMorningSection(day: day) {
+                        note.flush()
+                        dream.flush()
+                        gratitude.flush()
+                        isStudying = true
+                    }
+                }
                 // One person to get in touch with, today only (the days before and after have no suggestion).
                 if day == model.today, environment.modules.isEnabled(.friends) { FriendMorningSection() }
                 if environment.modules.isEnabled(.notes) { NoteField(model: note, session: noteSession) }
@@ -101,6 +110,7 @@ struct MorningSheet: View {
                 if phase == .background { gratitude.flush() }
             }
             .onDisappear { gratitude.flush() }
+            .sheet(isPresented: $isStudying) { RecallStudyView().modifier(UITestAppearance()) }
             .sheet(isPresented: $isStartingBibleStudy) {
                 BibleStudyStartSheet(store: environment.notes) { noteID in bibleSheet = JournalSheetTarget(id: noteID) }
             }

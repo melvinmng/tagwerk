@@ -6,16 +6,18 @@ struct RecallStudyView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     var deckID: UUID?
+    var fromWidget = false
     @State private var session = RecallSession()
     @State private var finished = false
     @State private var failure: String?
 
     var body: some View {
         NavigationStack {
-            RecallContent { library in
+            RecallContent(fromWidget: fromWidget) { library in
                 if !finished, let card = session.next(in: library, on: environment.recallDay, deckID: deckID) {
                     RecallStudyCard(card: card, session: session) { rating in
-                        guard session.remaining() > 0, !session.reviewed.contains(card.id),
+                        guard !fromWidget || environment.recallWidget.isAllowed,
+                              session.remaining() > 0, !session.reviewed.contains(card.id),
                               card.isDue(on: environment.recallDay) else { return }
                         do {
                             let event = RecallReview(day: environment.recallDay, rating: rating)
@@ -35,6 +37,9 @@ struct RecallStudyView: View {
             }
             .navigationTitle("Lernkarten")
             .recallSheet(failure: $failure)
+            .onChange(of: fromWidget && !environment.recallWidget.isAllowed) { _, revoked in
+                if revoked { dismiss() }
+            }
             .task {
                 do {
                     try await ContinuousClock().sleep(until: session.deadline)

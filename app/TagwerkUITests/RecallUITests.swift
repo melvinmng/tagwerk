@@ -5,9 +5,16 @@ import XCTest
 final class RecallUITests: UITestCase {
     override var extraLaunchArguments: [String] {
         let modules = name.contains("OptIn") ? "none" : "recall,notes,books"
-        var arguments = ["-TagwerkUITestModules", modules, "-TagwerkUITestBookGoal"]
+        var arguments = ["-TagwerkUITestModules", modules]
         if name.contains("English") {
             arguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-TagwerkUITestTextSize", "accessibility5"]
+        }
+        if name.contains("Morning") || name.contains("Widget") {
+            let route = name.contains("Morning") ? "routine/start" : "recall/study"
+            arguments += ["-TagwerkUITestRecallDue", "-TagwerkUITestRoute", route] + Self.morningClockArguments
+            if name.contains("WidgetWithConsent") { arguments.append("-TagwerkUITestRecallConsent") }
+        } else {
+            arguments.append("-TagwerkUITestBookGoal")
         }
         return arguments
     }
@@ -54,6 +61,49 @@ final class RecallUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["recall.result"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         tapButton("Fertig")
         XCTAssertTrue(app.staticTexts["Keine Karten fällig"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+    }
+
+    func testEnglishMorningOpensStudyAtAX5AndKeepsMorningOpenAfterRating() throws {
+        let morning = app.navigationBars["Morning start"]
+        XCTAssertTrue(morning.fastWaitForExistence(timeout: Self.timeout))
+        let entry = app.buttons["recall.morning"].firstMatch
+        dragUntilClearOfBars(entry, towardsTopWhileAbsent: false, what: "Morning flashcards")
+        XCTAssertEqual(entry.label, "Flashcards, study for two minutes")
+        XCTAssertEqual(entry.value as? String, "Due or new today: 1")
+        XCTAssertGreaterThanOrEqual(entry.frame.height, Self.minimumTapTarget)
+        scrollPageClearOfBarEdges(keepingVisible: entry)
+        try AuditAllowlist.audit(app, screen: "Morning flashcards AX5", for: [.textClipped, .elementDetection])
+        entry.tap()
+        let side = app.staticTexts["recall.side"].firstMatch
+        XCTAssertTrue(side.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(side.value as? String, "Red planet")
+        tapRow("recall.flip")
+        tapRow("recall.rate.easy")
+        XCTAssertTrue(app.staticTexts["recall.result"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        tapButton("Done")
+        XCTAssertTrue(morning.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(entry.exists)
+    }
+
+    func testWidgetWithConsentOpensDueCardWithoutRatingIt() {
+        let side = app.staticTexts["recall.side"].firstMatch
+        XCTAssertTrue(side.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(side.value as? String, "Red planet")
+        tapButton("recall.close")
+        XCTAssertTrue(app.buttons["recall.study"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+    }
+
+    func testWidgetWithoutConsentOpensSettingsAndNeverStartsStudy() {
+        let toggle = app.switches["recall.widget"].firstMatch
+        XCTAssertTrue(app.navigationBars["Module verwalten"].fastWaitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Flashcard widget consent")
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.staticTexts["recall.side"].exists)
+        tapSettingsSwitch(toggle)
+        eventually("Widget permission did not change") { toggle.value as? String == "1" }
+        XCTAssertFalse(app.staticTexts["recall.side"].exists)
+        tapSettingsSwitch(toggle)
+        eventually("Widget permission remained enabled") { toggle.value as? String == "0" }
     }
 
     func testTransferRequiresExplicitExportAfterPreview() {

@@ -67,6 +67,7 @@ final class AppEnvironment {
     /// Notes stored on this device only (phase 5); never sent to ChatGPT.
     let notes: NoteStore
     let recall: RecallStore
+    let recallWidget: RecallWidgetSync
     let backup: BackupService
     let sleepSession: SleepSession
     private(set) var cloud: CloudSync?
@@ -326,7 +327,7 @@ final class AppEnvironment {
          focusNotificationCenter: (any FocusNotificationCenter)? = nil, focusShield: FocusShieldController = FocusShieldController(),
          travelTimes: TravelTimeService? = nil, addressSuggester: (any AddressSuggesting)? = nil, shareInbox: ShareInbox? = nil,
          controlState: ControlState? = nil, controlReloader: ControlReloading? = nil,
-         adviceWidgetReloader: @escaping (String) -> Void = { _ in },
+         widgetReloader: @escaping (String) -> Void = { _ in },
          deviceOwnerAuthenticator: (any DeviceOwnerAuthenticating)? = nil,
          bookLibrary: BookLibrary? = nil,
          routineClock: @escaping () -> Date = Date.init) throws {
@@ -375,6 +376,11 @@ final class AppEnvironment {
         self.noteLock = noteLock
         let recall = RecallStore(context: context, sources: RecallSources(notes: noteStore, lock: noteLock, books: books, settings: settings))
         self.recall = recall
+        self.recallWidget = RecallWidgetSync(
+            state: UITestMode.isActive ? ControlState(defaults: defaults) : controlState,
+            canShare: { settings.setupCompleted && settings.recallModuleEnabled },
+            visibleCards: { try recall.library(forWidget: true).cards },
+            now: { UITestMode.now() }, reload: widgetReloader)
         let financeLock = FinanceLock(settings: settings, authenticator: authenticator)
         self.financeLock = financeLock
         let decisionLock = DecisionLock(settings: settings, authenticator: authenticator)
@@ -695,7 +701,7 @@ final class AppEnvironment {
         let routinesModel = self.routines
         self.advice = AdviceModel(
             settings: settings, deck: AdviceDeck.shared(for: .current), calendar: .tagwerk, controlState: controlState,
-            reloadWidget: { adviceWidgetReloader(AdviceWidgetKind.identifier) }, openSheet: { routinesModel.sheet = .advice })
+            reloadWidget: { widgetReloader(AdviceWidgetKind.identifier) }, openSheet: { routinesModel.sheet = .advice })
         // The Bible Study reminder reads the sessions of the notes: which days are done and where reading goes on.
         let bibleStudyNotes = self.notes
         self.routineNotifications = RoutineNotificationScheduler(
@@ -798,7 +804,11 @@ final class AppEnvironment {
             hasFinanceData: { financeStore.hasData },
             onChanged: { [weak self] module, enabled in
                 guard let self else { return }
-                if module == .recall && !enabled { self.pluginPath.removeAll { $0 == .recall } }
+                if module == .recall && !enabled {
+                    self.recallWidget.setEnabled(false)
+                    if self.routines.sheet == .recallStudy { self.routines.closeSheet() }
+                    self.pluginPath.removeAll { $0 == .recall }
+                }
                 if module == .decisions && !enabled {
                     self.decisionLock.lockNow()
                     self.pluginPath.removeAll { $0 == .decisions }
@@ -1340,6 +1350,7 @@ final class AppEnvironment {
 
     func restartSetup() {
         settings.setupCompleted = false
+        recallWidget.setEnabled(false)
     }
 
     /// Keeps GitHub from staying offline: retries with growing pauses while it is offline or failing,

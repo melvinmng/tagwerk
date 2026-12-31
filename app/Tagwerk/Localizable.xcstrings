@@ -10071,6 +10071,16 @@
         }
       }
     },
+    "Anzahl fälliger Lernkarten im Widget zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the number of due flashcards in the widget"
+          }
+        }
+      }
+    },
     "Anzahl: %lld Mal": {
       "extractionState": "stale",
       "localizations": {
@@ -15747,6 +15757,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The workout was changed or deleted while you were editing it. Your draft stays open. Reopen the workout if it still exists."
+          }
+        }
+      }
+    },
+    "Das Widget ist auf diesem Gerät nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The widget is unavailable on this device."
+          }
+        }
+      }
+    },
+    "Das Widget zählt neue und fällige Karten auf diesem Gerät. Texte und Karten aus privaten oder gesperrten Notizen bleiben ausgeblendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The widget counts new and due cards on this device. It hides all text and excludes cards linked to private or locked notes."
           }
         }
       }
@@ -37954,6 +37984,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t read flashcards"
+          }
+        }
+      }
+    },
+    "Lernkarten, zwei Minuten üben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flashcards, study for two minutes"
           }
         }
       }

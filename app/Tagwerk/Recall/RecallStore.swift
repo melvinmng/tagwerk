@@ -36,11 +36,12 @@ final class RecallStore {
     }
 
     /// Missing and concealed sources must not expose linked card text, even via a due count.
-    func library() throws -> RecallLibrary {
+    func library(forWidget: Bool = false) throws -> RecallLibrary {
         try requireEnabled()
         _ = revision
         let current = try RecallStorage(context)
-        let lookup = RecallSources.Lookup(sources)
+        // Even a temporarily unlocked private note must never contribute to a persisted count.
+        let lookup = RecallSources.Lookup(sources, exporting: forWidget)
         var hidden = Set<UUID>()
         for card in current.library.cards {
             if let source = card.source, try lookup.target(source) == nil { hidden.insert(card.id) }

@@ -5,9 +5,7 @@ import TagwerkCore
 
 extension AppEnvironment {
     var recallDay: PlanDay {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .autoupdatingCurrent
-        return PlanDay(date: UITestMode.now(), calendar: calendar)
+        PlanDay(date: UITestMode.now(), calendar: .tagwerk)
     }
 }
 
@@ -16,14 +14,15 @@ struct RecallContent<Content: View>: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var retry = 0
     @Environment(\.scenePhase) private var scenePhase
+    var fromWidget = false
     @ViewBuilder let content: (RecallLibrary) -> Content
 
     var body: some View {
-        if !environment.modules.isEnabled(.recall) {
+        if !environment.modules.isEnabled(.recall) || (fromWidget && !environment.recallWidget.isAllowed) {
             Text("Dieses Modul ist deaktiviert.")
         } else {
             let _ = retry
-            switch Result(catching: { try environment.recall.library() }) {
+            switch Result(catching: { try environment.recall.library(forWidget: fromWidget) }) {
             case .success(let library):
                 content(library)
                     .privacySensitive()
@@ -113,6 +112,7 @@ private struct RecallList: View {
                     }
                     .accessibilityIdentifier("recall.transfer")
                 }
+                Section { RecallWidgetSetting() }
             }
         }
         .sheet(item: $sheet) { item in

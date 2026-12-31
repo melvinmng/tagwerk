@@ -103,6 +103,13 @@ enum DemoData {
                                            chapters: [.init(title: "Coast", start: 1)], position: .init(read: 0, next: today))
                     try environment.books.install(book, copy: file)
                 }
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestRecallDue") {
+                    let deck = try environment.recall.createDeck(name: "Planets")
+                    try environment.recall.createCard(deckID: deck, front: "Red planet", back: "Mars")
+                    if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestRecallConsent") {
+                        environment.recallWidget.setEnabled(true)
+                    }
+                }
                 for (day, value) in uiTestWorkdayOverrides(today: today, calendar: planning.calendar) {
                     planning.planStore.setOverride(value, on: day)
                 }

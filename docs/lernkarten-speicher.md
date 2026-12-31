@@ -2,11 +2,11 @@
 
 ## Einstieg für die Oberfläche
 
-Die App stellt `environment.recall` als `@MainActor @Observable RecallStore` bereit. Alle Aufrufe laufen synchron auf dem gemeinsamen Hauptkontext. Die Sammlung enthält ausschließlich eigene Karten. Mitgelieferte Ratschläge, Tagesstart und Widgets bleiben getrennt.
+Die App stellt `environment.recall` als `@MainActor @Observable RecallStore` bereit. Alle Aufrufe laufen synchron auf dem gemeinsamen Hauptkontext. Die Sammlung enthält ausschließlich eigene Karten. Mitgelieferte Ratschläge bleiben getrennt. Tagesstart und Widget öffnen dieselbe Übung wie die Stapelübersicht.
 
 ```swift
 var revision: Int { get }
-func library() throws -> RecallLibrary
+func library(forWidget: Bool = false) throws -> RecallLibrary
 func dueCards(on day: PlanDay, deckID: UUID? = nil) throws -> [RecallCard]
 func target(for source: RecallSource) throws -> RecallTarget?
 
@@ -36,12 +36,22 @@ func exportSides(deckID: UUID, as format: RecallStudyText) throws -> Data
 
 Das Modul `AppModule.recall` ist standardmäßig ausgeschaltet. Die Auswahl im Onboarding oder unter „Module verwalten“ schaltet die Kachel „Lernkarten“ in „Plugins“ frei. Ausschalten beendet den Einstieg und erhält die Sammlung.
 
-- Für den Einstieg aus einem Link im App-Prozess zuerst `environment.modules.isEnabled(.recall)` prüfen. Bei deaktiviertem Modul `environment.openDisabledModule(.recall)` verwenden. Andernfalls den Plugin-Tab wählen und `environment.pluginPath = [.recall]` setzen. Ein Widget benötigt für diesen Einstieg keine Karteninhalte.
+- Für den Einstieg über `tagwerk://recall/study` löst die App das Ziel erst nach der Einrichtung auf. Die Freigabe und die Auswahl der Karten sind unter „Tagesstart und Widget“ beschrieben.
 - Für den Tagesstart `RecallStudyView()` als Sheet mit derselben App-Umgebung präsentieren. Mit `deckID:` lässt sich die Sitzung auf einen Stapel begrenzen. Die Sitzung läuft ab Öffnen für höchstens 120 Sekunden einschließlich Hintergrundzeit. Jede Bewertung speichert sofort. Schließen und Zeitablauf bewerten keine weiteren Karten.
 - „Als Lernkarte sichern“ im Mehr-Menü einer Notiz verwendet die erste Klartextzeile als Vorderseite und den Rest als Rückseite. Bei einer einzigen Zeile bleibt die Frage zum Ausfüllen frei. Die Aktion übernimmt keine Anhänge. Gesperrte und private Notizen sind auch bei offener Sitzung ausgeschlossen. Ändert sich der Notiztext während der Bearbeitung, verliert der Vorschlag seine Gültigkeit.
 - Die Buchzusammenfassung bietet die Aktion auch ohne Anmeldung an. Die Vorderseite enthält das Kapitel. Die Rückseite übernimmt die bereits angezeigte Zusammenfassung, sonst die markierte Passage oder den lokal gelesenen Seitenbereich. Die Aktion startet keine Modellanfrage. Der Schalter im Editor bestimmt, ob der Verweis die erste Seite des Abschnitts mitführt.
 - Beide Einstiege öffnen `RecallCardEditor(source:proposedSides:permitsProposal:)`. Die Quellprüfung gilt beim Öffnen, nach dem Lesen und unmittelbar vor dem Speichern. Beide Seiten lassen sich ändern. Der Stapel ist wählbar oder direkt im Editor anlegbar. Der Quellenverweis bleibt beim Erstellen gebunden.
 - Die Dateivorschau prüft die vollständige Sammlung auf Kollisionen. Als Textbeispiel beim Import kommt nur eine Karte ohne Quellenverweis infrage. Nach der Bestätigung liest die App die Datei erneut und prüft sie gegen den Fingerabdruck der Vorschau. Beim Export erfolgt die Freigabe vor der Ordnerwahl. Danach erzeugt die App die Daten unter den aktuellen Zugriffsrechten erneut, vergleicht den Fingerabdruck und schreibt unter einem neuen Namen ohne Überschreibrecht.
+
+## Tagesstart und Widget
+
+Bei aktivem Modul bietet der heutige Tagesstart die Übung an, sobald mindestens eine zugängliche Karte neu oder fällig ist. Die Übung lässt den Tagesstart offen. Sie braucht keine Widget-Freigabe.
+
+Für das Home-Bildschirm-Widget ist auf jedem Gerät eine eigene Freigabe unter „Lernkarten“ oder „Module verwalten“ erforderlich. Ältere Installationen starten ohne Freigabe. Die App Group erhält nur `recall.widget.allowed` und `recall.widget.counts.v1` mit sieben lokalen Kalendertagen und je einer Anzahl. SwiftData, Sicherungsformat und privater Abgleich bleiben unverändert. Es werden keine Seiten, Titel, IDs oder Einzelbewertungen übertragen. `library(forWidget: true)` prüft die Quellen wie beim Klartextexport. Private und gesperrte Notizen bleiben auch während einer Entsperrung ausgeschlossen.
+
+Der feste Link `tagwerk://recall/study` prüft Einrichtung, Modul, Freigabe und Fälligkeit erneut. Ohne Freigabe führt er zu den Moduleinstellungen, bei leerer Auswahl zur Sammlung. Die Widget-Sitzung behält den strengeren Quellenfilter. Änderungen an Karten oder Quellen, Vorder- und Hintergrundwechsel und wesentliche Uhrzeitänderungen aktualisieren die Vorschau. Die Timeline wechselt um lokale Mitternacht und zeigt nach sieben Tagen ohne Aktualisierung keine Zahl mehr.
+
+Beim Widerruf, Ausschalten des Moduls oder Neustart der Einrichtung entfernt die App Freigabe und Zahlen sofort. Lesefehler leeren die Zahlen. WidgetKit entscheidet, wann es eine schon gerenderte Ansicht ersetzt. Die tatsächliche Verzögerung, Gerätewechsel, VoiceOver und die Darstellung bei größter Schrift sind auf iOS zu prüfen.
 
 ## Quellen
 

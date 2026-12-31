@@ -226,6 +226,8 @@ struct RecallStoreTests {
         #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportSides(deckID: deck, as: .anki) }
         #expect(await lock.unlock(reason: "Test"))
         #expect(try store.target(for: source) == .note(note.id))
+        #expect(try store.library().cards == [card])
+        #expect(try store.library(forWidget: true).cards.isEmpty)
         #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportArchive(as: .csv) }
         #expect(!store.canDetach(source))
         #expect(!proposal.isCurrent(notes: notes, recall: store))
@@ -267,10 +269,12 @@ struct RecallStoreTests {
         #expect(try store.target(for: link) == .book(id: book.id, page: 8))
         try store.createCard(deckID: deck, front: "Test", back: "Example", source: link)
         #expect(try store.library().cards.map(\.source) == [link])
+        #expect(try store.library(forWidget: true).cards.map(\.source) == [link])
         #expect(throws: RecallLibraryError.invalidPage) { try book.recallSource(page: 9) }
         #expect(try store.target(for: RecallSource(kind: .book, id: book.recallID, page: 9)) == nil)
         modules.setEnabled(false, for: .books)
         #expect(try store.dueCards(on: day).isEmpty)
+        #expect(try store.library(forWidget: true).cards.isEmpty)
         #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportArchive(as: .csv) }
         modules.setEnabled(true, for: .books)
         try FileManager.default.removeItem(at: books.file(book.id))

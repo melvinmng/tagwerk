@@ -10,6 +10,7 @@ struct TagwerkWidgetBundle: WidgetBundle {
         DayPlanWidget()
         UnplannedWidget()
         AdviceWidget()
+        RecallWidget()
         FocusLiveActivity()
         WaterControl()
         HabitControl()
