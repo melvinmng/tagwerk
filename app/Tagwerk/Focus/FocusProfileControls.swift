@@ -66,18 +66,16 @@ struct FocusProfileControls: View {
                 Group {
                     if allowedApps > 0 {
                         Text("Erlaubte Apps · \(allowedApps)")
+                    } else if focus.profiles.selectionID(for: profile) != nil && focus.shield.needsProfileVerification {
+                        Text("Tagwerk prüft die gespeicherte App-Auswahl beim Start.")
                     } else {
                         Text("Dieses Profil startet ohne App-Sperre.")
                     }
                 }
-                .onChange(of: focus.profiles.selectionID(for: profile), initial: true) { _, id in
-                    allowedApps = focus.shield.profileSelection(id)?.applicationTokens.count ?? 0
-                }
+                .onChange(of: focus.profiles.selectionID(for: profile), initial: true) { _, _ in refreshApps(profile) }
+                .onChange(of: focus.shield.hasVerifiedAccess) { _, _ in refreshApps(profile) }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active {
-                        let id = focus.profiles.selectionID(for: profile)
-                        allowedApps = focus.shield.profileSelection(id)?.applicationTokens.count ?? 0
-                    }
+                    if phase == .active { refreshApps(profile) }
                 }
             }
         }
@@ -85,6 +83,11 @@ struct FocusProfileControls: View {
         .foregroundStyle(.secondaryText)
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func refreshApps(_ profile: FocusProfile) {
+        let id = focus.profiles.selectionID(for: profile)
+        allowedApps = focus.shield.profileSelection(id)?.applicationTokens.count ?? 0
     }
 
     private var profilePicker: some View {

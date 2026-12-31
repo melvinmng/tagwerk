@@ -107,6 +107,17 @@ struct FocusShieldStore {
         }
     }
 
+    /// On cold launch, verify local opt-in without asking Managed Settings to refresh before authorization.
+    func hasStoredProfile(_ id: UUID) -> Bool {
+        do {
+            try coordinate { url in
+                let stored = try storedProfile(at: profileFile(id, beside: url))
+                try stored.validate(for: id)
+            }
+            return true
+        } catch { return false }
+    }
+
     func readProfile(_ id: UUID) throws -> Set<ApplicationToken> {
         try coordinate { try profileTokens(id, beside: $0) }
     }
@@ -127,9 +138,13 @@ struct FocusShieldStore {
         try PropertyListEncoder().encode(selection).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
+    private func storedProfile(at file: URL) throws -> FocusProfileExceptions<ApplicationToken> {
+        try PropertyListDecoder().decode(FocusProfileExceptions<ApplicationToken>.self, from: Data(contentsOf: file))
+    }
+
     private func profileTokens(_ id: UUID, beside url: URL) throws -> Set<ApplicationToken> {
         let file = profileFile(id, beside: url)
-        let selection = try PropertyListDecoder().decode(FocusProfileExceptions<ApplicationToken>.self, from: Data(contentsOf: file))
+        let selection = try storedProfile(at: file)
         let updated = try selection.refreshed(for: id, using: Self.refresh)
         if updated.tokens != selection.tokens { try writeTokens(updated, to: file) }
         return updated.tokens

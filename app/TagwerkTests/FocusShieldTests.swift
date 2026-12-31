@@ -1,4 +1,5 @@
 import DeviceActivity
+import FamilyControls
 import Foundation
 import SwiftData
 import TagwerkCore
@@ -9,7 +10,7 @@ import Testing
 struct FocusShieldTests {
     private final class Probe {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        var granted = true
+        var access: FocusShieldController.Access = .approved
         var fails = false
         var blocked = false
         var requests = 0
@@ -20,8 +21,8 @@ struct FocusShieldTests {
         }
 
         @MainActor func controller(_ clock: FocusTestClock, registrationGate: Gate? = nil,
-                                   authorizationGate: Gate? = nil) -> FocusShieldController {
-            FocusShieldController(store: store, approved: { self.granted }, authorize: {
+                                   authorizationGate: Gate? = nil, hasStoredProfile: ((UUID) -> Bool)? = nil) -> FocusShieldController {
+            FocusShieldController(store: store, access: { self.access }, hasStoredProfile: hasStoredProfile, authorize: {
                 self.requests += 1
                 await authorizationGate?.wait()
             }, register: { plan in
@@ -67,7 +68,7 @@ struct FocusShieldTests {
     }
 
     @Test func denialLeavesTheTimerFreeAndNeverPromptsOnRelaunch() async throws {
-        probe.granted = false
+        probe.access = .denied
         let shield = probe.controller(clock)
         shield.sync(running)
         shield.requestAccess()
@@ -118,13 +119,13 @@ struct FocusShieldTests {
         await restored.settle()
         #expect(probe.blocked && probe.requests == 2)
         restored.setEnabled(false)
-        probe.granted = false
+        probe.access = .denied
         restored.checkRevocation()
         await restored.settle()
         #expect(!restored.isConfigured && restored.problem == .access && !probe.blocked)
         #expect(try probe.store.read() == FocusShieldState(isEnabled: false))
 
-        probe.granted = true
+        probe.access = .approved
         restored.setEnabled(true)
         await configure(restored)
         await restored.settle()
@@ -249,7 +250,7 @@ struct FocusShieldTests {
         second.sync(state)
         await second.settle()
         #expect(probe.blocked)
-        probe.granted = false
+        probe.access = .denied
         second.checkRevocation()
         #expect(!probe.blocked && !second.isEnabled && second.problem == .access)
         await second.settle()
@@ -350,6 +351,126 @@ struct FocusShieldTests {
         #expect(throws: CocoaError.self) { try FocusProfileExceptions(id: id, tokens: Set(0...50)) }
     }
 
+    @Test func profileOnlyColdStartRevalidatesOnceAndChecksTheSelectionAgainAfterAccess() async throws {
+        let gate = Gate()
+        let id = UUID()
+        probe.access = .notDetermined
+        let shield = probe.controller(clock, authorizationGate: gate, hasStoredProfile: { $0 == id })
+        let profile = FocusProfileRun(name: "Read", load: nil, selectionID: id)
+        #expect(!shield.isConfigured)
+        shield.sync(running, profile: profile)
+        try #require(shield.isRequesting)
+        await gate.waitUntilEntered()
+        shield.sync(running, verifySchedules: true)
+        #expect(probe.requests == 1 && !probe.blocked && probe.registered == nil)
+        // The preflight saw an opted-in selection, but it no longer exists by the time access returns.
+        probe.access = .approved
+        gate.open()
+        await shield.settle()
+        #expect(shield.hasVerifiedAccess && !shield.isRequesting && shield.problem == .expired)
+        #expect(!probe.blocked && shield.plan == nil && probe.registered == nil)
+    }
+
+    @Test func lateProfileRevalidationCannotRearmAfterStop() async throws {
+        let gate = Gate()
+        let id = UUID()
+        probe.access = .notDetermined
+        let shield = probe.controller(clock, authorizationGate: gate, hasStoredProfile: { $0 == id })
+        shield.sync(running, profile: FocusProfileRun(name: "Read", load: nil, selectionID: id))
+        try #require(shield.isRequesting)
+        await gate.waitUntilEntered()
+        shield.sync(nil)
+        probe.access = .approved
+        gate.open()
+        await shield.settle()
+        #expect(!shield.usesProfile && !shield.isRequesting && !shield.hasVerifiedAccess)
+        #expect(!probe.blocked && probe.registered == nil && shield.plan == nil)
+    }
+
+    @Test func missingDamagedOrRevokedProfileNeverRequestsAccessOnColdStart() async throws {
+        let id = UUID()
+        let profile = FocusProfileRun(name: "Read", load: nil, selectionID: id)
+        probe.access = .notDetermined
+        let missing = probe.controller(clock)
+        missing.sync(running, profile: profile)
+        await missing.settle()
+        #expect(missing.problem == .expired && probe.requests == 0)
+        let file = try writeUnreadableSelection(id)
+        let damaged = probe.controller(clock)
+        damaged.sync(running, profile: profile)
+        await damaged.settle()
+        #expect(damaged.problem == .expired && probe.requests == 0 && !probe.blocked)
+        probe.access = .denied
+        let denied = probe.controller(clock, hasStoredProfile: { $0 == id })
+        denied.sync(running, profile: profile)
+        await denied.settle()
+        #expect(denied.problem == .access && probe.requests == 0 && !probe.blocked)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func interruptedProfileAuthorizationPreservesTheLocalSelectionWithoutRepeatedPrompts() async throws {
+        let id = UUID()
+        let file = try writeUnreadableSelection(id)
+        probe.access = .notDetermined
+        let shield = probe.controller(clock, hasStoredProfile: { $0 == id })
+        shield.sync(running, profile: FocusProfileRun(name: "Read", load: nil, selectionID: id))
+        await shield.settle()
+        shield.sync(running, verifySchedules: true)
+        await shield.settle()
+        #expect(shield.problem == .access && !shield.hasVerifiedAccess && !shield.isRequesting)
+        #expect(probe.requests == 1 && !probe.blocked && probe.registered == nil)
+        #expect(try Data(contentsOf: file) == Data([0, 1, 2]))
+        probe.access = .denied
+        shield.sync(running)
+        await shield.settle()
+        #expect(probe.requests == 1 && !FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func metadataEditsKeepUnreadableSelectionUntilExplicitRemoval() async throws {
+        let id = UUID()
+        let file = try writeUnreadableSelection(id)
+        let library = FocusProfileStore()
+        var profile = try library.save(FocusProfile(name: "Old"), selectionID: id)
+        probe.access = .notDetermined
+        let shield = probe.controller(clock)
+        var apps = FocusProfileAppSelection.unchanged(shield.profileSelection(id))
+        #expect(apps.value == nil)
+        apps.pick(FamilyActivitySelection(includeEntireCategory: false))
+        profile.name = "Renamed"
+        profile = try shield.saveProfile(profile, selection: apps, in: library)
+        #expect(library.selectionID(for: profile) == id)
+        #expect(try Data(contentsOf: file) == Data([0, 1, 2]))
+        probe.access = .approved
+        shield.requestAccess(forProfile: true)
+        await shield.settle()
+        apps.reload(shield.profileSelection(id))
+        profile.timer.workMinutes = 40
+        profile = try shield.saveProfile(profile, selection: apps, in: library)
+        #expect(library.selectionID(for: profile) == id)
+        #expect(try Data(contentsOf: file) == Data([0, 1, 2]))
+        profile = try shield.saveProfile(profile, selection: .remove, in: library)
+        #expect(library.selectionID(for: profile) == nil)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func aReloadUpdatesAnUntouchedEditorAndRespectsAnExplicitRemoval() {
+        var apps = FocusProfileAppSelection.unchanged(nil)
+        let loaded = FamilyActivitySelection(includeEntireCategory: false)
+        apps.reload(loaded)
+        #expect(apps.value != nil)
+        apps = .remove
+        apps.reload(loaded)
+        #expect(apps.value == nil)
+    }
+
+    private func writeUnreadableSelection(_ id: UUID) throws -> URL {
+        let folder = probe.directory.appending(path: "profiles")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: id.uuidString)
+        try Data([0, 1, 2]).write(to: file)
+        return file
+    }
+
     @Test func missingOrDamagedProfileSelectionNeverFallsBackToGlobalBlocking() async throws {
         let shield = probe.controller(clock)
         await configure(shield)
@@ -364,9 +485,7 @@ struct FocusShieldTests {
         #expect(!probe.blocked && probe.registered == nil && shield.problem == .expired)
         try probe.store.reconcile(old.name(at: 0), now: { clock.now })
         #expect(!probe.blocked)
-        let folder = probe.directory.appending(path: "profiles")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data([0, 1, 2]).write(to: folder.appending(path: id.uuidString))
+        _ = try writeUnreadableSelection(id)
         shield.sync(running, profile: profile, verifySchedules: true)
         await shield.settle()
         #expect(!probe.blocked && shield.plan == nil && probe.requests == 1)
@@ -392,7 +511,7 @@ struct FocusShieldTests {
         shield.sync(running, profile: unavailable)
         await shield.settle()
         #expect(!probe.blocked && shield.usesProfile && !shield.isEnabled)
-        probe.granted = false
+        probe.access = .denied
         shield.checkRevocation()
         await shield.settle()
         #expect(!probe.blocked && shield.problem == .access && probe.registered == nil)

@@ -117,10 +117,14 @@ struct FocusProfileExceptions<Token: Codable & Hashable>: Codable {
         self.tokens = tokens
     }
 
-    func refreshed(for expected: UUID, using transform: (Set<Token>) throws -> Set<Token>) throws -> Self {
+    func validate(for expected: UUID) throws {
         guard id == expected, tokens.count == count, (1...FocusShieldSettings<Token>.maximumExceptions).contains(count) else {
             throw CocoaError(.fileReadCorruptFile)
         }
+    }
+
+    func refreshed(for expected: UUID, using transform: (Set<Token>) throws -> Set<Token>) throws -> Self {
+        try validate(for: expected)
         let updated = try transform(tokens)
         guard updated.count == count else { throw CocoaError(.fileReadCorruptFile) }
         return try Self(id: id, tokens: updated)

@@ -5,11 +5,41 @@ import ManagedSettings
 import Observation
 import TagwerkCore
 
+/// Only an explicit edit may replace or delete the device-local selection.
+/// The picker needs an empty value even when an existing file cannot yet be read.
+enum FocusProfileAppSelection {
+    case unchanged(FamilyActivitySelection?)
+    case replace(FamilyActivitySelection)
+    case remove
+
+    var value: FamilyActivitySelection? {
+        switch self {
+        case .unchanged(let stored): stored
+        case .replace(let edited): edited
+        case .remove: nil
+        }
+    }
+
+    mutating func reload(_ stored: FamilyActivitySelection?) {
+        if case .unchanged = self { self = .unchanged(stored) }
+    }
+
+    mutating func pick(_ selection: FamilyActivitySelection) {
+        if selection.applicationTokens.isEmpty && selection.categoryTokens.isEmpty && selection.webDomainTokens.isEmpty {
+            if value != nil { self = .remove }
+        } else {
+            self = .replace(selection)
+        }
+    }
+}
+
 /// The app owns the preference and authorizes only the person using this device.
 /// Settings and timer events always converge on the latest timer state.
 @MainActor
 @Observable
 final class FocusShieldController {
+    enum Access { case notDetermined, approved, denied }
+
     enum Problem: Equatable {
         case access, unavailable, storage, schedule, selection, expired
     }
@@ -30,7 +60,8 @@ final class FocusShieldController {
     private(set) var problem: Problem?
 
     @ObservationIgnored private let store: FocusShieldStore?
-    @ObservationIgnored private let approved: () -> Bool
+    @ObservationIgnored private let access: () -> Access
+    @ObservationIgnored private let hasStoredProfile: (UUID) -> Bool
     @ObservationIgnored private let authorize: () async throws -> Void
     @ObservationIgnored private let register: (FocusShieldPlan?) async throws -> Void
     @ObservationIgnored private let now: () -> Date
@@ -43,10 +74,11 @@ final class FocusShieldController {
 
     static func live() -> FocusShieldController {
         let schedules = FocusShieldSchedules()
-        let controller = FocusShieldController(store: .live(), approved: {
+        let controller = FocusShieldController(store: .live(), access: {
             switch AuthorizationCenter.shared.authorizationStatus {
-            case .approved, .approvedWithDataAccess: true
-            default: false
+            case .notDetermined: .notDetermined
+            case .approved, .approvedWithDataAccess: .approved
+            default: .denied
             }
         }, authorize: {
             try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
@@ -66,12 +98,14 @@ final class FocusShieldController {
     }
 
     /// Without a store (test host), no authorization or system writes are possible.
-    init(store: FocusShieldStore? = nil, approved: @escaping () -> Bool = { false },
+    init(store: FocusShieldStore? = nil, access: @escaping () -> Access = { .notDetermined },
+         hasStoredProfile: ((UUID) -> Bool)? = nil,
          authorize: @escaping () async throws -> Void = {},
          register: @escaping (FocusShieldPlan?) async throws -> Void = { _ in },
          now: @escaping () -> Date = Date.init) {
         self.store = store
-        self.approved = approved
+        self.access = access
+        self.hasStoredProfile = hasStoredProfile ?? { store?.hasStoredProfile($0) == true }
         self.authorize = authorize
         self.register = register
         self.now = now
@@ -81,6 +115,8 @@ final class FocusShieldController {
             reset(.storage)
         }
     }
+
+    private func approved() -> Bool { access() == .approved }
 
     func setEnabled(_ enabled: Bool) {
         guard !usesProfile, enabled != isEnabled else { return }
@@ -159,7 +195,15 @@ final class FocusShieldController {
                 if first || plan != nil { releaseProfile(nil) }
                 return
             }
-            guard approved() else { releaseProfile(.access); return }
+            guard access() != .denied else { reset(.access); return }
+            if !hasVerifiedAccess {
+                // A saved local selection is prior opt-in, even with no global shield configured.
+                // A missing file or a failed request must not prompt again on every timer refresh.
+                guard !isRequesting, problem != .access else { return }
+                guard hasStoredProfile(id) else { releaseProfile(.expired); return }
+                requestAccess(forProfile: true)
+                return
+            }
             guard (try? store?.readProfile(id)) != nil else { releaseProfile(.expired); return }
             if problem == .expired || problem == .access { problem = nil }
         }
@@ -211,6 +255,7 @@ final class FocusShieldController {
     }
 
     var canChooseProfileApps: Bool { hasVerifiedAccess && approved() }
+    var needsProfileVerification: Bool { !hasVerifiedAccess && access() == .notDetermined }
 
     func profileSelection(_ id: UUID?) -> FamilyActivitySelection? {
         guard let id, approved(), let tokens = try? store?.readProfile(id) else { return nil }
@@ -220,18 +265,22 @@ final class FocusShieldController {
     }
 
     /// Write under a fresh key first. A failed index commit leaves the old profile intact.
-    func saveProfile(_ draft: FocusProfile, selection: FamilyActivitySelection?,
+    func saveProfile(_ draft: FocusProfile, selection: FocusProfileAppSelection,
                      in library: FocusProfileStore) throws -> FocusProfile {
         let old = library.catalog.profiles.first { $0.id == draft.id }.flatMap { library.selectionID(for: $0) }
-        var key: UUID?
-        if let selection {
-            guard approved(), let store,
+        let key: UUID?
+        switch selection {
+        case .unchanged:
+            return try library.save(draft, selectionID: old)
+        case .remove:
+            key = nil
+        case .replace(let selection):
+            guard canChooseProfileApps, let store,
                   Self.accepts(apps: selection.applicationTokens.count, categories: selection.categoryTokens.count,
                                websites: selection.webDomainTokens.count) else { throw CocoaError(.fileWriteUnknown) }
             if let old, (try? store.readProfile(old)) == selection.applicationTokens {
                 return try library.save(draft, selectionID: old)
             }
-            guard hasVerifiedAccess else { throw CocoaError(.fileWriteUnknown) }
             key = try store.writeProfile(selection.applicationTokens)
         }
         do {
@@ -275,7 +324,7 @@ final class FocusShieldController {
             do {
                 try await authorize()
                 guard !Task.isCancelled else { return }
-                guard approved() else { reset(.access); return }
+                guard approved() else { authorizationFailed(forProfile: forProfile); return }
                 isRequesting = false
                 hasVerifiedAccess = true
                 guard isConfigured, usesProfile || refreshTokens() else { return }
@@ -283,9 +332,16 @@ final class FocusShieldController {
                 restored = false
                 syncCurrent()
             } catch {
-                if !Task.isCancelled { reset(.access) }
+                if !Task.isCancelled { authorizationFailed(forProfile: forProfile) }
             }
         }
+    }
+
+    private func authorizationFailed(forProfile: Bool) {
+        guard forProfile, access() != .denied else { reset(.access); return }
+        // An interrupted revalidation is not a revocation. Keep the local selection for a later attempt.
+        isRequesting = false
+        if usesProfile { releaseProfile(.access) } else { problem = .access }
     }
 
     private func schedule(_ proposed: FocusShieldPlan?) {
@@ -346,7 +402,7 @@ final class FocusShieldController {
     }
 
     private func reset(_ reason: Problem?) {
-        if reason == .access { try? store?.revokeProfiles() }
+        if reason == .access, hasVerifiedAccess || access() == .denied { try? store?.revokeProfiles() }
         request?.cancel()
         isRequesting = false
         hasVerifiedAccess = false
