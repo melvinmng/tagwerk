@@ -88,8 +88,14 @@ final class DayPlannerHistoryUITests: DayPlannerUITestCase {
         XCTAssertTrue(proposal.label.contains(explanation))
         XCTAssertTrue(proposal.label.contains("Frist"))
         proposal.tap()
-        let detail = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", explanation)).firstMatch
-        XCTAssertTrue(detail.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Vorschlag"].waitForExistence(timeout: Self.timeout))
+        // At AX5 the task alone exceeds the viewport. The list creates the reason row on scroll.
+        let detail = element("dayPlanner.detail.reason")
+        scrollTo(detail)
+        XCTAssertTrue(detail.label.hasPrefix(explanation))
+        XCTAssertTrue(detail.label.contains("Frist"))
+        XCTAssertGreaterThanOrEqual(detail.frame.minX, app.frame.minX)
+        XCTAssertLessThanOrEqual(detail.frame.maxX, app.frame.maxX)
         waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "AX5 Tagesplan mit Erfahrungswerten", for: [.textClipped, .contrast])
     }

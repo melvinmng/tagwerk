@@ -542,6 +542,9 @@ struct SuggestionDetail: View {
             Label {
                 WrappingTextLabel(text: current.reason, color: UIColor(Color.assistantAccent))
             } icon: { Image(systemName: "questionmark.circle").foregroundStyle(.assistantAccent) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: current.reason))
+            .accessibilityIdentifier("dayPlanner.detail.reason")
             if let warning = environment.dayPlanner.warningText(for: current) {
                 Label {
                     WrappingTextLabel(text: warning, color: UIColor(Color.orangeText))
@@ -804,18 +807,31 @@ struct SuggestionConversation: View {
 /// The task as a card (mockup VT1): priority, due date with distance, source, effort bar; the whole card
 /// opens the editor.
 struct TaskCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let task: TaskItem
     let facts: SuggestionFacts
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+            if typeSize.isAccessibilitySize {
                 if let priority = facts.priority { PriorityMark(mark: priority) }
                 if let due = facts.due {
-                    FactCapsule(text: [due.text, facts.dueDistance].compactMap { $0 }.uniqued().joined(separator: " · "),
-                                symbol: "flag.fill", urgency: due.urgency)
+                    let text = [due.text, facts.dueDistance].compactMap { $0 }.uniqued().joined(separator: " · ")
+                    Label {
+                        WrappingTextLabel(text: text, style: .caption1)
+                    } icon: {
+                        Image(systemName: "flag.fill").foregroundStyle(due.urgency.textColor)
+                    }
                 }
-                Spacer(minLength: 0)
+            } else {
+                HStack(spacing: 6) {
+                    if let priority = facts.priority { PriorityMark(mark: priority) }
+                    if let due = facts.due {
+                        FactCapsule(text: [due.text, facts.dueDistance].compactMap { $0 }.uniqued().joined(separator: " · "),
+                                    symbol: "flag.fill", urgency: due.urgency)
+                    }
+                    Spacer(minLength: 0)
+                }
             }
             Text(([task.container.name] + task.subContainers.map(\.name)).joined(separator: " · "))
                 .font(.caption).foregroundStyle(.secondaryText)
@@ -837,13 +853,17 @@ struct TaskCard: View {
 
 /// Planned (green), this suggestion (blue) and open (grey) of the task's effort.
 struct EffortBar: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let bar: SuggestionFacts.Bar
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout())
+            layout {
                 Text("Aufwand \(CapacityText.duration(bar.total))").font(.caption.weight(.semibold))
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text("danach \(CapacityText.duration(min(bar.total, bar.planned + bar.suggested))) von \(CapacityText.duration(bar.total)) geplant")
                     .font(.caption).foregroundStyle(.secondaryText)
             }
