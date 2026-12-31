@@ -5858,5 +5858,10 @@
   "Schritte konnten nicht aus Health geladen werden.": "Couldn’t load steps from Health.",
   "Trainings aus anderen Apps konnten nicht aus Health geladen werden.": "Couldn’t load other apps’ workouts from Health.",
   "Das Getränk wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Getränk erneut, falls es noch vorhanden ist.": "The drink was changed or deleted while you were editing it. Your draft stays open. Reopen the drink if it still exists.",
-  "Getränk nicht gesichert": "Drink not saved"
+  "Getränk nicht gesichert": "Drink not saved",
+  "Lebensmittel konnte nicht gelöscht werden.": "Couldn’t delete the food.",
+  "Versuche erneut, das Lebensmittel zu löschen.": "Try deleting the food again.",
+  "Lebensmittel wurde inzwischen geändert oder gelöscht.": "This food has been changed or deleted.",
+  "Deine Eingaben bleiben im Formular erhalten. Kopiere wichtige Werte, bevor du das Formular schließt und die Liste prüfst.": "Your entries are still in the form. Copy any values you need before closing the form and checking the list.",
+  "Prüfe die aktualisierte Liste, bevor du erneut löschst.": "Check the updated list before trying to delete the food again."
 }

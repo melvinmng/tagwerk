@@ -15,6 +15,7 @@ struct FoodEditSheet: View {
         var energyUnknown = false
         /// A saved food that is edited; `false` for a new entry, also when it starts from a draft.
         var isExisting = false
+        var storedOriginal: FoodValue? { isExisting ? food : nil }
         /// "Etikett fotografieren" in the list opens the sheet with the camera.
         var startsWithLabelPhoto = false
     }
@@ -30,6 +31,8 @@ struct FoodEditSheet: View {
     @State private var showsDiscardConfirmation = false
     @State private var confirmsDelete = false
     @State private var showsSaveError = false
+    @State private var showsDeleteError = false
+    @State private var showsConflict = false
     @State private var didSave = false
     // Reading a nutrition label (decision LM3b).
     @State private var showsCamera = false
@@ -75,6 +78,7 @@ struct FoodEditSheet: View {
     /// A scan can finish while another dialog is open. Keep its proposal until the editor is available again.
     private var canPromptForReplacement: Bool {
         draft.pendingReading != nil && !showsDiscardConfirmation && !confirmsDelete && !showsSaveError
+            && !showsDeleteError && !showsConflict
     }
 
     var body: some View {
@@ -210,6 +214,16 @@ struct FoodEditSheet: View {
             } message: {
                 Text("Deine Eingaben bleiben erhalten. Tippe erneut auf „Sichern“.")
             }
+            .alert("Lebensmittel konnte nicht gelöscht werden.", isPresented: $showsDeleteError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Versuche erneut, das Lebensmittel zu löschen.")
+            }
+            .alert("Lebensmittel wurde inzwischen geändert oder gelöscht.", isPresented: $showsConflict) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Deine Eingaben bleiben im Formular erhalten. Kopiere wichtige Werte, bevor du das Formular schließt und die Liste prüfst.")
+            }
             .alert("Werte vom Etikett übernehmen?", isPresented: $showsReplacementAlert) {
                 Button("Werte ersetzen", role: .destructive) { draft.confirmReplacement() }
                 Button("Eingaben behalten", role: .cancel) { draft.cancelScan() }
@@ -218,11 +232,16 @@ struct FoodEditSheet: View {
             }
             .confirmationDialog("Lebensmittel löschen?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {
-                    if let food = original {
-                        environment.foods.delete(food.id, undo: environment.undo) { onChanged(food) }
+                    guard let food = seed.storedOriginal, !didSave else { return }
+                    let result = environment.foods.delete(food, undo: environment.undo) { onChanged(food) }
+                    switch result {
+                    case .success:
+                        didSave = true
                         onChanged(food)
+                        close()
+                    case .conflict: showsConflict = true
+                    case .failed: showsDeleteError = true
                     }
-                    close()
                 }
             } message: {
                 Text("Bereits erfasste Mahlzeiten ändern sich nicht.")
@@ -361,13 +380,14 @@ struct FoodEditSheet: View {
             food.origin = .label
             food.sourceNote = nil
         }
-        guard environment.foods.save(food) else {
-            showsSaveError = true
-            return
+        switch environment.foods.save(food, replacing: seed.storedOriginal) {
+        case .success:
+            didSave = true
+            onChanged(food)
+            close()
+        case .conflict: showsConflict = true
+        case .failed: showsSaveError = true
         }
-        didSave = true
-        onChanged(food)
-        close()
     }
 }
 

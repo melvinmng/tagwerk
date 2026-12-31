@@ -15440,6 +15440,16 @@
         }
       }
     },
+    "Deine Eingaben bleiben im Formular erhalten. Kopiere wichtige Werte, bevor du das Formular schließt und die Liste prüfst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your entries are still in the form. Copy any values you need before closing the form and checking the list."
+          }
+        }
+      }
+    },
     "Deine Einträge zu Essen, Trinken und Training sind in diesem Chat nicht verfügbar. Änderungen bestätigst du vor der Übernahme.": {
       "localizations": {
         "en": {
@@ -33777,6 +33787,16 @@
         }
       }
     },
+    "Lebensmittel konnte nicht gelöscht werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t delete the food."
+          }
+        }
+      }
+    },
     "Lebensmittel konnte nicht gesichert werden.": {
       "localizations": {
         "en": {
@@ -33813,6 +33833,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search for a food"
+          }
+        }
+      }
+    },
+    "Lebensmittel wurde inzwischen geändert oder gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This food has been changed or deleted."
           }
         }
       }
@@ -42540,6 +42570,16 @@
         }
       }
     },
+    "Prüfe die aktualisierte Liste, bevor du erneut löschst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the updated list before trying to delete the food again."
+          }
+        }
+      }
+    },
     "Prüfe die aktuelle Zuweisung in Jira.": {
       "localizations": {
         "en": {
@@ -50856,6 +50896,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Understood, encrypt"
+          }
+        }
+      }
+    },
+    "Versuche erneut, das Lebensmittel zu löschen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try deleting the food again."
           }
         }
       }

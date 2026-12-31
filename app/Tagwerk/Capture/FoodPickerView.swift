@@ -10,6 +10,8 @@ final class FoodPickerCoordinator {
     var amountFood: FoodValue?
     /// The edit sheet: a new food, an existing one or a prefilled draft.
     var edit: FoodEditSheet.Seed?
+    var showsDeleteConflict = false
+    var showsDeleteError = false
     /// The online search sheet (decision LM1d); opened by a tap on "Online suchen", never by typing.
     var onlineSearch: OnlineSearchRequest?
     /// The barcode scan sheet.
@@ -68,7 +70,17 @@ private struct FoodSheetsModifier: ViewModifier {
                     coordinator.onItem(item)
                 }
             }
-            .sheet(item: $coordinator.edit) { seed in
+            .alert("Lebensmittel wurde inzwischen geändert oder gelöscht.", isPresented: $coordinator.showsDeleteConflict) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Prüfe die aktualisierte Liste, bevor du erneut löschst.")
+            }
+            .alert("Lebensmittel konnte nicht gelöscht werden.", isPresented: $coordinator.showsDeleteError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Versuche erneut, das Lebensmittel zu löschen.")
+            }
+            .sheet(item: $coordinator.edit, onDismiss: { coordinator.listChanged() }) { seed in
                 FoodEditSheet(seed: seed) { _ in coordinator.listChanged() }
             }
             .sheet(item: $coordinator.onlineSearch) { request in
@@ -140,7 +152,12 @@ struct FoodPickerSection: View {
                 .accessibilityIdentifier(AccessibilityID.Food.row)
                 .swipeActions {
                     Button(role: .destructive) {
-                        environment.foods.delete(food.id, undo: environment.undo) { coordinator.listChanged() }
+                        let result = environment.foods.delete(food, undo: environment.undo) { coordinator.listChanged() }
+                        switch result {
+                        case .success: break
+                        case .conflict: coordinator.showsDeleteConflict = true
+                        case .failed: coordinator.showsDeleteError = true
+                        }
                         coordinator.listChanged()
                     } label: { Label("Löschen", systemImage: "trash") }
                     Button { coordinator.startEditing(food) } label: { Label("Bearbeiten", systemImage: "pencil") }
