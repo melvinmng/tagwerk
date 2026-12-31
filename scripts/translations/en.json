@@ -5519,6 +5519,7 @@
   "Issue schließen und Kommentar verwerfen": "Close issue and discard comment",
   "Abgeben und Kommentar verwerfen": "Hand over and discard comment",
   "Neu laden verwirft deine Aufgabenänderungen. Dein Kommentar bleibt erhalten.": "Reloading discards your task changes and keeps your comment.",
+  "Der Artikel wurde geändert. Kopiere deine Änderungen und öffne den Artikel erneut.": "The item has changed. Copy your edits and reopen the item.",
   "Der Artikel ist nicht mehr auf der Liste.": "The item is no longer on the list.",
   "Abfahrtszeit": "Departure time",
   "Im Tagesraster des Termins siehst du die Fahrt ab Mitternacht.": "The event’s day grid shows the trip from midnight onwards.",

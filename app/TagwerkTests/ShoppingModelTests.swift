@@ -557,6 +557,78 @@ struct ShoppingModelTests {
         #expect(!editor.hasChanges)
     }
 
+    @Test(arguments: [true, false])
+    func editor_rejectsExternalTitleOrQuantityChangesOnSaveAndDelete(titleChanged: Bool) async throws {
+        await model.reload()
+        let item = try #require(model.openItems.first { $0.id == "milk" })
+        let editor = ShoppingItemEditor(model: model, item: item)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let originalAssignments = categories.assignments()
+        let produce = try category(.produce)
+        editor.categoryID = produce
+        if titleChanged {
+            editor.quantity = "3"
+            store.records[item.id]?.title = "MILCH"
+        } else {
+            editor.name = "Hafermilch"
+            store.records[item.id]?.notes = "2"
+            await model.reload()
+        }
+        let external = try #require(store.records[item.id])
+        let conflict = String(localized: "Der Artikel wurde geändert. Kopiere deine Änderungen und öffne den Artikel erneut.")
+
+        #expect(await !editor.save())
+        #expect(editor.errorMessage == conflict)
+        #expect(await !editor.delete(undo: undo))
+        #expect(editor.errorMessage == conflict)
+        #expect(editor.canSave && editor.hasChanges && editor.categoryID == produce)
+        #expect(editor.name == (titleChanged ? item.name : "Hafermilch"))
+        #expect(editor.quantity == (titleChanged ? "3" : "1"))
+        #expect(store.saveCount == 0 && store.records[item.id] == external)
+        #expect(categories.assignments() == originalAssignments)
+        #expect(undo.notice == nil)
+    }
+
+    @Test func editor_categoryOnlySaveRequiresAnUnchangedReminder() async throws {
+        await model.reload()
+        let item = try #require(model.openItems.first { $0.id == "milk" })
+        let editor = ShoppingItemEditor(model: model, item: item)
+        let original = try #require(store.records[item.id])
+        let originalAssignments = categories.assignments()
+        let produce = try category(.produce)
+        editor.categoryID = produce
+
+        store.records[item.id]?.title = "Hafermilch"
+        #expect(await !editor.save())
+        #expect(categories.assignments() == originalAssignments)
+        store.records[item.id] = nil
+        await model.reload()
+        #expect(await !editor.save())
+        #expect(editor.errorMessage == String(localized: "Der Artikel ist nicht mehr auf der Liste."))
+        #expect(editor.canSave && editor.hasChanges && editor.categoryID == produce)
+        #expect(categories.assignments() == originalAssignments)
+
+        store.records[item.id] = original
+        await model.reload()
+        #expect(await editor.save())
+        #expect(editor.errorMessage == nil && !editor.canEdit)
+        #expect(categories.assignments()[ShoppingName.key(item.name)]?.categoryID == produce)
+        #expect(store.saveCount == 0)
+    }
+
+    @Test func editor_protectsAdditionalNoteLinesEvenWhenTheQuantityIsUnchanged() async throws {
+        store.records["milk"]?.notes = "1\nOriginal"
+        await model.reload()
+        let item = try #require(model.openItems.first { $0.id == "milk" })
+        let editor = ShoppingItemEditor(model: model, item: item)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        store.records[item.id]?.notes = "1\nUpdated"
+        await model.reload()
+
+        #expect(await !editor.delete(undo: undo))
+        #expect(undo.notice == nil && store.records[item.id]?.notes == "1\nUpdated")
+    }
+
     @Test func editor_keepsDraftAfterFailedSaveAndRetriesOnce() async throws {
         await model.reload()
         let item = try #require(model.openItems.first { $0.id == "milk" })
