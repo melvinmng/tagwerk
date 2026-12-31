@@ -49,7 +49,7 @@ enum ModelContainerFactory {
 
     /// A new table only. Keep automatic lightweight migration for unversioned stores as well.
     static var modelTypes: [any PersistentModel.Type] {
-        preSleepModelTypes + [SleepNightRecord.self]
+        preSleepModelTypes + [SleepNightRecord.self, PlaybookRecord.self]
     }
 
     static let schema = Schema(versionedSchema: TagwerkSchemaV1.self)

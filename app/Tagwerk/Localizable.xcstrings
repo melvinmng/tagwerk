@@ -3201,6 +3201,16 @@
         }
       }
     },
+    "%lld Tage danach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld days after"
+          }
+        }
+      }
+    },
     "%lld Tage mit Eintrag": {
       "localizations": {
         "en": {
@@ -6086,6 +6096,16 @@
         }
       }
     },
+    "1 Tag danach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 day after"
+          }
+        }
+      }
+    },
     "1 Tag mit Eintrag": {
       "localizations": {
         "en": {
@@ -6443,6 +6463,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "30 days %@"
+          }
+        }
+      }
+    },
+    "30 Tage ab": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 days starting on"
           }
         }
       }
@@ -8655,6 +8685,26 @@
         }
       }
     },
+    "Am Wochenende oder Feiertag auf den vorherigen Arbeitstag vorziehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On weekends and holidays, move to the previous workday"
+          }
+        }
+      }
+    },
+    "Am Zieltermin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the target date"
+          }
+        }
+      }
+    },
     "An %lld von %lld Sitzungen am Wochenende der letzten %lld Wochen hast du zwischen %@ und %@ begonnen.": {
       "localizations": {
         "de": {
@@ -9556,6 +9606,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demand, Lists, low, medium, high"
+          }
+        }
+      }
+    },
+    "Anspruch: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand: %@"
           }
         }
       }
@@ -11371,6 +11431,22 @@
         }
       }
     },
+    "Ausgewählt: %lld von %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Ausgewählt: %1$lld von %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected: %1$lld of %2$lld"
+          }
+        }
+      }
+    },
     "Ausgewählte Aufgabe mit Beschreibung und Issue-Diskussion": {
       "localizations": {
         "en": {
@@ -12078,6 +12154,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ already has an entry like this today."
+          }
+        }
+      }
+    },
+    "Bei 0 Tagen gilt der Zieltermin selbst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use 0 days for the target date itself."
+          }
+        }
+      }
+    },
+    "Bei Bedarf vorziehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move up if needed"
           }
         }
       }
@@ -14161,6 +14257,16 @@
         }
       }
     },
+    "Checkliste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checklist"
+          }
+        }
+      }
+    },
     "Checkliste %lld von %lld": {
       "localizations": {
         "de": {
@@ -15246,6 +15352,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Date"
+          }
+        }
+      }
+    },
+    "Datum manuell wählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose date manually"
           }
         }
       }
@@ -18529,6 +18645,16 @@
         }
       }
     },
+    "Die Vorschau erstellt keine Aufgaben. Die Auswahl gilt nur hier.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The preview doesn’t create tasks. Your selection applies only here."
+          }
+        }
+      }
+    },
     "Die Vorschläge konnten nicht geholt werden. Versuch es noch einmal.": {
       "localizations": {
         "en": {
@@ -20449,6 +20575,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Read a book in fixed sections"
+          }
+        }
+      }
+    },
+    "Ein Eintrag pro Zeile.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One item per line."
           }
         }
       }
@@ -23389,6 +23525,46 @@
         }
       }
     },
+    "Feiertag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday"
+          }
+        }
+      }
+    },
+    "Feiertag entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove holiday"
+          }
+        }
+      }
+    },
+    "Feiertag hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add holiday"
+          }
+        }
+      }
+    },
+    "Feiertage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holidays"
+          }
+        }
+      }
+    },
     "Feld %lld": {
       "localizations": {
         "en": {
@@ -24608,6 +24784,16 @@
         }
       }
     },
+    "Frist": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline"
+          }
+        }
+      }
+    },
     "Frist %@": {
       "localizations": {
         "en": {
@@ -24694,6 +24880,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deadlines on other days"
+          }
+        }
+      }
+    },
+    "Fristen konnten nicht berechnet werden. Wähle einen anderen Zieltermin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t calculate due dates. Choose a different target date."
           }
         }
       }
@@ -27465,6 +27661,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter a name."
+          }
+        }
+      }
+    },
+    "Gib einen Titel ein und füge mindestens einen Schritt hinzu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a title and add at least one step."
           }
         }
       }
@@ -31360,6 +31566,26 @@
         }
       }
     },
+    "Kalendertage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar days"
+          }
+        }
+      }
+    },
+    "Kalendertermin wählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose calendar event"
+          }
+        }
+      }
+    },
     "Kalendertermine": {
       "localizations": {
         "en": {
@@ -32663,6 +32889,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No events before the deadline"
+          }
+        }
+      }
+    },
+    "Keine Termine in diesem Zeitraum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No events in this period."
           }
         }
       }
@@ -37931,6 +38167,16 @@
         }
       }
     },
+    "Nach dem Zieltermin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After the target date"
+          }
+        }
+      }
+    },
     "Nach einem Treffen oder Telefonat erinnert dich Tagwerk nach dem gewählten Zeitraum erneut. Für Nachrichten gilt ein Viertel dieser Zeit. Du kannst den Abstand für jede Person einzeln ändern.": {
       "localizations": {
         "en": {
@@ -38549,6 +38795,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New preference"
+          }
+        }
+      }
+    },
+    "Neue Vorlage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New template"
           }
         }
       }
@@ -40441,6 +40697,16 @@
         }
       }
     },
+    "Nur die hier eingetragenen Tage zählen für diese Vorlage als Feiertage.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the dates listed here count as holidays for this template."
+          }
+        }
+      }
+    },
     "Nur die Änderungen an der Aufgabe werden gesichert.": {
       "localizations": {
         "en": {
@@ -41393,6 +41659,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "An internet connection is required to estimate task demand with AI."
+          }
+        }
+      }
+    },
+    "Ohne Kalenderzugriff kannst du den Zieltermin manuell wählen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without calendar access, you can choose the target date manually."
           }
         }
       }
@@ -42688,6 +42964,16 @@
         }
       }
     },
+    "Plane Schritte rund um einen Zieltermin. Vorlagen bleiben auf diesem Gerät und sind nicht im Backup enthalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan steps around a target date. Templates stay on this device and aren’t included in backups."
+          }
+        }
+      }
+    },
     "Planen": {
       "localizations": {
         "en": {
@@ -42810,6 +43096,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Room for the whole block: %@, %@–%@. The probe does not move it."
+          }
+        }
+      }
+    },
+    "Playbooks": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playbooks"
           }
         }
       }
@@ -43474,6 +43770,16 @@
     },
     "Prüfe …": {
       "shouldTranslate": false
+    },
+    "Prüfe, ob sich die Vorlage inzwischen geändert hat, und versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check whether the template has changed and try again."
+          }
+        }
+      }
     },
     "Prüfen": {
       "localizations": {
@@ -45206,6 +45512,16 @@
         }
       }
     },
+    "Schritt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step"
+          }
+        }
+      }
+    },
     "Schritt %lld von %lld": {
       "localizations": {
         "en": {
@@ -45228,6 +45544,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Step %1$lld of %2$lld · next: %3$@"
+          }
+        }
+      }
+    },
+    "Schritt entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove step"
+          }
+        }
+      }
+    },
+    "Schritt hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add step"
           }
         }
       }
@@ -45315,6 +45651,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Steps per day: %@ → %@"
+          }
+        }
+      }
+    },
+    "Schritte: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steps: %lld"
+          }
+        }
+      }
+    },
+    "Schritttitel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step title"
           }
         }
       }
@@ -52264,6 +52620,16 @@
         }
       }
     },
+    "Vor dem Zieltermin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before the target date"
+          }
+        }
+      }
+    },
     "Vor der Schlafzeit": {
       "localizations": {
         "en": {
@@ -52481,6 +52847,16 @@
         }
       }
     },
+    "Vorgezogen vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved up from %@"
+          }
+        }
+      }
+    },
     "Vorher": {
       "localizations": {
         "en": {
@@ -52547,6 +52923,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Template"
+          }
+        }
+      }
+    },
+    "Vorlage konnte nicht geändert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t change the template."
+          }
+        }
+      }
+    },
+    "Vorlage löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete template"
+          }
+        }
+      }
+    },
+    "Vorlage löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete template?"
+          }
+        }
+      }
+    },
+    "Vorlagen konnten nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load templates."
+          }
+        }
+      }
+    },
+    "Vorlagentitel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Template title"
           }
         }
       }
@@ -56131,6 +56557,16 @@
         }
       }
     },
+    "Zielquelle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target source"
+          }
+        }
+      }
+    },
     "Zielschlafzeit": {
       "localizations": {
         "en": {
@@ -56172,6 +56608,16 @@
       }
     },
     "Zieltag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target date"
+          }
+        }
+      }
+    },
+    "Zieltermin": {
       "localizations": {
         "en": {
           "stringUnit": {
