@@ -177,8 +177,16 @@ final class SearchUITests: UITestCase {
         tapButton(AccessibilityID.EventProbe.discard)
         waitUntilGone(app.navigationBars["Terminprobe"])
         openSearch(typing: "Pretest\n")
-        let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Pretest vorbereiten")].firstMatch
-        eventually("Missing task with tomorrow's block") { hit.exists && hit.isHittable }
+        let hit = app.buttons[AccessibilityID.Tasks.row("Pretest vorbereiten")].firstMatch
+        // Submitting the query dismisses the keyboard while the list lays out the new row.
+        // Asking for an activation point during that transition can fail inside XCTest.
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        eventually("Missing task with tomorrow's block") {
+            guard let frame = try? hit.snapshot().frame, !frame.isEmpty,
+                  app.frame.contains(frame) else { return false }
+            return hit.isHittable
+        }
         hit.press(forDuration: 1.0)
         onScreen(label: "Heute").tap()
         return hit
