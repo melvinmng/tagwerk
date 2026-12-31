@@ -949,6 +949,7 @@
   "Puffer: %lld min": "Buffer: %lld min",
   "Quellen": "Sources",
   "Repo": "Repo",
+  "Repositories und Projekte konnten nicht geladen werden.": "Couldn’t load repositories and projects.",
   "Repositories konnten nicht geladen werden.": "Repositories couldn’t be loaded.",
   "Repository": "Repository",
   "Rest %@": "%@ left",

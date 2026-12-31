@@ -48,6 +48,20 @@ struct GitHubTargetSearchTests {
         #expect(SearchTexts.githubTargetAccessibility(repository) == "Repository, app, octo")
     }
 
+    @MainActor
+    @Test func missingCatalogIsRetryableOnlyWithAnActiveAccount() async {
+        let directory = FakeGitHubDirectory()
+        let connected = GitHubTargetSearch.source(provider: directory, hasCredentials: { true })
+        let signedOut = GitHubTargetSearch.source(provider: directory, hasCredentials: { false })
+        #expect(await connected() == nil)
+        #expect(await signedOut() == [])
+        directory.storedCatalog = catalog()
+        #expect(await connected() == [])
+        directory.storedCatalog = catalog(repositories: ["octo/app"])
+        let cached = await connected()
+        #expect(cached?.map(\.targetID) == ["octo/app"])
+    }
+
     @Test func anEmptyCatalogGivesNoCandidates() {
         #expect(GitHubTargetSearch.items(from: catalog()).isEmpty)
     }

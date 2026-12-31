@@ -43094,6 +43094,16 @@
         }
       }
     },
+    "Repositories und Projekte konnten nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load repositories and projects."
+          }
+        }
+      }
+    },
     "Repositories und Projekte, %lld": {
       "localizations": {
         "en": {
