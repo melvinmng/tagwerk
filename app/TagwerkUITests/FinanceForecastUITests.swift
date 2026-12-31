@@ -167,6 +167,30 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "21,43")).firstMatch.exists)
     }
 
+    func testLinkedGoalDeletionExplainsPaymentAndSupportsCancelAndUndo() {
+        openForecastArea("goals")
+        let goal = element("financeGoals.goal.Urlaub")
+        let prompt = app.alerts["Sparziel löschen?"]
+        for action in ["Abbrechen", "Löschen"] {
+            XCTAssertTrue(goal.fastWaitForExistence(timeout: Self.timeout))
+            goal.swipeLeft()
+            app.buttons["Löschen"].firstMatch.tap()
+            XCTAssertTrue(prompt.fastWaitForExistence(timeout: Self.timeout))
+            let message = "1 verknüpfte Zahlung bleibt erhalten. Die Zuordnung zu „Urlaub“ wird entfernt."
+            XCTAssertTrue(prompt.staticTexts[message].exists)
+            prompt.buttons[action].tap()
+            eventually("The confirmation should close") { !prompt.exists }
+        }
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(goal.exists)
+        undo.tap()
+        XCTAssertTrue(goal.fastWaitForExistence(timeout: Self.timeout))
+        eventually("The savings rate should contribute to the restored goal") {
+            self.app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "21,43")).firstMatch.exists
+        }
+    }
+
     func testGoalSourcesShowManualEntryLatestBalanceAndArchivedAccountWithoutBalance() {
         openForecastArea("goals")
         for (title, source) in [

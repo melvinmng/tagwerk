@@ -4522,6 +4522,16 @@
         }
       }
     },
+    "%lld verknüpfte Zahlungen bleiben erhalten. Die Zuordnung zu „%@“ wird entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld linked payments will be kept. Their links to “%@” will be removed."
+          }
+        }
+      }
+    },
     "%lld verschieben · %@ entlastet": {
       "localizations": {
         "de": {
@@ -6222,6 +6232,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 no longer fits"
+          }
+        }
+      }
+    },
+    "1 verknüpfte Zahlung bleibt erhalten. Die Zuordnung zu „%@“ wird entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 linked payment will be kept. Its link to “%@” will be removed."
           }
         }
       }
@@ -45714,6 +45734,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add savings goal"
+          }
+        }
+      }
+    },
+    "Sparziel löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete savings goal?"
           }
         }
       }
