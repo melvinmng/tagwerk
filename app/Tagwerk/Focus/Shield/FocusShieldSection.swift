@@ -87,12 +87,14 @@ struct FocusShieldStatus: View {
     let date: Date
 
     var body: some View {
-        if shield.isEnabled || shield.problem != nil {
+        if shield.usesProfile || shield.isEnabled || shield.problem != nil {
             Group {
                 if shield.isScheduling || shield.isRequesting {
                     Label("App-Sperre wird vorbereitet …", systemImage: "hourglass")
                 } else if shield.plan?.isWorking(at: date) == true {
                     Label("App-Sperre aktiv", systemImage: "lock.shield")
+                } else if shield.usesProfile && (!shield.isEnabled || shield.problem != nil) {
+                    Label("Fokus läuft ohne App-Sperre", systemImage: "lock.open")
                 } else if !shield.isEnabled || shield.problem == .schedule {
                     Label("Fokus läuft ohne App-Sperre", systemImage: "exclamationmark.triangle")
                 } else if !shield.isConfigured || !shield.hasVerifiedAccess {

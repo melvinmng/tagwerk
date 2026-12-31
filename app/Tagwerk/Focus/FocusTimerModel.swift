@@ -18,6 +18,7 @@ final class FocusTimerModel {
         /// Title of the task or block; empty for a free session. Stays on the device.
         let title: String
         var state: FocusTimerState
+        var profile: FocusProfileRun?
     }
 
     /// A request to start a session; the start sheet is shown for it (FO7b).
@@ -31,6 +32,10 @@ final class FocusTimerModel {
     static let staleAge: TimeInterval = 12 * 3600
 
     let shield: FocusShieldController
+    let profiles: FocusProfileStore
+    @ObservationIgnored private let taskLoad: (TaskItem) -> CognitiveLoad?
+    @ObservationIgnored private var submitted: (request: StartRequest, choice: FocusStartChoice, profile: FocusProfile?)?
+    @ObservationIgnored private var latestSessionID: UUID?
     private(set) var session: Session?
     /// The focus sheet is shown.
     var isPresented = false
@@ -63,9 +68,12 @@ final class FocusTimerModel {
     init(store: FocusStore, settings: @escaping () -> FocusTimerSettings, activity: FocusActivityControlling,
          notifications: FocusNotificationScheduling, now: @escaping () -> Date = Date.init, wakesAtPhaseEnd: Bool = true,
          controlState: ControlState? = nil, controlReloader: ControlReloading? = nil,
+         profiles: FocusProfileStore = FocusProfileStore(), taskLoad: @escaping (TaskItem) -> CognitiveLoad? = { _ in nil },
          shield: FocusShieldController = FocusShieldController(), asksDurationAtStart: @escaping () -> Bool = { true }) {
         self.store = store
         self.shield = shield
+        self.profiles = profiles
+        self.taskLoad = taskLoad
         self.settings = settings
         self.asksDurationAtStart = asksDurationAtStart
         self.activity = activity
@@ -94,6 +102,7 @@ final class FocusTimerModel {
     /// Shows the start sheet, or starts at once with the settings when "Dauer beim Start fragen" is off. While a session
     /// runs, that session is opened instead. Siri, the control and shortcuts call `start` and never show the sheet.
     func requestStart(task: TaskItem?, block: CalendarEvent?) async {
+        submitted = nil
         guard session == nil else {
             isPresented = true
             return
@@ -105,26 +114,50 @@ final class FocusTimerModel {
         }
     }
 
+    /// Hand off one complete selection to the sheet dismissal. A newer request or direct start invalidates it.
+    func submit(_ request: StartRequest, task: TaskItem?, choice: FocusStartChoice, profile: FocusProfile?) {
+        guard pendingStart?.id == request.id, session == nil else { return }
+        let block = task?.id == request.task?.id ? request.block : nil
+        submitted = (StartRequest(task: task, block: block), choice, profile)
+        pendingStart = nil
+    }
+
+    func startSubmitted() async {
+        guard let submitted, pendingStart == nil, session == nil else { return }
+        self.submitted = nil
+        await start(task: submitted.request.task, block: submitted.request.block, choice: submitted.choice, profile: submitted.profile)
+    }
+
+    func load(for task: TaskItem?, profile: FocusProfile) -> CognitiveLoad? {
+        task.flatMap(taskLoad) ?? profile.defaultLoad
+    }
+
     /// Starts a session. While one runs, it is shown instead. Without a `choice` the settings apply, and a block without
     /// Pomodoro sets the work time to what is left of the block (at least 5 minutes).
-    func start(task: TaskItem?, block: CalendarEvent?, choice: FocusStartChoice? = nil) async {
+    func start(task: TaskItem?, block: CalendarEvent?, choice: FocusStartChoice? = nil, profile: FocusProfile? = nil) async {
+        submitted = nil
         guard session == nil else {
             isPresented = true
             return
         }
+        if let profile, let task, !profile.matches(task) { return }
         pendingStart = nil
+        let run = profile.map {
+            FocusProfileRun(name: $0.name, load: load(for: task, profile: $0), selectionID: profiles.selectionID(for: $0))
+        }
         let moment = now()
         let remaining = block.map { FocusStart.remainingMinutes(blockStart: $0.start, blockEnd: $0.end, now: moment) }
-        let timerSettings = FocusStart.settings(base: settings(), choice: choice, blockRemainingMinutes: remaining)
+        let timerSettings = FocusStart.settings(base: profile?.timer ?? settings(), choice: choice ?? profile?.choice,
+                                                blockRemainingMinutes: remaining)
         let state = FocusTimerState(start: moment, settings: timerSettings)
-        let new = FocusSessionRecord(taskKey: task?.id.key, blockEventID: block?.id, title: task?.title ?? block?.title ?? "", state: state)
+        let new = FocusSessionRecord(taskKey: task?.id.key, blockEventID: block?.id, title: task?.title ?? block?.title ?? "",
+                                     state: state, profile: run)
         store.insert(new)
-        record = new
-        session = Session(id: new.id, taskKey: new.taskKey, blockEventID: new.blockEventID, title: new.title, state: state)
+        activate(new)
         lastPiece = nil
         isPresented = true
         _ = bumpOutputGeneration()
-        shield.sync(session?.state)
+        shield.sync(session?.state, profile: session?.profile)
         if let content = currentContent() {
             await activity.start(content)
             guard session?.id == new.id else {
@@ -234,9 +267,8 @@ final class FocusTimerModel {
             await shield.settle()
             return
         }
-        record = newest
-        session = Session(id: newest.id, taskKey: newest.taskKey, blockEventID: newest.blockEventID, title: newest.title, state: newest.state)
-        shield.sync(session?.state)
+        activate(newest)
+        shield.sync(session?.state, profile: session?.profile)
         if !activity.adopt(), let content = currentContent() { await activity.start(content) }
         await syncOutputs(shieldPrepared: true)
     }
@@ -248,16 +280,25 @@ final class FocusTimerModel {
 
     // MARK: Private
 
+    private func activate(_ record: FocusSessionRecord) {
+        submitted = nil
+        latestSessionID = record.id
+        self.record = record
+        session = Session(id: record.id, taskKey: record.taskKey, blockEventID: record.blockEventID, title: record.title,
+                          state: record.state, profile: record.profile)
+    }
+
     private func startFollowUp(of previous: Session) async {
+        guard session == nil, latestSessionID == previous.id else { return }
         let moment = now()
         let state = FocusTimerState(start: moment, settings: previous.state.settings)
-        let new = FocusSessionRecord(taskKey: previous.taskKey, blockEventID: previous.blockEventID, title: previous.title, state: state)
+        let new = FocusSessionRecord(taskKey: previous.taskKey, blockEventID: previous.blockEventID, title: previous.title,
+                                     state: state, profile: previous.profile)
         store.insert(new)
-        record = new
-        session = Session(id: new.id, taskKey: new.taskKey, blockEventID: new.blockEventID, title: new.title, state: state)
+        activate(new)
         isPresented = true
         _ = bumpOutputGeneration()
-        shield.sync(session?.state)
+        shield.sync(session?.state, profile: session?.profile)
         if let content = currentContent() {
             await activity.start(content)
             guard session?.id == new.id else {

@@ -15,8 +15,13 @@ final class FocusShieldController {
     }
 
     private var settings = FocusShieldState()
-    var isEnabled: Bool { settings.isEnabled }
-    var isConfigured: Bool { settings.isConfigured }
+    private var profile: FocusProfileRun?
+    var usesProfile: Bool { profile != nil }
+    var isEnabled: Bool { usesProfile ? isConfigured : settings.isEnabled }
+    var isConfigured: Bool {
+        guard let profile else { return settings.isConfigured }
+        return profile.selectionID != nil && problem != .expired && problem != .access && problem != .storage
+    }
     var exceptions: Set<ApplicationToken> { settings.exceptions }
     var plan: FocusShieldPlan? { settings.plan }
     private(set) var hasVerifiedAccess = false
@@ -78,7 +83,7 @@ final class FocusShieldController {
     }
 
     func setEnabled(_ enabled: Bool) {
-        guard enabled != isEnabled else { return }
+        guard !usesProfile, enabled != isEnabled else { return }
         request?.cancel()
         isRequesting = false
         problem = nil
@@ -88,10 +93,10 @@ final class FocusShieldController {
         }
         settings.setEnabled(enabled)
         guard save(nil) else { return }
-        if enabled { sync(timer) } else { schedule(nil) }
+        if enabled { syncCurrent() } else { schedule(nil) }
     }
 
-    func clearSelection() { reset(nil) }
+    func clearSelection() { if !usesProfile { reset(nil) } }
 
     var selection: FamilyActivitySelection {
         var selection = FamilyActivitySelection(includeEntireCategory: false)
@@ -104,7 +109,7 @@ final class FocusShieldController {
     }
 
     func select(_ selection: FamilyActivitySelection) {
-        guard isEnabled, hasVerifiedAccess else { return }
+        guard !usesProfile, isEnabled, hasVerifiedAccess else { return }
         guard approved() else { reset(.access); return }
         guard Self.accepts(apps: selection.applicationTokens.count, categories: selection.categoryTokens.count,
                            websites: selection.webDomainTokens.count) else {
@@ -113,24 +118,51 @@ final class FocusShieldController {
         }
         settings.select(selection.applicationTokens)
         problem = nil
-        sync(timer)
+        syncCurrent()
     }
 
     /// Only the separate confirmation dialog may opt into an empty exception set.
     func confirmWithoutExceptions() {
-        guard isEnabled, hasVerifiedAccess, !isConfigured else { return }
+        guard !usesProfile, isEnabled, hasVerifiedAccess, !isConfigured else { return }
         guard approved() else { reset(.access); return }
         settings.confirmWithoutExceptions()
         problem = nil
-        sync(timer)
+        syncCurrent()
     }
 
-    /// Always called before the timer awaits Live Activity or notification updates.
+    /// Refreshes, pauses and breaks retain the active profile. Only ending the timer releases it.
     func sync(_ state: FocusTimerState?, verifySchedules: Bool = false) {
+        sync(state, profile: state == nil ? nil : profile, verifySchedules: verifySchedules)
+    }
+
+    /// Install the session's policy before the timer awaits Live Activity or notification updates.
+    func sync(_ state: FocusTimerState?, profile next: FocusProfileRun?, verifySchedules: Bool = false) {
         timer = state
+        if profile != next {
+            request?.cancel()
+            isRequesting = false
+            profile = next
+            problem = nil
+            schedule(nil)
+            guard save(nil) else { return }
+            if state == nil { return }
+        }
+        syncCurrent(verifySchedules: verifySchedules)
+    }
+
+    private func syncCurrent(verifySchedules: Bool = false) {
         let first = !restored
         restored = true
         if hasVerifiedAccess, !approved() { reset(.access); return }
+        if let profile {
+            guard let id = profile.selectionID else {
+                if first || plan != nil { releaseProfile(nil) }
+                return
+            }
+            guard approved() else { releaseProfile(.access); return }
+            guard (try? store?.readProfile(id)) != nil else { releaseProfile(.expired); return }
+            if problem == .expired || problem == .access { problem = nil }
+        }
         guard isEnabled, isConfigured else {
             if first, let store {
                 if plan != nil {
@@ -143,8 +175,8 @@ final class FocusShieldController {
             return
         }
         let date = now()
-        let work = FocusShieldPolicy.workIntervals(for: state, at: date)
-        let unchanged = plan?.work.filter { $0.end > date } == work
+        let work = FocusShieldPolicy.workIntervals(for: timer, at: date)
+        let unchanged = plan?.selectionID == profile?.selectionID && plan?.work.filter { $0.end > date } == work
         if work.isEmpty || !unchanged || !hasVerifiedAccess {
             // Invalidate the previous revision before stopping its monitors. iOS
             // may deliver intervalDidEnd as part of stopMonitoring.
@@ -155,7 +187,7 @@ final class FocusShieldController {
             return
         }
         guard !work.isEmpty else { schedule(nil); return }
-        guard refreshTokens() else { return }
+        guard usesProfile || refreshTokens() else { return }
         if let plan, unchanged, !first {
             if verifySchedules {
                 // A foreground transition can follow a missed callback. Release
@@ -167,12 +199,58 @@ final class FocusShieldController {
             }
             return
         }
-        let proposed = (unchanged ? plan : nil) ?? FocusShieldPlan(work: work)
+        let proposed = (unchanged ? plan : nil) ?? FocusShieldPlan(work: work, selectionID: profile?.selectionID)
         if plan != nil, !save(nil) { return }
         schedule(proposed)
     }
 
-    func retry() { sync(timer) }
+    private func releaseProfile(_ reason: Problem?) {
+        problem = reason
+        schedule(nil)
+        _ = save(nil)
+    }
+
+    var canChooseProfileApps: Bool { hasVerifiedAccess && approved() }
+
+    func profileSelection(_ id: UUID?) -> FamilyActivitySelection? {
+        guard let id, approved(), let tokens = try? store?.readProfile(id) else { return nil }
+        var result = FamilyActivitySelection(includeEntireCategory: false)
+        result.applicationTokens = tokens
+        return result
+    }
+
+    /// Write under a fresh key first. A failed index commit leaves the old profile intact.
+    func saveProfile(_ draft: FocusProfile, selection: FamilyActivitySelection?,
+                     in library: FocusProfileStore) throws -> FocusProfile {
+        let old = library.catalog.profiles.first { $0.id == draft.id }.flatMap { library.selectionID(for: $0) }
+        var key: UUID?
+        if let selection {
+            guard approved(), let store,
+                  Self.accepts(apps: selection.applicationTokens.count, categories: selection.categoryTokens.count,
+                               websites: selection.webDomainTokens.count) else { throw CocoaError(.fileWriteUnknown) }
+            if let old, (try? store.readProfile(old)) == selection.applicationTokens {
+                return try library.save(draft, selectionID: old)
+            }
+            guard hasVerifiedAccess else { throw CocoaError(.fileWriteUnknown) }
+            key = try store.writeProfile(selection.applicationTokens)
+        }
+        do {
+            let saved = try library.save(draft, selectionID: key)
+            if let old { try? store?.removeProfile(old) }
+            return saved
+        } catch {
+            if let key { try? store?.removeProfile(key) }
+            throw error
+        }
+    }
+
+    func deleteProfile(_ profile: FocusProfile, from library: FocusProfileStore) throws {
+        let key = library.selectionID(for: profile)
+        try library.replaceCatalog(FocusProfileCatalog(profiles: library.catalog.profiles.filter { $0.id != profile.id }))
+        if let key { try? store?.removeProfile(key) }
+    }
+
+    func retry() { syncCurrent() }
 
     func checkRevocation() {
         if hasVerifiedAccess, !approved() { reset(.access) }
@@ -187,8 +265,8 @@ final class FocusShieldController {
 
     /// Unconfigured installations enter here only through the setup button.
     /// On relaunch iOS requires the same call to revalidate an existing grant.
-    func requestAccess() {
-        guard isEnabled, !isRequesting, !hasVerifiedAccess else { return }
+    func requestAccess(forProfile: Bool = false) {
+        guard forProfile || isEnabled, !isRequesting, !hasVerifiedAccess else { return }
         guard store != nil else { reset(.unavailable); return }
         isRequesting = true
         problem = nil
@@ -200,10 +278,10 @@ final class FocusShieldController {
                 guard approved() else { reset(.access); return }
                 isRequesting = false
                 hasVerifiedAccess = true
-                guard isConfigured, refreshTokens() else { return }
+                guard isConfigured, usesProfile || refreshTokens() else { return }
                 // Re-register on a cold launch, even if a persisted plan matches.
                 restored = false
-                sync(timer)
+                syncCurrent()
             } catch {
                 if !Task.isCancelled { reset(.access) }
             }
@@ -244,6 +322,7 @@ final class FocusShieldController {
     }
 
     private func refreshExceptions() {
+        if usesProfile { syncCurrent(); return }
         guard !exceptions.isEmpty else { return }
         if hasVerifiedAccess, !approved() { reset(.access); return }
         guard refreshTokens() else { return }
@@ -256,12 +335,18 @@ final class FocusShieldController {
             try store?.replace(with: settings, now: now)
             return true
         } catch {
-            reset(.storage)
+            if newPlan?.selectionID != nil {
+                // A selection may expire between registration and enforcement. Keep global preferences intact.
+                releaseProfile(.expired)
+            } else {
+                reset(.storage)
+            }
             return false
         }
     }
 
     private func reset(_ reason: Problem?) {
+        if reason == .access { try? store?.revokeProfiles() }
         request?.cancel()
         isRequesting = false
         hasVerifiedAccess = false

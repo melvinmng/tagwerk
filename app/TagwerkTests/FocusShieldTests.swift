@@ -337,6 +337,84 @@ struct FocusShieldTests {
         #expect(!probe.blocked && shield.plan == nil)
     }
 
+    @Test func profileAllowsOnlyItsOwnCompleteNonemptyExceptionSet() throws {
+        let id = UUID()
+        let selection = try FocusProfileExceptions(id: id, tokens: ["a", "b"])
+        let data = try PropertyListEncoder().encode(selection)
+        let stored = try PropertyListDecoder().decode(FocusProfileExceptions<String>.self, from: data)
+        let updated = try stored.refreshed(for: id) { Set($0.map { $0 + "-fresh" }) }
+        #expect(updated.tokens == ["a-fresh", "b-fresh"])
+        #expect(throws: CocoaError.self) { try stored.refreshed(for: UUID()) { $0 } }
+        #expect(throws: CocoaError.self) { try stored.refreshed(for: id) { _ in ["a"] } }
+        #expect(throws: CocoaError.self) { try FocusProfileExceptions<String>(id: id, tokens: []) }
+        #expect(throws: CocoaError.self) { try FocusProfileExceptions(id: id, tokens: Set(0...50)) }
+    }
+
+    @Test func missingOrDamagedProfileSelectionNeverFallsBackToGlobalBlocking() async throws {
+        let shield = probe.controller(clock)
+        await configure(shield)
+        shield.sync(running)
+        await shield.settle()
+        let old = try #require(shield.plan)
+        #expect(probe.blocked)
+        let id = UUID()
+        let profile = FocusProfileRun(name: "Test", load: .low, selectionID: id)
+        shield.sync(running, profile: profile)
+        await shield.settle()
+        #expect(!probe.blocked && probe.registered == nil && shield.problem == .expired)
+        try probe.store.reconcile(old.name(at: 0), now: { clock.now })
+        #expect(!probe.blocked)
+        let folder = probe.directory.appending(path: "profiles")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data([0, 1, 2]).write(to: folder.appending(path: id.uuidString))
+        shield.sync(running, profile: profile, verifySchedules: true)
+        await shield.settle()
+        #expect(!probe.blocked && shield.plan == nil && probe.requests == 1)
+        shield.sync(nil)
+        shield.sync(running)
+        await shield.settle()
+        #expect(probe.blocked && shield.isConfigured)
+        let restored = probe.controller(clock)
+        restored.sync(running, profile: FocusProfileRun(name: "New device", load: nil, selectionID: nil))
+        await restored.settle()
+        #expect(!probe.blocked && restored.plan == nil && probe.requests == 1)
+        #expect(try probe.store.read()?.confirmedWithoutExceptions == true)
+    }
+
+    @Test func profileRevocationOrCorruptSessionLeavesAppsFree() async throws {
+        let shield = probe.controller(clock)
+        await configure(shield)
+        shield.sync(running)
+        await shield.settle()
+        let record = FocusSessionRecord(taskKey: nil, blockEventID: nil, title: "", state: running)
+        record.profileJSON = Data([0])
+        let unavailable = try #require(record.profile)
+        shield.sync(running, profile: unavailable)
+        await shield.settle()
+        #expect(!probe.blocked && shield.usesProfile && !shield.isEnabled)
+        probe.granted = false
+        shield.checkRevocation()
+        await shield.settle()
+        #expect(!probe.blocked && shield.problem == .access && probe.registered == nil)
+        let plan = FocusShieldPlan(work: [DateInterval(start: clock.now, duration: 300)], selectionID: UUID())
+        var settings = FocusShieldSettings<String>()
+        settings.confirmWithoutExceptions()
+        settings.plan = plan
+        #expect(settings.activeExceptions(at: clock.now) == nil)
+    }
+
+    @Test func inFlightGlobalRegistrationCannotRearmAfterSwitchingToAnUnconfiguredProfile() async {
+        let gate = Gate()
+        let shield = probe.controller(clock, registrationGate: gate)
+        shield.sync(running)
+        await configure(shield)
+        await gate.waitUntilEntered()
+        shield.sync(running, profile: FocusProfileRun(name: "Free", load: nil, selectionID: nil))
+        gate.open()
+        await shield.settle()
+        #expect(!probe.blocked && shield.plan == nil && shield.usesProfile)
+    }
+
     @Test func shortWindowKeepsExactEndAndNeverStartsEarly() throws {
         let start = Date(timeIntervalSince1970: 1_798_329_600)
         let work = DateInterval(start: start, duration: 300)

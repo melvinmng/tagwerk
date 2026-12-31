@@ -153,6 +153,8 @@ FriendsMorningLargeTextUITests 160
 EventProbeUITests 1445
 EventProbeLargeTextUITests 580
 EventProbeAlternativesUITests 485
+# Estimate for two full profile flows with task selection and large text.
+FocusProfileUITests 115
 FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
 FriendsCalendarUITests 245

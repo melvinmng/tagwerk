@@ -200,6 +200,16 @@ final class PersonalExperimentsUITests: UITestCase {
         eventually("The manual duration did not replace the suggestion") { override.isSelected }
         XCTAssertFalse(app.buttons[selected].firstMatch.isSelected)
         XCTAssertTrue(app.buttons[AccessibilityID.Focus.startSheetStart].isEnabled)
+
+        tapButton("focus.profile.choose")
+        tapButton("focus.profile.new")
+        XCTAssertTrue(app.descendants(matching: .any)["focus.profile.name"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        typeIn("focus.profile.name", text: "Runden")
+        tapButton("focus.profile.save")
+        let mode = app.switches[AccessibilityID.Focus.pomodoro].firstMatch
+        eventually("The experiment replaced the explicit Pomodoro profile") {
+            mode.exists && mode.value as? String == "1" && !suggestion.exists && !override.exists
+        }
     }
 
     func testScheduleAtLargestTextKeepsWeekdayLabelsAndSelection() throws {
