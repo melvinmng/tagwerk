@@ -52,3 +52,53 @@ struct PlaybookStoreTests {
         #expect(try ModelContext(container).fetchCount(FetchDescriptor<LocalTask>()) == 0)
     }
 }
+
+extension PlaybookStoreTests {
+    @Test func reopenedRunRestoresOnlyTheApprovedStepsAndUndoesWithoutItsTemplate() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let links = directory.appending(path: "Links")
+        var key: String?
+        func journal() -> DeviceTaskBatchJournal {
+            DeviceTaskBatchJournal(directory: directory.appending(path: "Journal"), readKey: { key }, storeKey: { key = $0 })
+        }
+        let calendar = testCalendar()
+        let day = PlanDay(date: testNow(), calendar: calendar)
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let store = PlaybookStore(container: container)
+        let template = PlaybookTemplate(title: "Release", steps: [
+            PlaybookStep(title: "Review", load: .low, checklist: ["One"]),
+            PlaybookStep(title: "Skip", source: .github),
+            PlaybookStep(title: "Publish", load: .high)
+        ])
+        try store.save(template)
+        let proposal = try PlaybookReview(template: template, target: day, calendar: calendar,
+                                          excluded: [template.steps[1].id], destinations: [:], previous: [])
+        let saved = try PlaybookHistory(directory: links).confirm(proposal, released: [], at: testNow(), journal: journal())
+        let model = TaskListModel(providers: [LocalTaskProvider(context: container.mainContext)], calendar: calendar)
+        await model.reload()
+        let writer = TaskBatchAppWriter(model: model, container: container, remoteAllowed: { _ in false },
+                                        reminderAllowed: { _ in false })
+        let created = try await model.confirmedBatches.run(saved.batch, request: .resume(saved.pendingIDs), journal: journal(),
+                                                          writer: writer, calendar: calendar)
+        #expect(created.playbookCreatedCount == 2)
+        try store.delete(template)
+
+        let restarted = TaskListModel(providers: [LocalTaskProvider(context: container.mainContext)], calendar: calendar)
+        await restarted.reload()
+        let history = PlaybookHistory(directory: links)
+        let previous = try history.previous(templateID: template.id, target: day)
+        #expect(previous.map(\.id) == [proposal.id])
+        let id = try #require(previous.first?.id)
+        let storage = LocalTaskBatchStorage(model: restarted, container: container)
+        let service = restarted.confirmedBatches
+        #expect(try service.restore(id, journal: journal(), local: storage) == created)
+        #expect(restarted.items.count == 2)
+        let preview = try service.previewUndo(id, journal: journal(), local: storage)
+        #expect(preview.steps.map(\.title) == ["Publish", "Review"])
+        let undone = try service.undoConfirmed(preview, journal: journal(), local: storage)
+        #expect(undone.playbookCreatedCount == 0)
+        #expect(try journal().load(id) == undone)
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<LocalTask>()) == 0)
+    }
+}

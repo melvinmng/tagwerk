@@ -47,6 +47,12 @@ private struct PlaybookLibrary: View {
                     } footer: {
                         Text("Plane Schritte rund um einen Zieltermin. Vorlagen bleiben auf diesem Gerät und sind nicht im Backup enthalten.")
                     }
+                    NavigationLink {
+                        PlaybookHistoryView(templates: templates)
+                    } label: {
+                        Label("Bisherige Ausführungen", systemImage: "clock.arrow.circlepath")
+                    }
+                    .accessibilityIdentifier("playbooks.history")
                     ForEach(templates) { template in
                         NavigationLink {
                             PlaybookEditor(store: store, original: template)
