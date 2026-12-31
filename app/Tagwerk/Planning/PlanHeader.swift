@@ -190,7 +190,12 @@ struct PlanTitleButton: View {
         .popover(isPresented: $picking) {
             DateJumpPopover(selected: model.anchor, today: model.today, calendar: model.calendar, todayTitle: "Heute",
                             secondaryTitle: model.scope == .month ? nil : "Monatsansicht ›",
-                            onSecondary: { picking = false; model.scope = .month }) { day in
+                            onSecondary: { picking = false; model.scope = .month },
+                            onToday: {
+                                AppTelemetry.client.record(.viewDate)
+                                model.showToday()
+                                picking = false
+                            }) { day in
                 AppTelemetry.client.record(.viewDate)
                 model.jump(to: day)
                 picking = false

@@ -5738,5 +5738,7 @@
   "Erneut löschen": "Try deleting again",
   "Kopie vom %@ erneut löschen": "Try deleting the copy from %@ again",
   "Aktuelle Konflikte prüfen": "Review current conflicts",
-  "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": "The conflicts have changed. Review the updated list."
+  "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": "The conflicts have changed. Review the updated list.",
+  "Dieser Termin wurde abgesagt. Du kannst ihn nicht hinzufügen. Bestehende Termine bleiben unverändert.": "This event was cancelled. You can’t add it to your calendar. Existing events remain unchanged.",
+  "Zeitblock nicht gespeichert. %@": "Time block not saved. %@"
 }

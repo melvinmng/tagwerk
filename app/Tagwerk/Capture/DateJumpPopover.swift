@@ -13,6 +13,7 @@ struct DateJumpPopover: View {
     let todayTitle: LocalizedStringKey
     var secondaryTitle: LocalizedStringKey?
     var onSecondary: (() -> Void)?
+    var onToday: (() -> Void)?
     let onPick: (PlanDay) -> Void
 
     var body: some View {
@@ -36,7 +37,9 @@ struct DateJumpPopover: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 : AnyLayout(HStackLayout(spacing: 12))
             actions {
-                Button { onPick(today) } label: { Text(todayTitle).touchTargetLabel() }
+                Button {
+                    if let onToday { onToday() } else { onPick(today) }
+                } label: { Text(todayTitle).touchTargetLabel() }
                 if let secondaryTitle, let onSecondary {
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Button(action: onSecondary) { Text(secondaryTitle).touchTargetLabel() }

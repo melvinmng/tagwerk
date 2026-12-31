@@ -140,8 +140,17 @@ final class PlanningModel {
     /// The day a jump opened, until its day view took it over to scroll to the first entry (`openingHandled()`).
     /// Paging, "Heute" and a jump to today clear it.
     private(set) var pendingOpeningDay: PlanDay?
-    /// When the plan tab went out of sight (another tab or the background); the first one counts until it returns.
-    @ObservationIgnored private var hiddenSince: Date?
+    @ObservationIgnored private var localDay: PlanLocalDay
+
+    struct PageRequest: Equatable {
+        let scope: PlanScope
+        let anchor: PlanDay
+        let revision: Int
+    }
+
+    private var pageRevision = 0
+    var pageRequest: PageRequest { PageRequest(scope: scope, anchor: anchor, revision: pageRevision) }
+
     /// The planned days that the reload dropped together with completed tasks, oldest first. Only kept in memory for "Rückgängig":
     /// it serves the undo of a completion, it is no history of the plan.
     @ObservationIgnored private var droppedAssignments: [(id: TaskID, day: PlanDay, at: Date)] = []
@@ -191,7 +200,7 @@ final class PlanningModel {
     let blocks: BlockPlanner
     let settings: AppSettings
     let now: () -> Date
-    let calendar: Calendar
+    private(set) var calendar: Calendar
     let marks: EventMarkStore
     let suggestionStore: SuggestionStore?
 
@@ -321,7 +330,9 @@ final class PlanningModel {
         self.settings = settings
         self.now = now
         self.calendar = calendar
-        self.anchor = PlanDay(date: now(), calendar: calendar)
+        let localDay = PlanLocalDay(at: now(), calendar: calendar)
+        self.localDay = localDay
+        self.anchor = localDay.day
     }
 
     var today: PlanDay { PlanDay(date: now(), calendar: calendar) }
@@ -872,6 +883,8 @@ final class PlanningModel {
     /// "Heute": shows today and aligns the day view to "now" (again).
     func showToday() {
         anchor = today
+        localDay.follow(anchor)
+        unplannedDrawerRequestServed()
         pendingOpeningDay = nil
         nowAlignmentToken += 1
     }
@@ -879,6 +892,7 @@ final class PlanningModel {
     /// Opens `day` by a jump (date picker, month, search, "Zeigen"): today aligns to "now", another day starts at its
     /// first entry. Paging with `step(_:)` never does this.
     func jump(to day: PlanDay) {
+        localDay.pinned = true
         anchor = day
         unplannedDrawerRequestServed()
         if day == today {
@@ -921,25 +935,38 @@ final class PlanningModel {
     func showUnplanned() {
         scope = .week
         anchor = today
+        localDay.follow(anchor)
         requestUnplannedDrawer()
     }
 
     /// The plan tab left the screen (another tab, or the app went to the background).
     func planBecameHidden(at time: Date) {
-        if hiddenSince == nil { hiddenSince = time }
+        localDay.hide(at: time, calendar: calendar)
     }
 
-    /// Follow today across midnight, even on a short absence. Keep any other day
-    /// the reader selected, including an explicit jump while the tab was hidden.
-    func planBecameVisible(at time: Date) {
-        defer { hiddenSince = nil }
-        if scope == .day, let hiddenSince, pendingOpeningDay == nil,
-           anchor == PlanDay(date: hiddenSince, calendar: calendar), anchor != today {
-            showToday()
-            return
+    func planBecameVisible(at time: Date, timeZone: TimeZone? = nil, becameActive: Bool = false) {
+        refreshLocalDay(at: time, timeZone: timeZone ?? calendar.timeZone, becameVisible: true, becameActive: becameActive)
+    }
+
+    /// The page task consumes one request for both a changed anchor and a foreground refresh.
+    func refreshLocalDay(at time: Date, timeZone: TimeZone, becameVisible: Bool = false,
+                         becameActive: Bool = false) {
+        let changedZone = localDay.zoneID != timeZone.identifier
+        guard changedZone || becameVisible || becameActive else { return }
+        if changedZone {
+            calendar.timeZone = timeZone
+            neighbourLoad?.cancel()
+            neighbourPlans = [:]
+            neighbourExtras = [:]
+            previewAccess = nil
+            titlePreviewStep = nil
         }
-        guard anchor == today, NowMarker.realignsOnReturn(hiddenSince: hiddenSince, now: time) else { return }
-        nowAlignmentToken += 1
+        if let target = localDay.update(at: time, calendar: calendar, anchor: anchor,
+                                        isDay: scope == .day, becameVisible: becameVisible) {
+            anchor = target
+            nowAlignmentToken += 1
+        }
+        pageRevision += 1
     }
 
     /// One day, week or month forward (`1`) or back (`-1`), for arrows and swiping.
@@ -951,11 +978,12 @@ final class PlanningModel {
             let target = anchor.adding(days: direction, calendar: calendar)
             // The page that is left becomes a neighbour of the new one; the new page's plan and cards are adopted
             // at once when they were loaded beforehand, so the day changes in one step (no wait for `reload()`).
-            if let current = days.first, current.day == anchor {
+            if previewAccess == pageAccess, let current = days.first, current.day == anchor {
                 neighbourPlans[current.day] = current
                 neighbourExtras[current.day] = currentExtras
             }
             anchor = target
+            localDay.pinned = target != today
             adoptCachedPage()
         case .week: anchor = anchor.adding(days: 7 * direction, calendar: calendar)
         case .month:
@@ -982,15 +1010,19 @@ final class PlanningModel {
         return true
     }
 
-    /// Plans `id` for `day` (Tagwerk only). Future time blocks require a decision first.
-    func canAssign(_ id: TaskID, to day: PlanDay) -> Bool {
-        if id.source == .github, let first = taskList.items.first(where: { $0.id == id })?.earliestStartDay, day < first {
-            lastError = String(localized: "Dieser Tag liegt vor dem persönlichen Startdatum.")
-            return false
-        }
-        return true
+    private func assignmentError(for id: TaskID, to day: PlanDay) -> String? {
+        guard id.source == .github, let first = taskList.items.first(where: { $0.id == id })?.earliestStartDay,
+              day < first else { return nil }
+        return String(localized: "Dieser Tag liegt vor dem persönlichen Startdatum.")
     }
 
+    func canAssign(_ id: TaskID, to day: PlanDay) -> Bool {
+        guard let message = assignmentError(for: id, to: day) else { return true }
+        lastError = message
+        return false
+    }
+
+    /// Plans `id` for `day` (Tagwerk only). Future time blocks require a decision first.
     func assign(_ id: TaskID, to day: PlanDay) async {
         guard canAssign(id, to: day) else { return }
         if !blocks.futureBlocks(for: id, after: now()).isEmpty {
@@ -1331,15 +1363,27 @@ final class PlanningModel {
         (planStore.assignment(for: id), blocks.futureBlocks(for: id, after: today.startDate(in: calendar)))
     }
 
-    /// Writes a time block for `task` into the plan calendar (and plans the task for that day).
-    func createBlock(for task: TaskItem, start: Date, minutes: Int) async {
-        guard canAssign(task.id, to: PlanDay(date: start, calendar: calendar)) else { return }
+    enum BlockCreationResult: Equatable {
+        case created
+        case failed(String)
+    }
+
+    /// The sheet owns write errors. A later refresh cannot turn a committed block into a retry.
+    @discardableResult
+    func createBlock(for task: TaskItem, start: Date, minutes: Int) async -> BlockCreationResult {
+        if let message = assignmentError(for: task.id, to: PlanDay(date: start, calendar: calendar)) {
+            return .failed(message)
+        }
         do {
             try blocks.createBlock(for: task, start: start, minutes: minutes)
+        } catch TaskWriteError.accessDenied {
+            return .failed(String(localized: "Für Zeitblöcke braucht Tagwerk vollen Kalenderzugriff."))
         } catch {
-            lastError = TaskListModel.message(for: error)
+            let reason = TaskListModel.message(for: error)
+            return .failed(String(localized: "Zeitblock nicht gespeichert. \(reason)"))
         }
         await reload()
+        return .created
     }
 
     /// Timed rows of a day: events, linked blocks and the lunch break, ordered by start time.
@@ -1347,7 +1391,7 @@ final class PlanningModel {
         let dayStart = plan.day.startDate(in: calendar)
         var rows: [(Int, TimelineRow)] = plan.events.filter { !$0.isAllDay }.map { (minutes($0.start, from: dayStart), .event($0)) }
         rows += plan.blocks.compactMap { block in plan.links[block.id].map { (minutes(block.start, from: dayStart), .block(block, $0)) } }
-        if !plan.capacity.isDayOff, let lunch = lunch(on: plan.day) {
+        if !plan.capacity.isDayOff, let lunch = elapsedLunch(on: plan.day) {
             rows.append((lunch.lowerBound, .lunch(startMinutes: lunch.lowerBound, minutes: lunch.count)))
         }
         rows += plan.travel.map { ($0.range.lowerBound, .travel($0)) }
@@ -1379,8 +1423,10 @@ final class PlanningModel {
         guard let id = TaskID(key: key), let task = taskList.items.first(where: { $0.id == id }) else { return }
         let length = suggestedBlockMinutes(for: task, on: day)
         let range = clampedBlock(startMinutes: snapped(minutes: startMinutes), duration: length, dayLength: dayLength(day))
-        await createBlock(for: task, start: day.startDate(in: calendar).addingTimeInterval(TimeInterval(range.lowerBound * 60)),
-                          minutes: range.count)
+        let start = day.startDate(in: calendar).addingTimeInterval(TimeInterval(range.lowerBound * 60))
+        if case .failed(let message) = await createBlock(for: task, start: start, minutes: range.count) {
+            lastError = message
+        }
     }
 
     /// All-day events of the day; all-day deadline events (deadline calendars and marked) appear as deadlines instead.

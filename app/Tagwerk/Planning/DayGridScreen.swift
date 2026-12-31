@@ -440,11 +440,11 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private func commit(_ change: CanvasCommit) {
         switch change.entry {
         case .lunch(let day, let originalRange):
-            guard !isPreview, day == plan.day, day == model.anchor, model.lunch(on: day) == originalRange else {
+            guard !isPreview, day == plan.day, day == model.anchor,
+                  let proposal = model.storeGridLunch(change.range, replacing: originalRange, on: day) else {
                 localClearToken += 1
                 return
             }
-            let proposal = model.storeLunch(startMinutes: change.range.lowerBound, minutes: change.range.count, on: day)
             withAnimation { lunchOffer = LunchBarOffer(proposal: proposal) }
             Task { await model.reload() }
         case .event(let event, _):
