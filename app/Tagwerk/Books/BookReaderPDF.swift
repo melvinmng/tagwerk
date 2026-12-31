@@ -27,8 +27,10 @@ enum BookSelectionAction: CaseIterable {
 /// layout, so the first-page notification from assigning the document cannot erase a bookmark.
 final class BookReaderPDF: PDFView {
     let actions = PassthroughSubject<(BookSelectionAction, BookPassage), Never>()
+    let displayedPage = CurrentValueSubject<Int?, Never>(nil)
     var notesEnabled = false
     private var openingPage: PDFPage?
+    private var requestedOpeningPage = false
 
     func open(_ url: URL, page: Int, count: Int) throws {
         let pdf = try BookPDF.document(url)
@@ -36,9 +38,12 @@ final class BookReaderPDF: PDFView {
             throw BookPDF.Failure.damaged
         }
         openingPage = target
+        requestedOpeningPage = false
         displayMode = .singlePage
         autoScales = true
         document = pdf
+        NotificationCenter.default.addObserver(self, selector: #selector(readerPageChanged(_:)),
+                                               name: .PDFViewPageChanged, object: self)
         for direction: UISwipeGestureRecognizer.Direction in [.left, .right] {
             let gesture = UISwipeGestureRecognizer(target: self, action: #selector(swipe(_:)))
             gesture.direction = direction
@@ -49,8 +54,24 @@ final class BookReaderPDF: PDFView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let target = openingPage, !bounds.isEmpty else { return }
-        openingPage = nil
-        go(to: target)
+        if !requestedOpeningPage {
+            requestedOpeningPage = true
+            go(to: target)
+        }
+        // PDFKit may already be on the target and emit no change notification.
+        reportPage()
+    }
+
+    @objc private func readerPageChanged(_ notification: Notification) {
+        reportPage()
+    }
+
+    private func reportPage() {
+        if let target = openingPage {
+            guard requestedOpeningPage, currentPage === target else { return }
+            openingPage = nil
+        }
+        if let pageNumber, displayedPage.value != pageNumber { displayedPage.send(pageNumber) }
     }
 
     @objc private func swipe(_ gesture: UISwipeGestureRecognizer) {

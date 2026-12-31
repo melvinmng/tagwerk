@@ -1,4 +1,5 @@
 import AIKit
+import Combine
 import SwiftData
 import Foundation
 import PDFKit
@@ -60,10 +61,15 @@ struct ReadingBookTests {
         let url = try fixture()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let view = BookReaderPDF(frame: .zero)
+        var displayed: [Int] = []
+        let subscription = view.displayedPage.compactMap { $0 }.sink { displayed.append($0) }
+        defer { subscription.cancel() }
         try view.open(url, page: 2, count: 3)
+        #expect(displayed.isEmpty)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 480)
         view.setNeedsLayout()
         view.layoutIfNeeded()
+        #expect(displayed == [2])
         #expect(view.pageNumber == 2)
         let page = try #require(view.currentPage)
         let text = try #require(page.string)
@@ -75,6 +81,20 @@ struct ReadingBookTests {
         #expect(view.selectPageText())
         #expect(view.passage?.text == "Im Hafen")
         #expect(BookPassage(text: " \n ", pages: 1...1) == nil)
+    }
+
+    @Test func bookNoteSearchPreservesLiteralMarkdownPrefixes() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let notes = NoteStore(context: container.mainContext)
+        let day = PlanDay(year: 2026, month: 12, day: 31)
+        let book = ReadingBook(id: String(repeating: "b", count: 64), title: "# Titel", pages: 3, last: 3,
+                               chapters: [.init(title: "Chapter", start: 1)], position: .init(read: 0, next: day))
+        let text = "1. Mai\n# Kapitel\n- Liste\n+ Addition\n2) Ende\n---\n**Text** & [A] > B\n&#35;"
+        let passage = try #require(BookPassage(text: text, pages: 2...2))
+        let id = try #require(notes.appendQuote(passage, to: book))
+        let note = try #require(notes.note(id: id))
+        let item = AppEnvironment.searchItem(for: note, folderNames: [:])
+        #expect(item.text == book.title + "\n\n" + passage.reference + "\n\n" + text)
     }
 
     @Test func protectedAndUnavailableBookNotesDoNotCreatePublicCopies() throws {
@@ -195,13 +215,13 @@ struct ReadingBookTests {
         #expect(BookSummaryRoute.select(signedIn: false, local: .modelNotReady) == nil)
     }
 
-    private func fixture() throws -> URL {
+    private func fixture(lastLine: String = "Kapitel 2 Leuchtturm") throws -> URL {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let source = directory.appending(path: "Insellicht.pdf")
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 500))
         try renderer.writePDF(to: source) { context in
-            for line in ["Kapitel 1 Ankunft", "Im Hafen", "Kapitel 2 Leuchtturm"] {
+            for line in ["Kapitel 1 Ankunft", "Im Hafen", lastLine] {
                 context.beginPage()
                 (line as NSString).draw(at: CGPoint(x: 30, y: 40), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
             }
@@ -236,6 +256,12 @@ struct ReadingBookTests {
         data: {"type":"response.completed"}
         """)
         let online = BookSummaryRequest(ai: ai, generation: ai.accountGeneration, selected: .chatGPT, language: "de") { true }
+        let sensitiveURL = try fixture(lastLine: "Password: example")
+        defer { try? FileManager.default.removeItem(at: sensitiveURL.deletingLastPathComponent()) }
+        let sensitive = try #require(BookPassage(text: String(repeating: "a", count: 23996) + "Password: example", pages: 3...3))
+        await #expect(throws: CloudConsentDeniedError.self) { try await online.summarize(sensitiveURL, pages: 1...3) }
+        await #expect(throws: CloudConsentDeniedError.self) { try await online.summarize(selection: sensitive) }
+        #expect(transport.requests.isEmpty)
         let answer = try await online.summarize(url, pages: 2...2)
         #expect(answer == "Summary")
         let body = try #require(transport.requests.last?.httpBody)
@@ -263,8 +289,10 @@ struct ReadingBookTests {
         await #expect(throws: CloudConsentDeniedError.self) { try await online.summarize(url, pages: 2...2) }
         await #expect(throws: CloudConsentDeniedError.self) { try await online.summarize(selection: passage) }
         let local = BookSummaryRequest(ai: ai, generation: ai.accountGeneration, selected: .device, language: "de") { true }
-        let summary = try await local.summarize(url, pages: 1...2)
-        #expect(summary.contains("Ankunft") && summary.contains("Hafen") && !summary.contains("Leuchtturm"))
+        await #expect(throws: CloudConsentDeniedError.self) { try await local.summarize(sensitiveURL, pages: 1...3) }
+        await #expect(throws: CloudConsentDeniedError.self) { try await local.summarize(selection: sensitive) }
+        let summary = try await local.summarize(sensitiveURL, pages: 1...2)
+        #expect(summary.contains("Ankunft") && summary.contains("Hafen") && !summary.contains("Password"))
         #expect(transport.requests.count == calls)
     }
 
