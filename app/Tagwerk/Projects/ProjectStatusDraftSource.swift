@@ -11,7 +11,8 @@ extension ProjectProgressStore {
 
     /// Synchronous by design. Only loaded facts and local time records are eligible.
     func statusDraft(for reference: ProjectProgressReference, load: ProjectFactsLoad, waitingKeys: Set<String>,
-                     range: ProjectRange, now: Date, calendar: Calendar, includeTime: Bool, includeIssueNumbers: Bool = false) -> ProjectStatusDraft {
+                     range: ProjectRange, now: Date, calendar: Calendar, includeTime: Bool, includeIssueNumbers: Bool = false,
+                     completedOccurrences: [Date] = []) -> ProjectStatusDraft {
         let waiting = Set(load.facts.compactMap { fact -> String? in
             guard let key = ProjectFactsMapping.recordKey(of: reference.kind, fact),
                   waitingKeys.contains(key) else { return nil }
@@ -26,7 +27,8 @@ extension ProjectProgressStore {
         }
         return ProjectStatusDraft(facts: load.facts, waitingIDs: waiting, range: range, fetchedAt: load.fetchedAt,
                                    now: now, calendar: calendar, investedSeconds: seconds,
-                                   includeIssueNumbers: includeIssueNumbers && reference.kind.isGitHub)
+                                   includeIssueNumbers: includeIssueNumbers && reference.kind.isGitHub,
+                                   completedOccurrences: reference.kind == .local ? completedOccurrences : [])
     }
 }
 

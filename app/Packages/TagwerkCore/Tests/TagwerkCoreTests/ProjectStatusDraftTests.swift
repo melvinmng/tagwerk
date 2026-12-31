@@ -19,6 +19,15 @@ struct ProjectStatusDraftTests {
                            now: range.end, calendar: calendar, investedSeconds: seconds)
     }
 
+    @Test func occurrencesRespectSnapshotAndWeekBoundariesWithoutRepeatingTheFinalCompletion() {
+        let now = range.end.addingTimeInterval(-120)
+        let final = ProjectItemFact(id: "a", title: "Hidden", closedAt: now, state: .completed)
+        let dates = [range.start.addingTimeInterval(-1), range.start, now, now.addingTimeInterval(1), range.end]
+        let result = ProjectStatusDraft(facts: [final], waitingIDs: [], range: range, fetchedAt: now, now: range.end,
+                                        calendar: calendar, completedOccurrences: dates)
+        #expect(result.render(blocks: [.completed], format: .plain, language: .english).hasSuffix("3 tasks"))
+    }
+
     @Test func halfOpenWeekAcrossClockChange() {
         let dates: [Date?] = [range.start.addingTimeInterval(-1), range.start, range.end.addingTimeInterval(-1), range.end, nil]
         var facts = dates.enumerated().map {

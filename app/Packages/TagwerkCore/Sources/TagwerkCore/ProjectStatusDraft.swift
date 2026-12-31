@@ -44,7 +44,8 @@ public struct ProjectStatusDraft: Sendable {
     /// Completion and measured time refer to the half-open period. Open states describe the loaded
     /// snapshot, never a reconstructed past week. Unknown status and backlog are not work in progress.
     public init(facts: [ProjectItemFact], waitingIDs: Set<String>, range: ProjectRange, fetchedAt: Date,
-                now: Date, calendar: Calendar, investedSeconds: TimeInterval? = nil, includeIssueNumbers: Bool = false) {
+                now: Date, calendar: Calendar, investedSeconds: TimeInterval? = nil, includeIssueNumbers: Bool = false,
+                completedOccurrences: [Date] = []) {
         first = PlanDay(date: range.start, calendar: calendar)
         let endDay = PlanDay(date: range.end, calendar: calendar)
         last = range.end == calendar.startOfDay(for: range.end) && range.end > range.start
@@ -76,6 +77,9 @@ public struct ProjectStatusDraft: Sendable {
             guard DueDate(date: instant, includeTime: due.hasTime, calendar: calendar) == due,
                   !due.hasTime || instant >= now else { continue }
             upcoming[PlanDay(due), default: Group()].add(number)
+        }
+        for date in completedOccurrences where range.contains(date) && date <= now && date <= fetchedAt {
+            done.add(nil)
         }
         completed = done
         active = working

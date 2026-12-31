@@ -273,9 +273,14 @@ private struct ProjectStatusDraftView: View {
         guard available(reference) else { return }
         let now = UITestMode.now()
         let load: ProjectFactsLoad
+        var completedOccurrences: [Date] = []
         if project == nil && reference.kind == .local {
-            guard let tasks = try? environment.modelContainer.mainContext.fetch(FetchDescriptor<LocalTask>()),
-                  !tasks.isEmpty else { return }
+            let context = environment.modelContainer.mainContext
+            let window = DateInterval(start: range.start, end: range.end)
+            guard let tasks = try? context.fetch(FetchDescriptor<LocalTask>()),
+                  let dates = try? LocalTaskProvider(context: context).occurrenceCompletionDates(in: window),
+                  !tasks.isEmpty || !dates.isEmpty else { return }
+            completedOccurrences = dates
             load = ProjectFactsLoad(facts: tasks.map(ProjectFactsMapping.fact), fetchedAt: now)
         } else {
             guard let current = store.draftLoad(for: reference) else { return }
@@ -290,6 +295,6 @@ private struct ProjectStatusDraftView: View {
         }
         draft = store.statusDraft(for: reference, load: load, waitingKeys: waitingKeys,
                                   range: range, now: now, calendar: environment.planning.calendar, includeTime: blocks.contains(.time),
-                                  includeIssueNumbers: includeNumbers)
+                                  includeIssueNumbers: includeNumbers, completedOccurrences: completedOccurrences)
     }
 }
