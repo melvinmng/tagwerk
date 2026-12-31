@@ -19,6 +19,12 @@ final class ProjectStatusDraftUITests: ProjectProgressUITestCase {
         entry.tap()
         onScreen(label: "Ausgabeformat").tap()
         onScreen(label: "Markdown").tap()
+        for name in ["title", "numbers"] {
+            let toggle = app.switches["statusDraft." + name].firstMatch
+            scrollTo(toggle, what: name)
+            XCTAssertEqual(toggle.value as? String, "0")
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
         let active = app.switches["statusDraft.inProgress"].firstMatch
         scrollTo(active, what: "In progress toggle")
         XCTAssertEqual(active.label, "In Arbeit")
@@ -31,6 +37,8 @@ final class ProjectStatusDraftUITests: ProjectProgressUITestCase {
         scrollTo(preview, what: "Markdown preview")
         XCTAssertTrue(preview.label.hasPrefix("# Projektstatus"))
         XCTAssertTrue(preview.label.contains("## Blocker/Warten"))
+        XCTAssertTrue(preview.label.contains(##"Beispiel\-Projekt"##))
+        XCTAssertTrue(preview.label.contains(##"\#236"##))
         XCTAssertTrue(preview.label.contains("240 min"))
         XCTAssertFalse(preview.label.contains("In Arbeit"))
         XCTAssertFalse(preview.label.contains("Zugangsdaten"))
@@ -64,6 +72,8 @@ final class ProjectStatusDraftUITests: ProjectProgressUITestCase {
         XCTAssertTrue(preview.label.contains("Upcoming deadlines"))
         XCTAssertFalse(preview.label.contains("Time spent"))
         XCTAssertFalse(preview.label.contains("kcal"))
+        XCTAssertFalse(preview.label.contains("Local"))
+        XCTAssertFalse(app.buttons["statusDraft.shorten"].exists)
         let copy = app.buttons["statusDraft.copy"].firstMatch
         scrollTo(copy, maxSwipes: 18)
         XCTAssertEqual(copy.label, "Copy")

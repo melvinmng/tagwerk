@@ -66,14 +66,48 @@ struct ProjectStatusDraftTests {
         #expect(output == draft(facts.reversed()).render(format: .markdown, language: .english))
     }
 
-    @Test func nearestThreeDistinctDaysOnly() {
+    @Test func allUpcomingDaysInOrder() {
         let facts = [4, 3, 0, 0, -1, 2].enumerated().map { index, offset in
             ProjectItemFact(id: String(index), title: "", due: DueDate(date: calendar.date(byAdding: .day, value: offset, to: range.end)!,
                                                                         includeTime: false, calendar: calendar))
         }
         let output = draft(facts).render(blocks: [.deadlines], format: .plain, language: .english)
-        #expect(output.hasSuffix("Upcoming deadlines\n2026-03-30 · 2 tasks\n2026-04-01 · 1 task\n2026-04-02 · 1 task"))
+        #expect(output.hasSuffix("Upcoming deadlines\n2026-03-30 · 2 tasks\n2026-04-01 · 1 task\n2026-04-02 · 1 task\n2026-04-03 · 1 task"))
         #expect(!output.contains("In progress"))
+    }
+
+    @Test func onlyApprovedProjectTitleAndUnambiguousIssueNumbersAreIncluded() {
+        let facts = [
+            ProjectItemFact(id: "1", title: "Hidden", number: 31, status: "In progress"),
+            ProjectItemFact(id: "2", title: "Hidden", number: 8, status: "Blocked"),
+            ProjectItemFact(id: "3", title: "Hidden", number: 8, status: "In progress"),
+            ProjectItemFact(id: "4", title: "Hidden", number: 10, closedAt: range.start, state: .completed, isArchived: true),
+            ProjectItemFact(id: "5", title: "Hidden", number: 9, closedAt: range.start, state: .completed),
+        ]
+        let title = "Roadmap\n# [A](x) <tag>\u{202e}*B*"
+        let anonymous = draft(facts).render(format: .plain, language: .english)
+        #expect(!anonymous.contains("#"))
+        let numbered = ProjectStatusDraft(facts: facts, waitingIDs: [], range: range, fetchedAt: range.end,
+                                          now: range.end, calendar: calendar, includeIssueNumbers: true)
+        let markdown = numbered.render(format: .markdown, language: .english, approvedProjectTitle: title)
+        #expect(markdown.contains(##"Roadmap \# \[A\]\(x\) \<tag\> \*B\*"##))
+        #expect(markdown.contains(##"\#31"##) && markdown.contains(##"\#9"##))
+        #expect(!markdown.contains("#8") && !markdown.contains("#10") && !markdown.contains("Hidden"))
+        let plain = numbered.render(blocks: [.completed], format: .plain, language: .english)
+        #expect(plain.hasSuffix("1 task · #9") && !plain.contains("Roadmap"))
+        let titleOnly = draft(facts).render(format: .plain, language: .english, approvedProjectTitle: "Roadmap")
+        #expect(titleOnly.contains("Roadmap") && !titleOnly.contains("#31"))
+    }
+
+    @Test func distinguishesBlockingFromWaitingWithoutNamingPeople() {
+        let facts = [
+            ProjectItemFact(id: "a", title: "Hidden", number: 2, openBlockedByCount: 1),
+            ProjectItemFact(id: "b", title: "Hidden", number: 7, openBlockingCount: 1),
+        ]
+        let status = ProjectStatusDraft(facts: facts, waitingIDs: ["a"], range: range, fetchedAt: range.end,
+                                        now: range.end, calendar: calendar, includeIssueNumbers: true)
+        let text = status.render(blocks: [.waiting], format: .plain, language: .english)
+        #expect(text.hasSuffix("Blocked or waiting · 1 task · #2\nBlocking others · 1 task · #7"))
     }
 
     @Test func timedDeadlinesUseTheCurrentInstantEvenForAPastWeek() {

@@ -36,6 +36,10 @@ private struct ProjectStatusDraftView: View {
     @State private var selection = ProjectProgressReference.local(title: LocalTaskProvider.container.name)
     @State private var blocks = Block.defaults
     @State private var format = ProjectStatusDraft.Format.plain
+    @State private var includeTitle = false
+    @State private var includeNumbers = false
+    @State private var request: Task<Void, Never>?
+    @State private var suggestion: Set<Block>?
     @State private var draft: ProjectStatusDraft?
     @State private var draftKey: String?
     @State private var message: String?
@@ -91,11 +95,11 @@ private struct ProjectStatusDraftView: View {
                             available($0) ? $0.title : String(localized: "Diese Quelle ist nicht verfügbar.")
                         })
                     }
-                    WrappingTextLabel.footnote("Nur lokale Projektzahlen und die nächsten drei Fristtage. Offene Aufgaben zeigen den letzten Projektstand. Titel, Namen und Notizen bleiben privat.")
+                    WrappingTextLabel.footnote("Offene Aufgaben zeigen den letzten Projektstand. Projekttitel und eindeutige Issue-Nummern sind optional. Aufgabentitel und Notizen bleiben privat.")
                 }
                 if available(reference), draftKey == reference.key, let draft {
                     options
-                    let text = draft.render(blocks: blocks, format: format, language: language)
+                    let text = render(draft, blocks: blocks)
                     Section("Vorschau") {
                         if text.isEmpty {
                             Text("Wähle mindestens einen Abschnitt.")
@@ -103,7 +107,12 @@ private struct ProjectStatusDraftView: View {
                             WrappingTextLabel(text: text, identifier: "statusDraft.preview", spokenText: text)
                         }
                     }
-                    if !text.isEmpty { actions(text) }
+                    if !text.isEmpty {
+                        if environment.ai.hasLocalFallback && blocks.count > 1 {
+                            condensation(draft, text: text)
+                        }
+                        if request == nil && suggestion == nil { actions(text) }
+                    }
                 } else {
                     Text("Keine vollständigen Projektdaten auf diesem Gerät verfügbar.")
                         .accessibilityIdentifier("statusDraft.unavailable")
@@ -113,6 +122,8 @@ private struct ProjectStatusDraftView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
             .onChange(of: selection, initial: true) {
+                includeTitle = false
+                includeNumbers = false
                 blocks = Block.defaults
                 rebuild()
             }
@@ -124,9 +135,14 @@ private struct ProjectStatusDraftView: View {
             .onChange(of: store.draftLoad(for: reference)) {
                 if project != nil || reference.kind != .local { rebuild() }
             }
-            .onChange(of: format) { message = nil }
+            .onDisappear { resetSuggestion() }
+            .onChange(of: format) { resetSuggestion() }
+            .onChange(of: includeTitle) { resetSuggestion() }
+            .onChange(of: includeNumbers) { rebuild() }
+            .onChange(of: environment.ai.hasLocalFallback) { resetSuggestion() }
+            .onChange(of: available(reference)) { resetSuggestion() }
             .onChange(of: blocks) { old, new in
-                message = nil
+                resetSuggestion()
                 if old.contains(.time) != new.contains(.time) { rebuild() }
             }
         }
@@ -138,6 +154,18 @@ private struct ProjectStatusDraftView: View {
                 $0 == .plain ? String(localized: "Klartext") : "Markdown"
             }
             .accessibilityIdentifier("statusDraft.format")
+            Toggle(isOn: $includeTitle) {
+                VStack(alignment: .leading) {
+                    WrappingTextLabel(text: String(localized: "Projekttitel freigeben"))
+                    WrappingTextLabel(text: ProjectStatusDraft.singleLineTitle(reference.title, format: .plain), style: .subheadline)
+                }
+            }
+            .accessibilityLabel(Text(verbatim: String(localized: "Projekttitel freigeben") + ", " + ProjectStatusDraft.singleLineTitle(reference.title, format: .plain)))
+            .accessibilityIdentifier("statusDraft.title")
+            if reference.kind.isGitHub {
+                WrappingToggle("Issue-Nummern freigeben", isOn: $includeNumbers)
+                    .accessibilityIdentifier("statusDraft.numbers")
+            }
             ForEach(Block.allCases, id: \.self) { block in
                 let title = block.title(language)
                 Toggle(isOn: Binding(get: { blocks.contains(block) }, set: { enabled in
@@ -148,6 +176,58 @@ private struct ProjectStatusDraftView: View {
                 .accessibilityLabel(Text(verbatim: title))
                 .accessibilityIdentifier("statusDraft." + block.rawValue)
             }
+        }
+    }
+
+    private func render(_ draft: ProjectStatusDraft, blocks: Set<Block>) -> String {
+        draft.render(blocks: blocks, format: format, language: language,
+                     approvedProjectTitle: includeTitle ? reference.title : nil)
+    }
+
+    private func resetSuggestion() {
+        request?.cancel()
+        request = nil
+        suggestion = nil
+        message = nil
+    }
+
+    private func condensation(_ draft: ProjectStatusDraft, text: String) -> some View {
+        Section {
+            if let suggestion {
+                WrappingTextLabel(text: render(draft, blocks: suggestion), identifier: "statusDraft.suggestion")
+                Button("Auswahl übernehmen") { blocks = suggestion }
+                Button("Verwerfen") { resetSuggestion() }
+            } else if request != nil {
+                ProgressView("Verdichtung läuft …")
+                Button("Abbrechen") { resetSuggestion() }
+            } else {
+                Button {
+                    message = nil
+                    shorten(text)
+                } label: {
+                    WrappingTextLabel(text: String(localized: "Auf diesem Gerät verdichten"), color: UIColor(Color.accentColor))
+                }
+                .accessibilityLabel("Auf diesem Gerät verdichten")
+                .accessibilityIdentifier("statusDraft.shorten")
+            }
+        } header: {
+            Text("Abschnitte vorschlagen")
+        } footer: {
+            WrappingTextLabel.footnote("Das lokale Apple-Modell erhält nur die Vorschau. Prüfe die kürzere Auswahl vor der Übernahme.")
+        }
+    }
+
+    private func shorten(_ text: String) {
+        guard request == nil, environment.ai.hasLocalFallback, available(reference) else { return }
+        request = Task {
+            let result = try? await ProjectStatusCondensation.select(from: text, blocks: blocks, language: language,
+                                                                      model: environment.ai.localModel) {
+                environment.ai.hasLocalFallback && available(reference)
+            }
+            guard !Task.isCancelled else { return }
+            request = nil
+            suggestion = result
+            if result == nil { announce(String(localized: "Keine kürzere Auswahl verfügbar.")) }
         }
     }
 
@@ -189,7 +269,7 @@ private struct ProjectStatusDraftView: View {
 
     private func rebuild() {
         draft = nil
-        message = nil
+        resetSuggestion()
         guard available(reference) else { return }
         let now = UITestMode.now()
         let load: ProjectFactsLoad
@@ -202,7 +282,14 @@ private struct ProjectStatusDraftView: View {
             load = current
         }
         draftKey = reference.key
-        draft = store.statusDraft(for: reference, load: load, waitingKeys: Set(environment.taskList.waitingMarks.keys),
-                                  range: range, now: now, calendar: environment.planning.calendar, includeTime: blocks.contains(.time))
+        var waitingKeys = Set(environment.taskList.waitingMarks.keys)
+        for task in environment.taskList.items where task.id.source == reference.kind.taskSource && !task.isCompleted {
+            if task.blockerLogins != nil || task.openBlockerReferences?.isEmpty == false {
+                waitingKeys.insert(task.id.key)
+            }
+        }
+        draft = store.statusDraft(for: reference, load: load, waitingKeys: waitingKeys,
+                                  range: range, now: now, calendar: environment.planning.calendar, includeTime: blocks.contains(.time),
+                                  includeIssueNumbers: includeNumbers)
     }
 }

@@ -7061,6 +7061,16 @@
         }
       }
     },
+    "Abschnitte vorschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest sections"
+          }
+        }
+      }
+    },
     "Abspielen": {
       "shouldTranslate": false
     },
@@ -10484,6 +10494,16 @@
         }
       }
     },
+    "Auf diesem Gerät verdichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorten on this device"
+          }
+        }
+      }
+    },
     "Auf diesem iPhone bleiben die Kopien, bis du sie löschst.": {
       "localizations": {
         "en": {
@@ -11387,6 +11407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selection reset. Please try again."
+          }
+        }
+      }
+    },
+    "Auswahl übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use selection"
           }
         }
       }
@@ -14786,6 +14816,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "That is not a valid email address. The previous address stays."
+          }
+        }
+      }
+    },
+    "Das lokale Apple-Modell erhält nur die Vorschau. Prüfe die kürzere Auswahl vor der Übernahme.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The on-device Apple model receives only the preview. Review the shorter selection before accepting it."
           }
         }
       }
@@ -30142,6 +30182,16 @@
         }
       }
     },
+    "Issue-Nummern freigeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include issue numbers"
+          }
+        }
+      }
+    },
     "Issue-Status": {
       "localizations": {
         "en": {
@@ -32577,6 +32627,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No modified events"
+          }
+        }
+      }
+    },
+    "Keine kürzere Auswahl verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shorter selection available."
           }
         }
       }
@@ -40018,16 +40078,6 @@
         }
       }
     },
-    "Nur lokale Projektzahlen und die nächsten drei Fristtage. Offene Aufgaben zeigen den letzten Projektstand. Titel, Namen und Notizen bleiben privat.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only local counts and the next three due dates are included. Open tasks reflect the latest snapshot. Titles, names and notes stay private."
-          }
-        }
-      }
-    },
     "Nur mich": {
       "localizations": {
         "en": {
@@ -40497,6 +40547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open tasks with deadlines, effort and priority"
+          }
+        }
+      }
+    },
+    "Offene Aufgaben zeigen den letzten Projektstand. Projekttitel und eindeutige Issue-Nummern sind optional. Aufgabentitel und Notizen bleiben privat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open tasks reflect the latest snapshot. The project title and unique issue numbers are optional. Task titles and notes stay private."
           }
         }
       }
@@ -42720,6 +42780,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Project status “Blocked” · no known open dependency"
+          }
+        }
+      }
+    },
+    "Projekttitel freigeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include project title"
           }
         }
       }
@@ -50540,6 +50610,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Days left: %lld"
+          }
+        }
+      }
+    },
+    "Verdichtung läuft …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortening draft…"
           }
         }
       }
