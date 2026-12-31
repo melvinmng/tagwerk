@@ -53,7 +53,7 @@ export function Breakdown({ summary, synthetic }: { summary: Summary; synthetic:
           V1 covers day planning, proposals, task capture and manual sync. Calendar in v1 is synthetic only.
           V2 adds the other groups. Compare like actions across builds.</p>
         <p>Log and health, sleep, faith, finances, notes, personal experiments, relationships, voice and
-          extension activity are excluded. No search terms, times of alarms, module choices or content.</p>
+          extension activity are excluded. No search terms, alarm times, module choices, label details, filter values, timer values, blocked apps or content.</p>
         <p>Opt-in, offline loss, queue eviction and the 20,000-event daily service limit can leave gaps.
           Counts cannot establish unique users or prove non-use.</p>
       </section>

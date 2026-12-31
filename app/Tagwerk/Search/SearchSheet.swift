@@ -77,7 +77,7 @@ struct SearchSheet: View {
             if phase == .active { model.refreshAccess() }
         }
         .sheet(item: $openTask, onDismiss: refreshAfterSheet) { task in
-            AppTaskEditorSheet(item: task, containers: openContainers, allowsComments: true, respectsOffline: true,
+            AppTaskEditorSheet(item: task, measuresUsage: true, containers: openContainers, allowsComments: true, respectsOffline: true,
                             onShowDay: onShowDay)
         }
         .sheet(item: $openEvent, onDismiss: refreshAfterSheet) { event in

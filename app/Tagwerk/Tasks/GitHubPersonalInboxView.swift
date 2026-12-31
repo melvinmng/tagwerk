@@ -59,6 +59,7 @@ struct GitHubPersonalInboxView: View {
                 }
                 justClosed = saved.isCompleted ? saved : nil
             }
+            .measureTaskUsage(true)
         }
     }
 

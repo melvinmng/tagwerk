@@ -58,6 +58,7 @@ export const catalog: Group[] = [
     { kind: 'planning_assisted', label: 'Assisted period or task', unit: 'request' },
   ] },
   { key: 'tasks', title: 'Task actions', schema: 2, items: [
+    { kind: 'tasks_filter', label: 'Change task source or service filter', unit: 'once' },
     { kind: 'tasks_edit', label: 'Save edit', unit: 'request' },
     { kind: 'tasks_complete', label: 'Complete', unit: 'request' },
     { kind: 'tasks_postpone', label: 'Change due date', unit: 'request' },
@@ -94,6 +95,15 @@ export const catalog: Group[] = [
     { kind: 'focus_pause', label: 'Pause', unit: 'request' },
     { kind: 'focus_resume', label: 'Resume', unit: 'request' },
     { kind: 'focus_finish', label: 'Finish or stop', unit: 'request' },
+    { kind: 'focus_settings', label: 'Change timer settings', unit: 'once' },
+  ] },
+  { key: 'labels', title: 'GitHub labels', schema: 2, items: [
+    { kind: 'labels_open', label: 'Open label picker', unit: 'once' },
+    { kind: 'labels_assign', label: 'Select label on draft or issue', unit: 'once' },
+    { kind: 'labels_remove', label: 'Deselect label on draft or issue', unit: 'once' },
+    { kind: 'labels_create', label: 'Create repository label', unit: 'request' },
+    { kind: 'labels_edit', label: 'Edit repository label', unit: 'request' },
+    { kind: 'labels_delete', label: 'Delete repository label', unit: 'request' },
   ] },
   { key: 'alarm', title: 'Alarms', schema: 2, items: [
     { kind: 'alarm_save', label: 'Save alarm', unit: 'request' },

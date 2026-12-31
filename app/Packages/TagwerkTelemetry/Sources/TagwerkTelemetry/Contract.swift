@@ -15,6 +15,7 @@ public enum TelemetryOutcome: CaseIterable, Sendable {
     case calendarSaved, calendarSystemSaved, calendarCancelled, calendarFailed
     case syncCompleted, syncCancelled, syncOffline, syncDenied, syncFailed
 
+    case labelsOpen, labelsAssign, labelsRemove, labelsCreate, labelsEdit, labelsDelete, tasksFilter, focusSettings
     case tabsPlan, tabsTasks, tabsPlugins, tabsSettings
     case viewDay, viewWeek, viewMonth, viewDate
     case planningAssign, planningWorkday, planningBlock, planningTravel, planningProbe, planningAssisted
@@ -33,6 +34,14 @@ public enum TelemetryOutcome: CaseIterable, Sendable {
 
     var usage: Signal? {
         switch self {
+        case .labelsOpen: .labelsOpen
+        case .labelsAssign: .labelsAssign
+        case .labelsRemove: .labelsRemove
+        case .labelsCreate: .labelsCreate
+        case .labelsEdit: .labelsEdit
+        case .labelsDelete: .labelsDelete
+        case .tasksFilter: .tasksFilter
+        case .focusSettings: .focusSettings
         case .tabsPlan: .tabsPlan
         case .tabsTasks: .tabsTasks
         case .tabsPlugins: .tabsPlugins
@@ -157,6 +166,14 @@ enum Signal: String, Codable, CaseIterable, Sendable {
     case proposalWrite = "proposal_write", taskWrite = "task_write", reminderWrite = "reminder_write"
     case calendarWrite = "calendar_write", syncOffline = "sync_offline", syncDenied = "sync_denied", syncService = "sync_service"
 
+    case labelsOpen = "labels_open"
+    case labelsAssign = "labels_assign"
+    case labelsRemove = "labels_remove"
+    case labelsCreate = "labels_create"
+    case labelsEdit = "labels_edit"
+    case labelsDelete = "labels_delete"
+    case tasksFilter = "tasks_filter"
+    case focusSettings = "focus_settings"
     case tabsPlan = "tabs_plan"
     case tabsTasks = "tabs_tasks"
     case tabsPlugins = "tabs_plugins"
@@ -242,7 +259,8 @@ enum Signal: String, Codable, CaseIterable, Sendable {
 
     var oncePerSession: Bool {
         switch self {
-        case .assistantOpen, .remindersEdit, .tabsPlan, .tabsTasks, .tabsPlugins, .tabsSettings,
+        case .labelsOpen, .labelsAssign, .labelsRemove, .tasksFilter, .focusSettings,
+             .assistantOpen, .remindersEdit, .tabsPlan, .tabsTasks, .tabsPlugins, .tabsSettings,
              .viewDay, .viewWeek, .viewMonth, .searchOpen, .shoppingOpen,
              .projectsOverview, .projectsDetail, .projectsBoard, .inboxGithub, .inboxPersonal, .inboxJira,
              .settingsModules, .settingsLanguage, .settingsSchedule, .settingsReminders,

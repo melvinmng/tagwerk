@@ -249,7 +249,7 @@ private struct GitHubInboxAssignmentView: View {
         .sheet(isPresented: $editingIssue, onDismiss: {
             if !list.unassignedIssues.contains(where: { $0.id == issue.id && $0.version == issue.version }) { dismiss() }
         }) {
-            AppTaskEditorSheet(item: issue, allowsComments: true, respectsOffline: true)
+            AppTaskEditorSheet(item: issue, measuresUsage: true, allowsComments: true, respectsOffline: true)
         }
         .navigationTitle("Zuweisen")
         .navigationBarTitleDisplayMode(.inline)

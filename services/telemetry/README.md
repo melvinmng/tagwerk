@@ -95,7 +95,7 @@ Der [Belastungstest](tests/test_storage.py) belegt für 32 Builds alle Ereignisa
 
 ## Vertragswechsel
 
-Die [Funktionsinventur](../../docs/telemetry-features.md) ordnet alle 24 Gruppen den Einstiegen zu. Die beiden Swift-Fixtures mit Build 42 sind getrennte Vertragsbeispiele. Sie dürfen nie zusammen für dasselbe Paar freigegeben werden. Für gemeinsame Tests haben die Versionen verschiedene Builds. Der Pfad `/v1/events`, die Transportsignatur und das Ticketverfahren bleiben unverändert. Neue Arten haben keine Dauer. Die Datenbank bewahrt die Herkunft durch das interne Präfix `v2` vor dem Gruppennamen. Der Eingang akzeptiert nur die unpräfigierten vertraglichen Namen. Berichte gewinnen die Schemaversion ausschließlich aus freigegebenen Zellen. Bei fehlender Migration und konfiguriertem v2-Build ist der Eingang nicht bereit. V2-Schreibversuche erhalten 503.
+Die [Funktionsinventur](../../docs/telemetry-features.md) ordnet alle 25 Gruppen den Einstiegen zu. Die beiden Swift-Fixtures mit Build 42 sind getrennte Vertragsbeispiele. Sie dürfen nie zusammen für dasselbe Paar freigegeben werden. Für gemeinsame Tests haben die Versionen verschiedene Builds. Der Pfad `/v1/events`, die Transportsignatur und das Ticketverfahren bleiben unverändert. Neue Arten haben keine Dauer. Die Datenbank bewahrt die Herkunft durch das interne Präfix `v2` vor dem Gruppennamen. Der Eingang akzeptiert nur die unpräfigierten vertraglichen Namen. Berichte gewinnen die Schemaversion ausschließlich aus freigegebenen Zellen. Bei fehlender Migration und konfiguriertem v2-Build ist der Eingang nicht bereit. V2-Schreibversuche erhalten 503.
 
 ## Datenweg und Berechtigungen
 

@@ -205,3 +205,32 @@ final class TelemetryLaunchUITests: UITestCase {
         XCTAssertTrue(app.textFields["Titel"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 }
+
+final class LabelUsageUITests: UITestCase {
+    override var extraLaunchArguments: [String] {
+        ["-TagwerkUITestScreen", "github.labelPicker", "-TagwerkUITestTelemetryOffline"]
+    }
+
+    func testLabelSelectionAndRemovalCountOnceAfterConsent() {
+        tapButton("Tagwerk verbessern")
+        let usage = app.switches["telemetry.usage"].firstMatch
+        scrollTo(usage)
+        tapSettingsSwitch(usage)
+        eventually("Usage is disabled") { usage.value as? String == "1" }
+        app.navigationBars["Tagwerk verbessern"].buttons.firstMatch.tap()
+        tapButton("github.labels")
+        let label = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ExampleMarker")).firstMatch
+        XCTAssertTrue(label.waitForExistence(timeout: Self.timeout))
+        for _ in 0..<2 {
+            label.tap()
+            eventually("Label was not selected") { label.isSelected }
+            label.tap()
+            eventually("Label was not removed") { !label.isSelected }
+        }
+        tapButton("Fertig")
+        tapButton("Tagwerk verbessern")
+        let pending = app.staticTexts["telemetry.pending.usage"].firstMatch
+        scrollTo(pending)
+        eventually("Expected one opening, selection and removal") { pending.label.contains("3") }
+    }
+}

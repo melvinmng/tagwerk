@@ -8,7 +8,7 @@
 	<array>
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
-			<!-- Usage v2 covers feature entries, commands and outcomes. No search terms or user content. -->
+			<!-- Usage v2 covers feature entries, commands and outcomes. No search terms, label details, selected filters, timer values or user content. -->
 			<string>NSPrivacyCollectedDataTypeProductInteraction</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>

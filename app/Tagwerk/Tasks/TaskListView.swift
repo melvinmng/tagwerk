@@ -36,6 +36,14 @@ struct TaskListView: View {
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
 
+    // Observe only writes from the controls, never restored or synchronized model values.
+    private func filterSelection<Value: Equatable>(_ selection: Binding<Value>) -> Binding<Value> {
+        Binding(get: { selection.wrappedValue }, set: { value in
+            if value != selection.wrappedValue { AppTelemetry.client.record(.tasksFilter) }
+            selection.wrappedValue = value
+        })
+    }
+
     var body: some View {
         let sections = model.sections
         let followUps = model.followUpItems
@@ -60,11 +68,11 @@ struct TaskListView: View {
                 if model.availableFilters.count > 2 {
                     Section {
                         if typeSize.isAccessibilitySize {
-                            FormChoiceRow(title: "Quelle", selection: $model.filter, options: model.availableFilters,
+                            FormChoiceRow(title: "Quelle", selection: filterSelection($model.filter), options: model.availableFilters,
                                           name: { $0.title })
                                 .accessibilityIdentifier(AccessibilityID.Tasks.sourceFilter)
                         } else {
-                            Picker("Filter", selection: $model.filter) {
+                            Picker("Filter", selection: filterSelection($model.filter)) {
                                 ForEach(model.availableFilters, id: \.self) { Text($0.title).tag($0) }
                             }
                             .pickerStyle(.segmented)
@@ -76,7 +84,7 @@ struct TaskListView: View {
                 }
 
                 if model.filter == .remote, model.remoteSources.count > 1 {
-                    Picker("Dienst", selection: $model.remoteFilter) {
+                    Picker("Dienst", selection: filterSelection($model.remoteFilter)) {
                         Text("Beide Dienste").tag(TaskSource?.none)
                         Text("GitHub").tag(Optional(TaskSource.github))
                         Text("Jira").tag(Optional(TaskSource.jira))
@@ -309,6 +317,7 @@ struct TaskListView: View {
                                    onShowDay: onShowDay) { saved, requested in
                         model.didSave(saved, requestedAssignees: requested)
                     }
+                    .measureTaskUsage(true)
                 }
             }
             .sheet(isPresented: $showsJiraLogin) {

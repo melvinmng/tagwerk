@@ -6,6 +6,7 @@ import TagwerkCore
 /// its own with a few more parameters.
 struct AppTaskEditorSheet: View {
     let item: TaskItem
+    var measuresUsage = false
     /// Containers the editor offers for a move; the search reads them like the task list does.
     var containers: [TaskContainer] = []
     /// GitHub issues can be commented from the search, as from the task list.
@@ -26,6 +27,7 @@ struct AppTaskEditorSheet: View {
                 // A completed task is not in the list; reopening it must still reach the plan.
                 environment.taskList.didSave(saved, requestedAssignees: requested, wasCompleted: item.isCompleted)
             }
+            .measureTaskUsage(measuresUsage)
         }
     }
 

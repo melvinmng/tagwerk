@@ -57,6 +57,7 @@ struct TelemetryBoundaryTests {
             "Tagwerk/App/RootView.swift",
             "Tagwerk/App/TagwerkApp.swift",
             "Tagwerk/Backup/BackupSettingsView.swift",
+            "Tagwerk/Editor/GitHubLabelPicker.swift",
             "Tagwerk/Editor/TaskEditorView.swift",
             "Tagwerk/Focus/FocusAccessoryBar.swift",
             "Tagwerk/Focus/FocusPlanButton.swift",
@@ -83,6 +84,7 @@ struct TelemetryBoundaryTests {
             "Tagwerk/Projects/ProjectBoardView.swift",
             "Tagwerk/Reminders/ReminderSelection.swift",
             "Tagwerk/Search/SearchSheet.swift",
+            "Tagwerk/Settings/FocusSettingsView.swift",
             "Tagwerk/Settings/SettingsView.swift",
             "Tagwerk/Settings/SourceSelectionView.swift",
             "Tagwerk/Setup/SetupView.swift",
@@ -103,6 +105,12 @@ struct TelemetryBoundaryTests {
             "Tagwerk/Projects/ProjectProgressDetailView.swift",
             "Tagwerk/Search/SearchSheet.swift"
         ]
+        let editorEntryPoints = taskEntryPoints.union([
+            "Tagwerk/Tasks/GitHubInboxView.swift",
+            "Tagwerk/Tasks/GitHubPersonalInboxView.swift",
+            "Tagwerk/Projects/ProjectBoardView.swift"
+        ])
+        var measuredEditors: Set<String> = []
         var measuredTaskForms: Set<String> = []
         var found: Set<String> = []
         for folder in folders {
@@ -112,6 +120,10 @@ struct TelemetryBoundaryTests {
                 let relative = String(file.path.dropFirst(appRoot.path.count + 1))
                 if relative.contains("/Tests/") || relative.hasPrefix("Packages/TagwerkTelemetry/") { continue }
                 let source = try String(contentsOf: file, encoding: .utf8)
+                if (source.contains("TaskEditorView(") || source.contains("AppTaskEditorSheet("))
+                    && (source.contains("measuresUsage: true") || source.contains(".measureTaskUsage(true)")) {
+                    measuredEditors.insert(relative)
+                }
                 if source.contains("NewTaskSheet(") && source.contains("usageSource:") {
                     measuredTaskForms.insert(relative)
                 }
@@ -122,6 +134,7 @@ struct TelemetryBoundaryTests {
         }
         #expect(found == allowed)
         #expect(measuredTaskForms == taskEntryPoints)
+        #expect(measuredEditors == editorEntryPoints)
     }
 
     @Test func testAndShippingManifestsDescribeTheirActualCollection() throws {

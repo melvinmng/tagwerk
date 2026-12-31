@@ -105,7 +105,7 @@ struct ProjectProgressDetailView: View {
                          destination: destination)
         }
         .sheet(item: $editing, onDismiss: reloadAfterEditing) { item in
-            AppTaskEditorSheet(item: item, containers: editingContainers, allowsComments: true, respectsOffline: true)
+            AppTaskEditorSheet(item: item, measuresUsage: true, containers: editingContainers, allowsComments: true, respectsOffline: true)
         }
     }
 

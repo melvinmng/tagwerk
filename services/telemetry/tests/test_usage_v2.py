@@ -127,3 +127,54 @@ def test_external_check_fixtures_are_distinct_and_version_bound():
     old, new = (parse(synthetic_batch(schema), releases) for schema in (1, 2))
     assert old.schema == 1 and new.schema == 2 and old.session != new.session
     assert old.build == 42 and new.build == 43 and new.events[-1]["kind"] == "focus_start"
+
+
+def test_filter_timer_and_label_actions_are_payload_free_and_version_bound():
+    kinds = {*FEATURES["labels"], "tasks_filter", "focus_settings"}
+    catalog = (ROOT / "dashboard/src/catalog.ts").read_text()
+    for kind in kinds:
+        body = sample(kind, None)
+        assert parse(body, RELEASES).events == [{"seq": 1, "offset": 0, "kind": kind}]
+        unit = "request" if kind in {"labels_create", "labels_edit", "labels_delete"} else "once"
+        assert re.search(rf"kind: '{kind}', label: '[^']+', unit: '{unit}'", catalog)
+        data = json.loads(body)
+        for key in (
+            "name",
+            "color",
+            "id",
+            "repository",
+            "filter",
+            "provider",
+            "minutes",
+            "preset",
+            "apps",
+            "token",
+            "permission",
+            "duration",
+        ):
+            bad = {**data, "events": [{**data["events"][0], key: "lt250"}]}
+            with pytest.raises(ValueError):
+                parse(json.dumps(bad).encode(), RELEASES)
+        for wrong in ({"schema": 1, "build": 42}, {"schema": 1, "channel": "diagnostics"}):
+            with pytest.raises(ValueError):
+                parse(json.dumps({**data, **wrong}).encode(), RELEASES)
+
+
+def test_rare_label_action_withholds_only_its_whole_family(database, ingest, maintenance, reporting):
+    for kind, count in (
+        ("labels_open", 10),
+        ("labels_create", 1),
+        ("tasks_filter", 10),
+        ("focus_settings", 10),
+    ):
+        for _ in range(count):
+            body = sample(kind, None)
+            assert ingest.post("/v1/events", content=body, headers=headers(body)).status_code == 204
+    with database() as db:
+        db.execute("UPDATE metrics.samples SET received = CURRENT_DATE - 1")
+    maintenance.maintain()
+    summary = report(reporting.snapshot(enabled=True), True)["windows"]["7"]["summary"]
+    assert summary["outcomes"] == {"tasks_filter": 10, "focus_settings": 10}
+    assert summary["actions"] == 20
+    assert summary["timings"] == [] and summary["errors"] == []
+    assert all(value is None for value in summary["rates"].values())

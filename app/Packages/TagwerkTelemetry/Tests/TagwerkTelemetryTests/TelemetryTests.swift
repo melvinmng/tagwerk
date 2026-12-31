@@ -361,4 +361,27 @@ struct TelemetryTests {
         #expect(batches.allSatisfy { $0.events.allSatisfy { $0.duration == nil } })
         #expect(batches.first?.session != batches.last?.session)
     }
+
+    @Test func filterTimerAndLabelEventsAreBoundedAndCarryNoAttributes() async throws {
+        let recorder = Recorder()
+        let client = make(recorder)
+        client.setEnabled(.usage, true)
+        client.setEnabled(.diagnostics, true)
+        for _ in 0..<2 {
+            for event: TelemetryOutcome in [.tasksFilter, .focusSettings, .labelsOpen, .labelsAssign, .labelsRemove,
+                                             .labelsCreate, .labelsEdit, .labelsDelete] {
+                client.record(event)
+            }
+        }
+        #expect(client.diagnostics.pendingCount == 0)
+        await client.usage.sendOne()
+        let batches = try await recorder.batches()
+        let batch = try #require(batches.first)
+        #expect(batch.events.map(\.kind) == [.tasksFilter, .focusSettings, .labelsOpen, .labelsAssign, .labelsRemove,
+                                             .labelsCreate, .labelsEdit, .labelsDelete, .labelsCreate, .labelsEdit, .labelsDelete])
+        let data = try JSONEncoder().encode(batch.events)
+        let decoded = try JSONSerialization.jsonObject(with: data)
+        let rows = try #require(decoded as? [[String: Any]])
+        #expect(rows.allSatisfy { Set($0.keys) == ["seq", "offset", "kind"] })
+    }
 }

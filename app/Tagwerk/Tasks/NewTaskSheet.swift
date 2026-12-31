@@ -286,7 +286,8 @@ struct NewTaskSheet: View {
                 if target == .github, let gitHub, let repository, !editingAssignment {
                     Section {
                         GitHubLabelPicker(source: gitHub, repository: repository, selection: selectedLabels,
-                                          creating: true, readOnly: false, toggle: { label, selected, session in
+                                          creating: true, readOnly: false, measuresUsage: usageSource != .excluded,
+                                          toggle: { label, selected, session in
                             guard session == gitHub.account, self.repository == repository else { throw CancellationError() }
                             selectedLabels.removeAll { $0 == label.name }
                             if selected { selectedLabels.append(label.name) }

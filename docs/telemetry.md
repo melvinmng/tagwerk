@@ -10,7 +10,7 @@ Der Betreiber hat am 30. Dezember 2026 beide Sprachfassungen und den Empfang fü
 
 Die [Inventur mit Einstiegen und Ausschlüssen](telemetry-features.md) beschreibt Nutzung v2. Frühere Abnahmen gelten für den damaligen Stand. Neue Texte, Build, Server und isolierte Außenabnahme separat prüfen. Die bestehende Freigabe für Transport und Archiv bleibt Voraussetzung.
 
-Beim Wechsel von v1 am selben Empfänger verliert die Nutzung vor der ersten Messung ihren alten Nachweis und die bisherige Warteschlange. Die App fragt auch nach einer früheren Ablehnung erneut nach der erweiterten Nutzung. Diagnose, Nachweis und Warteschlange bleiben unabhängig auf v1. Eine unterbrochene Auswahl bleibt offen. Bei geänderten Empfängern oder zurückgespielten Einstellungen ohne lokale Datei `decision-v2` ist eine neue Auswahl erforderlich. Weder der Einstellungsmarker noch die Entscheidungsdatei allein aktivieren eine Kategorie.
+Beim Wechsel von v1 am selben Empfänger verliert die Nutzung vor der ersten Messung ihren alten Nachweis und die bisherige Warteschlange. Die App fragt auch nach einer früheren Ablehnung erneut nach der erweiterten Nutzung. Diagnose, Nachweis und Warteschlange bleiben unabhängig auf v1. Eine unterbrochene Auswahl bleibt offen. Der v2-Katalog schließt GitHub-Labelaktionen, Änderungen des Aufgabenfilters und allgemeine Timer-Einstellungen ohne Werte ein. Diese Interaktionen ändern weder die Manifestkategorien noch den Diagnosezweck. Bei geänderten Empfängern oder zurückgespielten Einstellungen ohne lokale Datei `decision-v2` ist eine neue Auswahl erforderlich. Weder der Einstellungsmarker noch die Entscheidungsdatei allein aktivieren eine Kategorie.
 
 ## Entscheidungen in der App
 

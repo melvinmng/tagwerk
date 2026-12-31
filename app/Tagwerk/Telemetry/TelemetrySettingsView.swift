@@ -41,7 +41,7 @@ struct TelemetryStartView: View {
                     .accessibilityIdentifier("telemetry.start.privacy")
                 Text("Mit deiner Zustimmung zählt Tagwerk, welche Funktionen du nutzt, auch wenn ein Vorgang abbricht oder scheitert. Für einzelne Vorgänge kommt die grobe Dauer hinzu. Die separate Diagnose meldet feste Fehlergruppen mit grober Dauer.")
                     .accessibilityIdentifier("telemetry.start.purposes")
-                Text("Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben, Kalender, Erinnerungen, Suche, GitHub, Jira, Projekten, Fokus, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Suchbegriffe, Inhalte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.")
+                Text("Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben und Filtern, Kalender, Erinnerungen, Suche, GitHub einschließlich Labels, Jira, Projekten, Fokus und Timer-Einstellungen, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Inhalte, Suchbegriffe, Labeldaten, Filterwerte, Sperrlisten, Timerwerte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.")
                     .accessibilityIdentifier("telemetry.start.coverage")
                 Text("Melvin Mannings eigener Tagwerk-Dienst erhält auch Version, Build, kurzlebige Sitzungskennung, Reihenfolge und grobe Zeitabstände. Tailscale verarbeitet Verbindungsdaten. In kleinen Gruppen können Handlungen erkennbar sein.")
                     .accessibilityIdentifier("telemetry.start.recipient")
@@ -123,7 +123,7 @@ private struct TelemetryChoices: View {
             Text(verbatim: origin).font(.footnote).textSelection(.enabled)
         }
         choice(client.usage, title: "Nutzungsstatistik",
-               detail: "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben, Kalender, Erinnerungen, Suche, GitHub, Jira, Projekten, Fokus, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Suchbegriffe, Inhalte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.")
+               detail: "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben und Filtern, Kalender, Erinnerungen, Suche, GitHub einschließlich Labels, Jira, Projekten, Fokus und Timer-Einstellungen, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Inhalte, Suchbegriffe, Labeldaten, Filterwerte, Sperrlisten, Timerwerte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.")
         choice(client.diagnostics, title: "Technische Fehlerdiagnose",
                detail: "Nur feste Fehlergruppen und grobe Laufzeiten, um Fehler ohne Absturz zu beheben. Keine Fehlermeldungen oder Protokolle.")
         if !client.available {

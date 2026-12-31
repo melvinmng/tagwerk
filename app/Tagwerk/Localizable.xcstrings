@@ -16754,12 +16754,12 @@
         }
       }
     },
-    "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben, Kalender, Erinnerungen, Suche, GitHub, Jira, Projekten, Fokus, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Suchbegriffe, Inhalte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.": {
+    "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben und Filtern, Kalender, Erinnerungen, Suche, GitHub einschließlich Labels, Jira, Projekten, Fokus und Timer-Einstellungen, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Inhalte, Suchbegriffe, Labeldaten, Filterwerte, Sperrlisten, Timerwerte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usage statistics count visits and actions in Plan, Tasks, Calendar, Reminders, Search, GitHub, Jira, projects, Focus, alarms, shopping, the assistant, setup, plugins, settings and backup. No search terms, content, module choices or events from Log, sleep, notes, religion or finances."
+            "value": "Usage statistics count visits and actions in Plan, Tasks and filters, Calendar, Reminders, Search, GitHub including labels, Jira, projects, Focus and timer settings, alarms, shopping, the assistant, setup, plugins, settings and backup. No content, search terms, label data, filter values, block lists, timer values, module choices or events from Log, sleep, notes, religion or finances."
           }
         }
       }

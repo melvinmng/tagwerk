@@ -14,6 +14,15 @@ struct TaskEditorView: View {
     /// The reminders of the task (plan P4); created when the editor appears.
     @State private var reminders: TaskReminderModel?
 
+    private var measuresUsage = false
+
+    /// Only reviewed general-purpose entry points may count edits, label actions and reminders.
+    func measureTaskUsage(_ enabled: Bool) -> Self {
+        var editor = self
+        editor.measuresUsage = enabled
+        return editor
+    }
+
     let isReadOnly: Bool
     let onDelete: ((String) -> Void)?
     let planning: PlanningModel?
@@ -116,6 +125,7 @@ struct TaskEditorView: View {
                         GitHubLabelPicker(source: gitHub, repository: model.original.container.id,
                                           selection: model.draft.labels ?? [], creating: false,
                                           readOnly: isReadOnly || !model.isVisible(.labels),
+                                          measuresUsage: measuresUsage,
                                           toggle: { try await model.toggleLabel($0, selected: $1, session: $2) },
                                           deleted: { try await model.reloadDeletedLabel($0) })
                     } else if model.isVisible(.labels) {
@@ -415,11 +425,11 @@ struct TaskEditorView: View {
         switch exit {
         case .save:
             guard canSave else { return }
-            AppTelemetry.client.record(.tasksEdit)
+            if measuresUsage { AppTelemetry.client.record(.tasksEdit) }
             Task { await finish(model.save(discardingComment: discardingComment)) }
         case .saveAnyway:
             guard canSave else { return }
-            AppTelemetry.client.record(.tasksEdit)
+            if measuresUsage { AppTelemetry.client.record(.tasksEdit) }
             Task { await finish(model.saveAnyway(discardingComment: discardingComment)) }
         case .close:
             dismiss()
@@ -470,7 +480,7 @@ struct TaskEditorView: View {
                     .accessibilityElement(children: .combine)
             } else {
                 NavigationLink {
-                    ReminderSelectionPage(model: reminders.list, subject: .task, measuresUsage: true, calendar: calendar,
+                    ReminderSelectionPage(model: reminders.list, subject: .task, measuresUsage: measuresUsage, calendar: calendar,
                                           footer: remindersFooter(reminders), quietContext: quietContext(reminders))
                 } label: {
                     LabeledContent("Erinnerungen") {
