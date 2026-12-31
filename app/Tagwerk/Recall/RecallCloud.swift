@@ -5,9 +5,16 @@ enum RecallCloud {
     private static let deckPrefix = RecallDeckBackup.modelName + "/"
     private static let cardPrefix = RecallCardBackup.modelName + "/"
 
+    static func validateKeys(in rows: CloudRows) throws {
+        guard rows[RecallDeckBackup.modelName] == nil, rows[RecallCardBackup.modelName] == nil else {
+            throw CloudFailure.invalidData
+        }
+    }
+
     /// Check both inputs and the final graph before publishing. A malformed remote row must
     /// never become a valid deletion or get re-published alongside an unrelated local edit.
     static func library(in rows: CloudRows) throws -> RecallLibrary {
+        try validateKeys(in: rows)
         var archive = RecallArchive()
         let decoder = JSONDecoder()
         do {

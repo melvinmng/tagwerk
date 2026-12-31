@@ -38,6 +38,8 @@ func exportSides(deckID: UUID, as format: RecallStudyText) throws -> Data
 
 Vor dem Öffnen `try environment.recall.target(for: source)` aufrufen. Das Ergebnis ist `.note(UUID)`, `.book(id: String, page: Int?)` oder `nil`. Die bestehende Sperrprüfung der Zielansicht bleibt erforderlich. Die Auflösung liest keine Notiztexte oder PDF-Seitentexte in die Karte ein. Sie prüft Papierkorb, Ordner, aktuelle Sperrsitzung und bei Büchern eindeutige Metadaten, lokale Verfügbarkeit, PDF-Schutz, Kopiererlaubnis und Seitenzahl. Markierte und private Notizen sind auch bei offener Sitzung vom Klartextexport ausgeschlossen.
 
+Für eine Notiz muss die UUID genau einen Datensatz mit bekannter Notizart bezeichnen. Die gesamte Ordnerkette muss eindeutig, vollständig und frei von Zyklen sein. Unbekannte Ordnerrollen sperren den Zugriff. Bei solchen Unstimmigkeiten liefert `target(for:)` den Wert `nil`, die Karte bleibt ausgeblendet und der betroffene Klartextexport bricht ab. Lesefehler aus SwiftData werden weitergegeben.
+
 Import, Abgleich und verschlüsselte Sicherung erhalten Verweise unabhängig vom lokalen Quellenbestand. Solange eine Quelle fehlt oder gesperrt ist, blendet der Store die Karte auch bei Fälligkeit aus und verhindert das Löschen des gesamten Stapels über eine unvollständige Ansicht. Nach dem Entsperren, Wiederherstellen der Notiz oder erneuten Laden derselben PDF wird der Verweis wieder geprüft. Bei dauerhaft verlorener Quelle bleibt die Karte im geschützten Bestand.
 
 ## Migration und Wiederherstellung

@@ -114,6 +114,69 @@ struct RecallStoreTests {
         #expect(try RecallStorage(container.mainContext).library == incoming)
     }
 
+    enum NoteSourceIssue: CaseIterable {
+        case duplicateNote, unknownKind, missingLeaf, missingAncestor, duplicateAncestor, cycle, unknownRole, privateAncestor
+    }
+
+    @Test(arguments: NoteSourceIssue.allCases)
+    func invalidNoteIdentityOrAncestryBlocksLookupStudyAndEveryPlaintextExport(issue: NoteSourceIssue) throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let context = container.mainContext
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let notes = NoteStore(context: context)
+        let settings = try AppSettings.current(in: context)
+        settings.noteLockEnabled = true
+        settings.noteLockPrivateFolders = true
+        let lock = NoteLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+        let sources = RecallSources(notes: notes, lock: lock, books: BookLibrary(folder: folder))
+        let store = RecallStore(context: context, sources: sources)
+        let parent = NoteFolderRecord(name: "Parent")
+        let leaf = NoteFolderRecord(name: "Leaf", parentID: parent.id)
+        let note = NoteRecord(text: "Original")
+        note.folderID = leaf.id
+        context.insert(parent)
+        context.insert(leaf)
+        context.insert(note)
+        try context.save()
+        let source = try RecallSource(kind: .note, id: note.id)
+        let deck = try store.createDeck(name: "Synthetic")
+        let id = try store.createCard(deckID: deck, front: "Question", back: "Answer", source: source)
+        let card = try #require(try store.library().card(id: id))
+        #expect(try store.target(for: source) == .note(note.id))
+        #expect(try !store.exportArchive(as: .json).isEmpty)
+
+        // Change the underlying records after a successful read, bypassing the NoteStore cache.
+        switch issue {
+        case .duplicateNote:
+            let duplicate = NoteRecord(text: "Other")
+            duplicate.id = note.id
+            context.insert(duplicate)
+        case .unknownKind: note.kindRaw = "unrecognized"
+        case .missingLeaf: note.folderID = UUID()
+        case .missingAncestor: parent.parentID = UUID()
+        case .duplicateAncestor:
+            let duplicate = NoteFolderRecord(name: "Other")
+            duplicate.id = parent.id
+            context.insert(duplicate)
+        case .cycle: parent.parentID = leaf.id
+        case .unknownRole: parent.roleRaw = "unrecognized"
+        case .privateAncestor: parent.roleRaw = NoteFolderRole.journal.rawValue
+        }
+        try context.save()
+        #expect(try store.target(for: source) == nil)
+        #expect(try store.library().card(id: id) == nil)
+        #expect(try store.dueCards(on: day).isEmpty)
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.review(card, event: RecallReview(day: day, rating: .easy)) }
+        for format in RecallExchange.Format.allCases {
+            #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportArchive(as: format) }
+        }
+        for format in RecallStudyText.allCases {
+            #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportSides(deckID: deck, as: format) }
+        }
+        #expect(try RecallStorage(context).library.card(id: id) == card)
+    }
+
     @Test func noteSessionTrashPrivateFoldersAndBookIdentityAreCheckedAtUse() async throws {
         let container = try ModelContainerFactory.make(inMemory: true)
         let context = container.mainContext

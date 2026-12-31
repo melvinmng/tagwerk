@@ -31,7 +31,7 @@ struct RecallSources {
     final class Lookup {
         private let sources: RecallSources?
         private let exporting: Bool
-        private var folders: (all: Set<UUID>, privateIDs: Set<UUID>)?
+        private var folders: [UUID: [NoteFolderRecord]]?
         private var bookIndex: [UUID: [ReadingBook]]?
         private var checkedBooks = Set<UUID>()
         private var readableBooks: [UUID: ReadingBook] = [:]
@@ -68,19 +68,36 @@ struct RecallSources {
         }
 
         private func canReadNote(_ id: UUID, in sources: RecallSources) throws -> Bool {
-            guard case .present(let note) = sources.notes.noteState(id: id), note.deletedAt == nil else { return false }
-            if folders == nil {
-                let rows = try sources.notes.context.fetch(FetchDescriptor<NoteFolderRecord>())
-                folders = (Set(rows.map(\.id)), NoteFolderRules.privateFolderIDs(in: rows.map(\.info)))
+            _ = sources.notes.revision
+            let context = sources.notes.context
+            var request = FetchDescriptor<NoteRecord>(predicate: #Predicate { $0.id == id })
+            request.fetchLimit = 2
+            let matches = try context.fetch(request)
+            guard matches.count == 1, let note = matches.first, note.deletedAt == nil,
+                  let kind = NoteKind(rawValue: note.kindRaw) else { return false }
+
+            // Only a unique, complete chain of known roles can establish access to this note.
+            var privateIDs = Set<UUID>()
+            if let leaf = note.folderID {
+                if folders == nil {
+                    let rows = try context.fetch(FetchDescriptor<NoteFolderRecord>())
+                    folders = Dictionary(grouping: rows, by: \.id)
+                }
+                var seen = Set<UUID>()
+                var next = note.folderID
+                while let folderID = next {
+                    guard seen.insert(folderID).inserted, let rows = folders?[folderID], rows.count == 1,
+                          let folder = rows.first, folder.roleRaw == nil || folder.role != nil else { return false }
+                    if folder.role?.isPrivate == true { privateIDs.insert(leaf) }
+                    next = folder.parentID
+                }
             }
-            guard let folders else { return false }
-            if let folder = note.folderID, !folders.all.contains(folder) { return false }
             let lock = sources.lock
-            guard !lock.isConcealed(note, privateFolderIDs: folders.privateIDs),
+            guard !lock.isConcealed(note, privateFolderIDs: privateIDs),
                   !NoteProtection.holdsBack(isLocked: note.isLocked, isSessionOpen: lock.isUnlocked, settings: lock.protection)
             else { return false }
-            return !exporting || NoteFolderRules.mayLeaveDevice(kind: note.kind, folderID: note.folderID,
-                                                                privateFolderIDs: folders.privateIDs, isLocked: note.isLocked)
+            return !exporting || NoteFolderRules.mayLeaveDevice(kind: kind, folderID: note.folderID,
+                                                                privateFolderIDs: privateIDs, isLocked: note.isLocked)
         }
 
         func requireAccess(_ source: RecallSource?) throws {

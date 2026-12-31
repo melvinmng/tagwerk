@@ -132,6 +132,42 @@ struct RecallCloudTests {
         #expect(try a.library() == b.library())
     }
 
+    @Test(arguments: ["RecallDeckRecord", "RecallCardRecord"], [true, false])
+    func bareKeysAbortBeforeUploadAndCheckpoint(key: String, hasBaseline: Bool) async throws {
+        let db = CloudSyncTests.Database()
+        let source = try CloudSyncTests.Device(db)
+        let target = try CloudSyncTests.Device(db)
+        defer { source.cleanUp(); target.cleanUp() }
+        let writer = RecallStore(context: source.context)
+        let deck = try writer.createDeck(name: "Remote")
+        let card = try writer.createCard(deckID: deck, front: "One", back: "1")
+        await source.sync.sync()
+        if hasBaseline { await target.sync.sync() }
+        let reader = RecallStore(context: target.context)
+        try reader.createDeck(name: "Pending local change")
+        let expected = try reader.library()
+        let checkpoint = target.directory.appending(path: "checkpoint")
+        let previous = hasBaseline ? try Data(contentsOf: checkpoint) : nil
+        let lastSync = target.sync.lastSync
+        let writes = db.writes
+        var malformed = try #require(db.snapshot)
+        let id = key == "RecallDeckRecord" ? deck : card
+        let value = try #require(malformed.rows[key + "/" + id.uuidString])
+        malformed.rows[key] = value
+        db.snapshot = malformed
+        #expect(throws: CloudFailure.invalidData) { try RecallCloud.library(in: malformed.rows) }
+        await target.sync.sync()
+        #expect(target.sync.failure == .invalidData && target.sync.review == nil)
+        #expect(db.writes == writes && db.snapshot == malformed)
+        #expect(target.sync.lastSync == lastSync)
+        if let previous {
+            #expect(try Data(contentsOf: checkpoint) == previous)
+        } else {
+            #expect(!FileManager.default.fileExists(atPath: checkpoint.path))
+        }
+        #expect(try reader.library() == expected)
+    }
+
     @Test func malformedAndNewerRowsCannotBeAppliedOrPublished() async throws {
         let db = CloudSyncTests.Database()
         let device = try CloudSyncTests.Device(db)
