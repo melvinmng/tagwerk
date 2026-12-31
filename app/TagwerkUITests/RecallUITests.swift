@@ -71,7 +71,55 @@ final class RecallUITests: UITestCase {
         XCTAssertFalse(app.staticTexts["recall.success"].exists)
     }
 
+    private func checkReaderPage(_ number: Int) {
+        let page = app.staticTexts["books.reader.page"].firstMatch
+        let label = name.contains("English") ? "Page \(number) of 24" : "Seite \(number) von 24"
+        eventually("The source reader should announce \(label)") { page.exists && page.label == label }
+    }
+
+    private func browseSource() {
+        tapRow("recall.openSource")
+        checkReaderPage(1)
+        let next = app.buttons["books.reader.next"].firstMatch
+        XCTAssertEqual(next.label, name.contains("English") ? "Next page" : "Nächste Seite")
+        XCTAssertGreaterThanOrEqual(next.frame.height, Self.minimumTapTarget)
+        next.tap()
+        checkReaderPage(2)
+        tapButton("books.reader.close")
+        waitUntilGone(next)
+    }
+
+    func testBookDraftSurvivesOpeningAndPagingItsSource() {
+        tab("Plugins")
+        tapRow("plugins.books")
+        let summary = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "books.summary.")).firstMatch
+        scrollTo(summary, maxSwipes: 24)
+        summary.tap()
+        tapRow("recall.fromBook")
+        tapRow("recall.addDeck")
+        typeIn("recall.name", text: "Island")
+        tapRow("recall.saveDeck")
+        let front = app.descendants(matching: .any)["recall.front"].firstMatch
+        replaceText(of: front, with: "Küste")
+        browseSource()
+        dragUntilClearOfBars(front, towardsTopWhileAbsent: true, what: "Edited question")
+        XCTAssertEqual(front.value as? String, "Küste")
+        tapRow("recall.saveCard")
+        waitUntilGone(front)
+        XCTAssertTrue(app.buttons["recall.fromBook"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+    }
+
     func testEnglishSourcePickerAndCardAtAX5() throws {
+        tab("Plugins")
+        tapRow("plugins.books")
+        let pause = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "books.pause.")).firstMatch
+        scrollTo(pause, maxSwipes: 24)
+        XCTAssertEqual(pause.value as? String, "Island")
+        pause.tap()
+        let resume = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "books.resume.")).firstMatch
+        dragUntilClearOfBars(resume, towardsTopWhileAbsent: true, what: "Paused book")
+        app.navigationBars["Books"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Plugins"].fastWaitForExistence(timeout: Self.timeout))
         createDeck()
         XCTAssertTrue(app.navigationBars["Flashcard"].fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Flashcard editor AX5", for: [.textClipped, .elementDetection])
@@ -85,8 +133,11 @@ final class RecallUITests: UITestCase {
         tapRow("recall.chooseSource")
         tapRow("recall.source.book")
         XCTAssertTrue(app.staticTexts["Island"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        browseSource()
+        // A book-only link uses the saved bookmark. Browsing a paused plan must leave it untouched.
         tapRow("recall.openSource")
-        XCTAssertTrue(app.buttons["books.reader.close"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        checkReaderPage(1)
+        tapButton("books.reader.close")
     }
 
     func testNoteMenuProposesEditableSidesAndCreatesDeck() {

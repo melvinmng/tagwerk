@@ -14,6 +14,11 @@ extension BookLibrary {
 }
 
 struct BookReader: View {
+    enum Access {
+        case readingPlan
+        case recallSource
+    }
+
     private enum Destination: Identifiable {
         case note(UUID)
         case task(BookPassage, String)
@@ -31,6 +36,7 @@ struct BookReader: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     let book: ReadingBook
+    private let access: Access
     @State private var pdf: BookReaderPDF?
     @State private var page: Int
     @State private var pendingChapter: Int?
@@ -40,7 +46,8 @@ struct BookReader: View {
     @State private var failure: String?
     @State private var downloading = false
 
-    init(book: ReadingBook, day: PlanDay, startingAt chapterPage: Int? = nil) {
+    init(book: ReadingBook, day: PlanDay, startingAt chapterPage: Int? = nil, access: Access = .readingPlan) {
+        self.access = access
         self.book = book
         let start = chapterPage.flatMap { $0 > 0 && $0 <= book.pages ? $0 : nil }
         _page = State(initialValue: start ?? book.readerStart(on: day))
@@ -51,7 +58,14 @@ struct BookReader: View {
     private var library: BookLibrary { environment.books }
     private var notesEnabled: Bool { environment.modules.isEnabled(.notes) }
     private var available: Bool {
-        environment.modules.isEnabled(.books) && library.activeIDs.contains(book.id)
+        guard environment.modules.isEnabled(.books) else { return false }
+        switch access {
+        case .readingPlan:
+            return library.activeIDs.contains(book.id)
+        case .recallSource:
+            // RecallSourcePage resolves the reference independently of plan activation.
+            return environment.modules.isEnabled(.recall) && library.book(book.id) != nil
+        }
     }
 
     var body: some View {
@@ -178,7 +192,7 @@ struct BookReader: View {
                                          argument: String(localized: "Seite \(current) von \(book.pages)"))
                 }
             }
-            guard current != saved else { return }
+            guard current != saved, available, library.activeIDs.contains(book.id) else { return }
             do {
                 try library.saveReaderPage(current, for: book, replacing: saved)
                 saved = current

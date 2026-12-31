@@ -257,7 +257,7 @@ struct RecallSourcePage: View {
             NoteEditorSheet(noteID: id)
         case .book(let id, let page):
             if let book = environment.books.book(id) {
-                BookReader(book: book, day: environment.recallDay, startingAt: page)
+                BookReader(book: book, day: environment.recallDay, startingAt: page, access: .recallSource)
             }
         case nil:
             Text("Quelle oder Karte nicht verfügbar")
