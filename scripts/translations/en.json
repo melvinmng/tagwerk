@@ -5859,7 +5859,6 @@
   "iCloud-Änderungen übernehmen": "Use iCloud changes",
   "„%@“ mit Plan und Verlauf wird beim nächsten Abgleich auch aus iCloud gelöscht. Original und Exporte bleiben erhalten.": "“%@”, its plan and history will also be deleted from iCloud during the next sync. Your original and exports will be kept.",
   "Für eine Zusammenfassung mit ChatGPT wird nur der Text des gewählten Abschnitts oder Kapitels verwendet. Ohne Anmeldung kannst du auf unterstützten Geräten lokal zusammenfassen. Die Zusammenfassung wird nicht im Chat gespeichert.": "ChatGPT summaries use only the text of the selected section or chapter. When signed out, you can summarize locally on supported devices. Summaries are not saved to chat history.",
-  "Bücher und Lesepläne folgen dem iCloud-Abgleich. Dateisicherungen enthalten sie nicht. Du kannst PDF und Plan unter Bücher einzeln exportieren.": "Books and reading plans sync with iCloud. File backups exclude them. Export the PDF and plan separately under Books.",
   "Bücher verwalten": "Manage books",
   "PDF öffnen": "Open PDF",
   "Die Notiz wurde auch an anderer Stelle geändert. Welche Fassung möchtest du behalten?": "The note was also edited elsewhere. Which version do you want to keep?",
@@ -5928,5 +5927,7 @@
   "Schlafverlauf aus Tagwerk nur mit Verschlüsselung": "Sleep history recorded in Tagwerk requires encryption",
   "Der Schlafverlauf auf diesem iPhone wird ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie den bisherigen Verlauf nicht.": "Sleep history on this iPhone will be replaced. Without encryption, the safety copy won’t include your previous sleep history.",
   "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.": "Couldn’t load or save your sleep history.",
-  "Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": "Sync also includes completed sleep sessions recorded in Tagwerk and the number of possible snoring episodes. Data from Health, chats, alarms, running timers and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access."
+  "Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.": "Sync also includes completed sleep sessions recorded in Tagwerk and the number of possible snoring episodes. Data from Health, chats, alarms, running timers and sign-ins are excluded. Calendars, reminders, GitHub and Jira reload after you grant access.",
+  "Verschlüsselte Sicherungen enthalten Lesepläne und Lesestände. Die PDF-Dateien kannst du über die private iCloud laden oder im Bereich Bücher erneut importieren.": "Encrypted backups include reading plans and progress. Download the PDFs from your private iCloud or import them again in Books.",
+  "Für den vollständigen Abgleich fehlen PDF-Dateien.": "Some PDFs are missing. Import them again to finish syncing."
 }

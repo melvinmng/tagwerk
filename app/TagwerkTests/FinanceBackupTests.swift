@@ -351,6 +351,28 @@ struct FinanceBackupTests {
         #expect(target.settings.financeBufferCents == 60_000)
     }
 
+    @Test func lateAlarmFailureRestoresFinanceEvenWithAPlainSafetyCopy() throws {
+        let source = try makeSide(withFinance: true)
+        try source.service.enableEncryption(with: cheapMaterial())
+        var incoming = try source.service.inspectFile(source.service.makeBackupFile().data)
+        incoming.entities.wakePlans = [WakePlan(time: 420, date: clock.now)]
+
+        let target = try makeSide(withFinance: true)
+        target.settings.financeBufferCents = 99
+        target.context.insert(FinanceAccountRecord(name: "Original", kind: .cash, createdAt: clock.now))
+        try target.context.save()
+        let before = snapshot(target)
+        let service = BackupService(context: target.context, settings: target.settings, keyStore: .inMemory(),
+                                    wakePlansRestorer: { _ in throw CocoaError(.fileWriteUnknown) })
+        let safety = try service.makeSafetyCopyData()
+        #expect(!BackupCrypto.isEncrypted(safety))
+        expectNoFinanceContent(in: safety, "plain recovery file")
+        #expect(throws: BackupService.BackupError.wakePlansRestoreFailed) {
+            try service.restore(incoming, recoveringFrom: safety)
+        }
+        #expect(snapshot(target) == before)
+    }
+
     /// The recovery path of a failed restore reads the safety copy the same way: an encrypted copy brings the finance data back.
     @Test func restore_fromAnEncryptedSafetyCopy_bringsTheFinanceDataBack() throws {
         let device = try makeSide(withFinance: true)

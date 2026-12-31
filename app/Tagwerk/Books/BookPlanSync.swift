@@ -86,6 +86,12 @@ enum BookPlanSync {
         return result
     }
 
+    static func deferUpload(of id: String, in rows: inout CloudRows) -> Bool {
+        guard rows.removeValue(forKey: bookPrefix + id) != nil else { return false }
+        rows.removeValue(forKey: selectionPrefix + id)
+        return true
+    }
+
     static func contents(of rows: CloudRows) throws -> BookLibrary.Snapshot {
         guard rows[versionKey] == version else { throw CloudFailure.newerVersion }
         var activeIDs = Set<String>()

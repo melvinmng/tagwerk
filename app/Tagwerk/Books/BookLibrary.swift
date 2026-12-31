@@ -136,6 +136,7 @@ final class BookLibrary {
 
     var enabled: Bool { cloud?.enabled == true }
     var configured: Bool { database != nil }
+    var hasPlansAwaitingPDF: Bool { !awaitingPDF(in: state).isEmpty }
     var pending: Bool {
         var ready = state
         for id in awaitingPDF(in: state) { ready.books[id] = nil }
@@ -194,7 +195,8 @@ final class BookLibrary {
     }
 
     func install(_ book: ReadingBook, copy: URL) throws {
-        guard book.valid else { throw CloudFailure.invalidData }
+        // The scanner already verified the digest. A restored plan may contain corrected chapter titles.
+        guard (state.books[book.id] ?? book).valid else { throw CloudFailure.invalidData }
         let installsFile = !stored(book.id)
         if installsFile {
             try FileManager.default.moveItem(at: copy, to: file(book.id))
@@ -349,12 +351,12 @@ final class BookLibrary {
         }
         if remote == nil && state.books.isEmpty { return }
         let original = state
-        let deferred = awaitingPDF(in: original, remote: remote)
+        var deferred = awaitingPDF(in: original, remote: remote)
         var ready = original
         for id in deferred { ready.books[id] = nil }
         if remote == nil && ready.books.isEmpty { return }
         let here = try ready.rows()
-        let merged: CloudRows
+        var merged: CloudRows
         switch CloudMerge.merge(local: here, remote: there, baseline: original.baseline,
                                 defaults: [:], resolution: resolution) {
         case .merged(let rows):
@@ -362,6 +364,11 @@ final class BookLibrary {
         case .needsReview(let current):
             conflict = try Conflict(review: current, local: snapshot(), remote: BookPlanSync.contents(of: there))
             throw CloudFailure.conflict
+        }
+        // A conflict can keep local progress after another device removed the only PDF.
+        // Acknowledge the deletion of the asset without discarding the local plan or blocking other uploads.
+        for id in ready.books.keys where !stored(id) && remote?.files["BookFile/" + id] == nil {
+            if BookPlanSync.deferUpload(of: id, in: &merged) { deferred.insert(id) }
         }
         let contents = try BookPlanSync.contents(of: merged)
         var next = original

@@ -42,7 +42,11 @@ struct BookSummary: View {
                         ProgressView()
                         if request != nil { Button("Abbrechen") { request?.cancel() } }
                     } else if !environment.books.stored(excerpt.book.id) {
-                        Button("PDF laden") { run(nil) }
+                        if environment.books.uploaded(excerpt.book.id) {
+                            Button("PDF laden") { run(nil) }.disabled(!environment.books.enabled)
+                        } else {
+                            Text("Importiere dieselbe PDF-Datei, um sie wieder mit diesem Leseplan zu verknüpfen.")
+                        }
                     } else if let route {
                         Button {
                             run(route)

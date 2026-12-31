@@ -337,6 +337,27 @@ final class BackupService {
         }
     }
 
+    /// A plain safety copy deliberately excludes finance. Capture these rows with throwing fetches
+    /// before replacing them, and keep the result in memory only for the duration of this restore.
+    private func financeRecovery() throws -> (inout BackupEntities) -> Void {
+        let accounts = try context.fetch(FetchDescriptor<FinanceAccountRecord>()).map(FinanceAccountBackup.init)
+        let balances = try context.fetch(FetchDescriptor<FinanceBalanceRecord>()).map(FinanceBalanceBackup.init)
+        let recurring = try context.fetch(FetchDescriptor<FinanceRecurringRecord>()).map(FinanceRecurringBackup.init)
+        let planned = try context.fetch(FetchDescriptor<FinancePlannedItemRecord>()).map(FinancePlannedItemBackup.init)
+        let goals = try context.fetch(FetchDescriptor<FinanceGoalRecord>()).map(FinanceGoalBackup.init)
+        let calculations = try context.fetch(FetchDescriptor<FinanceCalculationRecord>()).map(FinanceCalculationBackup.init)
+        let preferences = FinanceSettingsBackup(settings)
+        return { entities in
+            entities.financeAccounts = accounts
+            entities.financeBalances = balances
+            entities.financeRecurring = recurring
+            entities.financePlannedItems = planned
+            entities.financeGoals = goals
+            entities.financeCalculations = calculations
+            entities.financeSettings = preferences
+        }
+    }
+
     /// Replaces the data of everything in the file. Call `writeSafetyCopy` first and pass its content as `safetyCopy`:
     /// the replacement saves twice (old unique keys must be gone first), so a failure after the first save would leave
     /// the store without data. In that case the previous state comes back from the safety copy and `.restoreFailed` is thrown.
@@ -347,6 +368,9 @@ final class BackupService {
             guard let books else { throw BackupError.restoreFailed }
             try books.checkRestore(metadata)
         }
+        let replacesFinance = inspection.header.includesFinance == true
+        let recoveryCopy = try safetyCopy ?? (replacesFinance ? makeBackupData(includePrivate: true) : nil)
+        let previousFinance = try replacesFinance ? financeRecovery() : nil
         var undoBooks: (@MainActor () throws -> Void)?
         // A device without a backup password can still open an encrypted archive.
         // Its plain safety copy must never contain sleep data, even temporarily.
@@ -390,13 +414,14 @@ final class BackupService {
             var recoveryError: Error?
             do { try undoBooks?() }
             catch { recoveryError = error }
-            if let safetyCopy {
+            if let recoveryCopy {
                 do {
-                    var previous = try inspectFile(safetyCopy)
+                    var previous = try inspectFile(recoveryCopy)
+                    previousFinance?(&previous.entities)
                     // Recover sleep separately even when this copy is missing or damaged.
                     previous.entities.sleepNights = nil
                     try previous.entities.restore(into: context, settings: settings, replacePrivate: true,
-                                                  replaceFinance: previous.header.includesFinance == true, attachments: attachments)
+                                                  replaceFinance: replacesFinance, attachments: attachments)
                 } catch {
                     context.rollback()
                     logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")

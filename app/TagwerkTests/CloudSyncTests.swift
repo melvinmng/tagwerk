@@ -270,17 +270,27 @@ struct CloudSyncTests {
         let writes = db.writes
         target.requestSync(CloudResolution(review: review, choice: .local))
         await target.waitForSync()
-        #expect(db.writes == writes && target.syncError != nil)
+        #expect(db.writes == writes && target.syncError == nil)
+        #expect(target.review == nil && target.hasPlansAwaitingPDF)
         #expect(try target.snapshot() == local)
-        _ = try installBook("Alpha", in: target)
-        target.requestSync(CloudResolution(review: review, choice: .local))
+        let other = try installBook("Beta", in: target)
         await target.waitForSync()
-        #expect(target.syncError == nil && !target.pending)
+        #expect(target.uploaded(other.id) && !target.uploaded(book.id))
+        #expect(db.files.count == 1 && target.hasPlansAwaitingPDF)
+        let copy = target.temporary()
+        try Data("Alpha".utf8).write(to: copy)
+        var scanned = book
+        scanned.title = ""
+        scanned.chapters[0].title = ""
+        try target.install(scanned, copy: copy)
+        await target.waitForSync()
+        #expect(target.syncError == nil && !target.pending && !target.hasPlansAwaitingPDF)
         source.requestSync()
         await source.waitForSync()
-        #expect(try source.snapshot() == local)
+        #expect(try source.snapshot() == target.snapshot())
+        #expect(source.book(book.id) == local.books[book.id])
         #expect(source.book(book.id)?.position.read == 8)
-        #expect(db.files.count == 1)
+        #expect(db.files.count == 2)
     }
 
     @Test func pauseDuringInitialUploadSurvivesAcknowledgementAndRelaunch() async throws {

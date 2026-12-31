@@ -13750,16 +13750,6 @@
         }
       }
     },
-    "Bücher und Lesepläne folgen dem iCloud-Abgleich. Dateisicherungen enthalten sie nicht. Du kannst PDF und Plan unter Bücher einzeln exportieren.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Books and reading plans sync with iCloud. File backups exclude them. Export the PDF and plan separately under Books."
-          }
-        }
-      }
-    },
     "Bücher verwalten": {
       "localizations": {
         "en": {
@@ -25127,6 +25117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For the trend, the earliest measurement of the day counts. Further measurements on the same day stay in the list."
+          }
+        }
+      }
+    },
+    "Für den vollständigen Abgleich fehlen PDF-Dateien.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some PDFs are missing. Import them again to finish syncing."
           }
         }
       }
@@ -51368,6 +51368,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Does not encrypt: the database and backups hold locked notes as plain text."
+          }
+        }
+      }
+    },
+    "Verschlüsselte Sicherungen enthalten Lesepläne und Lesestände. Die PDF-Dateien kannst du über die private iCloud laden oder im Bereich Bücher erneut importieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypted backups include reading plans and progress. Download the PDFs from your private iCloud or import them again in Books."
           }
         }
       }

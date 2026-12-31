@@ -174,6 +174,7 @@ struct BooksPage: View {
             else {
                 if let failure = library.syncError { Text(failure) }
                 else if library.pending { Text("Abgleich ausstehend") }
+                else if library.hasPlansAwaitingPDF { Text("Für den vollständigen Abgleich fehlen PDF-Dateien.") }
                 else { Text("Mit iCloud abgeglichen") }
                 if let conflict = library.conflict {
                     ForEach(conflict.bookIDs, id: \.self) { id in
