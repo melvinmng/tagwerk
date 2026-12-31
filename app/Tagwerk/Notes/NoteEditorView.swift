@@ -204,58 +204,61 @@ struct NoteEditorView: View {
     }
 
     private func editorBody(_ note: NoteRecord?) -> some View {
-        ZStack {
+        return ZStack {
             if let conflict = editor.conflict {
                 conflictView(conflict).id(conflict)
             } else {
                 editorContent(note)
             }
         }
-        .alert(failureText ?? "", isPresented: failureBinding) { Button("OK", role: .cancel) {} }
-        .onAppear {
-            store.registerFlush(id: flushID, noteID: noteID, saveText)
-            let firstLoad = !isLoaded
-            isLoaded = true
-            synchronize(.refresh)
-            guard firstLoad, isLoaded, !wasDeleted else { return }
-            // A new or empty note, a journal entry that is still the template and a running Bible Study session
-            // open for writing; a note with text opens as a page.
-            let isRunningSession = store.openSession(noteID: noteID) != nil
-            let isUntouched = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                || (note?.kind == .journal && JournalTemplate.isOnlyTemplate(text))
-                || (note?.kind == .free && RecipeNote.isOnlyTemplate(text))
-            mode = isRunningSession || isUntouched ? .edit : .view
-            // A running Bible Study session starts with the cursor below its new section.
-            if isRunningSession, !hasConflict { selection = TextSelection(insertionPoint: text.endIndex) }
-            if !hasConflict { resumeTextRecognition() }
-        }
-        .onChange(of: text) { _, value in inserts.finishAttachmentUndo(environment.undo, unlessUnchanged: value) }
-        // Debounced saving: every keystroke restarts the wait.
-        .task(id: text) {
-            guard isLoaded, !wasDeleted, !hasConflict, text != lastSavedText else { return }
-            try? await Task.sleep(for: .milliseconds(500))
-            if !Task.isCancelled { saveText() }
-        }
-        .onChange(of: store.revision) { synchronize(.refresh) }
-        .onChange(of: note?.text) { synchronize(.refresh) }
-        .onDisappear {
-            inserts.finishAttachmentUndo(environment.undo)
-            NotesNavigationLog.editorDisappeared(noteID: noteID, pathHoldsNote: environment.pluginPath.contains(.note(noteID)))
-            store.unregisterFlush(id: flushID)
-            guard isLoaded, !wasDeleted else { return }
-            let ready = synchronize(.save, leaving: true)
-            // A cover or picker can make the editor disappear briefly.
-            guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting, !isMovingNote else { return }
-            imports.cancelAll()
-            if ready { store.finishEditing(noteID) }
-        }
+            .alert(failureText ?? "", isPresented: failureBinding) { Button("OK", role: .cancel) {} }
+            .onAppear {
+                store.registerFlush(id: flushID, noteID: noteID, saveText)
+                let firstLoad = !isLoaded
+                isLoaded = true
+                synchronize(.refresh)
+                guard firstLoad, isLoaded, !wasDeleted else { return }
+                // A new or empty note, a journal entry that is still the template and a running Bible Study session
+                // open for writing; a note with text opens as a page.
+                let isRunningSession = store.openSession(noteID: noteID) != nil
+                let isUntouched = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    || (note?.kind == .journal && JournalTemplate.isOnlyTemplate(text))
+                    || (note?.kind == .free && RecipeNote.isOnlyTemplate(text))
+                mode = isRunningSession || isUntouched ? .edit : .view
+                guard !hasConflict else { return }
+                // A running Bible Study session starts with the cursor below its new section.
+                if isRunningSession { selection = TextSelection(insertionPoint: text.endIndex) }
+                resumeTextRecognition()
+            }
+            .onChange(of: text) { _, value in inserts.finishAttachmentUndo(environment.undo, unlessUnchanged: value) }
+            // Debounced saving: every keystroke restarts the wait.
+            .task(id: text) {
+                guard isLoaded, !wasDeleted, !hasConflict, text != lastSavedText else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled { saveText() }
+            }
+            .onChange(of: store.revision) { synchronize(.refresh) }
+            .onChange(of: note?.text) { synchronize(.refresh) }
+            .onDisappear {
+                inserts.finishAttachmentUndo(environment.undo)
+                NotesNavigationLog.editorDisappeared(noteID: noteID, pathHoldsNote: environment.pluginPath.contains(.note(noteID)))
+                store.unregisterFlush(id: flushID)
+                guard isLoaded, !wasDeleted else { return }
+                let ready = synchronize(.save, leaving: true)
+                // A cover or picker can make the editor disappear briefly.
+                guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting, !isMovingNote else { return }
+                imports.cancelAll()
+                if ready { store.finishEditing(noteID) }
+            }
     }
 
     private func conflictView(_ conflict: NoteEditorSync.Conflict) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Dein Entwurf weicht von der gespeicherten Notiz ab. Wähle eine Fassung aus. Die andere wird verworfen.")
-                Text("Der Entwurf bleibt nur verfügbar, solange die App läuft.").font(.footnote).foregroundStyle(.secondaryText)
+                if store.editorDrafts.isTemporary(noteID) {
+                    Text("Der Entwurf bleibt nur verfügbar, solange die App läuft.").font(.footnote).foregroundStyle(.secondaryText)
+                }
                 Text("Dein Entwurf").font(.headline).accessibilityAddTraits(.isHeader)
                 versionText(conflict.local)
                 Text("Gespeicherte Fassung").font(.headline).accessibilityAddTraits(.isHeader)

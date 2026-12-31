@@ -59,16 +59,20 @@ struct NoteEditorSync {
             return .concealed
         }
 
+        guard store.editorDrafts.prepare(noteID) else {
+            retainDraft(noteID, in: store)
+            return .failed
+        }
         let stored = note.text
         if let conflict {
             // Another editor may already have resolved this draft. A new external version requires a fresh choice.
-            if stored == conflict.stored, store.draft(for: noteID, preferring: conflict.local) == conflict.local {
+            if stored == conflict.stored, store.editorDrafts.draft(for: noteID, preferring: conflict.local) == conflict.local {
                 switch action {
                 case .useDraft(let reviewed) where reviewed == conflict:
                     guard store.saveEditorText(conflict.local, to: note) else { return .failed }
-                    store.removeDraft(conflict.local, for: noteID)
+                    store.editorDrafts.remove(conflict.local, for: noteID)
                 case .useStored(let reviewed) where reviewed == conflict:
-                    store.removeDraft(conflict.local, for: noteID)
+                    store.editorDrafts.remove(conflict.local, for: noteID)
                 default: break
                 }
             }
@@ -90,14 +94,14 @@ struct NoteEditorSync {
         }
 
         lastSaved = note.text
-        store.removeDraft(lastSaved, for: noteID)
-        conflict = store.draft(for: noteID, preferring: text).map { Conflict(local: $0, stored: lastSaved) }
+        store.editorDrafts.remove(lastSaved, for: noteID)
+        conflict = store.editorDrafts.draft(for: noteID, preferring: text).map { Conflict(local: $0, stored: lastSaved) }
         text = conflict?.local ?? lastSaved
         return conflict == nil ? .ready : .pending
     }
 
     @MainActor
     private func retainDraft(_ id: UUID, in store: NoteStore) {
-        if conflict == nil, text != lastSaved { store.retainDraft(text, for: id) }
+        if conflict == nil, text != lastSaved { store.editorDrafts.retain(text, for: id) }
     }
 }

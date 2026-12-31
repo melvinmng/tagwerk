@@ -42,7 +42,7 @@ final class NoteStore {
     @ObservationIgnored private var pendingFlushes: [UUID: (noteID: UUID?, flush: @MainActor () -> Void)] = [:]
     /// Unresolved versions belong to the note across navigation and lock sessions. Keep them out of
     /// SwiftData, search, backup and cloud sync. Concurrent editors can leave distinct drafts.
-    @ObservationIgnored private var editorDrafts: [UUID: [String]] = [:]
+    @ObservationIgnored let editorDrafts: NoteEditorDrafts
     @ObservationIgnored nonisolated(unsafe) private var didSaveObserver: (any NSObjectProtocol)?
 
     /// Called when Bible Study sessions or their availability change: the reminder names the next verse and drops the day of a
@@ -54,7 +54,9 @@ final class NoteStore {
     @ObservationIgnored let attachments: NoteAttachmentStore?
 
     init(context: ModelContext, saveContext: @escaping (ModelContext) throws -> Void = { try $0.save() },
-         now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil) {
+         now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil,
+         draftDirectory: URL? = nil) {
+        editorDrafts = NoteEditorDrafts(directory: draftDirectory)
         self.context = context
         self.saveContext = saveContext
         self.now = now
@@ -92,21 +94,6 @@ final class NoteStore {
 
     func flushPendingEdits() {
         for entry in pendingFlushes.values { entry.flush() }
-    }
-
-    func retainDraft(_ text: String, for id: UUID) {
-        guard editorDrafts[id]?.contains(text) != true else { return }
-        editorDrafts[id, default: []].append(text)
-    }
-
-    func draft(for id: UUID, preferring local: String) -> String? {
-        guard let drafts = editorDrafts[id] else { return nil }
-        return drafts.contains(local) ? local : drafts.first
-    }
-
-    func removeDraft(_ text: String, for id: UUID) {
-        editorDrafts[id]?.removeAll { $0 == text }
-        if editorDrafts[id]?.isEmpty == true { editorDrafts[id] = nil }
     }
 
     func privateFolderIDs() -> Set<UUID> {
@@ -386,7 +373,7 @@ final class NoteStore {
 
     /// Never prune files or an empty note while another version may still need them.
     func finishEditing(_ id: UUID) {
-        guard !pendingFlushes.values.contains(where: { $0.noteID == id }), editorDrafts[id] == nil,
+        guard !pendingFlushes.values.contains(where: { $0.noteID == id }), editorDrafts.canPrune(id),
               case .present(let note) = noteState(id: id), note.deletedAt == nil else { return }
         let savedText = note.text
         deleteIfEmpty(id)
@@ -443,7 +430,7 @@ final class NoteStore {
         deleteOpenSessions(noteIDs: ids)
         for record in records { context.delete(record) }
         guard save(affectsBibleStudy: affectsBibleStudy) else { return [] }
-        for id in ids { editorDrafts[id] = nil }
+        for id in ids { editorDrafts.delete(id) }
         attachments?.finishTrashDeletion(at: files)
         return ids
     }
@@ -469,7 +456,7 @@ final class NoteStore {
             context.delete(record)
         }
         if save(affectsBibleStudy: affectsBibleStudy) {
-            for id in ids { editorDrafts[id] = nil }
+            for id in ids { editorDrafts.delete(id) }
         }
     }
 
@@ -579,7 +566,7 @@ final class NoteStore {
               acceptsMovedNotes(folderID: folderID) else { return }
         if let folderID, lock.isConcealed(folderID: folderID, privateFolderIDs: privateFolderIDs()) { return }
         beforeMoving()
-        guard editorDrafts[id] == nil else { return }
+        guard editorDrafts.canPrune(id) else { return }
         move(noteIDs: [id], to: folderID)
     }
 

@@ -199,6 +199,48 @@ struct NoteEditorSessionTests {
         #expect(note.text == editor.text && attachments.data(for: file.id) == data)
     }
 
+    @Test func protectedDraftSurvivesStoreReplacementUntilExplicitResolution() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        store.setLocked([note.id], true)
+        #expect(await lock.unlock(reason: "Test"))
+        var editor = open()
+        editor.text = "Local"
+        store.updateText(note.id, text: "External")
+        let writer = NoteStore(context: container.mainContext, draftDirectory: directory)
+        _ = editor.synchronize(.save, noteID: note.id, store: writer, lock: lock)
+        let conflict = try #require(editor.conflict)
+        let flags = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(flags.isExcludedFromBackup == true)
+        lock.lockNow()
+        let reader = NoteStore(context: container.mainContext, draftDirectory: directory)
+        var reopened = NoteEditorSync()
+        _ = reopened.synchronize(.refresh, noteID: note.id, store: reader, lock: lock)
+        #expect(reopened.conflict == nil && reopened.text.isEmpty && note.isLocked)
+        #expect(await lock.unlock(reason: "Test"))
+        _ = reopened.synchronize(.refresh, noteID: note.id, store: reader, lock: lock)
+        #expect(reopened.conflict == conflict)
+        _ = reopened.synchronize(.useStored(conflict), noteID: note.id, store: reader, lock: lock)
+        #expect(note.text == "External" && note.isLocked)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+    }
+
+    @Test func unreadableArchiveIsNeverReplacedOrPruned() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appending(path: note.id.uuidString)
+        let bytes = Data("invalid".utf8)
+        try bytes.write(to: url)
+        let drafts = NoteEditorDrafts(directory: directory)
+        drafts.retain("Local", for: note.id)
+        #expect(!drafts.canPrune(note.id))
+        #expect(try Data(contentsOf: url) == bytes)
+        try JSONEncoder().encode(["Earlier"]).write(to: url)
+        #expect(drafts.prepare(note.id))
+        #expect(try JSONDecoder().decode([String].self, from: Data(contentsOf: url)) == ["Earlier", "Local"])
+    }
+
     @Test func failedChoiceRestoresTheRecordAndKeepsTheConflict() throws {
         let failing = NoteStore(context: container.mainContext, saveContext: { _ in throw CocoaError(.fileWriteUnknown) })
         var editor = open()
