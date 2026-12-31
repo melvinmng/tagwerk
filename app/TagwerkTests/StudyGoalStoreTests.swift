@@ -86,6 +86,92 @@ struct StudyGoalStoreTests {
         #expect(!String(decoding: stored.payload, as: UTF8.self).contains(note.text))
     }
 
+    @Test func sourceAdditionsRecheckLocksAndCanBeRemovedWithoutReadingTheSource() throws {
+        let original = try create()
+        let note = NoteRecord(text: "Only visible while available")
+        container.mainContext.insert(note)
+        try container.mainContext.save()
+        let source = StudySource.note(note.id)
+        #expect(try store.noteTitle(note.id) == note.text)
+        note.isLocked = true
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) { try store.add(source, in: original) }
+        #expect(try store.noteTitle(note.id) == nil)
+        note.isLocked = false
+        note.text = "Public title\nPassword: example"
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) { try store.add(source, in: original) }
+        note.text = "Only visible while available"
+        try store.add(source, in: original)
+        let latest = try #require(store.load().first)
+        let unit = try #require(latest.goal.units.last)
+        #expect(unit.sources == [source] && unit.prompt == nil)
+        #expect(!String(decoding: try JSONEncoder().encode(latest), as: UTF8.self).contains(note.text))
+        note.isLocked = true
+        #expect(try store.noteTitle(note.id) == nil)
+        try store.unlink(source, from: unit.id, in: latest)
+        #expect(try store.load().first?.goal.units.last?.sources.isEmpty == true)
+    }
+
+    @Test func ambiguousOrUnknownNoteMetadataNeverGrantsAccess() throws {
+        let original = try create()
+        let folder = NoteFolderRecord(name: "Folder")
+        let note = NoteRecord(text: "Example")
+        note.folderID = folder.id
+        #expect(StudyGoalStore.visibleTitle(note, folders: { _ in [folder, folder] }) == nil)
+        folder.roleRaw = "unknown"
+        #expect(StudyGoalStore.visibleTitle(note, folders: { _ in [folder] }) == nil)
+        note.folderID = nil
+        note.kindRaw = "unknown"
+        #expect(StudyGoalStore.visibleTitle(note, folders: { _ in [] }) == nil)
+        note.kindRaw = NoteKind.free.rawValue
+        let other = NoteRecord(text: "Other")
+        other.id = note.id
+        container.mainContext.insert(note)
+        container.mainContext.insert(other)
+        try container.mainContext.save()
+        #expect(try store.noteTitle(note.id) == nil)
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) { try store.add(.note(note.id), in: original) }
+        #expect(try store.load() == [original])
+    }
+
+    @Test func repeatedPracticeUnitsKeepDistinctIDsAndRejectStaleOrUnavailableTasks() throws {
+        let original = try create()
+        let id = TaskID(source: .local, rawValue: "example")
+        let source = StudySource.task(id)
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) { try store.add(source, in: original) }
+        try store.add(source, in: original, taskAvailable: { $0 == id })
+        #expect(throws: StudyGoalStore.Failure.changed) { try store.add(source, in: original, taskAvailable: { _ in true }) }
+        let latest = try #require(store.load().first)
+        try store.add(source, in: latest, taskAvailable: { $0 == id })
+        let units = try #require(store.load().first).goal.units
+        #expect(units.count == 3 && units[1].id != units[2].id)
+        #expect(units[1].sources == [source] && units[2].sources == [source])
+    }
+
+    @Test func editingAnExamIsAtomicAndNeverCopiesEventDetails() throws {
+        let original = try create()
+        let day = PlanDay(year: 2028, month: 5, day: 2)
+        let start = day.startDate(in: .tagwerk)
+        let event = CalendarEvent(id: "occurrence", externalID: "external", calendarID: "selected", title: "Hidden event",
+                                  start: start, end: start.addingTimeInterval(60), isAllDay: false, url: nil, isBusy: true, version: "1")
+        var draft = original.goal
+        draft.title = "Updated exam"
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) {
+            try store.save(draft, replacing: original, deadline: event) { _ in false }
+        }
+        #expect(try store.load() == [original])
+        try store.save(draft, replacing: original, deadline: event) { $0 == event }
+        let linked = try #require(store.load().first)
+        #expect(linked.goal.title == draft.title)
+        guard case .event(let reference) = linked.goal.exam else {
+            Issue.record("The deadline was not linked.")
+            return
+        }
+        #expect(reference.title.isEmpty && reference.eventKey == event.id && reference.start == start)
+        draft.exam = .manual(day)
+        try store.save(draft, replacing: linked)
+        #expect(try store.load().first?.goal.exam == .manual(day))
+    }
+
     @Test func linksRequireCurrentAccessAndOnlyConfirmedEventsFeedThePlan() throws {
         let original = try create()
         let id = original.goal.units[0].id

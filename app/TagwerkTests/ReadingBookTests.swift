@@ -151,6 +151,63 @@ struct ReadingBookTests {
         #expect(transport.requests.count == calls)
     }
 
+    @Test func chapterStudyLinksAreScopedToOneVerifiedPDFAndOnlyAcceptedQuestionsAreSaved() throws {
+        let source = try fixture()
+        let directory = source.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let books = BookLibrary(folder: directory.appending(path: "library"))
+        let copy = books.temporary()
+        let day = PlanDay(year: 2028, month: 1, day: 1)
+        let book = try BookPDF.scan(source, to: copy, day: day)
+        try books.install(book, copy: copy)
+        let first = try #require(book.chapters.first)
+        let pages = try #require(book.schedule?.chapters.first)
+        let url = books.file(book.id)
+        let text = try BookPDF.studyText(url, bookID: book.id, pages: pages)
+        #expect(text.contains("Hafen") && !text.contains("Leuchtturm"))
+        #expect(throws: BookPDF.Failure.self) { try BookPDF.studyText(url, bookID: "other", pages: pages) }
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let context = container.mainContext
+        let settings = try AppSettings.current(in: context)
+        settings.studyGoalsModuleEnabled = true
+        settings.booksModuleEnabled = true
+        let store = StudyGoalStore(context: context, settings: settings)
+        let goal = StudyGoal(title: "Reading", exam: .manual(day), units: [])
+        try store.save(goal, replacing: nil)
+        let original = try #require(store.load().first)
+        let chapter = StudySource.book(id: book.id, chapterID: first.id)
+        try store.add(chapter, in: original, books: books)
+        let linked = try #require(store.load().first)
+        #expect(linked.goal.units.first?.title == first.title)
+        #expect(linked.goal.units.first?.prompt == nil && linked.goal.units.first?.sources == [chapter])
+        let questions = ["What happened?", "Where?", "When?"]
+        settings.appleModelFallbackEnabled = false
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) {
+            try store.add(chapter, in: linked, books: books, questions: questions)
+        }
+        settings.appleModelFallbackEnabled = true
+        #expect(throws: StudyQuestionRequest.Failure.invalidResponse) {
+            try store.add(chapter, in: linked, books: books, questions: ["What?"])
+        }
+        #expect(try store.load() == [linked])
+        try store.add(chapter, in: linked, books: books, questions: questions)
+        let updated = try #require(store.load().first)
+        #expect(updated.goal.units.last?.prompt == questions.joined(separator: "\n"))
+        #expect(!String(decoding: try JSONEncoder().encode(updated), as: UTF8.self).contains("Hafen"))
+        let unit = try #require(updated.goal.units.last)
+        let answer = StudyGoalArchive.Answer(unitID: unit.id, day: day, rating: .hard)
+        try store.record(answer, in: updated)
+        let reviewed = try #require(store.load().first)
+        let replacement = ["How?", "Why?", "Which place?"]
+        try store.link(chapter, to: unit.id, in: reviewed, books: books, questions: replacement)
+        let edited = try #require(store.load().first)
+        #expect(edited.goal.units.last?.sources == [chapter])
+        #expect(edited.goal.units.last?.prompt == replacement.joined(separator: "\n"))
+        #expect(edited.answers == [answer])
+        try FileManager.default.removeItem(at: url)
+        #expect(throws: StudyGoalStore.Failure.sourceUnavailable) { try store.add(chapter, in: edited, books: books) }
+    }
+
     @Test func importReviewAndSelectionExcludeAdjacentPages() throws {
         let source = try fixture()
         let directory = source.deletingLastPathComponent()

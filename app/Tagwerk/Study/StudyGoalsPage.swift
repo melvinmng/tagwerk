@@ -7,6 +7,7 @@ struct StudyGoalsPage: View {
     @Query private var records: [StudyGoalRecord]
     @State private var editor: StudyEditorTarget?
     @State private var review: StudyReviewTarget?
+    @State private var sources: StudySourceTarget?
 
     private var store: StudyGoalStore {
         StudyGoalStore(context: environment.modelContainer.mainContext, settings: environment.settings)
@@ -34,6 +35,7 @@ struct StudyGoalsPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
         .sheet(item: $editor) { StudyEditor(target: $0, store: store) }
+        .sheet(item: $sources) { StudySourcePicker(target: $0) }
         .sheet(item: $review) { StudyReview(target: $0, store: store) }
     }
 
@@ -60,6 +62,9 @@ struct StudyGoalsPage: View {
             ForEach(goal.units) { unit in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(verbatim: unit.title).font(.headline)
+                    ForEach(unit.sources.indices, id: \.self) { index in
+                        StudySourceLabel(source: unit.sources[index]).font(.subheadline)
+                    }
                     if let due = unit.schedule?.dueDay {
                         Text("Nächster Abruf am \(studyDate(due))")
                     } else {
@@ -75,6 +80,11 @@ struct StudyGoalsPage: View {
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel("Einheit bearbeiten: \(unit.title)")
+                    Button { sources = StudySourceTarget(original: value, unit: unit) } label: {
+                        Text("Quellen bearbeiten").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Quellen bearbeiten für \(unit.title)")
                 }
                 .buttonStyle(.borderless)
                 .fixedSize(horizontal: false, vertical: true)
@@ -83,6 +93,10 @@ struct StudyGoalsPage: View {
                 Label("Einheit hinzufügen", systemImage: "plus")
             }
             .accessibilityLabel("Einheit hinzufügen zu \(goal.title)")
+            Button { sources = StudySourceTarget(original: value) } label: {
+                Label("Einheit aus Quelle", systemImage: "link")
+            }
+            .accessibilityLabel("Einheit aus Quelle hinzufügen zu \(goal.title)")
         }
     }
 
@@ -140,6 +154,9 @@ private struct StudyReview: View {
             List {
                 Section {
                     Text(verbatim: target.unit.title).font(.headline)
+                    ForEach(target.unit.sources.indices, id: \.self) { index in
+                        StudySourceLabel(source: target.unit.sources[index])
+                    }
                     if let prompt = target.unit.prompt { Text(verbatim: prompt) }
                 }
                 Section("Wie gut konntest du dich erinnern?") {
