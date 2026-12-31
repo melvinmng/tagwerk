@@ -183,7 +183,7 @@ struct CloudSyncTests {
         left.update(alpha, activate: false)
         await left.waitForSync()
         // The second device has not seen the pause. Its independent progress must survive.
-        right.update(alpha) { $0.recordSession(through: 8, on: alpha.position.next, calendar: .tagwerk) }
+        right.update(alpha) { $0.recordSession(through: 8, on: alpha.position.next, calendar: .tagwerk, readingSeconds: 731) }
         right.update(beta, activate: false)
         await right.waitForSync()
         #expect(right.activeIDs.isEmpty && right.review == nil)
@@ -191,6 +191,7 @@ struct CloudSyncTests {
         await left.waitForSync()
         let progressed = try #require(left.book(alpha.id))
         #expect(progressed.position.read == 8 && progressed.history == [alpha.position])
+        #expect(progressed.readingSeconds(on: alpha.position.next) == 731)
         #expect(left.activeIDs.isEmpty)
         left.resume(progressed, on: alpha.position.next)
         await left.waitForSync()

@@ -9,6 +9,7 @@ final class BooksUITests: UITestCase {
         if name.contains("English") { arguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"] }
         if name.contains("testMinuteGoal") { arguments.append("-TagwerkUITestBookGoal") }
         if name.contains("Parallel") { arguments.append("-TagwerkUITestParallelBooks") }
+        if name.contains("ReadingPace") { arguments.append("-TagwerkUITestReadingPace") }
         if name.contains("AX5") { arguments += ["-TagwerkUITestTextSize", "accessibility5"] }
         return arguments
     }
@@ -28,12 +29,20 @@ final class BooksUITests: UITestCase {
     }
 
     /// The value is also what identifies the book when navigating between buttons with VoiceOver.
-    private func action(_ action: String, book: String) -> XCUIElement {
+    private func action(_ action: String, book: String, above: Bool = false) -> XCUIElement {
         let predicate = NSPredicate(format: "identifier BEGINSWITH %@ AND value == %@", "books.\(action).", book)
         let button = app.buttons.matching(predicate).firstMatch
-        scrollTo(button, maxSwipes: 24)
+        if above { scrollBack(to: button) } else { scrollTo(button, maxSwipes: 24) }
         XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTapTarget)
         return button
+    }
+
+    private func scrollBack(to element: XCUIElement) {
+        for _ in 0..<24 {
+            if element.exists && element.isHittable { return }
+            dragPage(towardsTop: true)
+        }
+        XCTFail("Could not return to the book action above the current row.")
     }
 
     func testParallelGlobalBookSearchOpensPlannedRange() {
@@ -155,6 +164,68 @@ final class BooksUITests: UITestCase {
         XCTAssertEqual(preview.label, expected)
         tapButton(english ? "Close" : "Schließen")
         waitUntilGone(preview)
+    }
+
+    func testReaderFocusTimesTheSectionAcrossPDFAndPauseAX5() throws {
+        openBooks()
+        let start = action("focus", book: "Alpenlicht")
+        XCTAssertEqual(start.label, "Lesefokus starten · 5 Min.")
+        start.tap()
+        let time = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'books.time.'")).firstMatch
+        scrollTo(time)
+        let initial = time.label
+        eventually("Active reading time must advance") { time.exists && time.label != initial }
+        action("reader", book: "Alpenlicht", above: true).tap()
+        readerPage(2)
+        tapButton("books.reader.next")
+        readerPage(3)
+        waitUntilGone(tapButton("books.reader.close"))
+        action("pauseFocus", book: "Alpenlicht").tap()
+        let resume = action("resumeFocus", book: "Alpenlicht")
+        XCTAssertEqual(resume.label, "Lesefokus fortsetzen")
+        try AuditAllowlist.audit(app, screen: "AX5 Bücher · Lesefokus", for: [.textClipped])
+        resume.tap()
+        action("stopFocus", book: "Alpenlicht").tap()
+        _ = action("discardTime", book: "Alpenlicht")
+        scrollBack(to: time)
+        let measured = time.label
+        action("read", book: "Alpenlicht").tap()
+        let saved = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'books.savedTime.'")).firstMatch
+        scrollBack(to: saved)
+        XCTAssertEqual(saved.label, measured)
+        action("undo", book: "Alpenlicht").tap()
+        waitUntilGone(saved)
+        _ = action("focus", book: "Alpenlicht", above: true)
+    }
+
+    func testParallelEveningFocusSkipLeavesNoMeasuredSection() {
+        tab("Plugins")
+        openEvening()
+        action("focus", book: "Alpenlicht").tap()
+        _ = action("pauseFocus", book: "Alpenlicht")
+        action("skip", book: "Alpenlicht").tap()
+        scrollTo(app.staticTexts["Heute übersprungen"].firstMatch)
+        _ = action("focus", book: "Blaue See")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'books.savedTime.'")).firstMatch.exists)
+    }
+
+    func testParallelReadingPaceEnglishAX5() throws {
+        openBooks()
+        let start = action("focus", book: "Alpenlicht")
+        XCTAssertEqual(start.label, "Start reading focus · 5 min")
+        let detail = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'books.pace.'")).firstMatch
+        scrollTo(detail)
+        XCTAssertTrue(detail.label.contains("3 sections") && detail.label.contains("3 pages"))
+        let accept = action("acceptPace", book: "Alpenlicht")
+        XCTAssertEqual(accept.label, "Use 3 min per page")
+        try AuditAllowlist.audit(app, screen: "AX5 Books · Reading pace", for: [.textClipped])
+        accept.tap()
+        waitUntilGone(accept)
+        action("undo", book: "Alpenlicht").tap()
+        let keep = action("keepPace", book: "Alpenlicht", above: true)
+        XCTAssertEqual(keep.label, "Keep current reading pace")
+        keep.tap()
+        waitUntilGone(keep)
     }
 
     func testReaderResumesTheDisplayedPageWithoutCheckingOffAX5() throws {

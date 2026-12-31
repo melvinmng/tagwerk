@@ -732,6 +732,7 @@ final class AppEnvironment {
                                     },
                                     shield: focusShield, asksDurationAtStart: { settings.focusAsksDurationAtStart })
         self.focus = focus
+        library.readingTimer = focus
         focus.postponeTask = { key in
             guard let id = TaskID(key: key) else { return }
             await planning.assign(id, to: planning.planDay(for: .tomorrow), moveBlocks: true)

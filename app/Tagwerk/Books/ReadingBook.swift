@@ -16,6 +16,9 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
         var minutesPerPage = 2
         var action: PlanDay?
         var skipped = false
+        /// Active time for this forward transition only. The previous position supplies the page count.
+        var readingSeconds: Int?
+        var paceReviewed: Bool?
 
         func minutes(forPages pages: Int) -> Int {
             let (minutes, overflow) = pages.multipliedReportingOverflow(by: minutesPerPage)
@@ -43,7 +46,7 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
         id.count == 64 && id.allSatisfy(\.isHexDigit) && last <= pages && schedule != nil &&
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         chapters.allSatisfy { !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } &&
-        position.budget > 0 && position.minutesPerPage > 0
+        position.budget > 0 && position.minutesPerPage > 0 && readingMeasurements != nil
     }
     var sessions: [ClosedRange<Int>] {
         schedule?.sessions(after: position.read, budget: position.budget) ?? []
@@ -74,9 +77,15 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
         return days
     }
 
-    mutating func recordSession(through page: Int?, on day: PlanDay, calendar: Calendar) {
+    mutating func recordSession(through page: Int?, on day: PlanDay, calendar: Calendar, readingSeconds: Int? = nil) {
         change {
-            if let page { $0.read = page }
+            if let page {
+                if page > $0.read, let readingSeconds, readingSeconds > 0 {
+                    $0.readingSeconds = readingSeconds
+                    $0.paceReviewed = nil
+                }
+                $0.read = page
+            }
             $0.skipped = page == nil
             $0.action = day
             $0.next = day.adding(days: 1, calendar: calendar)
@@ -85,6 +94,7 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
 
     mutating func change(_ update: (inout Position) -> Void) {
         history.append(position)
+        position.readingSeconds = nil
         update(&position)
         if position.read != history.last?.read { lastViewedPage = nil }
         canUndo = true

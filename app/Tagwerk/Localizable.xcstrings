@@ -2137,6 +2137,16 @@
         }
       }
     },
+    "%lld Abschnitte · %lld Seiten · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sections · %lld pages · %@"
+          }
+        }
+      }
+    },
     "%lld Artikel": {
       "localizations": {
         "en": {
@@ -2917,6 +2927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Log %lld milliliters of water"
+          }
+        }
+      }
+    },
+    "%lld Min. pro Seite übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use %lld min per page"
           }
         }
       }
@@ -12650,6 +12670,16 @@
         }
       }
     },
+    "Beim Speichern der gelesenen Seiten zählt nur die Lesezeit ohne Pausen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading time excludes pauses and is saved when you mark the pages as read."
+          }
+        }
+      }
+    },
     "Beim Tippen der Adresse gehen deine Eingaben an Apple Karten.": {
       "localizations": {
         "en": {
@@ -13559,6 +13589,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Previous end"
+          }
+        }
+      }
+    },
+    "Bisheriges Lesetempo behalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep current reading pace"
           }
         }
       }
@@ -21189,6 +21229,16 @@
         }
       }
     },
+    "Ein anderer Fokus läuft.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another focus session is in progress."
+          }
+        }
+      }
+    },
     "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst.": {
       "localizations": {
         "en": {
@@ -24840,6 +24890,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Focus timer"
+          }
+        }
+      }
+    },
+    "Fokus-Timer öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open focus timer"
           }
         }
       }
@@ -35952,6 +36012,66 @@
         }
       }
     },
+    "Lesefokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading focus"
+          }
+        }
+      }
+    },
+    "Lesefokus fortsetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume reading focus"
+          }
+        }
+      }
+    },
+    "Lesefokus pausieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause reading focus"
+          }
+        }
+      }
+    },
+    "Lesefokus starten · %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start reading focus · %lld min"
+          }
+        }
+      }
+    },
+    "Lesefokus stoppen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop reading focus"
+          }
+        }
+      }
+    },
+    "Lesefokus · noch %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading focus · %@ remaining"
+          }
+        }
+      }
+    },
     "Leseplan": {
       "localizations": {
         "en": {
@@ -36166,6 +36286,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading days: no section is due on the other days."
+          }
+        }
+      }
+    },
+    "Lesetempo anpassen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust reading pace?"
+          }
+        }
+      }
+    },
+    "Lesezeit geteilt durch Seiten, auf ganze Minuten gerundet (mindestens eine). Bisher %lld Min. pro Seite.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading time divided by pages, rounded to whole minutes (at least one). Currently %lld min per page."
+          }
+        }
+      }
+    },
+    "Lesezeit konnte nicht geladen werden. Versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load reading time. Try again."
+          }
+        }
+      }
+    },
+    "Lesezeit verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard reading time"
+          }
+        }
+      }
+    },
+    "Lesezeit · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading time · %@"
           }
         }
       }

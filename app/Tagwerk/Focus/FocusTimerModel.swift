@@ -19,6 +19,7 @@ final class FocusTimerModel {
         let title: String
         var state: FocusTimerState
         var profile: FocusProfileRun?
+        let readingID: UUID?
     }
 
     /// A request to start a session; the start sheet is shown for it (FO7b).
@@ -86,6 +87,18 @@ final class FocusTimerModel {
 
     var isRunning: Bool { session != nil }
 
+    /// An open record can still be waiting for foreground restoration.
+    var canStartReading: Bool { !isRunning && pendingStart == nil && store.runningSession() == nil }
+
+    func stopReading(_ id: UUID) async {
+        if !isRunning, store.runningSession()?.readingID == id { await restore() }
+        if session?.readingID == id { await stop() }
+    }
+
+    func readingSeconds(for id: UUID) throws -> Int {
+        try store.readingSeconds(for: id)
+    }
+
     /// The state of the running session at `date`.
     func snapshot(at date: Date) -> FocusTimerSnapshot? {
         session.map { FocusTimerRules.snapshot(of: $0.state, at: date) }
@@ -134,7 +147,8 @@ final class FocusTimerModel {
 
     /// Starts a session. While one runs, it is shown instead. Without a `choice` the settings apply, and a block without
     /// Pomodoro sets the work time to what is left of the block (at least 5 minutes).
-    func start(task: TaskItem?, block: CalendarEvent?, choice: FocusStartChoice? = nil, profile: FocusProfile? = nil) async {
+    func start(task: TaskItem?, block: CalendarEvent?, choice: FocusStartChoice? = nil, profile: FocusProfile? = nil,
+               readingID: UUID? = nil) async {
         submitted = nil
         guard session == nil else {
             isPresented = true
@@ -150,12 +164,15 @@ final class FocusTimerModel {
         let timerSettings = FocusStart.settings(base: profile?.timer ?? settings(), choice: choice ?? profile?.choice,
                                                 blockRemainingMinutes: remaining)
         let state = FocusTimerState(start: moment, settings: timerSettings)
-        let new = FocusSessionRecord(taskKey: task?.id.key, blockEventID: block?.id, title: task?.title ?? block?.title ?? "",
+        let title = readingID == nil ? (task?.title ?? block?.title ?? "") : String(localized: "Lesefokus")
+        let new = FocusSessionRecord(taskKey: task?.id.key, blockEventID: block?.id, title: title,
                                      state: state, profile: run)
+        new.readingID = readingID
         store.insert(new)
         activate(new)
         lastPiece = nil
-        isPresented = true
+        // Keep the PDF and the evening sheet reachable while the timer runs inline.
+        isPresented = readingID == nil
         _ = bumpOutputGeneration()
         shield.sync(session?.state, profile: session?.profile)
         if let content = currentContent() {
@@ -285,7 +302,7 @@ final class FocusTimerModel {
         latestSessionID = record.id
         self.record = record
         session = Session(id: record.id, taskKey: record.taskKey, blockEventID: record.blockEventID, title: record.title,
-                          state: record.state, profile: record.profile)
+                          state: record.state, profile: record.profile, readingID: record.readingID)
     }
 
     private func startFollowUp(of previous: Session) async {
@@ -294,6 +311,7 @@ final class FocusTimerModel {
         let state = FocusTimerState(start: moment, settings: previous.state.settings)
         let new = FocusSessionRecord(taskKey: previous.taskKey, blockEventID: previous.blockEventID, title: previous.title,
                                      state: state, profile: previous.profile)
+        new.readingID = previous.readingID
         store.insert(new)
         activate(new)
         isPresented = true
