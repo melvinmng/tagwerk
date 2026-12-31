@@ -60,12 +60,68 @@ struct GitHubInbox {
     }
 }
 
+struct GitHubInboxEdit: Identifiable {
+    let item: TaskItem
+    var intent: Intent = .details
+    var id: TaskID { item.id }
+
+    enum Intent {
+        case details, people
+        case close(GitHubCloseReason)
+        case done(project: String, option: String)
+    }
+}
+
+/// Each status choice opens a draft. Only the editor's Save action writes to GitHub.
+struct GitHubInboxMenu: View {
+    let issue: TaskItem
+    let readOnly: Bool
+    let edit: (GitHubInboxEdit) -> Void
+    var claim: (() -> Void)?
+    var assign: (() -> Void)?
+    var plan: (() -> Void)?
+
+    var body: some View {
+        Button("Issue öffnen", systemImage: "doc.text") { edit(GitHubInboxEdit(item: issue)) }
+        if !readOnly {
+            if issue.editableFields.contains(.assignees) {
+                if let claim { Button("Mir zuweisen", systemImage: "person.badge.plus", action: claim) }
+                Button("Zuweisen", systemImage: "person.2") {
+                    if let assign { assign() }
+                    else { edit(GitHubInboxEdit(item: issue, intent: .people)) }
+                }
+            }
+            if let plan { Button("Persönlich planen", systemImage: "calendar.badge.plus", action: plan) }
+            ForEach(issue.statuses, id: \.subContainerID) { status in
+                if status.isWritable, !GitHubMapping.isDone(status.current),
+                   let option = status.options.first(where: { GitHubMapping.isDone($0) }) {
+                    Button("Erledigt in \(status.subContainerName)", systemImage: "checkmark") {
+                        edit(GitHubInboxEdit(item: issue, intent: .done(project: status.subContainerID, option: option)))
+                    }
+                }
+            }
+            if issue.canToggleCompletion {
+                Button("Als erledigt schließen", systemImage: "checkmark.circle") {
+                    edit(GitHubInboxEdit(item: issue, intent: .close(.completed)))
+                }
+                Button("Als nicht geplant schließen", systemImage: "minus.circle") {
+                    edit(GitHubInboxEdit(item: issue, intent: .close(.notPlanned)))
+                }
+            }
+        }
+        if let link = TaskIssueLink(issue) { TaskIssueLinkButtons(link: link) }
+    }
+}
+
 struct GitHubInboxView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var project: TaskContainer?
     @State private var repository: String?
     @State private var selected: TaskItem?
+    @State private var editing: GitHubInboxEdit?
+    @State private var claiming = false
+    @State private var failure: String?
     @State private var query = ""
     private var list: TaskListModel { environment.taskList }
 
@@ -131,7 +187,14 @@ struct GitHubInboxView: View {
             ForEach(inbox.groups) { group in
                 Section {
                     ForEach(group.issues) { issue in
-                        InboxIssueRow(issue: issue, offline: offline) { selected = issue }
+                        InboxIssueRow(
+                            issue: issue, offline: offline, assign: { selected = issue },
+                            open: { editing = GitHubInboxEdit(item: issue) },
+                            actionsMenu: GitHubInboxMenu(
+                                issue: issue, readOnly: offline || claiming || list.loadingSources.contains(.github),
+                                edit: { editing = $0 }, claim: { claim(issue) }, assign: { selected = issue }
+                            )
+                        )
                     }
                 } header: {
                     Text(verbatim: group.id).textCase(nil).foregroundStyle(.secondaryText)
@@ -144,7 +207,33 @@ struct GitHubInboxView: View {
         .navigationDestination(item: $selected) { issue in
             GitHubInboxAssignmentView(issue: issue)
         }
+        .sheet(item: $editing) { request in
+            AppTaskEditorSheet(item: request.item, measuresUsage: true, allowsComments: true, respectsOffline: true, inboxIntent: request.intent)
+        }
+        .alert("Zuweisung fehlgeschlagen", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") {}
+        } message: { Text(verbatim: failure ?? "") }
         .refreshable { await list.reload(only: [.github]) }
+    }
+
+    private func claim(_ issue: TaskItem) {
+        guard !claiming, let login = (list.provider(for: .github) as? any InboxDirectory)?.login else { return }
+        claiming = true
+        Task {
+            defer { claiming = false }
+            do {
+                let updated = try await list.assignFromInbox(issue, to: login)
+                let model = list
+                var notice = UndoCenter.Notice(title: AssigneeSelection.capsuleTitle(number: updated.issueNumber,
+                                                                                    assignees: updated.assignees ?? [])) {
+                    Task { await model.undoInboxAssignment(updated, login: login) }
+                }
+                notice.caption = "Übernommen"
+                notice.symbol = "person.crop.circle.badge.checkmark"
+                notice.actionHint = "Nimmt die Zuweisung auf GitHub zurück"
+                environment.undo.show(notice)
+            } catch { failure = TaskListModel.message(for: error) }
+        }
     }
 }
 
@@ -152,6 +241,8 @@ private struct InboxIssueRow: View {
     let issue: TaskItem
     let offline: Bool
     let assign: () -> Void
+    let open: () -> Void
+    let actionsMenu: GitHubInboxMenu
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -159,10 +250,10 @@ private struct InboxIssueRow: View {
         let stacked = typeSize >= .xxLarge
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         layout {
-            if actions.canAssign {
-                Button(action: assign) {
-                    HStack {
-                        InboxIssueLabel(issue: issue)
+            Button(action: actions.canAssign ? assign : open) {
+                HStack {
+                    InboxIssueLabel(issue: issue)
+                    if actions.canAssign {
                         Spacer(minLength: 4)
                         Image(systemName: "person.badge.plus")
                             .foregroundStyle(.tint)
@@ -170,16 +261,14 @@ private struct InboxIssueRow: View {
                             .background(Color.accentColor.opacity(0.10), in: Circle())
                             .accessibilityHidden(true)
                     }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Zuweisen")
-                .accessibilityIdentifier("github.inbox.issue.\(issue.id.rawValue)")
-            } else {
-                InboxIssueLabel(issue: issue)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityHint(actions.canAssign ? Text("Zuweisen") : Text("Issue öffnen"))
+            .accessibilityIdentifier(actions.canAssign ? "github.inbox.issue.\(issue.id.rawValue)" : "github.inbox.details.\(issue.id.rawValue)")
+            .contextMenu { actionsMenu }
             if let link = actions.link {
                 Menu {
                     TaskIssueLinkButtons(link: link)

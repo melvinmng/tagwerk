@@ -50,14 +50,19 @@ final class JiraInbox {
     func load(_ source: JiraTaskProvider, filter requested: String? = nil, more: Bool = false) async {
         guard source.inbox === self, source.api.session.active, !source.account.accountID.isEmpty else { reset(); return }
         let choices = Self.scopes(source)
-        // The global preference covers only personal tasks. An unassigned search always needs a real scope.
-        let targets = choices.filter { scope in requested.map { $0 == scope.id } ?? (source.selection != nil) }
-        guard !targets.isEmpty else { reset(); return }
-        if requested == nil, targets.count != source.selection?.count {
+        let automatic = requested == nil && source.selection == nil
+        let targets = choices.filter { scope in requested.map { $0 == scope.id } ?? (!automatic || scope.kind == .project) }
+        if automatic && source.catalog.unavailable.contains(.project) {
+            reset()
+            failure = source.catalog.incomplete.contains(.project) ? .incomplete : .access
+            return
+        }
+        if requested == nil, let selection = source.selection, targets.count != selection.count {
             reset()
             failure = .incomplete
             return
         }
+        guard !targets.isEmpty else { reset(); return }
         if more {
             guard !isLoading, hasMore, filter == requested else { return }
         } else {
@@ -84,10 +89,9 @@ final class JiraInbox {
             // Bound work even for a directory with many empty boards.
             for _ in 0..<4 {
                 guard let target = pending.first else { break }
-                let page = try await source.api.search(scope: target, condition: Self.condition, limit: 50,
-                                                       expand: false, requestedFields: [
-                                                        "assignee", "project", "summary", "updated", "status"
-                                                       ], after: token)
+                // Search only catalogued projects. Boards and saved filters remain independent opt-in scopes.
+                let batch = Array(pending.prefix(automatic ? 50 : 1))
+                let page = try await source.api.inboxPage(in: batch, after: token)
                 try Task.checkCancellation()
                 guard revision == request, source.api.session.active, source.account == account,
                       source.selection == selection else { return }
@@ -99,9 +103,13 @@ final class JiraInbox {
                         continue
                     }
                     guard !omitted.contains(item.id) else { continue }
-                    if target.kind == .project && item.project.id != target.id { continue }
+                    let membership: JiraScope
+                    if target.kind == .project {
+                        guard let project = batch.first(where: { $0.id == item.project.id }) else { continue }
+                        membership = project
+                    } else { membership = target }
                     item.memberships = items[item.id]?.memberships ?? []
-                    if !item.memberships.contains(target) { item.memberships.append(target) }
+                    if !item.memberships.contains(membership) { item.memberships.append(membership) }
                     items[item.id] = item
                 }
                 if page.truncated {
@@ -113,7 +121,7 @@ final class JiraInbox {
                 }
                 token = nil
                 seen = []
-                pending.removeFirst()
+                pending.removeFirst(batch.count)
                 if items.count >= 50 { break }
             }
             rows = items.values.sorted { ($0.project.title, $0.key) < ($1.project.title, $1.key) }
@@ -126,8 +134,27 @@ final class JiraInbox {
             guard revision == request else { return }
             if error is CancellationError || Task.isCancelled { reset(); return }
             let reason = error as? JiraFailure ?? .network
-            if reason != .network { reset() }
+            if reason != .network {
+                reset()
+                filter = requested
+            }
             failure = reason
         }
+    }
+}
+
+extension JiraAPI {
+    func inboxPage(in scopes: [JiraScope], after token: String?) async throws -> JiraPage {
+        guard let first = scopes.first else { throw JiraFailure.invalidInput }
+        let fields = ["assignee", "project", "summary", "updated", "status"]
+        if scopes.count == 1 {
+            return try await search(scope: first, condition: JiraInbox.condition, limit: 50,
+                                    expand: false, requestedFields: fields, after: token)
+        }
+        guard scopes.allSatisfy({ $0.kind == .project && $0.cloud == account.site.id &&
+            JiraJSON.string($0.number).numericID != nil }) else { throw JiraFailure.invalidInput }
+        let ids = scopes.map(\.number).joined(separator: ",")
+        return try await search(scope: nil, condition: "project in (\(ids)) AND \(JiraInbox.condition)",
+                                limit: 50, expand: false, requestedFields: fields, after: token)
     }
 }

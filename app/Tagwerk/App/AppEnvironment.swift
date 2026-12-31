@@ -362,6 +362,14 @@ final class AppEnvironment {
         #endif
         self.jira = jira
         var taskProviders: [any TaskProvider] = [reminders, LocalTaskProvider(context: context)]
+        #if DEBUG && targetEnvironment(simulator)
+        let personalDemo = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPersonalInbox")
+            ? DemoPersonalInbox.provider(cache: SwiftDataGitHubCache(context: context),
+                                         plans: SwiftDataPersonalIssuePlans(container: context.container)) : nil
+        if let personalDemo { taskProviders.append(personalDemo) }
+        #else
+        let personalDemo: GitHubTaskProvider? = nil
+        #endif
         if !UITestMode.isActive, let source = jira.restore() { taskProviders.append(source) }
         #if DEBUG && targetEnvironment(simulator)
         if UITestMode.isJiraTasksRequested {
@@ -398,7 +406,7 @@ final class AppEnvironment {
         let catalogStore = SwiftDataGitHubCatalogStore(context: context)
         self.gitHubCache = cache
         self.gitHubCatalogStore = catalogStore
-        self.gitHub = GitHubTaskProvider(
+        self.gitHub = personalDemo ?? GitHubTaskProvider(
             api: GitHubAPI(transport: transport, tokens: tokens),
             tokens: tokens,
             cache: cache,

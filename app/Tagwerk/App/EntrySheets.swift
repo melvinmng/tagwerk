@@ -13,6 +13,7 @@ struct AppTaskEditorSheet: View {
     var allowsComments = false
     /// Offline GitHub tasks are read-only in the editor.
     var respectsOffline = false
+    var inboxIntent: GitHubInboxEdit.Intent = .details
     var onShowDay: ((PlanDay) -> Void)?
     @Environment(AppEnvironment.self) private var environment
 
@@ -21,6 +22,7 @@ struct AppTaskEditorSheet: View {
             TaskEditorView(item: item, provider: provider, calendar: environment.taskList.calendar, containers: containers,
                            addComment: allowsComments ? Self.commentAction(for: provider) : nil,
                            isReadOnly: respectsOffline && environment.taskList.sourceStates[item.id.source]?.isOffline == true,
+                           inboxIntent: inboxIntent,
                            onDelete: { version in Task { await environment.taskList.delete(item.id, version: version) } },
                            planning: environment.planning,
                            onShowDay: onShowDay) { saved, requested in
