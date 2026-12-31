@@ -109,7 +109,11 @@ struct ShoppingCategoriesView: View {
         .confirmationDialog(deleting.map { Self.deleteQuestion(name: $0.name, openCount: openCount($0.id)) } ?? "",
                             isPresented: deletingBinding, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
-                if let deleting { store.delete(deleting.id, undo: environment.undo) { model.refreshSections() } }
+                guard let deleting else { return }
+                guard store.delete(deleting.id, undo: environment.undo, onRestore: { [model] in model.refreshSections() }) else {
+                    errorText = String(localized: "Die Kategorie konnte nicht gelöscht werden.")
+                    return
+                }
                 model.refreshSections()
             }
             Button("Abbrechen", role: .cancel) {}

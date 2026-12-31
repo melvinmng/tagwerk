@@ -17401,6 +17401,16 @@
         }
       }
     },
+    "Die Kategorie konnte nicht gelöscht werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t delete the category."
+          }
+        }
+      }
+    },
     "Die Kategorien kommen aus deiner Einkaufsliste.": {
       "localizations": {
         "en": {
@@ -31220,12 +31230,32 @@
     "Kategorie nach dem Sprechen: %@": {
       "shouldTranslate": false
     },
+    "Kategorie nicht wiederhergestellt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category not restored"
+          }
+        }
+      }
+    },
     "Kategorie umbenennen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Rename Category"
+          }
+        }
+      }
+    },
+    "Kategorie wiederhergestellt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category restored"
           }
         }
       }
@@ -60521,6 +60551,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restore skipped alarms"
+          }
+        }
+      }
+    },
+    "Übersprungene Zuordnungen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assignments skipped: %lld"
           }
         }
       }
