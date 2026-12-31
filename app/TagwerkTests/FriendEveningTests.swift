@@ -201,7 +201,7 @@ struct FriendEveningTests {
         model.log(.called, for: friend.id, on: today)
         #expect(model.toggle(friend.id, on: today, undo: undo) == .removed)
         #expect(entries(of: friend, on: today).map(\.id) == [note.id])
-        #expect(store.updateContact(note.id, day: today, kind: .wrote, note: "Edited"))
+        #expect(store.updateContact(note.editVersion, day: today, kind: .wrote, note: "Edited") == nil)
         let newer = try #require(store.logContact(friendID: friend.id, day: today, kind: .called, note: "New"))
         undo.perform()
         let current = entries(of: friend, on: today)

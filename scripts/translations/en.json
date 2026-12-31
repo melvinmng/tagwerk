@@ -5848,5 +5848,8 @@
   "Der Scan wurde unterbrochen. Die Kamera ist nicht mehr verfügbar.": "Scanning stopped because the camera is no longer available.",
   "Der Strichcode-Scanner konnte nicht gestartet werden.": "The barcode scanner couldn’t start.",
   "Schritte konnten nicht aus Health geladen werden.": "Couldn’t load steps from Health.",
-  "Trainings aus anderen Apps konnten nicht aus Health geladen werden.": "Couldn’t load other apps’ workouts from Health."
+  "Trainings aus anderen Apps konnten nicht aus Health geladen werden.": "Couldn’t load other apps’ workouts from Health.",
+  "Dieser Kontakteintrag wurde gelöscht. Du kannst deine Notiz vor dem Schließen kopieren.": "This contact entry was deleted. You can copy your note before closing.",
+  "Dieser Kontakteintrag wurde inzwischen geändert. Kopiere bei Bedarf deine Notiz und öffne den Eintrag erneut.": "This contact entry has changed. Copy your note if needed, then reopen the entry.",
+  "Der Kontakteintrag konnte nicht gespeichert werden. Versuche es erneut.": "The contact entry couldn’t be saved. Try again."
 }

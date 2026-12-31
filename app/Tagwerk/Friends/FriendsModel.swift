@@ -144,12 +144,13 @@ struct FriendTaskAccess {
 
 /// One entry of the history of a person.
 struct FriendHistoryRow: Identifiable, Equatable {
-    let id: UUID
-    var kind: FriendContactKind
-    var day: PlanDay
+    let version: FriendContactVersion
+    var id: UUID { version.id }
+    var kind: FriendContactKind { FriendContactKind(rawValue: version.kindRaw) ?? .met }
+    let day: PlanDay
     /// "Mo., 14. Dez.".
-    var dayText: String
-    var note: String
+    let dayText: String
+    var note: String { version.note }
 }
 
 /// What "Heute gesehen" did.
@@ -310,9 +311,8 @@ final class FriendsModel {
     func history(of id: UUID) -> [FriendHistoryRow] {
         store.contacts(of: id).compactMap { record in
             guard let day = NoteDayKey.day(record.dayKey) else { return nil }
-            return FriendHistoryRow(id: record.id, kind: record.kind, day: day,
-                                    dayText: FriendText.entryDayText(day, today: store.today, calendar: store.calendar, locale: locale),
-                                    note: record.note)
+            return FriendHistoryRow(version: record.editVersion, day: day,
+                                    dayText: FriendText.entryDayText(day, today: store.today, calendar: store.calendar, locale: locale))
         }
     }
 
@@ -366,17 +366,26 @@ final class FriendsModel {
         return draft.duplicates(in: input.contacts)
     }
 
-    /// A missing preview means that the person or the entry being edited disappeared.
-    func contactPreview(of draft: FriendContactDraft, for id: UUID, replacing contactID: UUID?)
-        -> (isDuplicate: Bool, dueDay: PlanDay?, rhythmDays: Int)? {
-        guard let contactID else {
+    struct ContactPreview {
+        var isDuplicate = false
+        var dueDay: PlanDay?
+        var rhythmDays: Int = 0
+        var error: FriendContactEditError?
+    }
+
+    func contactPreview(of draft: FriendContactDraft, for id: UUID, replacing original: FriendContactVersion?) -> ContactPreview? {
+        guard let original else {
             guard let days = rhythmDays(of: id) else { return nil }
-            return (isDuplicate(draft, for: id), dueDay(of: draft, for: id), days)
+            return ContactPreview(isDuplicate: isDuplicate(draft, for: id), dueDay: dueDay(of: draft, for: id), rhythmDays: days)
         }
-        guard let input = store.contactEditInput(for: id, replacing: contactID, rhythm: rhythm()) else { return nil }
-        return (draft.duplicates(in: input.contacts),
-                draft.dueDay(existing: input, today: today, calendar: store.calendar, clearsSnooze: false),
-                input.rhythmDays)
+        do {
+            let input = try store.contactEditInput(replacing: original, rhythm: rhythm())
+            return ContactPreview(isDuplicate: draft.duplicates(in: input.contacts),
+                                  dueDay: draft.dueDay(existing: input, today: today, calendar: store.calendar, clearsSnooze: false),
+                                  rhythmDays: input.rhythmDays)
+        } catch {
+            return ContactPreview(error: error as? FriendContactEditError ?? .unavailable)
+        }
     }
 
     /// Writes the entry of the sheet and shows the capsule that takes it back. `false` when nothing was written.

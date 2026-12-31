@@ -15773,6 +15773,16 @@
         }
       }
     },
+    "Der Kontakteintrag konnte nicht gespeichert werden. Versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The contact entry couldn’t be saved. Try again."
+          }
+        }
+      }
+    },
     "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn für jede Person später ändern.": {
       "extractionState": "stale",
       "localizations": {
@@ -18943,6 +18953,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "This contact has no name. Choose another contact."
+          }
+        }
+      }
+    },
+    "Dieser Kontakteintrag wurde gelöscht. Du kannst deine Notiz vor dem Schließen kopieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This contact entry was deleted. You can copy your note before closing."
+          }
+        }
+      }
+    },
+    "Dieser Kontakteintrag wurde inzwischen geändert. Kopiere bei Bedarf deine Notiz und öffne den Eintrag erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This contact entry has changed. Copy your note if needed, then reopen the entry."
           }
         }
       }

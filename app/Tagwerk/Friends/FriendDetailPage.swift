@@ -30,7 +30,9 @@ struct FriendDetailPage: View {
                 page(data)
             } else {
                 // The person was deleted behind this page (a restore): leave it.
-                Color.clear.onAppear { if !isDeleting { dismiss() } }
+                Color.clear.onChange(of: contactTarget?.entry?.id, initial: true) {
+                    if !isDeleting, contactTarget?.entry == nil { dismiss() }
+                }
             }
         }
         .navigationTitle(environment.friends.name(of: friendID))
