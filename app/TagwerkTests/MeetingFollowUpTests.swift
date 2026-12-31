@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import HealthBridge
 import RemindersKit
@@ -109,6 +110,72 @@ struct MeetingFollowUpTests {
         #expect(!text.contains("Raw minutes"))
     }
 
+    @Test(arguments: [false, true])
+    func movedOccurrenceReopensTheOnlyReceipt(upgradeLegacyKey: Bool) async throws {
+        let initial = try await fixture()
+        let environment = initial.store.environment
+        let originalStart = testNow().addingTimeInterval(-7200)
+        func open(_ base: String, start: Date) -> MeetingFollowUpModel {
+            let id = CalendarBlockRules.occurrenceID(eventIdentifier: base, occurrence: originalStart, isRecurring: true)
+            var event = CalendarEvent(id: id, externalID: "stable", calendarID: "office", title: "Test",
+                                      start: start, end: start.addingTimeInterval(600), isAllDay: false,
+                                      url: nil, isBusy: true, version: "1")
+            event.isRecurring = base == "series"
+            calendar.storedEvents = [event]
+            let store = MeetingFollowUpStore(environment: environment, model: initial.store.model, event: event)
+            let model = MeetingFollowUpModel(store: store, journal: journal)
+            model.open()
+            return model
+        }
+        let original = open("series", start: originalStart)
+        original.plan.local.decisions = "Option B"
+        await original.confirm()?.value
+        let receipt = try #require(original.receipt)
+        #expect(receipt.completedAt != nil)
+        if upgradeLegacyKey {
+            let context = ModelContext(environment.modelContainer)
+            let row = try #require(try context.fetch(FetchDescriptor<MeetingFollowUpRecord>()).first)
+            let key = "6:office" + original.store.eventID
+            row.occurrence = Data(SHA256.hash(data: Data(key.utf8))).base64EncodedString()
+            try context.save()
+            #expect(open("series", start: originalStart).receipt?.runID == receipt.runID)
+        }
+        let moved = open("exception", start: testNow().addingTimeInterval(-3600))
+        #expect(moved.loaded && moved.receipt?.runID == receipt.runID)
+        #expect(moved.receipt?.noteID == receipt.noteID && moved.confirm() == nil && moved.retryLocal() == nil)
+        let reader = ModelContext(environment.modelContainer)
+        #expect(try reader.fetchCount(FetchDescriptor<MeetingFollowUpRecord>()) == 1)
+        #expect(try reader.fetchCount(FetchDescriptor<NoteRecord>()) == 1)
+        #expect(calendar.writes.isEmpty)
+    }
+
+    @Test func namesakesUseTheirCircleAndOnlyTheChosenIDReceivesTheMeeting() async throws {
+        let model = try await fixture()
+        let store = model.store.environment.friendsStore
+        let first = try #require(store.addFriend(givenName: "Jo", familyName: "Winter", circle: .close))
+        let second = try #require(store.addFriend(givenName: "Jo", familyName: "Winter", circle: .friends))
+        let contacts = model.store.contacts
+        #expect(contacts.label(for: first.id) == "Jo Winter · " + FriendText.circleName(.close))
+        #expect(contacts.label(for: second.id) == "Jo Winter · " + FriendText.circleName(.friends))
+        model.plan.local.friendID = second.id
+        await model.confirm()?.value
+        #expect(model.receipt?.completedAt != nil && model.confirm() == nil)
+        #expect(store.contacts(of: first.id).isEmpty && store.contacts(of: second.id).count == 1)
+        #expect(journal.saves == 0 && calendar.writes.isEmpty)
+    }
+
+    @Test func newlyAmbiguousContactPreventsAStaleApproval() async throws {
+        let model = try await fixture()
+        let store = model.store.environment.friendsStore
+        let first = try #require(store.addFriend(givenName: "Jo", familyName: "Winter", circle: .friends))
+        model.plan.local.friendID = first.id
+        let second = try #require(store.addFriend(givenName: "Jo", familyName: "Winter", circle: .friends))
+        #expect(model.store.contacts.hasAmbiguity && model.store.contacts.choices.isEmpty)
+        await model.confirm()?.value
+        #expect(model.failed && model.receipt == nil)
+        #expect(store.contacts(of: first.id).isEmpty && store.contacts(of: second.id).isEmpty)
+    }
+
     @Test func localCommitAndContactSurviveRestartAndAccountChangeWithoutResending() async throws {
         let model = try await fixture()
         let environment = model.store.environment
@@ -154,7 +221,8 @@ struct MeetingFollowUpTests {
         #expect(calendar.writes.isEmpty)
     }
 
-    @Test func failedStageRollsBackEverythingAndRetriesOnlyLocalGroup() async throws {
+    @Test(arguments: [false, true])
+    func failedStageRollsBackEverythingAndRetriesOnlyLocalGroup(lostCheckpoint: Bool) async throws {
         let model = try await fixture()
         let environment = model.store.environment
         let person = try #require(environment.friendsStore.addFriend(givenName: "Jo", circle: .friends))
@@ -163,22 +231,56 @@ struct MeetingFollowUpTests {
         model.plan.steps = [local, external]
         person.isPaused = true
         try environment.modelContainer.mainContext.save()
+        let runID = model.plan.id
+        if lostCheckpoint { journal.failAt = 3 }
         await model.confirm()?.value
         let reader = ModelContext(environment.modelContainer)
         #expect(try reader.fetchCount(FetchDescriptor<NoteRecord>()) == 0)
         #expect(try reader.fetchCount(FetchDescriptor<WaitingMark>()) == 0)
         #expect(try reader.fetchCount(FetchDescriptor<LocalTask>()) == 0)
         #expect(model.receipt?.completedAt == nil && model.receipt?.pending?.decisions == "Internal")
-        #expect(model.record?.retryableIDs == [local.id] && model.send(external) == nil)
+        if lostCheckpoint {
+            #expect(!model.loaded && model.failed && model.retryLocal() == nil)
+            #expect(try journal.load(runID)?.outcomes[local.id] == .unconfirmed)
+        }
+        #expect(model.send(external) == nil)
         person.isPaused = false
         try environment.modelContainer.mainContext.save()
         let retry = MeetingFollowUpModel(store: model.store, journal: journal)
         retry.open()
-        await retry.retryLocal()?.value
+        #expect(retry.loaded && retry.confirm() == nil && retry.send(external) == nil)
+        #expect(retry.record?.retryableIDs == [local.id])
+        #expect(try reader.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+        let operation = try #require(retry.retryLocal())
+        #expect(retry.retryLocal() == nil)
+        await operation.value
         #expect(retry.receipt?.completedAt != nil && retry.retryLocal() == nil)
         #expect(environment.friendsStore.contacts(of: person.id).count == 1)
         #expect(retry.record?.pendingIDs == [external.id] && reminders.createCount == 0)
-        #expect(try ModelContext(environment.modelContainer).fetchCount(FetchDescriptor<WaitingMark>()) == 1)
+        let saved = ModelContext(environment.modelContainer)
+        #expect(try saved.fetchCount(FetchDescriptor<WaitingMark>()) == 1)
+        #expect(try saved.fetchCount(FetchDescriptor<NoteRecord>()) == 1)
+        #expect(try saved.fetchCount(FetchDescriptor<LocalTask>()) == 1)
+    }
+
+    @Test func completedReceiptPreventsRecreationAfterLostCheckpointAndIndependentDeletion() async throws {
+        let model = try await fixture()
+        model.plan.steps = [local, external]
+        model.plan.local.decisions = "Option B"
+        journal.failAt = 3
+        await model.confirm()?.value
+        #expect(!model.loaded && model.failed)
+        let context = ModelContext(model.store.environment.modelContainer)
+        let task = try #require(try context.fetch(FetchDescriptor<LocalTask>()).first)
+        context.delete(task)
+        try context.save()
+        let reopened = MeetingFollowUpModel(store: model.store, journal: journal)
+        reopened.open()
+        #expect(reopened.loaded && reopened.receipt?.completedAt != nil)
+        #expect(reopened.record?.outcomes[local.id] == .unconfirmed)
+        #expect(reopened.retryLocal() == nil && reopened.confirm() == nil && reopened.send(external) == nil)
+        #expect(try context.fetchCount(FetchDescriptor<NoteRecord>()) == 1)
+        #expect(reminders.createCount == 0)
     }
 
     @Test func externalOnlyLostCheckpointRequiresManualMatchAndMissingJournalBlocksRestart() async throws {

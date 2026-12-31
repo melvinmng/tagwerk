@@ -585,6 +585,10 @@ enum DemoData {
                     actualMinutes: 45, method: .blocks, completedAt: Date.now.addingTimeInterval(TimeInterval(-index * 86_400))))
             }
         }
+        if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMeetingNamesakes") {
+            environment.friendsStore.addFriend(givenName: "Jo", familyName: "Winter", circle: .close)
+            environment.friendsStore.addFriend(givenName: "Jo", familyName: "Winter", circle: .friends)
+        }
         if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMeetingPreparation"),
            let first = ids.first {
             let interval = DateInterval(start: today.startDate(in: planning.calendar),

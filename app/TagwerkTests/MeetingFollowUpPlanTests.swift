@@ -13,6 +13,41 @@ struct MeetingFollowUpPlanTests {
     private let reminder = ConfirmedTaskBatch.Step(id: UUID(), target: .reminders(listID: "list"), title: "Call",
                                                    sourceAccountID: "source-1")
 
+    @Test func receiptSeparatesCalendarsSeriesAndOriginalDatesDespiteIdenticalDisplayedStarts() {
+        func key(_ id: String, _ external: String?, _ calendar: String = "office") -> String {
+            let event = CalendarEvent(id: id, externalID: external, calendarID: calendar, title: "Test",
+                                      start: .distantPast, end: .distantFuture, isAllDay: false, url: nil, isBusy: true, version: "1")
+            return MeetingFollowUpIdentity.key(event)
+        }
+        let original = key("series|100", "stable")
+        #expect(key("exception#office|100", "stable") == original)
+        #expect(key("series|101", "stable") != original)
+        #expect(key("series|100", "stable", "other") != original)
+        #expect(key("series|100", "different") != original)
+        #expect(key("series#office|100", nil) == key("series|100", ""))
+        #expect(key("stable|100", nil) != original)
+        #expect(key("single", "stable") == "6:officesingle")
+        #expect(key("single", "stable") != key("another", "stable"))
+    }
+
+    @Test func namesakeChoicesIncludeTheirCircleAndExcludeAmbiguousOrPrivateLabels() {
+        typealias Person = MeetingFollowUpContacts.Person
+        let first = Person(id: UUID(), name: "Jo Winter", circle: "Friends", paused: false)
+        let second = Person(id: UUID(), name: "Jo Winter", circle: "Close friends", paused: false)
+        let contacts = MeetingFollowUpContacts([
+            first, second, Person(id: UUID(), name: "Jo Winter", circle: "Friends", paused: true),
+            Person(id: UUID(), name: "jo＠example.invalid", circle: "Friends", paused: false)
+        ])
+        #expect(!contacts.hasAmbiguity && contacts.choices.map(\.id) == [first.id, second.id])
+        #expect(contacts.label(for: first.id) == "Jo Winter · Friends")
+        #expect(contacts.label(for: second.id) == "Jo Winter · Close friends")
+        let duplicate = Person(id: UUID(), name: "JO  WINTER", circle: "Friends", paused: false)
+        let ambiguous = MeetingFollowUpContacts([first, second, duplicate])
+        #expect(ambiguous.hasAmbiguity && ambiguous.choices.map(\.id) == [second.id])
+        #expect(ambiguous.label(for: first.id) == nil)
+        #expect(MeetingFollowUpContacts([first, first]).choices.isEmpty)
+    }
+
     @Test func pureDecisionsNeedNoJournalAndBlankFormsCannotCommit() throws {
         var plan = MeetingFollowUpPlan()
         plan.local.decisions = "   \n "

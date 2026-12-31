@@ -40,6 +40,7 @@ struct MeetingFollowUpStore {
     let eventID: String
     let start: Date
     let occurrence: String
+    private let legacyOccurrence: String
 
     init(environment: AppEnvironment, model: PlanningModel, event: CalendarEvent) {
         self.environment = environment
@@ -47,20 +48,34 @@ struct MeetingFollowUpStore {
         calendarID = event.calendarID
         eventID = event.id
         start = event.start
-        // CalendarEvent.id already identifies one occurrence. Rescheduling a single
-        // appointment must not turn its existing receipt into a second approval.
-        let key = "\(event.calendarID.utf8.count):\(event.calendarID)\(event.id)"
-        occurrence = Data(SHA256.hash(data: Data(key.utf8))).base64EncodedString()
+        occurrence = Self.digest(MeetingFollowUpIdentity.key(event))
+        legacyOccurrence = Self.digest(MeetingFollowUpIdentity.originalKey(event))
+    }
+
+    private static func digest(_ key: String) -> String {
+        Data(SHA256.hash(data: Data(key.utf8))).base64EncodedString()
     }
 
     var available: Bool {
         guard model.calendarStore.calendarAccessState == .fullAccess,
-              let live = model.calendarStore.event(id: eventID), live.id == eventID,
-              live.calendarID == calendarID, live.start == start else { return false }
+              let live = model.calendarStore.event(id: eventID), SearchEventID.base(live.id) == SearchEventID.base(eventID),
+              live.calendarID == calendarID, live.start == start,
+              Self.digest(MeetingFollowUpIdentity.key(live)) == occurrence else { return false }
         return MeetingPreparation(environment: environment, model: model).canPrepare(live)
     }
 
     var day: PlanDay { PlanDay(date: start, calendar: model.calendar) }
+
+    var contacts: MeetingFollowUpContacts {
+        guard environment.modules.isEnabled(.friends), day <= model.today else { return MeetingFollowUpContacts([]) }
+        return contactChoices(environment.friendsStore.friends())
+    }
+
+    private func contactChoices(_ people: [FriendRecord]) -> MeetingFollowUpContacts {
+        MeetingFollowUpContacts(people.map {
+            .init(id: $0.id, name: $0.displayName, circle: FriendText.circleName($0.circle), paused: $0.isPaused)
+        })
+    }
 
     /// Display a local account label when available. Only the opaque ID goes in the journal.
     func reminderAccount(_ id: String) -> String {
@@ -78,7 +93,10 @@ struct MeetingFollowUpStore {
 
     private func row(in context: ModelContext) throws -> MeetingFollowUpRecord? {
         let key = occurrence
-        let rows = try context.fetch(FetchDescriptor<MeetingFollowUpRecord>(predicate: #Predicate { $0.occurrence == key }))
+        let legacy = legacyOccurrence
+        let rows = try context.fetch(FetchDescriptor<MeetingFollowUpRecord>(predicate: #Predicate {
+            $0.occurrence == key || $0.occurrence == legacy
+        }))
         guard rows.count <= 1 else { throw TaskBatchError.mismatchedRecord }
         return rows.first
     }
@@ -92,6 +110,11 @@ struct MeetingFollowUpStore {
         let links = try row.localLinks.map { try decoder.decode([UUID: TaskID].self, from: $0) }
         guard (row.completedAt == nil) == (pending != nil), (row.completedAt != nil) == (links != nil),
               row.hasBatch || row.completedAt != nil else { throw TaskBatchError.mismatchedRecord }
+        // Upgrade only an exact old event ID while it is still resolvable.
+        if row.occurrence != occurrence {
+            row.occurrence = occurrence
+            try reader.save()
+        }
         return Receipt(runID: row.runID, hasBatch: row.hasBatch, completedAt: row.completedAt, noteID: row.noteID,
                        pending: pending, links: links ?? [:])
     }
@@ -167,8 +190,9 @@ struct MeetingFollowUpStore {
             context.insert(mark)
         }
         if let id = details.friendID {
-            let friends = try context.fetch(FetchDescriptor<FriendRecord>(predicate: #Predicate { $0.id == id }))
-            guard friends.count == 1, let friend = friends.first, !friend.isPaused else { throw TaskBatchError.invalidSelection }
+            let friends = try context.fetch(FetchDescriptor<FriendRecord>())
+            guard contactChoices(friends).label(for: id) != nil, let friend = friends.first(where: { $0.id == id })
+            else { throw TaskBatchError.invalidSelection }
             let key = NoteDayKey.string(day)
             let history = try context.fetch(FetchDescriptor<FriendContactRecord>(predicate: #Predicate { $0.friendID == id }))
             if !history.contains(where: { ($0.dayKey == key && $0.kind == .met) || $0.eventKey == eventID }) {
