@@ -120,10 +120,12 @@ struct DayOverrideSheet: View {
 }
 
 struct BlockTiming {
+    let start: Date
     let minutes: Int
     let end: Date
 
     init(start: Date, minutes: Int?) {
+        self.start = start
         self.minutes = minutes ?? 60
         end = start.addingTimeInterval(TimeInterval(self.minutes) * 60)
     }
@@ -138,33 +140,71 @@ struct BlockTiming {
     }
 }
 
+struct BlockSheetDraft {
+    var start: Date
+    var minutes: Int?
+    private(set) var isSaving = false
+    private(set) var errorMessage: String?
+
+    init(start: Date, minutes: Int?) {
+        self.start = start
+        self.minutes = minutes
+    }
+
+    var timing: BlockTiming { BlockTiming(start: start, minutes: minutes) }
+
+    /// Reserve the write synchronously, before the button launches its task.
+    mutating func beginSave() -> BlockTiming? {
+        guard !isSaving else { return nil }
+        isSaving = true
+        errorMessage = nil
+        return timing
+    }
+
+    /// Keep a successful draft locked through the dismissal animation.
+    mutating func finishSave(_ result: PlanningModel.BlockCreationResult) -> Bool {
+        switch result {
+        case .created:
+            return true
+        case .failed(let message):
+            errorMessage = message
+            isSaving = false
+            return false
+        }
+    }
+}
+
 /// Time and duration for a new block in the plan calendar.
 struct BlockSheet: View {
     let task: TaskItem
     let model: PlanningModel
     private var calendar: Calendar { model.calendar }
-    let onCreate: (Date, Int) -> Void
+    let onCreate: @MainActor (Date, Int) async -> PlanningModel.BlockCreationResult
     @Environment(\.dismiss) private var dismiss
-    @State private var start: Date
-    @State private var minutes: Int?
+    @State private var draft: BlockSheetDraft
 
     init(task: TaskItem, day: PlanDay, hours: WorkHours?, now: Date, minutes: Int, model: PlanningModel,
-         onCreate: @escaping (Date, Int) -> Void) {
+         onCreate: @escaping @MainActor (Date, Int) async -> PlanningModel.BlockCreationResult) {
         self.task = task
         self.model = model
         self.onCreate = onCreate
-        _start = State(initialValue: suggestedBlockStart(on: day, hours: hours, minutes: minutes, now: now, calendar: model.calendar))
-        _minutes = State(initialValue: minutes)
+        let start = suggestedBlockStart(on: day, hours: hours, minutes: minutes, now: now, calendar: model.calendar)
+        _draft = State(initialValue: BlockSheetDraft(start: start, minutes: minutes))
     }
 
     var body: some View {
-        let timing = BlockTiming(start: start, minutes: minutes)
+        let timing = draft.timing
         let style = Date.FormatStyle(date: .abbreviated, time: .shortened, calendar: calendar, timeZone: calendar.timeZone)
         NavigationStack {
             Form {
+                if let message = draft.errorMessage {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Color.redText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 WrappingTextLabel(text: task.title, style: .headline)
-                DayTimePickerRow(title: "Beginn", date: $start)
-                EstimateField(minutes: $minutes)
+                DayTimePickerRow(title: "Beginn", date: $draft.start)
+                EstimateField(minutes: $draft.minutes)
                 AdaptiveValueRow {
                     WrappingTextLabel(text: String(localized: "Ende"))
                 } value: {
@@ -181,31 +221,43 @@ struct BlockSheet: View {
                         .foregroundStyle(Color.redText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if let warning = model.newBlockWarning(start: start, end: timing.end) {
+                if let warning = model.newBlockWarning(start: draft.start, end: timing.end) {
                     Label(warning, systemImage: "exclamationmark.triangle")
                         .font(.footnote)
                         .foregroundStyle(Color.orangeText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if minutes == nil {
+                if draft.minutes == nil {
                     Text("Ohne Angabe gelten 60 Minuten.").font(.footnote).foregroundStyle(.secondaryText)
                 }
             }
+            .disabled(draft.isSaving)
             .environment(\.calendar, calendar)
             .environment(\.timeZone, calendar.timeZone)
             .navigationTitle("Zeitblock")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("In Kalender") {
-                        onCreate(start, timing.minutes)
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) {
+                        guard !draft.isSaving else { return }
                         dismiss()
                     }
+                    .disabled(draft.isSaving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("In Kalender") {
+                        guard let request = draft.beginSave() else { return }
+                        Task {
+                            let result = await onCreate(request.start, request.minutes)
+                            if draft.finishSave(result) { dismiss() }
+                        }
+                    }
+                    .disabled(draft.isSaving)
                 }
             }
         }
-        .formSheetPresentation()
+        .interactiveDismissDisabled(draft.isSaving)
+        .formSheetPresentation(requiresFullHeight: draft.errorMessage != nil)
     }
 }
 
