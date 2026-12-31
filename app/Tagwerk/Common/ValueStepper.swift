@@ -38,7 +38,7 @@ struct ValueStepper: View {
          kind: NumberEntryKind = .integer, scale: Double = 1, unit: LocalizedStringKey? = nil,
          appliesWhileTyping: Bool = true, buttonStep: Int? = nil, onStep: ((Int) -> Void)? = nil, display: @escaping (Int) -> String) {
         // Double(Int.max) rounds up beyond Int.max. Preserve the integer endpoint on conversion.
-        let integer: (Double) -> Int = { Int(exactly: $0.rounded()) ?? range.upperBound }
+        let integer: @Sendable (Double) -> Int = { Int(exactly: $0.rounded()) ?? range.upperBound }
         let adapter = Binding<Double>(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = integer($0) })
         self.init(title: title, value: adapter, range: Double(range.lowerBound)...Double(range.upperBound), step: Double(step),
                   kind: kind, scale: scale, unit: unit, appliesWhileTyping: appliesWhileTyping,
