@@ -5,6 +5,7 @@ import TagwerkCore
 /// measurements with their source. Own entries can be deleted from the edit sheet or the context menu.
 struct WeightDetailView: View {
     @Bindable var model: TrendModel
+    @State private var failure: WeightWriteFailure?
     @State private var sheet: WeightSheetTarget?
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -65,6 +66,7 @@ struct WeightDetailView: View {
                 Button { sheet = WeightSheetTarget(weight: nil) } label: { Label("Gewicht erfassen", systemImage: "plus") }
             }
         }
+        .alert(item: $failure) { $0.alert }
         .sheet(item: $sheet) { target in
             WeightSheet(model: model.capture, existing: target.weight) { Task { await model.reload() } }
         }
@@ -157,14 +159,19 @@ struct WeightDetailView: View {
             }
             ForEach(model.measurementList) { measurement in
                 if measurement.isOwn {
+                    let original = WeightValue(id: measurement.id, date: measurement.date, kilograms: measurement.kilograms,
+                                               bodyFatPercent: measurement.bodyFatPercent)
                     Button {
-                        sheet = WeightSheetTarget(weight: WeightValue(id: measurement.id, date: measurement.date,
-                                                                      kilograms: measurement.kilograms, bodyFatPercent: measurement.bodyFatPercent))
+                        sheet = WeightSheetTarget(weight: original)
                     } label: { row(measurement) }
                         .tint(.primary)
                         .contextMenu {
                             Button(role: .destructive) {
-                                Task { await model.capture.delete(measurement.id); await model.reload() }
+                                Task {
+                                    let result = await model.capture.deleteWeight(original)
+                                    if result != .saved { failure = result == .conflict ? .conflict : .deletion }
+                                    await model.reload()
+                                }
                             } label: { Label("Löschen", systemImage: "trash") }
                         }
                 } else {
