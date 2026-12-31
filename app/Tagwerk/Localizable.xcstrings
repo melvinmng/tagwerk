@@ -20343,6 +20343,16 @@
         }
       }
     },
+    "Die gewählte Person ist nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected person is unavailable."
+          }
+        }
+      }
+    },
     "Die gewählte Stimme ist nicht mehr auf dem iPhone. Tagwerk liest mit der besten geladenen Stimme.": {
       "localizations": {
         "en": {
@@ -30867,6 +30877,16 @@
         }
       }
     },
+    "Gleichnamige Personen im selben Freundeskreis sind ausgeblendet. Ändere in „Freunde“ einen Namen oder den Kreis.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People with the same name in the same circle are hidden. Change a name or circle in Friends."
+          }
+        }
+      }
+    },
     "Gleichnamige Personen kannst du direkt in Jira zuweisen.": {
       "localizations": {
         "en": {
@@ -36875,6 +36895,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contact address for Open Food Facts (optional)"
+          }
+        }
+      }
+    },
+    "Kontaktauswahl aufheben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear contact selection"
           }
         }
       }

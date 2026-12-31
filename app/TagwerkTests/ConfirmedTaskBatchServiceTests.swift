@@ -198,6 +198,42 @@ struct ConfirmedTaskBatchServiceTests {
         #expect(writer.validated == batch.steps.map(\.id) + [reminder.id])
     }
 
+    @Test func interruptedMeetingRollbackRequiresPendingReceiptAndAllReservationsMissing() async throws {
+        let second = Step(id: UUID(), target: .local, title: "Second")
+        var plan = MeetingFollowUpPlan()
+        plan.steps = [local, second, jira]
+        let intent = try #require(try plan.prepared(calendar: calendar))
+        try journal.replace(intent, expecting: nil)
+        writer.failLocal = true
+        journal.failAt = 3
+        await #expect(throws: TaskBatchError.self) { try await run(intent.batch, .resume([local.id, second.id])) }
+        let rows = BatchLocalRows()
+        let interrupted = try service.restore(plan.id, journal: journal, local: rows)
+        #expect(interrupted.retryableIDs.isEmpty && interrupted.reservations.count == 2)
+        func recover(_ record: TaskBatchRecord, completed: Bool = false, id: UUID) throws -> TaskBatchRecord {
+            try MeetingFollowUpProgress(completed: completed, record: record).recoverLocalRetry(pendingRunID: id, journal: journal)
+        }
+        #expect(try recover(interrupted, completed: true, id: plan.id) == interrupted)
+        #expect(try recover(interrupted, id: UUID()) == interrupted)
+        var uncertain = interrupted
+        uncertain.outcomes[jira.id] = .unconfirmed
+        #expect(try recover(uncertain, id: plan.id) == uncertain)
+        rows.stored = [second.id]
+        let partial = try service.restore(plan.id, journal: journal, local: rows)
+        #expect(try recover(partial, id: plan.id) == partial)
+        #expect(throws: TaskBatchError.self) { try recover(interrupted, id: plan.id) }
+        try journal.replace(interrupted, expecting: partial)
+        rows.stored = []
+        let restored = try service.restore(plan.id, journal: journal, local: rows)
+        let recovered = try recover(restored, id: plan.id)
+        #expect(recovered.retryableIDs == [local.id, second.id] && recovered.pendingIDs == [jira.id])
+        #expect(writer.local.isEmpty && writer.external.isEmpty)
+        writer.failLocal = false
+        let saved = try await run(intent.batch, .resume(recovered.retryableIDs))
+        #expect(saved.pendingIDs == [jira.id] && writer.local.count == 1 && writer.external.isEmpty)
+        await #expect(throws: TaskBatchError.unsafeRetry) { try await run(intent.batch, .resume(recovered.retryableIDs)) }
+    }
+
     @Test func localFailureBlocksExternalWritesAndRequiresTheWholeGroup() async throws {
         let another = Step(id: UUID(), target: .local, title: "Other")
         let batch = ConfirmedTaskBatch(id: UUID(), steps: [local, github, another])

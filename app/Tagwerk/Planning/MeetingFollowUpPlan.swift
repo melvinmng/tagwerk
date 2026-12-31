@@ -64,6 +64,21 @@ struct MeetingFollowUpProgress: Equatable {
     let completed: Bool
     let record: TaskBatchRecord
 
+    /// Call immediately after restore has checked every reservation against fresh local rows.
+    /// Only a still-pending receipt in the same transaction proves these tasks never committed.
+    @MainActor
+    func recoverLocalRetry(pendingRunID: UUID, journal: any TaskBatchJournal) throws -> TaskBatchRecord {
+        guard !completed, record.batch.id == pendingRunID, record.isConsistent,
+              !record.reservations.isEmpty, record.batch.steps.allSatisfy({ step in
+                  if step.target != .local { return record.outcomes[step.id] == .pending }
+                  return record.reservations[step.id] != nil && record.outcomes[step.id] == .unconfirmed
+              }) else { return record }
+        var recovered = record
+        for id in record.reservations.keys { recovered.outcomes[id] = .notCreated(.localSave) }
+        try journal.replace(recovered, expecting: record)
+        return recovered
+    }
+
     var localSelection: Set<UUID> {
         let local = Set(record.batch.steps.filter { $0.target == .local }.map(\.id))
         guard !completed, local.isSubset(of: record.pendingIDs.union(record.retryableIDs)) else { return [] }

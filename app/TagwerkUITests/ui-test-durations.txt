@@ -192,7 +192,7 @@ AgendaToolsLayoutUITests 1035
 CaptureToolsLayoutUITests 520
 ImportLayoutUITests 610
 MainTabLayoutUITests 145
-MeetingFollowUpUITests 100
+MeetingFollowUpUITests 200
 MeetingPreparationUITests 90
 ModuleSettingsLayoutUITests 305
 ModuleToolsLayoutUITests 860

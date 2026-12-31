@@ -46,13 +46,16 @@ final class MeetingFollowUpModel {
         if let receipt {
             plan = MeetingFollowUpPlan()
             if receipt.hasBatch {
-                let restored = try environment.restoreTaskBatch(receipt.runID, journal: journal)
+                var restored = try environment.restoreTaskBatch(receipt.runID, journal: journal)
                 if receipt.completedAt != nil {
                     let local = restored.batch.steps.filter { $0.target == .local }
                     guard local.count == receipt.links.count, local.allSatisfy({ step in
                         guard let link = receipt.links[step.id] else { return false }
                         return link == restored.reservations[step.id]?.taskID
                     }) else { throw TaskBatchError.mismatchedRecord }
+                } else if receipt.pending != nil, receipt.noteID == nil, receipt.links.isEmpty {
+                    let progress = MeetingFollowUpProgress(completed: false, record: restored)
+                    restored = try progress.recoverLocalRetry(pendingRunID: receipt.runID, journal: journal)
                 }
                 record = restored
             }

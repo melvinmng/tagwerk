@@ -174,6 +174,7 @@ enum AccessibilityID {
         static let upcoming = "meeting.upcoming"
         static let followUp = "meeting.followUp"
         static let decisions = "meeting.decisions"
+        static let contact = "meeting.contact"
         static let addAction = "meeting.addAction"
         static let actionTitle = "meeting.actionTitle"
         static let waiting = "meeting.waiting"

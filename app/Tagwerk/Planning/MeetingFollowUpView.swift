@@ -125,6 +125,8 @@ struct MeetingFollowUpView: View {
 
     @ViewBuilder private var editor: some View {
         @Bindable var model = model
+        let contacts = model.store.contacts
+        let unavailable = model.plan.local.friendID.map { contacts.label(for: $0) == nil } ?? false
         Section {
             Text(model.store.start.formatted(date: .abbreviated, time: .shortened))
             if environment.modules.isEnabled(.notes) {
@@ -135,14 +137,18 @@ struct MeetingFollowUpView: View {
                     .accessibilityIdentifier(AccessibilityID.Meeting.decisions)
                 if model.plan.containsAddress { Text("Bitte entferne E-Mail-Adressen.").foregroundStyle(.redText) }
             }
-            if environment.modules.isEnabled(.friends), model.store.day <= model.store.model.today {
-                let people = environment.friendsStore.friends().filter { !$0.isPaused && !$0.displayName.contains("@") }
-                if !people.isEmpty {
-                    FormChoiceRow(title: "Als getroffen eintragen", selection: $model.plan.local.friendID,
-                                  options: [nil] + people.map { Optional($0.id) }) { id in
-                        people.first { $0.id == id }?.displayName ?? String(localized: "Niemand")
-                    }
+            if unavailable {
+                Text("Die gewählte Person ist nicht verfügbar.")
+                Button("Kontaktauswahl aufheben") { model.plan.local.friendID = nil }
+            } else if !contacts.choices.isEmpty {
+                FormChoiceRow(title: "Als getroffen eintragen", selection: $model.plan.local.friendID,
+                              options: [nil] + contacts.choices.map { Optional($0.id) }) { id in
+                    id.flatMap { contacts.label(for: $0) } ?? String(localized: "Niemand")
                 }
+                .accessibilityIdentifier(AccessibilityID.Meeting.contact)
+            }
+            if contacts.hasAmbiguity {
+                Text("Gleichnamige Personen im selben Freundeskreis sind ausgeblendet. Ändere in „Freunde“ einen Namen oder den Kreis.")
             }
         } footer: {
             Text("Entscheidungen bleiben in einer eigenen Notiz. Die Einladung bleibt unverändert.")
@@ -169,7 +175,7 @@ struct MeetingFollowUpView: View {
             }
             .accessibilityIdentifier(AccessibilityID.Meeting.confirm)
             .accessibilityHint("Sichert die Auswahl einmalig. Externe Aufgaben gibst du danach einzeln frei.")
-            .disabled(!model.plan.hasContent || model.plan.containsAddress)
+            .disabled(!model.plan.hasContent || model.plan.containsAddress || unavailable)
         } footer: {
             Text("Sichert die Auswahl einmalig. Externe Aufgaben gibst du danach einzeln frei.")
         }
@@ -183,12 +189,15 @@ struct MeetingFollowUpView: View {
                     if !pending.decisions.isEmpty && environment.modules.isEnabled(.notes) {
                         Text(verbatim: pending.decisions)
                     }
-                    if let id = pending.friendID, environment.modules.isEnabled(.friends),
-                       let person = environment.friendsStore.friend(id) {
-                        Text(verbatim: person.displayName)
+                    let contact = pending.friendID.flatMap { model.store.contacts.label(for: $0) }
+                    if let contact {
+                        Text(verbatim: contact)
+                    } else if pending.friendID != nil {
+                        Text("Die gewählte Person ist nicht verfügbar.")
                     }
                     if !progress.localSelection.isEmpty {
                         Button("Lokalen Abschluss erneut versuchen") { model.retryLocal() }
+                            .disabled(pending.friendID != nil && contact == nil)
                     } else { Text("Prüfe die lokalen Aufgaben. Der Abschluss ist ungeklärt.") }
                 }
             }

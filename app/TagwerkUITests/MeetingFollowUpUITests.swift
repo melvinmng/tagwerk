@@ -4,7 +4,8 @@ import XCTest
 final class MeetingFollowUpUITests: DayPlannerUITestCase {
     override var extraLaunchArguments: [String] {
         let language = name.contains("English") ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"] : []
-        return Self.plannerDayArguments + ["-TagwerkUITestMeetingPreparation", "-TagwerkUITestTextSize", "accessibility5"] + language
+        let contacts = name.contains("Namesakes") ? ["-TagwerkUITestMeetingNamesakes"] : []
+        return Self.plannerDayArguments + ["-TagwerkUITestMeetingPreparation", "-TagwerkUITestTextSize", "accessibility5"] + language + contacts
     }
 
     private func openFollowUp(english: Bool) throws {
@@ -23,6 +24,33 @@ final class MeetingFollowUpUITests: DayPlannerUITestCase {
         XCTAssertEqual(field.label, english ? "Decisions" : "Entscheidungen")
         waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "Plan › Meeting follow-up", for: [.textClipped, .sufficientElementDescription])
+    }
+
+    func testEnglishNamesakesAtLargestTextSize() throws { try approveNamesake(english: true) }
+
+    func testGermanNamesakesAtLargestTextSize() throws { try approveNamesake(english: false) }
+
+    private func approveNamesake(english: Bool) throws {
+        try openFollowUp(english: english)
+        let contact = element(AccessibilityID.Meeting.contact)
+        scrollTo(contact)
+        XCTAssertEqual(contact.label, english ? "Log a meeting with" : "Als getroffen eintragen")
+        XCTAssertEqual(contact.value as? String, english ? "No one" : "Niemand")
+        XCTAssertGreaterThanOrEqual(contact.frame.height, Self.minimumTapTarget)
+        contact.tap()
+        let first = app.buttons[english ? "Jo Winter · Close friends" : "Jo Winter · Enge Freunde"].firstMatch
+        let selected = english ? "Jo Winter · Friends" : "Jo Winter · Freunde"
+        let second = app.buttons[selected].firstMatch
+        XCTAssertTrue(first.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(second.fastWaitForExistence(timeout: Self.timeout))
+        second.tap()
+        eventually("The selected contact must include the circle") { contact.value as? String == selected }
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "Plan › Meeting contact", for: [.textClipped, .sufficientElementDescription])
+        let confirm = element(AccessibilityID.Meeting.confirm)
+        scrollTo(confirm)
+        confirm.tap()
+        XCTAssertTrue(element(AccessibilityID.Meeting.completed).fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testEnglishDecisionsOnlyAtLargestTextSize() throws {
