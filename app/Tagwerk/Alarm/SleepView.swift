@@ -221,8 +221,19 @@ struct SleepView: View {
         }
         .navigationTitle("Schlaf")
         .sheet(item: $editingNight) { night in
-            SleepEndEditor(night: night, nights: $session.nights)
-                .modifier(UITestAppearance())
+            SleepEndEditor(night: night, nights: $session.nights) { trim in
+                let title = trim.original.start.formatted(date: .abbreviated, time: trim.original.timeStyle)
+                var notice = UndoCenter.Notice(title: title) { [session] in
+                    if let restored = trim.restoredHistory(in: session.nights) {
+                        session.nights = restored
+                    }
+                }
+                notice.caption = "Schlafzeit gekürzt"
+                notice.symbol = "scissors"
+                notice.actionHint = "Stellt das vorherige Ende der Schlafzeit wieder her"
+                environment.undo.show(notice)
+            }
+            .modifier(UITestAppearance())
         }
         .onChange(of: session.recording) { _, _ in session.error = nil }
     }

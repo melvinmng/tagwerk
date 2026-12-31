@@ -43873,6 +43873,16 @@
         }
       }
     },
+    "Schlafzeit gekürzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep time shortened"
+          }
+        }
+      }
+    },
     "Schlafzeit kürzen": {
       "localizations": {
         "en": {
@@ -46504,6 +46514,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restores the old date"
+          }
+        }
+      }
+    },
+    "Stellt das vorherige Ende der Schlafzeit wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the previous end time of this sleep session"
           }
         }
       }
@@ -53925,12 +53945,12 @@
         }
       }
     },
-    "Wähle ein früheres Ende. Nach dem Sichern kannst du die Schlafzeit nicht wieder verlängern.": {
+    "Wähle ein früheres Ende. Direkt nach dem Sichern kannst du die Kürzung rückgängig machen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose an earlier end time. Once you save, you can’t extend this sleep session again."
+            "value": "Choose an earlier end time. You can undo the change immediately after saving."
           }
         }
       }
