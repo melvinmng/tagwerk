@@ -890,7 +890,7 @@ final class AppEnvironment {
         focus.validateStudy = { [weak self] target in
             guard let self else { throw StudyGoalStore.Failure.sourceUnavailable }
             let sources = StudySources(environment: self)
-            try sources.store.validateReview(target, books: self.books) { sources.task($0) != nil }
+            try sources.store.validateReview(target, books: self.books, planning: self.planning) { sources.task($0) != nil }
         }
         focus.completeTask = { [weak self] key in
             guard let self, let id = TaskID(key: key) else { return }

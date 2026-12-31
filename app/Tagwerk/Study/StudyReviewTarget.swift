@@ -7,9 +7,16 @@ struct StudyReviewTarget: Identifiable, Equatable, Sendable {
     private(set) var id = UUID()
     let original: StudyGoalArchive
     let unit: StudyUnit
+    let booking: StudyBlockFocus?
+    private(set) var isSessionReview = false
 
-    init?(goalID: UUID, unitID: UUID, original: StudyGoalArchive) {
+    init?(goalID: UUID, unitID: UUID, original: StudyGoalArchive, booking: StudyBlockFocus? = nil) {
         guard original.id == goalID, let unit = original.goal.units.first(where: { $0.id == unitID }) else { return nil }
+        if let booking {
+            guard booking.session.original == original, booking.session.allocation.goalID == goalID,
+                  booking.session.allocation.unitID == unitID else { return nil }
+        }
+        self.booking = booking
         self.original = original
         self.unit = unit
     }
@@ -17,6 +24,7 @@ struct StudyReviewTarget: Identifiable, Equatable, Sendable {
     func forSession(_ sessionID: UUID) -> Self {
         var target = self
         target.id = sessionID
+        target.isSessionReview = true
         return target
     }
 

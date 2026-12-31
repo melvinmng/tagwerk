@@ -39,16 +39,16 @@ class DayPlannerUITestCase: UITestCase {
     }
 
     /// Taps "Tag planen" and waits for the preview.
-    func planTheDay() {
-        guard revealInDayView(planButton) else { return }
+    func planTheDay(english: Bool = false) {
+        guard revealInDayView(planButton, english: english) else { return }
         planButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.preview).fastWaitForExistence(timeout: Self.timeout), "No preview after \"Tag planen\"")
         waitUntilScreenIsStable()
     }
 
     /// Taps "Anwenden" and waits for the line of the applied plan.
-    func applyThePlan() {
-        guard revealInDayView(applyButton) else { return }
+    func applyThePlan(english: Bool = false) {
+        guard revealInDayView(applyButton, english: english) else { return }
         applyButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.applied).fastWaitForExistence(timeout: Self.timeout), "The plan was not applied")
         waitUntilScreenIsStable()

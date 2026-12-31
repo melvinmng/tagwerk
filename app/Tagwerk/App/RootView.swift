@@ -13,7 +13,7 @@ struct RootView: View {
     @State private var selectedTab = 0
     @Environment(\.scenePhase) private var scenePhase
     @State private var editingTask: TaskItem?
-    @State private var openEvent: CalendarEvent?
+    @State private var openEvent: DayEntry?
     @State private var recurringEdit: RecurringEdit?
     @State private var sheetCoordinator = RootSheetCoordinator()
     /// "Abschließen" of the session capsule asks "Bis wohin gelesen?" in a sheet.
@@ -126,7 +126,10 @@ struct RootView: View {
                              guard !environment.voiceMode.isRunning else { return }
                              editingTask = environment.taskList.items.first { $0.id == id }
                          },
-                         onOpenEvent: { event in if !environment.voiceMode.isRunning { openEvent = event } },
+                         onOpenEvent: { event in
+                             guard !environment.voiceMode.isRunning else { return }
+                             openEvent = .event(event, environment.planning.linkedTask(eventID: event.id)?.id)
+                         },
                          onShowTask: showTask,
                          onEditRecurring: { item, day in
                              if !environment.voiceMode.isRunning { recurringEdit = RecurringEdit(item: item, day: day) }
@@ -197,7 +200,13 @@ struct RootView: View {
     }
 
     private var tabsWithTools: some View {
-        tabsWithAccessories
+        @Bindable var focus = environment.focus
+        return tabsWithAccessories
+        .alert("Lernfokus nicht gestartet", isPresented: $focus.studyStartFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Prüfe, ob ein Fokus läuft, der Lernplan aktuell ist und du Zugriff auf die Lerneinheit und ihre Quellen hast.")
+        }
         .sheet(isPresented: assistantPresented) {
             ChatView(assistant: environment.assistant)
                 .modifier(UITestAppearance())
@@ -314,9 +323,7 @@ struct RootView: View {
         .sheet(item: $editingTask) { task in
             AppTaskEditorSheet(item: task, onShowDay: showDay)
         }
-        .sheet(item: $openEvent) { event in
-            EventEntrySheet(event: event, onShowTask: showTask)
-        }
+        .modifier(PlanEntryPresentation(entry: $openEvent, model: environment.planning, onShowTask: showTask))
         .sheet(item: routinesSheet) { sheet in
             switch sheet {
             case .evening(let day):

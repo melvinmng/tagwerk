@@ -2,24 +2,17 @@
 
 ## Übergabe
 
-Der Tagesplaner behält für jede angezeigte Zuteilung den `StudyGoalArchive`-Stand, aus dem er den Plan berechnet hat. Beim bewussten Start einer Einheit ruft er auf dem Main Actor den vorhandenen Timer auf.
+Im Tages-, Wochen- oder Monatsplan öffnet ein Tipp auf die bestätigte „Lernzeit“ das Termindetail. „Lernfokus starten“ steht für einen eindeutigen, noch laufenden oder bevorstehenden Block des heutigen Tages zur Verfügung. Der Kalender enthält nur den allgemeinen Titel und einen undurchsichtigen Link. Der Titel allein reicht für die Zuordnung nicht aus.
 
-```swift
-await environment.focus.requestStudyFocus(
-    goalID: allocation.goalID,
-    unitID: allocation.unitID,
-    original: original
-)
-```
+Beim Öffnen ermittelt `StudyBlockFocus.resolve(_:using:)` über `StudyGoalStore.schedule(using:)` und `StudySchedule.session(for:)` die konkrete Zuteilung samt Zielstand. Nach dem Schließen des Termindetails liest die App den Plan erneut. Nur wenn die Auswahl unverändert ist, ruft sie `focus.requestStudyFocus` mit Ziel-ID, Einheiten-ID, ursprünglichem Archiv und Buchung auf. Eine laufende Sitzung, auch ein Lesefokus, behält ihre Zuordnung.
 
-- `allocation` ist die konkrete `StudyPlan.Allocation`. Beide UUIDs müssen zum übergebenen Archiv passen. Titel, Position in der Liste, Fälligkeit und Uhrzeit eignen sich nicht zur Zuordnung.
-- `original` ist der unveränderte Zielstand mit Abrufverlauf aus derselben Planung. Bei fehlendem Stand oder Änderungen den Plan aktualisieren und die Auswahl erneut anbieten. Kein automatischer zweiter Versuch mit einem neuen Stand.
-- Den Start über eine Seite im Hauptfenster anbieten. Ein eigenes Auswahlfenster vorher schließen. Die bestehenden Fenster für Dauer, Profil und Timer werden von der App geöffnet. Bei `focus.studyStartFailed` den Zugriff und den Plan prüfen und den Hinweis nach dem Anzeigen zurücksetzen. Bei laufendem oder angefordertem Fokus den Start ausblenden. Konkurrierende Anfragen übernehmen die laufende Sitzung nicht.
-- Die Zuteilung legt keine Timerdauer fest. Es gelten die Fokus-Einstellungen und die bewusste Auswahl beim Start. Eine geplante Vorbereitung oder abgelaufene Zeit erhöht weder `preparedMinutes` noch die Zahl der Abrufe. Wenn ausschließlich Vorbereitung bestätigt werden soll, ist das eine eigene Aktion des Tagesplaners.
+Die Dauer folgt dem gewählten Profil und den Fokus-Einstellungen. Nach der Profilwahl prüft die App Kalenderzugriff, Terminversion, Zeitfenster und Zuordnung erneut. Eine geplante Vorbereitung oder abgelaufene Zeit erhöht weder `preparedMinutes` noch die Zahl der Abrufe.
 
 ## Abschluss und Aktualisierung
 
 „Lernen abschließen und bewerten“ beendet die aktuelle Sitzung und zeigt im selben Fenster die ausgewählte Einheit. Der Timer prüft die Sitzungs-ID. Eine weitere Fokusrunde behält die Auswahl und erhält eine neue Sitzungs-ID. Abbruch, Schließen ohne Bewertung und reine Systemaktionen speichern keine Antwort.
+
+Bei der Bewertung darf die gebuchte Zeit bereits verstrichen sein. Die App prüft die ursprüngliche Buchung am Tag des Blocks. Wenn der Eintrag fehlt, sich geändert hat oder der Zugriff entzogen wurde, bleibt die Antwort ungespeichert.
 
 Erst „Sitzt“ (`.easy`), „Wackelt“ (`.hard`) oder „Neu“ (`.again`) ruft `StudyGoalStore.record(_:in:)` auf. Die Antwort verwendet die Sitzungs-UUID und den lokalen Tag der Bewertung. Der zurückgegebene Wiederholungstag erscheint nach erfolgreicher Speicherung. Der Tagesplaner liest den geänderten Zielstand und berechnet die Zuteilungen erneut. Er schreibt selbst keine zweite Antwort.
 
