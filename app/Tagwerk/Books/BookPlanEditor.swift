@@ -9,7 +9,8 @@ struct BookPlanEditor: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @State var book: ReadingBook
-    let original: ReadingBook
+    @State private var original: ReadingBook
+    @State private var failure: BookLibrary.UpdateFailure?
     let copy: URL?
     let shift: Bool
     @State private var goal = 0
@@ -19,13 +20,19 @@ struct BookPlanEditor: View {
     @State private var preview = false
 
     init(book: ReadingBook, copy: URL? = nil, shift: Bool = false, day: PlanDay, calendar: Calendar) {
-        self.original = book
+        _original = State(initialValue: book)
         _book = State(initialValue: book)
         self.copy = copy
         self.shift = shift
+        let dates = Self.initialDates(book, day: day, calendar: calendar)
+        _start = State(initialValue: dates.start)
+        _date = State(initialValue: dates.end)
+    }
+
+    private static func initialDates(_ book: ReadingBook, day: PlanDay, calendar: Calendar) -> (start: Date, end: Date) {
         let first = book.position.action == day ? day.adding(days: 1, calendar: calendar) : day
-        _start = State(initialValue: first.startDate(in: calendar))
-        _date = State(initialValue: max(first, book.position.next.adding(days: max(0, book.sessions.count - 1), calendar: calendar)).startDate(in: calendar))
+        let end = book.position.next.adding(days: max(0, book.sessions.count - 1), calendar: calendar)
+        return (first.startDate(in: calendar), max(first, end).startDate(in: calendar))
     }
 
     private var calendar: Calendar { environment.routines.calendar }
@@ -128,7 +135,12 @@ struct BookPlanEditor: View {
             } header: {
                 Text(book.title).foregroundStyle(.secondaryText)
             }
-            if days.isEmpty {
+            if let failure {
+                BookUpdateFeedback(failure: failure, id: original.id, reload: reload)
+            }
+            if read >= book.last {
+                Text("Buch beendet")
+            } else if days.isEmpty {
                 Text("Wähle mehr Zeit. Jeder Lesetag umfasst mindestens eine Seite und höchstens ein Kapitel.")
             } else {
                 Section {
@@ -136,11 +148,12 @@ struct BookPlanEditor: View {
                         .formatted(date: .abbreviated, time: .omitted))
                     if copy != nil && environment.books.active != nil { Text("Der bisherige Plan wird pausiert.") }
                     Button { save() } label: {
-                        if shift { Text("Plan verschieben") }
+                        if case .write = failure { Text("Erneut versuchen") }
+                        else if shift { Text("Plan verschieben") }
                         else if copy != nil { Text("Leseplan starten") }
                         else { Text("Offene Seiten neu verteilen") }
                     }
-                    .disabled(start < minimum)
+                    .disabled(start < minimum || failure == .changed)
                 }
                 Section {
                     ForEach(days.indices, id: \.self) { index in
@@ -158,6 +171,16 @@ struct BookPlanEditor: View {
         }
     }
 
+    private func reload(_ latest: ReadingBook) {
+        let dates = Self.initialDates(latest, day: environment.routines.eveningDay, calendar: calendar)
+        original = latest
+        book = latest
+        goal = 0
+        start = dates.start
+        date = dates.end
+        failure = nil
+    }
+
     private func save() {
         let cap = budget
         guard cap > 0 else { return }
@@ -169,12 +192,17 @@ struct BookPlanEditor: View {
             do { try environment.books.install(item, copy: copy) }
             catch { self.error = error.localizedDescription; return }
         } else {
-            environment.books.update(original) { item in
-                item.change {
-                    $0.next = first
-                    $0.budget = cap
-                    $0.minutesPerPage = book.position.minutesPerPage
+            do {
+                try environment.books.saveUpdate(original) { item in
+                    item.change {
+                        $0.next = first
+                        $0.budget = cap
+                        $0.minutesPerPage = book.position.minutesPerPage
+                    }
                 }
+            } catch {
+                failure = error
+                return
             }
         }
         dismiss()

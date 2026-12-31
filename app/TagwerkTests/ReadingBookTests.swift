@@ -8,6 +8,81 @@ import UIKit
 
 @MainActor
 struct ReadingBookTests {
+    @Test(arguments: [false, true])
+    func failedBookEditCanRetryWithoutDuplicatingHistory(editPlan: Bool) throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let folder = directory.appending(path: "library")
+        let library = BookLibrary(folder: folder)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let day = PlanDay(year: 2026, month: 12, day: 31)
+        let original = try installBook(in: library, day: day)
+        let calendar = Calendar(identifier: .gregorian)
+        let change: (inout ReadingBook) -> Void = { item in
+            if editPlan {
+                item.change {
+                    $0.next = day.adding(days: 3, calendar: calendar)
+                    $0.budget = 5
+                    $0.minutesPerPage = 4
+                }
+            } else {
+                item.recordSession(through: 7, on: day, calendar: calendar)
+            }
+        }
+
+        // Move the entire folder so an atomic write cannot replace the original file.
+        let backup = directory.appending(path: "backup")
+        try FileManager.default.moveItem(at: folder, to: backup)
+        do {
+            try library.saveUpdate(original, change: change)
+            Issue.record("Expected a write failure")
+        } catch {
+            guard case .write(let detail) = error else { throw error }
+            #expect(!detail.isEmpty)
+        }
+        #expect(library.active == original)
+        #expect(library.error == nil)
+        try FileManager.default.moveItem(at: backup, to: folder)
+        try library.saveUpdate(original, change: change)
+        var expected = original
+        change(&expected)
+        #expect(expected.history == [original.position])
+        #expect(library.active == expected)
+        #expect(BookLibrary(folder: folder).active == expected)
+    }
+
+    @Test func staleBookEditRequiresFreshSnapshotAndCannotRestoreRemovedBook() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let library = BookLibrary(folder: folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let day = PlanDay(year: 2026, month: 12, day: 31)
+        let original = try installBook(in: library, day: day)
+        library.update(original) { $0.recordSession(through: 12, on: day, calendar: .current) }
+        let newer = try #require(library.book(original.id))
+        #expect(throws: BookLibrary.UpdateFailure.changed) {
+            try library.saveUpdate(original) { $0.change { $0.budget = 3 } }
+        }
+        #expect(library.book(original.id) == newer)
+        #expect(library.error == nil)
+        try library.saveUpdate(newer) { $0.change { $0.budget = 3 } }
+        let revised = try #require(library.book(original.id))
+        #expect(revised.position.read == 12)
+        #expect(revised.position.budget == 3)
+        library.update(revised, delete: true)
+        #expect(throws: BookLibrary.UpdateFailure.changed) {
+            try library.saveUpdate(revised) { $0.recordSession(through: 8, on: day, calendar: .current) }
+        }
+        #expect(library.book(original.id) == nil)
+    }
+
+    private func installBook(in library: BookLibrary, day: PlanDay) throws -> ReadingBook {
+        let file = library.temporary()
+        try Data("Chapter".utf8).write(to: file)
+        let item = ReadingBook(id: try BookPDF.digest(file), title: "Test", pages: 48, last: 48,
+                               chapters: [.init(title: "Test", start: 1)], position: .init(read: 0, next: day))
+        try library.install(item, copy: file)
+        return item
+    }
+
     @Test func bookSummaryUsesExactlyOneAvailableRoute() {
         #expect(BookSummaryRoute.select(signedIn: true, local: .available) == .chatGPT)
         #expect(BookSummaryRoute.select(signedIn: true, local: .unavailable) == .chatGPT)
