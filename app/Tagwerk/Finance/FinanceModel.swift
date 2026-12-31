@@ -282,13 +282,6 @@ final class FinanceModel {
         }
     }
 
-    /// What "Rückgängig" needs to bring a deleted balance back.
-    struct DeletedBalance: Equatable {
-        let accountID: UUID
-        let day: PlanDay
-        let cents: Int
-    }
-
     /// Writes one balance per account for `day` from what the user typed. An empty field uses the latest balance on or before that day.
     /// `false` when a text is not an amount or the day lies after today; nothing is written then.
     @discardableResult
@@ -306,24 +299,44 @@ final class FinanceModel {
     }
 
     /// Corrects the amount of the selected balance while the finance area is open.
-    func correctBalance(id: UUID, accountID: UUID, dayKey: String, text: String, locale: Locale = .current) -> Bool {
+    func correctBalance(id: UUID, accountID: UUID, dayKey: String, expectedCents: Int,
+                        text: String, locale: Locale = .current) -> Bool {
         guard !lock.isConcealed,
               let day = NoteDayKey.day(dayKey),
               let cents = MoneyField.cents(from: text, allowsNegative: true, locale: locale)
         else { return false }
-        return store.setBalance(accountID: accountID, day: day, cents: cents, replacingID: id) != nil
+        return store.correctBalance(id: id, accountID: accountID, day: day, expectedCents: expectedCents, cents: cents)
     }
 
-    /// Deletes one balance of the history and returns what brings it back; `nil` when its day cannot be read.
-    func deleteBalance(_ record: FinanceBalanceRecord) -> DeletedBalance? {
-        guard let day = NoteDayKey.day(record.dayKey) else { return nil }
-        let deleted = DeletedBalance(accountID: record.accountID, day: day, cents: record.amountCents)
-        store.deleteBalance(record.id)
-        return deleted
+    func deleteBalance(_ id: UUID, date: String, undo: UndoCenter) {
+        guard let snapshot = store.deleteBalance(id) else {
+            showHistoryError("Löschen fehlgeschlagen. Bitte erneut versuchen.", undo: undo)
+            return
+        }
+        var notice = UndoCenter.Notice(title: date) { [weak undo, self] in
+            guard let undo else { return }
+            switch store.restoreBalance(snapshot) {
+            case .restored: return
+            case .dayOccupied:
+                showHistoryError("Für diesen Tag gibt es bereits einen Stand. Er bleibt unverändert.", undo: undo)
+            case .accountMissing:
+                showHistoryError("Das Konto gibt es nicht mehr.", undo: undo)
+            case .failed:
+                showHistoryError("Der Stand konnte nicht wiederhergestellt werden.", undo: undo)
+            }
+        }
+        notice.caption = "Gelöscht"
+        notice.symbol = "trash.circle.fill"
+        notice.actionHint = "Trägt den Stand wieder ein"
+        undo.show(notice)
     }
 
-    /// Writes a deleted balance again; an account that is gone meanwhile gets nothing.
-    func restore(_ deleted: DeletedBalance) {
-        store.setBalance(accountID: deleted.accountID, day: deleted.day, cents: deleted.cents)
+    private func showHistoryError(_ message: LocalizedStringResource, undo: UndoCenter) {
+        var notice = UndoCenter.Notice(title: String(localized: message), action: {})
+        notice.caption = "Kontoverlauf"
+        notice.symbol = "exclamationmark.triangle.fill"
+        notice.showsAction = false
+        notice.titleLineLimit = nil
+        undo.show(notice)
     }
 }

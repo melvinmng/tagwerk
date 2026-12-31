@@ -347,3 +347,18 @@ struct WaitingStoreTests {
         #expect(settings.waitingDefaultDays == 14)
     }
 }
+
+extension WaitingStore {
+    /// Seed a single fixture through the same transaction used for a selection.
+    @discardableResult
+    func set(_ draft: WaitingDraft, for task: TaskItem, isGitHubFollowUp: Bool = false) -> WaitingMarkValue {
+        do {
+            let saved = try setMarks(for: [task]) { item, _ in
+                Update(task: item, draft: draft, isGitHubFollowUp: isGitHubFollowUp)
+            }
+            return saved[0].written
+        } catch {
+            preconditionFailure("Could not seed waiting mark: \(error)")
+        }
+    }
+}

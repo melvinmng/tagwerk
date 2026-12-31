@@ -47,8 +47,9 @@ struct WeightStoreTests {
         intake.addWeight(entry)
         intake.markSynced(entry.id, version: 1)
         #expect(intake.unsyncedEntries().isEmpty)
+        let original = entry
         entry.kilograms = 81.7
-        intake.updateWeight(entry)
+        #expect(intake.saveWeight(entry, original: original) == .saved)
         #expect(intake.unsyncedEntries().first?.version == 2)
         #expect(intake.weight(entry.id)?.kilograms == 81.7)
     }
@@ -114,8 +115,9 @@ struct WeightStoreTests {
         var entry = weight()
         intake.addWeight(entry)
         await mirror().sync()
+        let original = entry
         entry.kilograms = 81.6
-        intake.updateWeight(entry)
+        #expect(intake.saveWeight(entry, original: original) == .saved)
         await mirror().sync()
         #expect(health.weights.map(\.version) == [1, 2])
     }

@@ -46,12 +46,18 @@ final class FinanceStore {
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored let calendar: Calendar
+    @ObservationIgnored private let saveHistoryChange: (ModelContext) throws -> Void
     @ObservationIgnored private let saveRecurringChange: (ModelContext) throws -> Void
+    @ObservationIgnored private let saveBalanceCorrection: (ModelContext) throws -> Void
     /// Bumped by every write (and by `noteExternalChange()`); views read it to follow changes.
     private(set) var revision = 0
 
     init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk,
+         saveBalanceCorrection: @escaping (ModelContext) throws -> Void = { try $0.save() },
+         saveHistoryChange: @escaping (ModelContext) throws -> Void = { try $0.save() },
          saveRecurringChange: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
+        self.saveHistoryChange = saveHistoryChange
+        self.saveBalanceCorrection = saveBalanceCorrection
         self.saveRecurringChange = saveRecurringChange
         self.context = context
         self.now = now
@@ -196,29 +202,101 @@ final class FinanceStore {
         return result
     }
 
-    /// Writes the balance of an account on a day; an existing balance of that day is replaced. `nil` when the account does not
-    /// exist or the day lies after today. With a balance ID, only that existing record can be updated.
+    /// A separate reader sees corrections made outside the editor's context.
+    func storedBalanceAmount(id: UUID, accountID: UUID, dayKey: String) throws -> Int? {
+        let reader = ModelContext(context.container)
+        let descriptor = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate {
+            $0.id == id && $0.accountID == accountID && $0.dayKey == dayKey
+        })
+        return try reader.fetch(descriptor).first?.amountCents
+    }
+
+    /// Compare the original amount immediately before changing the selected history entry.
+    func correctBalance(id: UUID, accountID: UUID, day: PlanDay, expectedCents: Int, cents: Int) -> Bool {
+        guard day <= today, accountRecord(accountID) != nil,
+              let record = balance(id, accountID: accountID, dayKey: NoteDayKey.string(day)),
+              record.amountCents == expectedCents,
+              (try? storedBalanceAmount(id: id, accountID: accountID, dayKey: record.dayKey)) == expectedCents
+        else { return false }
+        guard cents != expectedCents else { return true }
+
+        record.amountCents = cents
+        do {
+            try saveBalanceCorrection(context)
+            revision += 1
+            return true
+        } catch {
+            // The context is shared. Preserve unrelated edits when restoring this amount.
+            record.amountCents = expectedCents
+            return false
+        }
+    }
+
+    /// Writes the balance of an account on a day, replacing an existing balance of that day.
     @discardableResult
-    func setBalance(accountID: UUID, day: PlanDay, cents: Int, replacingID: UUID? = nil) -> FinanceBalanceRecord? {
+    func setBalance(accountID: UUID, day: PlanDay, cents: Int) -> FinanceBalanceRecord? {
         guard accountRecord(accountID) != nil, day <= today else { return nil }
         let dayKey = NoteDayKey.string(day)
-        if let replacingID {
-            guard let record = balance(replacingID, accountID: accountID, dayKey: dayKey) else { return nil }
-            if record.amountCents != cents {
-                record.amountCents = cents
-                save()
-            }
-            return record
-        }
         let record = writeBalance(accountID: accountID, dayKey: dayKey, cents: cents)
         save()
         return record
     }
 
-    func deleteBalance(_ id: UUID) {
-        guard let record = try? context.fetch(FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate { $0.id == id })).first else { return }
-        context.delete(record)
-        save()
+    struct DeletedBalance {
+        let id: UUID
+        let accountID: UUID
+        let dayKey: String
+        let cents: Int
+        let createdAt: Date
+    }
+
+    enum BalanceRestoreResult: Equatable {
+        case restored, dayOccupied, accountMissing, failed
+    }
+
+    @discardableResult
+    func deleteBalance(_ id: UUID) -> DeletedBalance? {
+        let matches = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate { $0.id == id })
+        guard let record = try? context.fetch(matches).first, NoteDayKey.day(record.dayKey) != nil else { return nil }
+        let snapshot = DeletedBalance(id: id, accountID: record.accountID, dayKey: record.dayKey,
+                                      cents: record.amountCents, createdAt: record.createdAt)
+        guard commitHistoryChange({ context.delete(record) }) else { return nil }
+        return snapshot
+    }
+
+    func restoreBalance(_ snapshot: DeletedBalance) -> BalanceRestoreResult {
+        let accountID = snapshot.accountID
+        let dayKey = snapshot.dayKey
+        let id = snapshot.id
+        guard let day = NoteDayKey.day(dayKey), day <= today else { return .failed }
+        do {
+            let accounts = FetchDescriptor<FinanceAccountRecord>(predicate: #Predicate { $0.id == accountID })
+            guard try !context.fetch(accounts).isEmpty else { return .accountMissing }
+            let conflicts = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate {
+                $0.id == id || ($0.accountID == accountID && $0.dayKey == dayKey)
+            })
+            guard try context.fetch(conflicts).isEmpty else { return .dayOccupied }
+            let record = FinanceBalanceRecord(accountID: accountID, dayKey: dayKey, amountCents: snapshot.cents,
+                                              createdAt: snapshot.createdAt)
+            record.id = id
+            return commitHistoryChange { context.insert(record) } ? .restored : .failed
+        } catch {
+            return .failed
+        }
+    }
+
+    private func commitHistoryChange(_ change: () -> Void) -> Bool {
+        // Never roll back edits from another feature in the shared context.
+        guard !context.hasChanges else { return false }
+        change()
+        do {
+            try saveHistoryChange(context)
+            revision += 1
+            return true
+        } catch {
+            context.rollback()
+            return false
+        }
     }
 
     /// Fetches the sources for both previews in one pass. The carried balance includes the selected day.
@@ -419,25 +497,74 @@ final class FinanceStore {
         return true
     }
 
-    /// Removes the goal; a recurring item that pointed at it stays and loses the link.
-    func deleteGoal(_ id: UUID, undo: UndoCenter? = nil) {
-        guard let record = goalRecords().first(where: { $0.id == id }) else { return }
-        let copy = FinanceGoalRecord(title: record.title, targetCents: record.targetCents, targetDayKey: record.targetDayKey,
-                                     createdAt: record.createdAt)
-        copy.savedCents = record.savedCents
-        copy.accountID = record.accountID
-        let linked = Set(recurringRecords().filter { $0.goalID == id }.map(\.id))
-        copy.id = id
-        for item in recurringRecords() where item.goalID == id { item.goalID = nil }
-        context.delete(record)
-        save()
-        undo?.showDeletion(copy.title) { [self] in
-            guard !goalRecords().contains(where: { $0.id == id }) else { return }
-            if let accountID = copy.accountID, accountRecord(accountID) == nil { copy.accountID = nil }
-            for item in recurringRecords() where linked.contains(item.id) && item.goalID == nil { item.goalID = id }
-            context.insert(copy)
-            save()
+    struct GoalDeletion: Equatable {
+        let id: UUID
+        let draft: FinanceGoalDraft
+        let createdAt: Date
+        let paymentIDs: Set<UUID>
+    }
+
+    private func goalDeletionTargets(_ id: UUID) throws -> (FinanceGoalRecord, [FinanceRecurringRecord])? {
+        let goals = FetchDescriptor<FinanceGoalRecord>(predicate: #Predicate { $0.id == id })
+        guard let goal = try context.fetch(goals).first else { return nil }
+        let payments = try context.fetch(FetchDescriptor<FinanceRecurringRecord>()).filter { $0.goalID == id }
+        return (goal, payments)
+    }
+
+    func goalDeletion(_ id: UUID) -> GoalDeletion? {
+        guard let (goal, payments) = try? goalDeletionTargets(id) else { return nil }
+        return GoalDeletion(id: id, draft: goal.editDraft, createdAt: goal.createdAt, paymentIDs: Set(payments.map(\.id)))
+    }
+
+    /// Reject a stale confirmation even when the number of linked payments stayed the same.
+    func deleteGoal(_ deletion: GoalDeletion, undo: UndoCenter? = nil) -> Bool {
+        guard let (goal, payments) = try? goalDeletionTargets(deletion.id),
+              goal.editDraft == deletion.draft, goal.createdAt == deletion.createdAt,
+              Set(payments.map(\.id)) == deletion.paymentIDs else { return false }
+        guard commitRecurringChange({
+            for payment in payments { payment.goalID = nil }
+            context.delete(goal)
+        }) else { return false }
+        undo?.showDeletion(deletion.draft.title) { [self, weak undo] in
+            if let undo { restoreGoal(deletion, undo: undo) }
         }
+        return true
+    }
+
+    private func restoreGoalIfAbsent(_ deletion: GoalDeletion) throws -> Bool {
+        let id = deletion.id
+        let goals = FetchDescriptor<FinanceGoalRecord>(predicate: #Predicate { $0.id == id })
+        guard try context.fetch(goals).isEmpty else { return true }
+        var draft = deletion.draft
+        if let accountID = draft.accountID {
+            let accounts = FetchDescriptor<FinanceAccountRecord>(predicate: #Predicate { $0.id == accountID })
+            if try context.fetch(accounts).isEmpty { draft.accountID = nil }
+        }
+        let payments = try context.fetch(FetchDescriptor<FinanceRecurringRecord>()).filter {
+            deletion.paymentIDs.contains($0.id) && $0.goalID == nil && $0.direction == .saving
+        }
+        let goal = FinanceGoalRecord(title: draft.title, targetCents: draft.targetCents,
+                                     targetDayKey: draft.targetDayKey, createdAt: deletion.createdAt)
+        goal.id = id
+        goal.savedCents = draft.savedCents
+        goal.accountID = draft.accountID
+        return commitRecurringChange {
+            context.insert(goal)
+            for payment in payments { payment.goalID = id }
+        }
+    }
+
+    private func restoreGoal(_ deletion: GoalDeletion, undo: UndoCenter) {
+        guard (try? restoreGoalIfAbsent(deletion)) != true else { return }
+        var notice = UndoCenter.Notice(title: deletion.draft.title) { [self, weak undo] in
+            if let undo { restoreGoal(deletion, undo: undo) }
+        }
+        notice.caption = "Speichern fehlgeschlagen"
+        notice.symbol = "exclamationmark.triangle"
+        notice.actionTitle = "Erneut versuchen"
+        notice.actionSymbol = "arrow.clockwise"
+        notice.actionHint = "Gelöschten Eintrag wiederherstellen"
+        undo.show(notice)
     }
 
     // MARK: Calculations

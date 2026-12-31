@@ -4,6 +4,8 @@ import TagwerkFinance
 struct FinanceGoalsPage: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var sheet: Sheet?
+    @State private var pendingDeletion: FinanceStore.GoalDeletion?
+    @State private var deletionFailed = false
 
     private struct Sheet: Identifiable {
         let recordID: UUID?
@@ -22,12 +24,41 @@ struct FinanceGoalsPage: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("financeGoals.goal.\(goal.title)")
                         .swipeActions {
-                            Button(role: .destructive) { model.store.deleteGoal(goal.id, undo: environment.undo) } label: { Label("Löschen", systemImage: "trash") }
+                            Button {
+                                guard let deletion = model.store.goalDeletion(goal.id) else {
+                                    deletionFailed = true
+                                    return
+                                }
+                                if deletion.paymentIDs.isEmpty {
+                                    delete(deletion)
+                                } else {
+                                    pendingDeletion = deletion
+                                }
+                            } label: {
+                                Label("Löschen", systemImage: "trash")
+                            }
+                            .tint(.red)
                         }
                 }
                 Button { sheet = Sheet(recordID: nil) } label: { Label("Sparziel hinzufügen", systemImage: "plus.circle") }
                     .accessibilityIdentifier("financeGoals.add")
             }
+        }
+        .alert("Sparziel löschen?", isPresented: Binding(
+            get: { pendingDeletion != nil },
+            set: { if !$0 { pendingDeletion = nil } }
+        ), presenting: pendingDeletion) { deletion in
+            Button("Löschen", role: .destructive) { delete(deletion) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { deletion in
+            if deletion.paymentIDs.count == 1 {
+                Text("1 verknüpfte Zahlung bleibt erhalten. Die Zuordnung zu „\(deletion.draft.title)“ wird entfernt.")
+            } else {
+                Text("\(deletion.paymentIDs.count) verknüpfte Zahlungen bleiben erhalten. Die Zuordnung zu „\(deletion.draft.title)“ wird entfernt.")
+            }
+        }
+        .alert("Löschen fehlgeschlagen. Bitte erneut versuchen.", isPresented: $deletionFailed) {
+            Button("OK", role: .cancel) {}
         }
         .navigationTitle("Sparziele")
         .navigationBarTitleDisplayMode(.inline)
@@ -39,6 +70,10 @@ struct FinanceGoalsPage: View {
             }
         }
         .sheet(item: $sheet) { FinanceGoalSheet(recordID: $0.recordID) }
+    }
+
+    private func delete(_ deletion: FinanceStore.GoalDeletion) {
+        deletionFailed = !environment.finance.store.deleteGoal(deletion, undo: environment.undo)
     }
 
     private func row(_ goal: FinanceGoalRecord, model: FinanceModel) -> some View {

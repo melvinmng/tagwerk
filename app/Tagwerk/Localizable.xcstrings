@@ -4522,6 +4522,16 @@
         }
       }
     },
+    "%lld verknüpfte Zahlungen bleiben erhalten. Die Zuordnung zu „%@“ wird entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld linked payments will be kept. Their links to “%@” will be removed."
+          }
+        }
+      }
+    },
     "%lld verschieben · %@ entlastet": {
       "localizations": {
         "de": {
@@ -6222,6 +6232,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 no longer fits"
+          }
+        }
+      }
+    },
+    "1 verknüpfte Zahlung bleibt erhalten. Die Zuordnung zu „%@“ wird entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 linked payment will be kept. Its link to “%@” will be removed."
           }
         }
       }
@@ -9077,6 +9097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Attachment"
+          }
+        }
+      }
+    },
+    "Anhang: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attachment: %@"
           }
         }
       }
@@ -12554,6 +12584,16 @@
         }
       }
     },
+    "Betroffene Einträge (%lld)\nTagwerk entfernt nur Einträge aus der Auswahl, die weiterhin fehlen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affected items (%lld)\nTagwerk will only remove items from your selection if they are still unavailable."
+          }
+        }
+      }
+    },
     "Bett": {
       "localizations": {
         "en": {
@@ -14240,6 +14280,16 @@
         }
       }
     },
+    "Das Foto konnte nicht geladen werden. Wähle es erneut aus oder entferne es.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo couldn’t be loaded. Choose it again or remove it."
+          }
+        }
+      }
+    },
     "Das Foto wird verkleinert und ohne Ortsangabe an ChatGPT gesendet und nicht in Tagwerk gespeichert. Die gelesenen Werte füllen die Felder; gesichert wird erst, wenn du auf „Sichern“ tippst.": {
       "localizations": {
         "en": {
@@ -14266,6 +14316,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The due date isn’t an occurrence of this rule."
+          }
+        }
+      }
+    },
+    "Das Getränk wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Getränk erneut, falls es noch vorhanden ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The drink was changed or deleted while you were editing it. Your draft stays open. Reopen the drink if it still exists."
           }
         }
       }
@@ -15410,6 +15470,16 @@
         }
       }
     },
+    "Deine Eingaben bleiben im Formular erhalten. Kopiere wichtige Werte, bevor du das Formular schließt und die Liste prüfst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your entries are still in the form. Copy any values you need before closing the form and checking the list."
+          }
+        }
+      }
+    },
     "Deine Einträge zu Essen, Trinken und Training sind in diesem Chat nicht verfügbar. Änderungen bestätigst du vor der Übernahme.": {
       "localizations": {
         "en": {
@@ -15773,6 +15843,26 @@
         }
       }
     },
+    "Der Kontakteintrag konnte nicht gespeichert werden. Versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The contact entry couldn’t be saved. Try again."
+          }
+        }
+      }
+    },
+    "Der Kontostand wurde inzwischen geändert. Öffne den Stand erneut, um ihn zu korrigieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The balance has changed. Reopen it to make a correction."
+          }
+        }
+      }
+    },
     "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn für jede Person später ändern.": {
       "extractionState": "stale",
       "localizations": {
@@ -15982,6 +16072,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Data has changed. Tagwerk will try again."
+          }
+        }
+      }
+    },
+    "Der Stand konnte nicht wiederhergestellt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The balance could not be restored."
           }
         }
       }
@@ -16254,6 +16354,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The suggestion no longer fits: %@"
+          }
+        }
+      }
+    },
+    "Der Wartevermerk konnte nicht geladen werden. Versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load the waiting mark. Try again."
+          }
+        }
+      }
+    },
+    "Der Wartevermerk konnte nicht gesichert werden. Versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the waiting mark. Try again."
           }
         }
       }
@@ -16824,6 +16944,16 @@
         }
       }
     },
+    "Die Aufgabe ist gesichert. Änderungen am Wartevermerk und an der Planung sind noch offen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task is saved. Changes to the waiting mark and plan are still pending."
+          }
+        }
+      }
+    },
     "Die Aufgabe ist schon für diesen Tag geplant. Wähle ein anderes Datum.": {
       "localizations": {
         "en": {
@@ -17145,6 +17275,16 @@
         }
       }
     },
+    "Die Fahrzeit konnte nicht gesichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the travel time."
+          }
+        }
+      }
+    },
     "Die Felder wurden gespeichert. Prüfe den Status in Jira, bevor du den Übergang wiederholst.": {
       "localizations": {
         "en": {
@@ -17301,6 +17441,16 @@
         }
       }
     },
+    "Die Kategorie konnte nicht gelöscht werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t delete the category."
+          }
+        }
+      }
+    },
     "Die Kategorien kommen aus deiner Einkaufsliste.": {
       "localizations": {
         "en": {
@@ -17450,6 +17600,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Flags are optional. If you mainly flag bad days, the filtered comparison can also be biased."
+          }
+        }
+      }
+    },
+    "Die Messung wurde inzwischen geändert oder gelöscht. Öffne sie erneut, falls sie noch vorhanden ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This measurement has been changed or deleted. Reopen it if it is still available."
           }
         }
       }
@@ -17821,6 +17981,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The backup contains your journal unencrypted."
+          }
+        }
+      }
+    },
+    "Die Sicherung ist beschädigt. Wähle eine andere Datei. Es wurde nichts geändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup is damaged. Choose another file. Nothing was changed."
           }
         }
       }
@@ -18947,6 +19117,26 @@
         }
       }
     },
+    "Dieser Kontakteintrag wurde gelöscht. Du kannst deine Notiz vor dem Schließen kopieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This contact entry was deleted. You can copy your note before closing."
+          }
+        }
+      }
+    },
+    "Dieser Kontakteintrag wurde inzwischen geändert. Kopiere bei Bedarf deine Notiz und öffne den Eintrag erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This contact entry has changed. Copy your note if needed, then reopen the entry."
+          }
+        }
+      }
+    },
     "Dieser Monat · %@": {
       "localizations": {
         "en": {
@@ -19093,6 +19283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This book is already in your library. Your reading position is unchanged."
+          }
+        }
+      }
+    },
+    "Dieses Buch ist nicht mehr in der Bibliothek.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This book is no longer in the library."
           }
         }
       }
@@ -23680,6 +23880,16 @@
         }
       }
     },
+    "Foto erneut auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose photo again"
+          }
+        }
+      }
+    },
     "Foto fehlt": {
       "localizations": {
         "en": {
@@ -23696,6 +23906,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a photo of the label"
+          }
+        }
+      }
+    },
+    "Foto wird geladen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading photo…"
           }
         }
       }
@@ -24914,6 +25134,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Release for this day"
+          }
+        }
+      }
+    },
+    "Für diesen Tag gibt es bereits einen Stand. Er bleibt unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A balance already exists for this day. It has been left unchanged."
           }
         }
       }
@@ -26223,6 +26453,16 @@
         }
       }
     },
+    "Gespeicherter Betrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved amount"
+          }
+        }
+      }
+    },
     "Gesperrt": {
       "localizations": {
         "en": {
@@ -26480,6 +26720,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Met"
+          }
+        }
+      }
+    },
+    "Getränk nicht gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drink not saved"
           }
         }
       }
@@ -31030,12 +31280,32 @@
     "Kategorie nach dem Sprechen: %@": {
       "shouldTranslate": false
     },
+    "Kategorie nicht wiederhergestellt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category not restored"
+          }
+        }
+      }
+    },
     "Kategorie umbenennen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Rename Category"
+          }
+        }
+      }
+    },
+    "Kategorie wiederhergestellt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category restored"
           }
         }
       }
@@ -32397,6 +32667,16 @@
         }
       }
     },
+    "Keine passenden Wecker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching alarms"
+          }
+        }
+      }
+    },
     "Keine passenden geteilten Inhalte": {
       "localizations": {
         "en": {
@@ -33129,6 +33409,16 @@
         }
       }
     },
+    "Kontoverlauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account history"
+          }
+        }
+      }
+    },
     "Konzentration, am Stück, anspruchsvolle Aufgaben, Minuten": {
       "localizations": {
         "en": {
@@ -33677,6 +33967,16 @@
         }
       }
     },
+    "Lebensmittel konnte nicht gelöscht werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t delete the food."
+          }
+        }
+      }
+    },
     "Lebensmittel konnte nicht gesichert werden.": {
       "localizations": {
         "en": {
@@ -33713,6 +34013,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search for a food"
+          }
+        }
+      }
+    },
+    "Lebensmittel wurde inzwischen geändert oder gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This food has been changed or deleted."
           }
         }
       }
@@ -37295,6 +37605,16 @@
         }
       }
     },
+    "Name oder Uhrzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name or time"
+          }
+        }
+      }
+    },
     "Name ändern": {
       "localizations": {
         "en": {
@@ -38226,6 +38546,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove unavailable items from selection"
+          }
+        }
+      }
+    },
+    "Nicht verfügbare Einträge entfernen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove unavailable items?"
           }
         }
       }
@@ -42440,6 +42770,16 @@
         }
       }
     },
+    "Prüfe die aktualisierte Liste, bevor du erneut löschst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the updated list before trying to delete the food again."
+          }
+        }
+      }
+    },
     "Prüfe die aktuelle Zuweisung in Jira.": {
       "localizations": {
         "en": {
@@ -45664,6 +46004,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add savings goal"
+          }
+        }
+      }
+    },
+    "Sparziel löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete savings goal?"
           }
         }
       }
@@ -48991,6 +49341,16 @@
         }
       }
     },
+    "Titel oder Kapitel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title or chapter"
+          }
+        }
+      }
+    },
     "Titel oder Zutat suchen": {
       "localizations": {
         "en": {
@@ -50364,6 +50724,16 @@
         }
       }
     },
+    "Verlauf konnte nicht gelöscht werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t clear history."
+          }
+        }
+      }
+    },
     "Verlauf löschen": {
       "localizations": {
         "en": {
@@ -50746,6 +51116,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Understood, encrypt"
+          }
+        }
+      }
+    },
+    "Versuche erneut, das Lebensmittel zu löschen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try deleting the food again."
           }
         }
       }
@@ -52291,6 +52671,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Water goal reached"
+          }
+        }
+      }
+    },
+    "Webseitentitel: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page title: %@"
           }
         }
       }
@@ -60251,6 +60641,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restore skipped alarms"
+          }
+        }
+      }
+    },
+    "Übersprungene Zuordnungen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assignments skipped: %lld"
           }
         }
       }

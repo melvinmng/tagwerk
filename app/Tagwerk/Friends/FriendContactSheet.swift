@@ -11,7 +11,7 @@ struct FriendContactTarget: Identifiable {
 /// effect of a message (a quarter of the rhythm) is visible before it is saved.
 struct FriendContactSheet: View {
     let friendID: UUID
-    private let editingContactID: UUID?
+    private let original: FriendContactVersion?
     /// Set when the sheet answers the question after the task of the person was ticked off: it asks first, starts with "Telefoniert"
     /// and writes the source "task".
     let prompt: FriendContactPrompt?
@@ -24,6 +24,7 @@ struct FriendContactSheet: View {
     private enum DayChoice: Hashable { case today, yesterday, dayBefore, other }
 
     @State private var draft: FriendContactDraft
+    @State private var saveError: FriendContactEditError?
     @State private var confirmsDiscard = false
     @State private var dayChoice: DayChoice = .today
     @State private var otherDate = Date()
@@ -33,14 +34,14 @@ struct FriendContactSheet: View {
     init(friendID: UUID, today: PlanDay, prompt: FriendContactPrompt? = nil) {
         self.friendID = friendID
         self.prompt = prompt
-        editingContactID = nil
+        original = nil
         _draft = State(initialValue: FriendContactDraft(kind: prompt == nil ? .met : .called, day: today))
     }
 
     init(friendID: UUID, entry: FriendHistoryRow, calendar: Calendar) {
         self.friendID = friendID
         prompt = nil
-        editingContactID = entry.id
+        original = entry.version
         _draft = State(initialValue: FriendContactDraft(kind: entry.kind, day: entry.day, note: entry.note))
         _dayChoice = State(initialValue: .other)
         _otherDate = State(initialValue: entry.day.startDate(in: calendar))
@@ -51,8 +52,9 @@ struct FriendContactSheet: View {
         let calendar = environment.friendsStore.calendar
         let today = model.today
         let isFuture = draft.isInTheFuture(today: today)
-        let preview = model.contactPreview(of: draft, for: friendID, replacing: editingContactID)
-        let cannotSave = isFuture || preview?.isDuplicate != false
+        let preview = model.contactPreview(of: draft, for: friendID, replacing: original)
+        let error = preview?.error ?? saveError
+        let cannotSave = isFuture || preview?.isDuplicate != false || error == .deleted || error == .changed
         NavigationStack {
             Form {
                 if let prompt {
@@ -93,7 +95,9 @@ struct FriendContactSheet: View {
                             .accessibilityIdentifier(AccessibilityID.Friends.contactDate)
                     }
                 } footer: {
-                    if let preview {
+                    if let error {
+                        editMessage(error)
+                    } else if let preview {
                         footer(calendar: calendar, isDuplicate: preview.isDuplicate, isFuture: isFuture,
                                dueDay: preview.dueDay, rhythmDays: preview.rhythmDays)
                     }
@@ -135,6 +139,7 @@ struct FriendContactSheet: View {
                     }
                 }
             }
+            .onChange(of: draft) { saveError = nil }
             .onChange(of: dayChoice) { updateDay(calendar: calendar, today: today) }
             .onChange(of: otherDate) { updateDay(calendar: calendar, today: today) }
         }
@@ -154,14 +159,29 @@ struct FriendContactSheet: View {
     }
 
     private func title(model: FriendsModel) -> String {
-        if editingContactID != nil { return String(localized: "Kontakteintrag bearbeiten") }
+        if original != nil { return String(localized: "Kontakteintrag bearbeiten") }
         return putsPromptActionsInForm ? "" : model.name(of: friendID)
     }
 
     private func latestPickerDate(today: PlanDay, calendar: Calendar) -> Date {
         let latest = today.startDate(in: calendar)
         // A clock change can put a saved entry in the future. Display its date so it can be corrected.
-        return editingContactID == nil ? latest : max(latest, otherDate)
+        return original == nil ? latest : max(latest, otherDate)
+    }
+
+    @ViewBuilder private func editMessage(_ error: FriendContactEditError) -> some View {
+        switch error {
+        case .deleted:
+            WrappingTextLabel.footnote("Dieser Kontakteintrag wurde gelöscht. Du kannst deine Notiz vor dem Schließen kopieren.")
+        case .changed:
+            WrappingTextLabel.footnote("Dieser Kontakteintrag wurde inzwischen geändert. Kopiere bei Bedarf deine Notiz und öffne den Eintrag erneut.")
+        case .unavailable:
+            WrappingTextLabel.footnote("Der Kontakteintrag konnte nicht gespeichert werden. Versuche es erneut.")
+        case .duplicate:
+            WrappingTextLabel.footnote("An diesem Tag gibt es schon einen solchen Eintrag.")
+        case .future:
+            WrappingTextLabel.footnote("Wähle heute oder ein früheres Datum.")
+        }
     }
 
     private func footer(calendar: Calendar, isDuplicate: Bool, isFuture: Bool, dueDay: PlanDay?, rhythmDays: Int) -> some View {
@@ -187,14 +207,16 @@ struct FriendContactSheet: View {
         case .dayBefore: draft.day = today.adding(days: -2, calendar: calendar)
         case .other:
             let selectedDay = PlanDay(date: otherDate, calendar: calendar)
-            draft.day = editingContactID == nil ? FriendContactDraft.limited(selectedDay, today: today) : selectedDay
+            draft.day = original == nil ? FriendContactDraft.limited(selectedDay, today: today) : selectedDay
         }
     }
 
     private func save() {
         let saved: Bool
-        if let editingContactID {
-            saved = environment.friendsStore.updateContact(editingContactID, day: draft.day, kind: draft.kind, note: draft.note)
+        if let original {
+            let error = environment.friendsStore.updateContact(original, day: draft.day, kind: draft.kind, note: draft.note)
+            saveError = error
+            saved = error == nil
         } else if prompt != nil {
             saved = environment.friends.saveContactPrompt(draft)
         } else {

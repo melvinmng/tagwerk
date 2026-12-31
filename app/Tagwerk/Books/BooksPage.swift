@@ -21,57 +21,22 @@ struct BooksPage: View {
     @State private var editing: ReadingBook?
     @State private var shift = false
     @State private var exporting: URL?
+    @State private var query = ""
     @State private var duplicate = false
 
     private var library: BookLibrary { environment.books }
     private var day: PlanDay { environment.routines.eveningDay }
 
     var body: some View {
-        @Bindable var settings = environment.settings
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         List {
-            if let book = library.active {
-                Section {
-                    Text(book.title).font(.headline)
-                    let offset = (book.chapters.first?.start ?? 1) - 1
-                    ProgressView(value: Double(book.position.read - offset), total: Double(book.last - offset))
-                    Text("\(book.position.read - offset) von \(book.last - offset) Seiten")
-                }
-                BookSession(book: book, day: day)
-                Section {
-                    if environment.modules.isEnabled(.books) {
-                        Toggle("Im Tagesabschluss zeigen", isOn: $settings.booksInEvening)
-                    }
-                    if book.position.read < book.last {
-                        Button("Plan verschieben") { shift = true; editing = book }
-                        Button("Neu verteilen") { shift = false; editing = book }
-                        Button("Pausieren") { library.update(book, activate: false) }
-                    } else {
-                        Button("Plan archivieren") { library.update(book, activate: false) }
-                    }
-                } header: {
-                    Text("Leseplan").foregroundStyle(.secondaryText)
-                }
-                fileActions(book)
-            }
-            ForEach(library.books.filter { $0.id != library.active?.id }) { book in
-                Section {
-                    if book.position.read < book.last {
-                        Button("Plan fortsetzen") { activating = book }
-                    } else { Text("Buch beendet") }
-                    fileActions(book)
-                } header: {
-                    Text(book.title).foregroundStyle(.secondaryText)
-                }
-            }
-            if environment.modules.isEnabled(.books) { importSection }
-            cloudSection
-            if let error = library.error {
-                Section {
-                    Text(error)
-                    Button("Schließen") { library.error = nil }
-                }
+            if term.isEmpty {
+                libraryContent
+            } else {
+                searchResults(term)
             }
         }
+        .adaptiveListSearch(text: $query, prompt: Text("Titel oder Kapitel"))
         .navigationTitle("Bücher")
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($previewURL)
@@ -110,6 +75,81 @@ struct BooksPage: View {
             Button("OK") {}
         }
         .onDisappear { work?.cancel() }
+    }
+
+    @ViewBuilder private func searchResults(_ term: String) -> some View {
+        let results = BookSearchResult.matches(in: library.books, activeID: library.active?.id, query: term)
+        if results.isEmpty {
+            Text("Keine Treffer für „\(term)“.").foregroundStyle(.secondaryText)
+        }
+        ForEach(results) { result in
+            Section {
+                VStack(alignment: .leading) {
+                    Text(result.title).font(.headline)
+                    switch result.status {
+                    case .active: Text("Aktiv")
+                    case .paused: Text("Pausiert")
+                    case .finished: Text("Buch beendet")
+                    }
+                    if let pages = result.titlePages {
+                        Text(bookPages(pages)).font(.footnote)
+                    }
+                }
+                ForEach(result.chapters) { chapter in
+                    VStack(alignment: .leading) {
+                        Text(chapter.title)
+                        Text(bookPages(chapter.pages)).font(.footnote)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var libraryContent: some View {
+        @Bindable var settings = environment.settings
+        if let book = library.active {
+            Section {
+                Text(book.title).font(.headline)
+                let offset = (book.chapters.first?.start ?? 1) - 1
+                ProgressView(value: Double(book.position.read - offset), total: Double(book.last - offset))
+                Text("\(book.position.read - offset) von \(book.last - offset) Seiten")
+            }
+            BookSession(book: book, day: day)
+            Section {
+                if environment.modules.isEnabled(.books) {
+                    Toggle("Im Tagesabschluss zeigen", isOn: $settings.booksInEvening)
+                }
+                if book.position.read < book.last {
+                    Button("Plan verschieben") { shift = true; editing = book }
+                    Button("Neu verteilen") { shift = false; editing = book }
+                    Button("Pausieren") { library.update(book, activate: false) }
+                } else {
+                    Button("Plan archivieren") { library.update(book, activate: false) }
+                }
+            } header: {
+                Text("Leseplan").foregroundStyle(.secondaryText)
+            }
+            fileActions(book)
+        }
+        ForEach(library.books.filter { $0.id != library.active?.id }) { book in
+            Section {
+                if book.position.read < book.last {
+                    Button("Plan fortsetzen") { activating = book }
+                } else { Text("Buch beendet") }
+                fileActions(book)
+            } header: {
+                Text(book.title).foregroundStyle(.secondaryText)
+            }
+        }
+        if environment.modules.isEnabled(.books) { importSection }
+        cloudSection
+        if let error = library.error {
+            Section {
+                Text(error)
+                Button("Schließen") { library.error = nil }
+            }
+        }
     }
 
     private var importSection: some View {

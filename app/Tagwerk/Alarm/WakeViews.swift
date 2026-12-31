@@ -89,6 +89,7 @@ struct WakeList: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.openURL) private var openURL
     @State private var draft: WakePlan?
+    @State private var query = ""
     @State private var selecting = false
     @State private var tomorrowDraft: WakePlan?
     @State private var selection: [UUID: Date] = [:]
@@ -112,6 +113,9 @@ struct WakeList: View {
 
     private func alarmList(at now: Date) -> some View {
         let entries = WakeListEntry.ordered(store.plans, after: now)
+        let results = WakeListSearch(entries, query: query)
+        let visibleSelection = results.visibleSelection(selection)
+        let hiddenIDs = Set(selection.keys).subtracting(visibleSelection.keys)
         let (regular, follow) = Self.header(regular: entries.first?.fire, follow: store.nextFollowUp(after: now),
                                             hasWarning: store.warning != nil)
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
@@ -153,7 +157,7 @@ struct WakeList: View {
                     }
                 }
             }
-            ForEach(entries) { entry in
+            ForEach(results.entries) { entry in
                 Section {
                     let plan = entry.plan
                     let fire = entry.fire
@@ -183,7 +187,10 @@ struct WakeList: View {
                     }
                 }
             }
-            if entries.isEmpty {
+            if results.hasNoMatches {
+                ContentUnavailableView("Keine passenden Wecker", systemImage: "magnifyingglass")
+                    .listRowBackground(Color.clear)
+            } else if entries.isEmpty {
                 Section {
                     Button { draft = WakePlan() } label: {
                         DaylightHeader(title: String(localized: "Neuer Wecker"),
@@ -224,18 +231,26 @@ struct WakeList: View {
             }
         }
         .navigationTitle("Wecker")
+        .adaptiveListSearch(text: $query, prompt: Text("Name oder Uhrzeit"))
+        .onChange(of: hiddenIDs) {
+            guard !hiddenIDs.isEmpty else { return }
+            selection = visibleSelection
+            if !skipping, !hiddenIDs.isSubset(of: entries.map(\.id)) {
+                alarmFailure = String(localized: "Veraltete Weckzeiten wurden abgewählt. Bitte prüfe die Auswahl.")
+            }
+        }
         .toolbar {
             if selecting {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetToolbarButton(.cancel) { selection.removeAll(); selecting = false }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Überspringen") { skip(selection) }
-                        .disabled(selection.isEmpty || store.busy)
+                    Button("Überspringen") { skip(visibleSelection) }
+                        .disabled(visibleSelection.isEmpty || store.busy)
                 }
             } else {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if entries.first?.fire != nil {
+                    if results.entries.first?.fire != nil {
                         Button("Auswählen") { selecting = true }
                     }
                     Menu {
@@ -462,6 +477,8 @@ struct WakeEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var plan: WakePlan
+    @State private var openingDraft: WakePlan
+    @State private var confirmsDiscard = false
     @State private var activationBaseline: WakePlan
     let once: Bool
     @State private var preview: WakeRun?
@@ -479,9 +496,12 @@ struct WakeEditor: View {
     init(plan: WakePlan, once: Bool = false) {
         let draft = once ? plan : plan.editingDraft(now: .now)
         _plan = State(initialValue: draft)
+        _openingDraft = State(initialValue: draft)
         _activationBaseline = State(initialValue: draft)
         self.once = once
     }
+
+    private var hasChanges: Bool { editedPlan.hasEditorChanges(from: openingDraft) }
 
     private var isSaved: Bool { store.plans.contains { $0.id == plan.id } }
 
@@ -530,7 +550,12 @@ struct WakeEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) {
+                        if hasChanges { confirmsDiscard = true }
+                        else { dismiss() }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) { Task { await save() } }
                         .disabled(!plan.options.ready || store.busy || checking)
@@ -548,11 +573,17 @@ struct WakeEditor: View {
             }
             .fullScreenCover(item: $preview) { WakeMission(run: $0).modifier(UITestAppearance()) }
         }
+        .interactiveDismissDisabled(hasChanges)
+        .alert("Änderungen verwerfen?", isPresented: $confirmsDiscard) {
+            Button("Weiterbearbeiten", role: .cancel) {}
+            Button("Verwerfen", role: .destructive) { dismiss() }
+        }
         .undoCapsuleHost(.sheet)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             if !once {
                 let now = Date.now
                 plan = plan.editingDraft(now: now)
+                openingDraft = openingDraft.editingDraft(now: now)
                 activationBaseline = activationBaseline.editingDraft(now: now)
             }
         }

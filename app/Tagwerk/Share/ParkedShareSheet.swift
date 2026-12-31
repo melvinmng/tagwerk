@@ -10,7 +10,18 @@ struct ParkedShareSheet: View {
     enum SearchResults: Equatable {
         case emptyInbox
         case noMatches
-        case matches([ShareInboxItem])
+        case matches([Match])
+
+        struct Match: Identifiable, Equatable {
+            enum Reason: Equatable {
+                case attachment(String)
+                case pageTitle(String)
+            }
+
+            let item: ShareInboxItem
+            let reason: Reason?
+            var id: UUID { item.id }
+        }
 
         init(parked: [ShareInboxItem], query: String, targetName: (ShareTarget) -> String) {
             guard !parked.isEmpty else {
@@ -18,16 +29,26 @@ struct ParkedShareSheet: View {
                 return
             }
             let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            let matches = parked.filter { item in
-                term.isEmpty
-                    || item.title.localizedStandardContains(term)
+            let matches = parked.compactMap { item -> Match? in
+                if term.isEmpty || item.title.localizedStandardContains(term)
                     || item.url?.host()?.localizedStandardContains(term) == true
-                    || targetName(item.target).localizedStandardContains(term)
+                    || targetName(item.target).localizedStandardContains(term) {
+                    return Match(item: item, reason: nil)
+                }
+                // A partial import keeps the source folder but removes completed files from the manifest.
+                if let file = item.files.first(where: { $0.name.localizedStandardContains(term) }) {
+                    return Match(item: item, reason: .attachment(file.name))
+                }
+                if let title = item.pageTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   title.localizedStandardContains(term) {
+                    return Match(item: item, reason: .pageTitle(title))
+                }
+                return nil
             }
             self = matches.isEmpty ? .noMatches : .matches(matches)
         }
 
-        var items: [ShareInboxItem] {
+        var rows: [Match] {
             guard case .matches(let items) = self else { return [] }
             return items
         }
@@ -71,9 +92,9 @@ struct ParkedShareList: View {
             TimelineView(.everyMinute) { _ in
                 let now = UITestMode.now()
                 List {
-                    if !results.items.isEmpty {
+                    if !results.rows.isEmpty {
                         Section {
-                            ForEach(results.items) { item in row(item, now: now) }
+                            ForEach(results.rows) { match in row(match, now: now) }
                         } footer: {
                             Text(ParkedShareExpiry.retentionText(locale: locale))
                                 .foregroundStyle(.secondaryText)
@@ -113,7 +134,8 @@ struct ParkedShareList: View {
         .padding()
     }
 
-    private func row(_ item: ShareInboxItem, now: Date) -> some View {
+    private func row(_ match: ParkedShareSheet.SearchResults.Match, now: Date) -> some View {
+        let item = match.item
         let expiry = ParkedShareExpiry(createdAt: item.createdAt, now: now)
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8))
@@ -125,6 +147,18 @@ struct ParkedShareList: View {
                     Text(item.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                     if let host = item.url?.host() { Text(host).font(.footnote) }
                     if !item.files.isEmpty { Text("Anhänge: \(item.files.count)").font(.footnote) }
+                    Group {
+                        switch match.reason {
+                        case .attachment(let name):
+                            Text("Anhang: \(name)")
+                        case .pageTitle(let title):
+                            Text("Webseitentitel: \(title)")
+                        case nil:
+                            EmptyView()
+                        }
+                    }
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
                     Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
                         .font(.footnote).foregroundStyle(.secondaryText)
                     Text(expiry.label(locale: locale, timeZone: timeZone))

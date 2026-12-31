@@ -72,39 +72,62 @@ final class FoodStore {
         return ((try? makeContext().fetchCount(descriptor)) ?? 0) == 0
     }
 
-    /// Adds a food, or replaces the one with the same identity. An invalid food (no name, negative energy) is not stored,
-    /// and `false` is returned when saving failed.
+    enum WriteResult: Equatable {
+        case success, conflict, failed
+    }
+
+    /// Insert only. An update requires the snapshot the user opened.
     @discardableResult
     func save(_ value: FoodValue) -> Bool {
-        guard value.isValid else { return false }
+        save(value, replacing: nil) == .success
+    }
+
+    func save(_ value: FoodValue, replacing original: FoodValue?) -> WriteResult {
+        guard value.isValid else { return .failed }
         var food = value
         food.name = value.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let context = makeContext()
         do {
-            if let existing = try context.fetch(descriptor(for: food.id)).first {
+            let existing = try context.fetch(descriptor(for: food.id)).first
+            // A missing record matches only a new draft. Equality includes the ID and source metadata.
+            guard existing?.value == original else {
+                invalidateCache()
+                return .conflict
+            }
+            if let existing {
                 existing.apply(food)
             } else {
                 context.insert(FoodRecord(food, createdAt: now()))
             }
         } catch {
             logger.error("Looking up food before saving failed: \(error.localizedDescription, privacy: .public)")
-            return false
+            return .failed
         }
-        return persist(context)
+        return persist(context) ? .success : .failed
     }
 
-    func delete(_ id: UUID, undo: UndoCenter? = nil, onRestore: @escaping @MainActor () -> Void = {}) {
+    func delete(_ original: FoodValue, undo: UndoCenter? = nil,
+                onRestore: @escaping @MainActor () -> Void = {}) -> WriteResult {
         let context = makeContext()
-        guard let existing = (try? context.fetch(descriptor(for: id)))?.first else { return }
-        let value = existing.value
-        let date = existing.createdAt
-        context.delete(existing)
-        guard persist(context) else { return }
-        undo?.showDeletion(value.name) { [self] in
-            let context = makeContext()
-            guard (try? context.fetchCount(descriptor(for: id))) == 0 else { return }
-            context.insert(FoodRecord(value, createdAt: date))
-            if persist(context) { onRestore() }
+        do {
+            guard let existing = try context.fetch(descriptor(for: original.id)).first,
+                  existing.value == original else {
+                invalidateCache()
+                return .conflict
+            }
+            let date = existing.createdAt
+            context.delete(existing)
+            guard persist(context) else { return .failed }
+            undo?.showDeletion(original.name) { [self] in
+                let context = makeContext()
+                guard (try? context.fetchCount(descriptor(for: original.id))) == 0 else { return }
+                context.insert(FoodRecord(original, createdAt: date))
+                if persist(context) { onRestore() }
+            }
+            return .success
+        } catch {
+            logger.error("Looking up food before deletion failed: \(error.localizedDescription, privacy: .public)")
+            return .failed
         }
     }
 

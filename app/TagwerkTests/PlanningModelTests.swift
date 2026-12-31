@@ -4163,16 +4163,16 @@ struct PlanningModelTests {
         let (model, _) = await travelModel()
         let store = TravelOverrideStore(context: container.mainContext)
 
-        store.set(.none, eventID: second.id, seriesID: "series", start: second.start, series: true)
+        try store.set(.none, eventID: second.id, seriesID: "series", start: second.start, series: true)
         #expect(model.travelOverrideMode(for: first) == .automatic)
         #expect(model.travelOverrideMode(for: second) == .none)
         #expect(model.travelOverrideMode(for: third) == .none)
         // "Only this one" for the third occurrence beats the series.
-        store.set(.fixed(minutes: 15), eventID: third.id, seriesID: "series", start: third.start, series: false)
+        try store.set(.fixed(minutes: 15), eventID: third.id, seriesID: "series", start: third.start, series: false)
         #expect(model.travelOverrideMode(for: third) == .fixed(minutes: 15))
         #expect(model.travelOverrideMode(for: second) == .none)
         // "Only this one: automatic" beats the series "none".
-        store.set(.automatic, eventID: third.id, seriesID: "series", start: third.start, series: false)
+        try store.set(.automatic, eventID: third.id, seriesID: "series", start: third.start, series: false)
         #expect(model.travelOverrideMode(for: third) == .automatic)
     }
 

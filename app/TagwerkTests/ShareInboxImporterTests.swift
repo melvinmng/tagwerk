@@ -313,14 +313,57 @@ final class ShareInboxImporterTests {
             }
         }
 
-        #expect(search("  CAFE ").items.map(\.id) == [link.id])
-        #expect(search("STADT.EXAMPLE").items.map(\.id) == [link.id])
-        #expect(search("zu Aufgabe").items.map(\.id) == [mail.id])
-        #expect(search("to task", mailTargetName: "Mail to task").items.map(\.id) == [mail.id])
+        #expect(search("  CAFE ").rows.map(\.id) == [link.id])
+        #expect(search("STADT.EXAMPLE").rows.map(\.id) == [link.id])
+        #expect(search("zu Aufgabe").rows.map(\.id) == [mail.id])
+        #expect(search("to task", mailTargetName: "Mail to task").rows.map(\.id) == [mail.id])
         #expect(search("zu Aufgabe", mailTargetName: "Mail to task") == .noMatches)
-        #expect(search(" \n ") == .matches(model.parked))
+        #expect(search(" \n ").rows.map(\.item) == model.parked)
         #expect(search("unbekannt") == .noMatches)
         #expect(ParkedShareSheet.SearchResults(parked: [], query: "unbekannt") { _ in "Notiz" } == .emptyInbox)
+    }
+
+    @Test func parkedSearch_explainsHiddenMatchesOnceAndIgnoresPrivateFields() {
+        let files = ["Plan.pdf", "Café März.pdf", "Café April.pdf"].map {
+            ShareInboxFile(name: $0, relativePath: "internal/\($0)", typeIdentifier: "public.data", byteCount: 1)
+        }
+        let item = ShareInboxItem(createdAt: clock, target: .note, title: "Reise", text: "Entwurf",
+                                  url: URL(string: "https://stadt.example/privat"), pageTitle: "  Reise nach Zürich ",
+                                  files: files)
+        func search(_ query: String) -> [ParkedShareSheet.SearchResults.Match] {
+            ParkedShareSheet.SearchResults(parked: [item], query: query) { _ in "Notiz" }.rows
+        }
+
+        #expect(search("  CAFE ").map(\.id) == [item.id])
+        #expect(search("cafe").first?.reason == .attachment("Café März.pdf"))
+        #expect(search("april.pdf").first?.reason == .attachment("Café April.pdf"))
+        #expect(search("ZURICH").first?.reason == .pageTitle("Reise nach Zürich"))
+        #expect(search("Reise").first?.reason == nil)
+        #expect(search("  ").first?.reason == nil)
+        for query in ["internal", "public.data", "Entwurf", "privat"] {
+            #expect(search(query).isEmpty)
+        }
+    }
+
+    @Test func parkedSearch_afterPartialImportOnlyMatchesOutstandingFiles() throws {
+        let source = root.appending(path: "source.txt")
+        try Data("File contents".utf8).write(to: source)
+        let sources = ["Saved.txt", "Remaining.txt"].map {
+            ShareInboxSource(url: source, name: $0, typeIdentifier: "public.plain-text")
+        }
+        let item = try inbox.write(ShareInboxItem(createdAt: Date(), target: .note, title: "Files",
+                                                  offeredCount: ShareInbox.maximumOffers), copying: sources)
+        let remaining = try #require(item.files.last)
+        try inbox.retainFailedFiles([remaining.relativePath], for: item.id, noteID: UUID())
+        let model = makeModel()
+        model.refresh()
+
+        func search(_ query: String) -> ParkedShareSheet.SearchResults {
+            ParkedShareSheet.SearchResults(parked: model.parked, query: query) { _ in "Note" }
+        }
+        #expect(search("Saved") == .noMatches)
+        #expect(search("contents") == .noMatches)
+        #expect(search("Remaining").rows.first?.reason == .attachment("Remaining.txt"))
     }
 
     @Test func acceptingFilteredShare_usesTheMatchingID() throws {
@@ -329,7 +372,7 @@ final class ShareInboxImporterTests {
         let model = makeModel()
         model.refresh()
         let results = ParkedShareSheet.SearchResults(parked: model.parked, query: "kalender.example") { _ in "Aufgabe" }
-        let selected = try #require(results.items.first)
+        let selected = try #require(results.rows.first)
 
         model.accept(selected.id)
         model.refresh()
@@ -349,13 +392,13 @@ final class ShareInboxImporterTests {
             ParkedShareSheet.SearchResults(parked: model.parked, query: "kalender.example") { _ in "Aufgabe" }
         }
 
-        let selected = try #require(search().items.first)
+        let selected = try #require(search().rows.first)
         model.discard(selected.id, undo: undo)
 
         #expect(search() == .noMatches)
         #expect(inbox.pending().map(\.id) == [other.id])
         undo.perform()
-        #expect(search().items.map(\.id) == [match.id])
+        #expect(search().rows.map(\.id) == [match.id])
         #expect(Set(model.parked.map(\.id)) == [other.id, match.id])
     }
 

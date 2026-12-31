@@ -33,6 +33,7 @@ struct ChatView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                if assistant.clearFailed { clearFailure }
                 if voiceModeRunning {
                     if detent == .large { messages }
                     VoiceModePanel(assistant: assistant, contextText: contextText, showsExchange: detent != .large,
@@ -93,8 +94,7 @@ struct ChatView: View {
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
-                        Button("Verlauf löschen", role: .destructive) { askingClear = true }
-                            .disabled(assistant.conversation?.isBusy == true)
+                        clearButton
                     } label: { Image(systemName: "ellipsis.circle") }
                         .accessibilityLabel("Mehr")
                 }
@@ -129,6 +129,21 @@ struct ChatView: View {
             }
             Button("Weiter bearbeiten", role: .cancel) { composing = true }
         }
+    }
+
+    private var clearButton: some View {
+        Button("Verlauf löschen", role: .destructive) { askingClear = true }
+            .disabled(conversation?.isBusy == true)
+    }
+
+    private var clearFailure: some View {
+        WrappingRowLayout(spacing: 8) {
+            Label("Verlauf konnte nicht gelöscht werden.", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orangeText).fixedSize(horizontal: false, vertical: true)
+            clearButton.frame(minHeight: 44)
+        }
+        .font(.subheadline)
+        .padding(.horizontal)
     }
 
     private var dismissal: ChatDismissal {

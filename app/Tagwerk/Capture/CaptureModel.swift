@@ -560,9 +560,14 @@ final class CaptureModel {
         await addWater(drink.milliliters)
     }
 
-    func updateDrink(_ drink: DrinkValue) async {
-        store.updateDrink(drink)
-        await changed()
+    func updateDrink(_ drink: DrinkValue, original: DrinkValue) async -> IntakeStore.DrinkEditResult {
+        let result = store.updateDrink(drink, original: original)
+        switch result {
+        case .saved: await changed()
+        case .conflict: refreshLocal()
+        case .unchanged, .failed: break
+        }
+        return result
     }
 
     @discardableResult
@@ -603,18 +608,26 @@ final class CaptureModel {
         return true
     }
 
-    /// A weight: new entries offer "Widerrufen". The first one asks for the Health group "body" (a user tap started this call), after the
-    /// entry is saved and shown, so the sheet of iOS never holds up the entry itself. Without a connected Health nothing is asked.
-    func saveWeight(_ weight: WeightValue, isNew: Bool) async {
-        if isNew {
-            store.addWeight(weight)
+    /// Finish the sheet after the local commit, before iOS can present Health authorization.
+    @discardableResult
+    func saveWeight(_ weight: WeightValue, original: WeightValue?, onCommitted: () -> Void = {}) async -> WeightWriteResult {
+        let result = store.saveWeight(weight, original: original)
+        guard result == .saved else { return result }
+        if original == nil {
             offer(UndoNotice(text: String(localized: "\(WeightFormat.kilograms(weight.kilograms)) erfasst"), action: .remove(weight.id)))
-        } else {
-            store.updateWeight(weight)
         }
         refreshLocal()
+        onCommitted()
         await requestBodyAccessIfDue()
         await changed()
+        return .saved
+    }
+
+    func deleteWeight(_ original: WeightValue) async -> WeightWriteResult {
+        let (result, deleted) = store.deleteWeight(original, healthNotBefore: now().addingTimeInterval(HealthMirror.undoWindow))
+        guard let deleted else { return result }
+        await didDelete(deleted, id: original.id)
+        return .saved
     }
 
     /// The newest known weight for the start of a new entry: an own one or one that another app wrote in the last 90 days.
@@ -642,6 +655,10 @@ final class CaptureModel {
 
     func delete(_ id: UUID) async {
         guard let deleted = store.delete(id, healthNotBefore: now().addingTimeInterval(HealthMirror.undoWindow)) else { return }
+        await didDelete(deleted, id: id)
+    }
+
+    private func didDelete(_ deleted: IntakeStore.Deleted, id: UUID) async {
         deletedEntries[id] = deleted
         offer(UndoNotice(text: String(localized: "Eintrag gelöscht"), action: .restore(id)))
         refreshLocal()

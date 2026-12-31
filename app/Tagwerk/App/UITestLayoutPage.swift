@@ -173,7 +173,9 @@ struct UITestLayoutSheet: View {
             LeftoverSheet(planning: planning, taskList: environment.taskList) { _ in }
         case .waterEdit:
             let now = planning.now()
-            DrinkEditSheet(drink: DrinkValue(id: UUID(), date: now, milliliters: 750), calendar: planning.calendar, now: now) { _ in }
+            DrinkEditSheet(drink: DrinkValue(id: UUID(), date: now, milliliters: 750), calendar: planning.calendar, now: now) { _, _ in
+                .unchanged
+            }
         case .bibleTime:
             BibleStudyTimeSheet(time: BibleStudyReminderTime(minutes: 420, weekdays: [2, 4, 6]), isNew: false)
         case .ingredient:
