@@ -13,8 +13,11 @@ struct TaskBatchAppWriterTests {
     private let journal = TestTaskBatchJournal()
     private let local = Step(id: UUID(), target: .local, title: "Agenda", checklist: ["Review"], estimateMinutes: 45, load: .high)
     private let reminder = Step(id: UUID(), target: .reminders(listID: "work"), title: "Call", notes: "Follow up",
-                                due: DueDate(year: 2027, month: 2, day: 1, hour: 9), estimateMinutes: 10, priority: .p2, load: .low)
-    private let store = InMemoryReminderStore(lists: [ListInfo(id: "work", title: "Work", colorHex: nil, kind: .other)])
+                                due: DueDate(year: 2027, month: 2, day: 1, hour: 9), estimateMinutes: 10, priority: .p2, load: .low,
+                                sourceAccountID: "source-A")
+    private let store = InMemoryReminderStore(lists: [
+        ListInfo(id: "work", title: "Work", colorHex: nil, kind: .other, sourceID: "source-A")
+    ])
 
     init() throws {
         container = try ModelContainerFactory.make(inMemory: true)
@@ -89,6 +92,35 @@ struct TaskBatchAppWriterTests {
         #expect(store.createCount == 1 && writer.model.items.count == 2)
     }
 
+    @Test func playbookRechecksTheSameListUnderAnotherSourceBeforeDispatchAndRetry() async throws {
+        let writer = await writer()
+        let list = try #require(store.lists().first)
+        let replacement = ListInfo(id: list.id, title: list.title, colorHex: nil, kind: .other, sourceID: "source-B")
+        let destination = PlaybookDestination(target: .reminders(listID: list.id), name: list.title, sourceAccountID: list.sourceID)
+        let row = PlaybookStep(title: "Call", source: .reminders)
+        let review = try PlaybookReview(template: PlaybookTemplate(title: "Release", steps: [row]),
+                                        target: PlanDay(year: 2027, month: 2, day: 1), calendar: writer.model.calendar,
+                                        excluded: [], destinations: [row.id: destination], previous: [])
+        store.listInfos = [replacement]
+        await #expect(throws: TaskBatchError.unavailable(row.id)) { try await run(review.batch, using: writer) }
+        #expect(journal.saves == 0 && store.createCount == 0)
+
+        store.listInfos = [list]
+        let result = try await run(review.batch, using: writer) { progress in
+            if progress.active == [row.id] { store.listInfos = [replacement] }
+        }
+        #expect(result.outcomes[row.id] == .notCreated(.unavailable))
+        let saved = try #require(try journal.load(review.id))
+        #expect(saved.batch.steps.first?.sourceAccountID == "source-A")
+        await #expect(throws: TaskBatchError.unavailable(row.id)) {
+            try await run(saved.batch, using: writer, request: .resume([row.id]))
+        }
+        var legacy = try #require(saved.batch.steps.first)
+        legacy.sourceAccountID = nil
+        #expect(await writer.createExternal(legacy) == .notCreated(.unavailable))
+        #expect(store.createCount == 0 && writer.model.items.isEmpty)
+    }
+
     @Test func confirmedUndoAfterRestartDeletesOnlyUnchangedLocalRowsAndRatings() async throws {
         let writer = await writer()
         let activity = TaskActivityStore(context: container.mainContext)
@@ -160,20 +192,131 @@ struct TaskBatchAppWriterTests {
         #expect(writer.model.items.count == 2)
     }
 
-    @Test func githubFailedReadbackIsNeverResent() async throws {
-        let transport = BatchGitHubTransport()
+    enum Reference: CaseIterable, Sendable { case lockedDecision, studyGoal }
+
+    @Test(arguments: Reference.allCases)
+    func newReferenceInvalidatesUndoAndOnlyUnlinkedTasksRemainEligible(_ reference: Reference) async throws {
+        let writer = await writer()
+        let other = Step(id: UUID(), target: .local, title: "Other", load: .medium)
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [other, local])
+        let original = try await run(batch, using: writer)
+        let storage = LocalTaskBatchStorage(model: writer.model, container: container)
+        let service = writer.model.confirmedBatches
+        let preview = try service.previewUndo(batch.id, journal: journal, local: storage)
+        #expect(preview.steps == [local, other])
+        let reservation = try #require(original.reservations[local.id])
+        let context = container.mainContext
+        let settings = try AppSettings.current(in: context)
+        let day = PlanDay(year: 2028, month: 5, day: 1)
+        let lock = DecisionLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+        switch reference {
+        case .lockedDecision:
+            settings.decisionsModuleEnabled = true
+            let decisions = DecisionStore(container: container, lock: lock)
+            let card = DecisionCard(id: UUID(), createdAt: testNow(), question: "Private question", options: ["A", "B"],
+                                    choice: 0, assumptions: "Private assumption", confidence: 60, prediction: "Private forecast",
+                                    reviewDay: day, links: DecisionLinks(localTaskID: reservation.id))
+            try decisions.create(card)
+            settings.decisionLockEnabled = true
+            lock.lockNow()
+            #expect(throws: DecisionStoreError.unavailable) { try decisions.cards() }
+        case .studyGoal:
+            settings.studyGoalsModuleEnabled = true
+            let goals = StudyGoalStore(context: context, settings: settings)
+            let unit = StudyUnit(title: "Private unit", initialMinutes: 45, reviewMinutes: 5)
+            try goals.save(StudyGoal(title: "Private exam", exam: .manual(day), units: [unit]), replacing: nil)
+            let goal = try #require(try goals.load().first)
+            try goals.link(.task(reservation.taskID), to: unit.id, in: goal, taskAvailable: { $0 == reservation.taskID })
+            settings.studyGoalsModuleEnabled = false
+        }
+        try context.save()
+        #expect(throws: TaskBatchError.staleUndo) { try service.undoConfirmed(preview, journal: journal, local: storage) }
+        #expect(try journal.load(batch.id) == original)
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<LocalTask>()) == 2)
+        let refreshed = try service.previewUndo(batch.id, journal: journal, local: storage)
+        #expect(refreshed.steps == [other])
+        let result = try service.undoConfirmed(refreshed, journal: journal, local: storage)
+        #expect(result.outcomes[local.id] == original.outcomes[local.id] && result.outcomes[other.id] == .undone)
+        let reader = ModelContext(container)
+        #expect(try reader.fetch(FetchDescriptor<LocalTask>()).map(\.id) == [reservation.id])
+        #expect(TaskLoadStore(context: reader).stored(for: reservation.taskID)?.level == .high)
+        #expect(!lock.canRead)
+        let encoded = try #require(journal.data)
+        #expect(!String(decoding: encoded, as: UTF8.self).contains("Private"))
+    }
+
+    @Test(arguments: Reference.allCases)
+    func unreadableReferenceBlocksUndoWithoutExposingPayloadErrors(_ reference: Reference) async throws {
+        let writer = await writer()
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [local])
+        let original = try await run(batch, using: writer)
+        let service = writer.model.confirmedBatches
+        let storage = LocalTaskBatchStorage(model: writer.model, container: container)
+        let preview = try service.previewUndo(batch.id, journal: journal, local: storage)
+        let context = container.mainContext
+        switch reference {
+        case .lockedDecision:
+            let card = DecisionCard(id: UUID(), createdAt: testNow(), question: "Private question", options: ["A", "B"],
+                                    choice: 0, assumptions: "Dry", confidence: 60, prediction: "No rain",
+                                    reviewDay: PlanDay(year: 2028, month: 5, day: 1), links: DecisionLinks())
+            let row = try DecisionRecord(card: card)
+            row.formatVersion = 2
+            context.insert(row)
+        case .studyGoal:
+            context.insert(StudyGoalRecord(id: UUID(), payload: Data("Private".utf8)))
+        }
+        try context.save()
+        #expect(throws: TaskBatchError.staleUndo) { try service.undoConfirmed(preview, journal: journal, local: storage) }
+        #expect(throws: TaskBatchError.staleUndo) { try service.previewUndo(batch.id, journal: journal, local: storage) }
+        #expect(try journal.load(batch.id) == original)
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<LocalTask>()) == 1)
+    }
+
+    private func githubProvider(_ transport: BatchGitHubTransport) throws -> GitHubTaskProvider {
         let credentials = MemoryCredentials()
         try credentials.save(GitHubCredentials(accessToken: "fixture", refreshToken: nil, accessExpiresAt: nil, refreshExpiresAt: nil))
         let tokens = TokenManager(store: credentials, client: DeviceFlowClient(clientID: "fixture", transport: transport))
-        let github = GitHubTaskProvider(api: GitHubAPI(transport: transport, tokens: tokens), tokens: tokens,
-                                        cache: SwiftDataGitHubCache(context: container.mainContext), selectedProjectIDs: { nil })
+        return GitHubTaskProvider(api: GitHubAPI(transport: transport, tokens: tokens), tokens: tokens,
+                                  cache: SwiftDataGitHubCache(context: container.mainContext), selectedProjectIDs: { nil })
+    }
+
+    @Test func playbookRejectsSameGitHubLoginWithDifferentViewerBeforeAnyRequest() async throws {
+        let transport = BatchGitHubTransport()
+        let github = try githubProvider(transport)
         let writer = await writer(remote: github)
-        let other = Step(id: UUID(), target: .github(login: "other", repository: "team/demo", projectIDs: []), title: "Issue")
+        let login = try #require(github.login)
+        let target = ConfirmedTaskBatch.Target.github(login: login, repository: "team/demo", projectIDs: ["board"])
+        let destination = PlaybookDestination(target: target, name: "Team", sourceAccountID: github.viewerID)
+        let row = PlaybookStep(title: "Publish", source: .github)
+        let review = try PlaybookReview(template: PlaybookTemplate(title: "Release", steps: [row]),
+                                        target: PlanDay(year: 2027, month: 2, day: 1), calendar: writer.model.calendar,
+                                        excluded: [], destinations: [row.id: destination], previous: [])
+        await transport.changeViewer()
+        await writer.model.reload(only: [.github])
+        #expect(github.login == login && github.viewerID == "U_2")
+        let requests = await transport.requests
+        await #expect(throws: TaskBatchError.unavailable(row.id)) { try await run(review.batch, using: writer) }
+        var step = try #require(review.batch.steps.first)
+        #expect(step.sourceAccountID == "U_1")
+        #expect(await writer.createExternal(step) == .notCreated(.unavailable))
+        step.sourceAccountID = nil
+        #expect(await writer.createExternal(step) == .notCreated(.unavailable))
+        #expect(await transport.requests == requests)
+        #expect(journal.saves == 0)
+    }
+
+    @Test func githubFailedReadbackIsNeverResent() async throws {
+        let transport = BatchGitHubTransport()
+        let github = try githubProvider(transport)
+        let writer = await writer(remote: github)
+        let other = Step(id: UUID(), target: .github(login: "other", repository: "team/demo", projectIDs: []),
+                         title: "Issue", sourceAccountID: "U_1")
         await #expect(throws: TaskBatchError.unavailable(other.id)) {
             try await run(ConfirmedTaskBatch(id: UUID(), steps: [local, other]), using: writer)
         }
         #expect(writer.model.items.isEmpty && journal.saves == 0)
-        let step = Step(id: UUID(), target: .github(login: "viewer", repository: "team/demo", projectIDs: []), title: "Issue")
+        let step = Step(id: UUID(), target: .github(login: "viewer", repository: "team/demo", projectIDs: []),
+                         title: "Issue", sourceAccountID: "U_1")
         let batch = ConfirmedTaskBatch(id: UUID(), steps: [step])
         let result = try await run(batch, using: writer)
         #expect(result.outcomes[step.id] == .unconfirmed)
@@ -216,8 +359,13 @@ struct TaskBatchAppWriterTests {
 /// The issue POST succeeds and the subsequent GraphQL lookup fails.
 private actor BatchGitHubTransport: GitHubKit.HTTPTransport {
     private(set) var creates = 0
+    private(set) var requests = 0
+    private var viewerID = "U_1"
+
+    func changeViewer() { viewerID = "U_2" }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        requests += 1
         guard let url = request.url else { throw URLError(.badURL) }
         let output: String
         switch (request.httpMethod, url.path) {
@@ -227,7 +375,7 @@ private actor BatchGitHubTransport: GitHubKit.HTTPTransport {
             creates += 1
             output = #"{"node_id":"I_1"}"#
         case ("POST", "/graphql") where creates == 0:
-            output = #"{"data":{"viewer":{"id":"U_1","login":"viewer","projectsV2":{"nodes":[]}},"search":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}"#
+            output = #"{"data":{"viewer":{"id":"\#(viewerID)","login":"viewer","projectsV2":{"nodes":[]}},"search":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}"#
         default: throw URLError(.badServerResponse)
         }
         guard let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else {

@@ -93,7 +93,7 @@ extension ConfirmedTaskBatchService {
                       journal: any TaskBatchJournal) throws -> TaskBatchRecord {
         let original = try snapshot(batchID, journal: journal)
         guard let step = original.batch.steps.first(where: { $0.id == stepID }),
-              step.target != .local, step.target.source == item.id.source,
+              step.hasAccountBinding, step.target != .local, step.target.source == item.id.source,
               step.draft.containerID == item.container.id, item.title == step.title else {
             throw TaskBatchError.invalidMatch
         }

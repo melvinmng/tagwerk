@@ -9,18 +9,22 @@ extension AppEnvironment {
             return []
         }
         return reminderStore.lists().filter {
-            $0.isWritable && $0.id != settings.shoppingListID && (settings.selectedReminderListIDs?.contains($0.id) ?? true)
+            $0.isWritable && $0.sourceID?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+                && $0.id != settings.shoppingListID && (settings.selectedReminderListIDs?.contains($0.id) ?? true)
         }
     }
 
     /// Keep a restored receipt bound to its original account even if the visible labels still match.
-    func playbookAccountMatches(_ target: ConfirmedTaskBatch.Target, requireLoaded: Bool = true) -> Bool {
+    func playbookAccountMatches(_ step: ConfirmedTaskBatch.Step, requireLoaded: Bool = true) -> Bool {
+        guard step.hasAccountBinding else { return false }
+        let target = step.target
         if requireLoaded && !NewTaskSheet.availableTargets(in: taskList).contains(target.source) { return false }
         switch target {
         case .local: return true
-        case .reminders(let id): return playbookLists.contains { $0.id == id }
+        case .reminders(let id): return playbookLists.contains { $0.id == id && $0.sourceID == step.sourceAccountID }
         case .github(let login, _, _):
             return modules.isEnabled(.remote) && taskList.provider(for: .github) === gitHub && gitHub.login == login
+                && gitHub.viewerID == step.sourceAccountID
         case .jira(let account, let project, _, _, _, _):
             guard modules.isEnabled(.remote), let jira = activeJiraInboxSource, jira.account.accountID == account else {
                 return false
@@ -69,20 +73,30 @@ struct PlaybookDestinationPicker: View {
                                 ForEach(lists) { list in
                                     let name = lists.filter { $0.title == list.title }.count > 1
                                         ? list.title + " · " + list.id : list.title
-                                    Button { select(.reminders(listID: list.id), name: list.title) } label: {
-                                        Text(verbatim: name)
+                                    Button {
+                                        select(.reminders(listID: list.id), name: name, sourceAccountID: list.sourceID)
+                                    } label: {
+                                        Text(verbatim: name).fixedSize(horizontal: false, vertical: true)
                                     }
                                     .accessibilityIdentifier("playbooks.list")
                                 }
                             }
                         }
                     case .github:
-                        if let login = environment.gitHub.login, environment.taskList.provider(for: .github) === environment.gitHub {
-                            PlaybookGitHubPicker(login: login, step: row.step, select: select).id(login)
+                        if let login = environment.gitHub.login, let viewerID = environment.gitHub.viewerID,
+                           !viewerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                           environment.taskList.provider(for: .github) === environment.gitHub {
+                            PlaybookGitHubPicker(login: login, step: row.step) { target, name in
+                                select(target, name: name, sourceAccountID: viewerID)
+                            }
+                            .id([viewerID, login])
                         } else { PlaybookUnavailable() }
                     case .jira:
                         if let jira = environment.activeJiraInboxSource {
-                            PlaybookJiraPicker(jira: jira, row: row, select: select).id(jira.account.namespace)
+                            PlaybookJiraPicker(jira: jira, row: row) { target, name in
+                                select(target, name: name)
+                            }
+                            .id(jira.account.namespace)
                         } else { PlaybookUnavailable() }
                     }
                 }
@@ -95,8 +109,8 @@ struct PlaybookDestinationPicker: View {
         }
     }
 
-    private func select(_ target: ConfirmedTaskBatch.Target, name: String) {
-        choose(PlaybookDestination(target: target, name: name))
+    private func select(_ target: ConfirmedTaskBatch.Target, name: String, sourceAccountID: String? = nil) {
+        choose(PlaybookDestination(target: target, name: name, sourceAccountID: sourceAccountID))
         dismiss()
     }
 }

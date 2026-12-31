@@ -87,9 +87,9 @@ struct ConfirmedTaskBatchServiceTests {
     private let calendar = Calendar(identifier: .gregorian)
     private let local = Step(id: UUID(), target: .local, title: "Agenda", notes: "Review", checklist: ["One", "Two"],
                              due: DueDate(year: 2028, month: 2, day: 29, hour: 10), estimateMinutes: 15, priority: .p2, load: .high)
-    private let reminder = Step(id: UUID(), target: .reminders(listID: "work"), title: "Call")
+    private let reminder = Step(id: UUID(), target: .reminders(listID: "work"), title: "Call", sourceAccountID: "source")
     private let github = Step(id: UUID(), target: .github(login: "viewer", repository: "team/demo", projectIDs: ["board"]),
-                              title: "Issue", estimateMinutes: 45, priority: .p1)
+                              title: "Issue", estimateMinutes: 45, priority: .p1, sourceAccountID: "node")
     private let jira = Step(id: UUID(), target: .jira(accountID: "viewer", projectID: "site:project:10", issueTypeID: "1",
                                                       priorityID: "2", parentKey: "APP-1", fields: ["field": "value"]),
                             title: "Follow-up", due: DueDate(year: 2027, month: 1, day: 4), load: .medium)
@@ -99,8 +99,7 @@ struct ConfirmedTaskBatchServiceTests {
     }
 
     @Test func meetingApprovalCommitsOfflineAndDispatchesOnlyIndividuallyApprovedSteps() async throws {
-        var issue = github
-        issue.sourceAccountID = "node"
+        let issue = github
         var plan = MeetingFollowUpPlan()
         plan.steps = [issue, local, jira]
         plan.local.decisions = "Internal only"
@@ -162,9 +161,10 @@ struct ConfirmedTaskBatchServiceTests {
             Step(id: UUID(), target: .local, title: "X", due: DueDate(year: 2027, month: 2, day: 29)),
             Step(id: UUID(), target: .local, title: "X", estimateMinutes: 0),
             Step(id: UUID(), target: .local, title: "X", estimateMinutes: .max),
-            Step(id: UUID(), target: reminder.target, title: "X", priority: .p5),
-            Step(id: UUID(), target: github.target, title: "X", due: local.due),
-            Step(id: UUID(), target: .github(login: "me", repository: "a/b", projectIDs: []), title: "X", priority: .p1),
+            Step(id: UUID(), target: reminder.target, title: "X", priority: .p5, sourceAccountID: reminder.sourceAccountID),
+            Step(id: UUID(), target: github.target, title: "X", due: local.due, sourceAccountID: github.sourceAccountID),
+            Step(id: UUID(), target: .github(login: "me", repository: "a/b", projectIDs: []), title: "X", priority: .p1,
+                 sourceAccountID: "node"),
             Step(id: UUID(), target: jira.target, title: "X", priority: .p2)
         ] {
             await #expect(throws: TaskBatchError.invalidStep(invalid.id)) {

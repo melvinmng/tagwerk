@@ -145,8 +145,12 @@ struct PlaybookRunSheet: View {
             Label("Wird angelegt …", systemImage: "hourglass")
         } else if let result = record.outcomes[step.id] {
             PlaybookOutcome(result: result)
-            if !busy && !locked {
-                if step.target != .local && (record.retryableIDs.contains(step.id) || record.pendingIDs.contains(step.id)) {
+            if !step.hasAccountBinding {
+                Text("Für diesen Schritt fehlt die Kontokennung. Senden und Abgleichen sind gesperrt.")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHint(Text(verbatim: step.title))
+            } else if !busy && !locked {
+                if step.target != .local && record.playbookSendableIDs.contains(step.id) {
                     Toggle(isOn: selected([step.id])) {
                         if result == .pending {
                             Text("Erstmals senden")
@@ -173,7 +177,7 @@ struct PlaybookRunSheet: View {
     }
 
     @ViewBuilder private func actions(_ record: TaskBatchRecord) -> some View {
-        if !record.retryableIDs.isEmpty || !record.pendingIDs.isEmpty {
+        if !record.playbookSendableIDs.isEmpty {
             Section {
                 if !record.playbookLocalGroup.isEmpty {
                     WrappingToggle("Alle offenen lokalen Aufgaben gemeinsam anlegen", isOn: selected(record.playbookLocalGroup))
@@ -212,7 +216,7 @@ struct PlaybookRunSheet: View {
 
     private func start(_ review: PlaybookReview) {
         guard !busy, record == nil, !locked, selection == review.external else { return }
-        guard review.batch.steps.allSatisfy({ environment.playbookAccountMatches($0.target) }) else {
+        guard review.batch.steps.allSatisfy({ environment.playbookAccountMatches($0) }) else {
             failure = String(localized: "Ziel nicht verfügbar. Prüfe Konto, Projekt, Liste und Berechtigungen.")
             return
         }

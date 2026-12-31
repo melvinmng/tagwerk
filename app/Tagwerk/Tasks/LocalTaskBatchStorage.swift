@@ -42,9 +42,9 @@ struct LocalTaskBatchStorage: TaskBatchLocalStorage {
 
     func undoable(in record: TaskBatchRecord) throws -> [UUID] {
         let context = try reader()
-        let planned = try plannedKeys(in: context)
+        let referenced = try referencedKeys(in: context)
         return try record.batch.steps.compactMap { step in
-            try unchanged(step, record: record, context: context, planned: planned) == nil ? nil : step.id
+            try unchanged(step, record: record, context: context, referenced: referenced) == nil ? nil : step.id
         }
     }
 
@@ -52,11 +52,11 @@ struct LocalTaskBatchStorage: TaskBatchLocalStorage {
         let context = try reader()
         let selected = Set(stepIDs)
         guard !selected.isEmpty, selected.count == stepIDs.count else { throw TaskBatchError.staleUndo }
-        let planned = try plannedKeys(in: context)
+        let referenced = try referencedKeys(in: context)
         var rows: [Rows] = []
         var ids = Set<TaskID>()
         for step in record.batch.steps where selected.contains(step.id) {
-            guard let match = try unchanged(step, record: record, context: context, planned: planned) else {
+            guard let match = try unchanged(step, record: record, context: context, referenced: referenced) else {
                 throw TaskBatchError.staleUndo
             }
             rows.append(match)
@@ -79,10 +79,10 @@ struct LocalTaskBatchStorage: TaskBatchLocalStorage {
     }
 
     private func unchanged(_ step: ConfirmedTaskBatch.Step, record: TaskBatchRecord, context: ModelContext,
-                           planned: Set<String>) throws -> Rows? {
+                           referenced: Set<String>) throws -> Rows? {
         guard step.target == .local, let reservation = record.reservations[step.id],
               case .created(let id, let version, _) = record.outcomes[step.id],
-              id == reservation.taskID, !model.pendingCompletions.contains(id), !planned.contains(id.key),
+              id == reservation.taskID, !model.pendingCompletions.contains(id), !referenced.contains(id.key),
               let task = try task(reservation, in: context), String(task.revision) == version,
               !task.isCompleted, task.completedAt == nil, task.recurrenceData == nil,
               task.title == step.title, task.notes == step.draft.notes, task.due == step.due,
@@ -102,9 +102,9 @@ struct LocalTaskBatchStorage: TaskBatchLocalStorage {
         return Rows(task: task, load: loads.first, activity: log.first)
     }
 
-    /// Applied plans and open previews carry references inside a payload. Read each once
-    /// per transaction. An unreadable plan cannot establish that the task is unreferenced.
-    private func plannedKeys(in context: ModelContext) throws -> Set<String> {
+    /// Rebuild the set from committed payloads for both preview and removal. A disabled
+    /// or locked module still owns its links. Never pass private data or decoding errors to the UI.
+    private func referencedKeys(in context: ModelContext) throws -> Set<String> {
         var keys = Set<String>()
         let decoder = JSONDecoder()
         for row in try context.fetch(FetchDescriptor<AppliedDayPlanRecord>()) {
@@ -119,6 +119,24 @@ struct LocalTaskBatchStorage: TaskBatchLocalStorage {
             keys.formUnion(batch.revisionUndo?.map(\.taskKey) ?? [])
             keys.formUnion(batch.estimates.keys)
             keys.formUnion(batch.waitingKeys ?? [])
+        }
+        do {
+            for row in try context.fetch(FetchDescriptor<DecisionRecord>()) {
+                if let id = try row.linkedLocalTaskID() {
+                    keys.insert(TaskID(source: .local, rawValue: id.uuidString).key)
+                }
+            }
+            for row in try context.fetch(FetchDescriptor<StudyGoalRecord>()) {
+                let archive = try StudyGoalBackup(row).archive()
+                for unit in archive.goal.units {
+                    for case .task(let id) in unit.sources where id.source == .local {
+                        guard let uuid = UUID(uuidString: id.rawValue) else { throw TaskBatchError.staleUndo }
+                        keys.insert(TaskID(source: .local, rawValue: uuid.uuidString).key)
+                    }
+                }
+            }
+        } catch {
+            throw TaskBatchError.staleUndo
         }
         return keys
     }
