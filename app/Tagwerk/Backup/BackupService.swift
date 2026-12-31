@@ -572,6 +572,7 @@ final class BackupService {
             do { try context.save() }
             catch { throw BackupError.restoreNotStarted }
         }
+        let previousNoteLock = settings.noteLockEnabled
         var savedDeletions = false
         do {
             try inspection.entities.restore(into: context, settings: settings, replacePrivate: inspection.header.includesPrivateNotes,
@@ -652,6 +653,12 @@ final class BackupService {
                 recovery.studyGoals = nil
                 try recovery.restore(into: context, settings: settings, replacePrivate: true,
                                      replaceFinance: false, attachments: attachments, pendingReadingIDs: pendingReadingIDs)
+                // The device lock is absent from both kinds of safety copy. Only relax it
+                // after the original notes have replaced every imported locked note.
+                if settings.noteLockEnabled != previousNoteLock {
+                    settings.noteLockEnabled = previousNoteLock
+                    try context.save()
+                }
             } catch {
                 context.rollback()
                 logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")
