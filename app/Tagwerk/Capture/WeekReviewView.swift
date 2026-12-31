@@ -52,6 +52,10 @@ struct WeekReviewView: View {
             List {
                 Section {
                     header
+                    let end = model.weekStart.adding(days: 6, calendar: model.calendar)
+                    let range = ProjectProgress.range(of: .custom(start: model.weekStart, end: end),
+                                                      now: UITestMode.now(), calendar: model.calendar)
+                    ProjectStatusDraftButton(project: nil, range: range)
                 }
                 if let review = model.review, review.weekStart == model.weekStart {
                     summary(review, proxy: proxy)

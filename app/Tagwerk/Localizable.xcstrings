@@ -8389,6 +8389,16 @@
         }
       }
     },
+    "Als Notiz sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as note"
+          }
+        }
+      }
+    },
     "Als Standard übernehmen": {
       "localizations": {
         "en": {
@@ -11227,6 +11237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Expense"
+          }
+        }
+      }
+    },
+    "Ausgabeformat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output format"
           }
         }
       }
@@ -32727,6 +32747,16 @@
         }
       }
     },
+    "Keine vollständigen Projektdaten auf diesem Gerät verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No complete project data available on this device."
+          }
+        }
+      }
+    },
     "Keine weiteren Fälligkeiten.": {
       "localizations": {
         "en": {
@@ -32845,6 +32875,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Figures"
+          }
+        }
+      }
+    },
+    "Klartext": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plain text"
           }
         }
       }
@@ -39253,6 +39293,16 @@
         }
       }
     },
+    "Notiz konnte nicht gesichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save note."
+          }
+        }
+      }
+    },
     "Notiz mit ChatGPT auswerten": {
       "localizations": {
         "en": {
@@ -39964,6 +40014,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Read only"
+          }
+        }
+      }
+    },
+    "Nur lokale Projektzahlen und die nächsten drei Fristtage. Offene Aufgaben zeigen den letzten Projektstand. Titel, Namen und Notizen bleiben privat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only local counts and the next three due dates are included. Open tasks reflect the latest snapshot. Titles, names and notes stay private."
           }
         }
       }
@@ -46863,6 +46923,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change status"
+          }
+        }
+      }
+    },
+    "Status-Entwurf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status draft"
+          }
+        }
+      }
+    },
+    "Status-Entwurf erstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create status draft"
           }
         }
       }
@@ -54583,6 +54663,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow more time. Each reading day includes at least one page and at most one chapter."
+          }
+        }
+      }
+    },
+    "Wähle mindestens einen Abschnitt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select at least one section."
           }
         }
       }

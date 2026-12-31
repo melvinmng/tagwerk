@@ -5888,5 +5888,14 @@
   "Keine passenden Wecker": "No matching alarms",
   "Name oder Uhrzeit": "Name or time",
   "Nicht verfügbare Einträge entfernen?": "Remove unavailable items?",
-  "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history."
+  "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history.",
+  "Status-Entwurf erstellen": "Create status draft",
+  "Status-Entwurf": "Status draft",
+  "Nur lokale Projektzahlen und die nächsten drei Fristtage. Offene Aufgaben zeigen den letzten Projektstand. Titel, Namen und Notizen bleiben privat.": "Only local counts and the next three due dates are included. Open tasks reflect the latest snapshot. Titles, names and notes stay private.",
+  "Wähle mindestens einen Abschnitt.": "Select at least one section.",
+  "Keine vollständigen Projektdaten auf diesem Gerät verfügbar.": "No complete project data available on this device.",
+  "Ausgabeformat": "Output format",
+  "Klartext": "Plain text",
+  "Als Notiz sichern": "Save as note",
+  "Notiz konnte nicht gesichert werden.": "Could not save note."
 }
