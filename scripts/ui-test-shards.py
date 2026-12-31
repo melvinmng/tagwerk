@@ -7,6 +7,8 @@ app/TagwerkUITests/ui-test-durations.txt (`ClassName seconds`, comments start wi
 weight of the listed ones and is reported on stderr. The classes are distributed with the longest-processing-time rule
 (heaviest class first, each to the shard with the smallest total so far; ties go to the lower shard number), which is
 deterministic: every shard computes the same plan from the same checkout and takes its own part.
+For five PR shards the last starts after the script and fast jobs. Include that delay in the distribution only;
+the reported sums still measure just the tests.
 
   ui-test-shards.py shard I/N [options]   prints the classes of shard I of N, one per line
   ui-test-shards.py plan N [options]      prints every shard with its classes and the sum of its weights
@@ -27,6 +29,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Midpoints of the 36-42 minute start delay and the 789-792 minutes of aggregate PR test time.
+# Class weights are normalized, so express the delay as a fraction of their sum.
+PR_DELAY_FRACTION = 39 / 790.5
 # `final class A: Base`, with attributes and access modifiers in front (`@MainActor public final class A: Base`).
 CLASS_DECLARATION = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|open|internal|private|fileprivate|final)\s+)*class\s+(\w+)\s*:\s*(\w+)")
 # `extension A {` adds test methods to a class declared elsewhere.
@@ -114,10 +119,11 @@ def weights_for(names, durations):
     return {name: durations.get(name, default) for name in names}, [name for name in names if name not in durations]
 
 
-def partition(weights, shard_count):
+def partition(weights, shard_count, last_start=0.0):
     """Longest-processing-time distribution. Returns a list of shard_count lists of class names."""
     shards = [[] for _ in range(shard_count)]
     totals = [0.0] * shard_count
+    totals[-1] = last_start
     for name in sorted(weights, key=lambda item: (-weights[item], item)):
         index = min(range(shard_count), key=lambda candidate: (totals[candidate], candidate))
         shards[index].append(name)
@@ -135,7 +141,8 @@ def build_plan(tests_dir, durations_file, nightly_file, test_set, shard_count):
     for name, methods in classes.items():
         if len(methods) < len(full[name]):
             weights[name] *= len(methods) / len(full[name])
-    return partition(weights, shard_count), weights, unlisted
+    last_start = sum(weights.values()) * PR_DELAY_FRACTION if test_set == "pr" and shard_count == 5 else 0.0
+    return partition(weights, shard_count, last_start), weights, unlisted
 
 
 def main(argv):
