@@ -19,23 +19,26 @@ struct ExperimentReviewSection: View {
     private var store: ExperimentStore { planning.experiments }
 
     var body: some View {
+        let openExperiments = store.openExperiments
         Section {
             if store.loadFailed {
                 Text("Die Experimente konnten nicht geladen werden.").foregroundStyle(.redText)
                 Button("Erneut versuchen") { store.reload() }
-            } else if let active = store.active {
-                Button { route = .report(active.id) } label: {
-                    ExperimentReviewRow(experiment: active, today: store.today)
+            } else if !openExperiments.isEmpty {
+                ForEach(openExperiments) { experiment in
+                    Button { route = .report(experiment.id) } label: {
+                        ExperimentReviewRow(experiment: experiment, today: store.today)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("experiment.open")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("experiment.open")
             } else {
                 Button { route = .create } label: {
                     Label("Experiment anlegen", systemImage: "flask")
                 }
                 .accessibilityIdentifier("experiment.create")
             }
-            if !history.isEmpty {
+            if !store.history.isEmpty {
                 Button { route = .history } label: {
                     Label("Frühere Experimente", systemImage: "clock.arrow.circlepath")
                 }
@@ -44,14 +47,12 @@ struct ExperimentReviewSection: View {
         } header: {
             Text("Persönliche Experimente").foregroundStyle(.secondaryText)
         } footer: {
-            if store.active == nil && !store.loadFailed {
+            if openExperiments.isEmpty && !store.loadFailed {
                 Text("Vergleiche zwei Varianten im Alltag. Es läuft immer nur ein Experiment. Alle Angaben sind freiwillig.")
                     .foregroundStyle(.secondaryText)
             }
         }
     }
-
-    private var history: [PersonalExperiment] { store.experiments.filter { !$0.isActive(on: store.today) } }
 }
 
 struct ExperimentSheet: View {
@@ -71,7 +72,7 @@ struct ExperimentSheet: View {
             }
         case .history:
             NavigationStack {
-                List(history) { experiment in
+                List(store.history) { experiment in
                     NavigationLink {
                         ExperimentReport(planning: planning, id: experiment.id)
                     } label: {
@@ -79,7 +80,7 @@ struct ExperimentSheet: View {
                     }
                 }
                 .overlay {
-                    if history.isEmpty {
+                    if store.history.isEmpty {
                         ContentUnavailableView("Keine früheren Experimente", systemImage: "flask")
                     }
                 }
@@ -89,8 +90,6 @@ struct ExperimentSheet: View {
             }
         }
     }
-
-    private var history: [PersonalExperiment] { store.experiments.filter { !$0.isActive(on: store.today) } }
 
     private var closeButton: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
@@ -282,7 +281,7 @@ struct ExperimentReport: View {
 
     private func management(_ experiment: PersonalExperiment) -> some View {
         Section {
-            if experiment.isActive(on: store.today) {
+            if experiment.isOpen(on: store.today) {
                 Button("Vorzeitig beenden") { stopping = true }
                     .accessibilityIdentifier("experiment.stop")
                     .confirmationDialog("Experiment vorzeitig beenden?", isPresented: $stopping, titleVisibility: .visible) {

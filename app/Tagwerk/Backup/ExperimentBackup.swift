@@ -19,17 +19,19 @@ struct ExperimentBackup: Codable, Equatable {
 
     /// Use the same checks for the local store, encrypted files and private snapshots.
     /// Never enumerate a seeded schedule, even when it contains millions of untouched days.
-    static func validated(_ values: [Self], calendar: Calendar = .tagwerk, today: PlanDay? = nil) throws -> [PersonalExperiment] {
+    static func validated(_ values: [Self], calendar: Calendar = .tagwerk) throws -> [PersonalExperiment] {
         var seen = Set<UUID>()
         let experiments = try values.map { value in
             guard seen.insert(value.id).inserted else { throw Failure.conflictingID }
             return try value.experiment(calendar: calendar)
         }
-        // Two offline devices can independently start a plan. Neither should disappear
-        // behind the other in the single-active-experiment UI.
-        // Completed histories can overlap and remain independently accessible.
-        let current = today ?? RoutineSchedule.routineDay(at: Date(), calendar: calendar)
-        guard experiments.count(where: { $0.isActive(on: current) }) <= 1 else { throw Failure.overlappingPlans }
+        // A receiving device can still be on the previous routine day. Compare the
+        // frozen civil dates, independent of the current time or the device's zone.
+        // An early stop permits another experiment to start even on the same day.
+        let draws = experiments.filter { $0.details.stoppedOn == nil }.sorted { $0.firstDay < $1.firstDay }
+        for (earlier, later) in zip(draws, draws.dropFirst()) where earlier.end >= later.firstDay {
+            throw Failure.overlappingPlans
+        }
         return experiments
     }
 

@@ -60,7 +60,7 @@ struct CloudSection: View {
         case .newerVersion: String(localized: "Aktualisiere Tagwerk, um den iCloud-Stand zu lesen.")
         case .conflict: String(localized: "Einträge wurden auf beiden Geräten unterschiedlich geändert. Der Abgleich wartet auf deine Entscheidung.")
         case .changed: String(localized: "Der Stand hat sich geändert. Tagwerk versucht es erneut.")
-        case .overlappingExperiments: String(localized: "Auf zwei Geräten laufen unterschiedliche Experimente. Beende einen Versuch auf dem jeweiligen Gerät und starte den Abgleich erneut. Die Einträge bleiben erhalten.")
+        case .overlappingExperiments: String(localized: "Die Zeiträume zweier Experimente überschneiden sich. Prüfe beide Versuche vor dem nächsten Abgleich. Einen laufenden oder geplanten Versuch kannst du vorzeitig beenden. Deine Einträge bleiben erhalten.")
         case .protectionRequired: String(localized: "Richte einen Gerätecode ein, damit geschützte Inhalte gesperrt bleiben.")
         }
     }

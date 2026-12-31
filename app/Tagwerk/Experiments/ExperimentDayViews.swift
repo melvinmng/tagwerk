@@ -11,7 +11,7 @@ struct ExperimentDayCard: View {
     private var store: ExperimentStore { planning.experiments }
 
     var body: some View {
-        if let experiment = store.active, let entry = experiment.entry(on: plan.day), plan.day >= store.today {
+        if plan.day >= store.today, let experiment = store.planned(on: plan.day), let entry = experiment.entry(on: plan.day) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 10) {
                     ExperimentBadge(arm: entry.arm)

@@ -823,6 +823,76 @@ extension DayPlannerFlowTests {
         #expect(responder.calls.isEmpty)
     }
 
+    @Test func disabledExperimentUsesRegularFocusPreselectionWithoutVariantBHint() throws {
+        let modules = ModuleController(settings: settings, context: container.mainContext)
+        let setup = ExperimentSamples.focusPlan(start: today, calendar: calendar)
+        let id = try planning.experiments.start(setup) { false }
+        func choice(hasBlock: Bool) -> FocusStartChoice {
+            FocusStartSheet.initialChoice(base: settings.focusTimerSettings, lastMinutes: 45, hasBlock: hasBlock,
+                                          suggestion: planning.experiments.focusSuggestion)
+        }
+        #expect(planning.experiments.focusSuggestion == .b && choice(hasBlock: false) == .minutes(50))
+        modules.setEnabled(false, for: .experiments)
+        #expect(planning.experiments.focusSuggestion == nil)
+        #expect(choice(hasBlock: false) == .minutes(45) && choice(hasBlock: true) == .untilBlockEnd)
+        #expect(planning.experiments.experiment(id)?.entry(on: today)?.arm == .b)
+        modules.setEnabled(true, for: .experiments)
+        #expect(planning.experiments.active?.id == id && choice(hasBlock: false) == .minutes(50))
+    }
+
+    @Test func disablingExperimentsRemovesEveryPlanningEffectWithoutChangingTheDraw() async throws {
+        let modules = ModuleController(settings: settings, context: container.mainContext)
+        let id = try experiment(at: 540)
+        let day = try #require(planning.days.first)
+        let input = try #require(day.planInput)
+        let original = try #require(planning.experiments.experiment(id))
+        #expect(planning.localPlanningInput(input).reservation == 540..<570)
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let withHold = try #require(dayPlanner.openBatch(on: today))
+        modules.setEnabled(false, for: .experiments)
+        #expect(planning.experiments.planned(on: today) == nil)
+        #expect(planning.experiments.recordable(on: today) == nil)
+        #expect(planning.experiments.buffer(on: today) == nil)
+        #expect(!planning.experiments.canToggleRelease(id: id, on: today))
+        #expect(planning.localPlanningInput(input).reservation == nil)
+        #expect(planning.localCapacity(day) == day.capacity && planning.experimentConflict(in: day) == nil)
+        #expect(dayPlanner.isOutdated(withHold))
+        await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
+        #expect(plan() == expectedPlan)
+        let regular = try #require(dayPlanner.openBatch(on: today))
+        let first = try #require(regular.suggestions.first { $0.startMinutes == 540 })
+        #expect(!planning.conflictsWithReservation(first))
+        modules.setEnabled(true, for: .experiments)
+        #expect(dayPlanner.isOutdated(regular) && planning.conflictsWithReservation(first))
+        #expect(planning.experiments.experiment(id) == original)
+    }
+
+    @Test func disabledExperimentLeavesDayAndWeekCapacityUnchanged() async throws {
+        let modules = ModuleController(settings: settings, context: container.mainContext)
+        let id = try experiment(at: 540)
+        planning.scope = .week
+        await planning.reload()
+        let week = planning.days
+        try #require(week.count == 7)
+        let day = try #require(week.first { $0.day == today })
+        let regularMinutes = week.reduce(0) { $0 + $1.capacity.freeMinutes }
+        func localMinutes() -> Int {
+            week.reduce(0) { $0 + planning.localCapacity($1).freeMinutes }
+        }
+        #expect(planning.localCapacityInput(day).reservation == 540..<570)
+        #expect(planning.localCapacity(day).freeMinutes == day.capacity.freeMinutes - 30)
+        #expect(localMinutes() == regularMinutes - 30)
+
+        modules.setEnabled(false, for: .experiments)
+        #expect(week.allSatisfy { planning.localCapacityInput($0) == $0.capacityInput })
+        #expect(planning.localCapacity(day) == day.capacity)
+        #expect(localMinutes() == regularMinutes)
+        #expect(planning.experiments.experiment(id)?.entry(on: today)?.arm == .a)
+
+        modules.setEnabled(true, for: .experiments)
+        #expect(localMinutes() == regularMinutes - 30)
+    }
+
     @Test func stalePreviewCannotFillAReactivatedReservationOnSingleOrBulkAcceptance() async throws {
         let id = try experiment(at: 540)
         for single in [true, false] {

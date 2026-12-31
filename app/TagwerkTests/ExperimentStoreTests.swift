@@ -240,8 +240,10 @@ struct ExperimentStoreTests {
         clock.now.addTimeInterval(1)
         #expect(throws: ExperimentStore.Failure.invalidPlan) { try store.start(focus) }
         focus.start = start.adding(days: 1, calendar: calendar)
-        try store.start(focus) { true }
-        #expect(store.focusSuggestion == nil)
+        let id = try store.start(focus) { true }
+        #expect(store.focusSuggestion == nil && store.active == nil)
+        #expect(store.openExperiments.map(\.id) == [id] && store.history.isEmpty)
+        #expect(throws: ExperimentStore.Failure.alreadyRunning) { try store.start(focus) }
         clock.now = focus.start.date(wallMinutes: 239, calendar: calendar)
         #expect(store.focusSuggestion == nil)
         clock.now.addTimeInterval(60)

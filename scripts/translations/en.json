@@ -6188,7 +6188,6 @@
   "Experimente mit Fragen, Tagespaaren und Fazit (verschlüsselt)": "Experiments with questions, paired days and conclusions (encrypted)",
   "Persönliche Experimente nur mit Verschlüsselung": "Personal experiments require encryption",
   "Auch persönliche Experimente mit Fragen, Antworten und Fazit werden über deine private iCloud synchronisiert.": "Personal experiments, including your questions, answers and conclusions, also sync through your private iCloud account.",
-  "Auf zwei Geräten laufen unterschiedliche Experimente. Beende einen Versuch auf dem jeweiligen Gerät und starte den Abgleich erneut. Die Einträge bleiben erhalten.": "Different experiments are running on two devices. End one of them on its device and sync again. Your entries will be kept.",
   "Bei einem Experiment gilt die Auswahl für den ganzen Versuch mit allen Tagespaaren und dem Fazit.": "For experiments, your choice applies to the entire experiment, including all paired days and the conclusion.",
   "Zurück zur Wochenplanung": "Back to weekly planning",
   "Die Planung hat sich geändert. Prüfe die Aufgabe und ihre Zeitblöcke.": "The plan has changed. Check the task and its time blocks.",
@@ -6412,5 +6411,6 @@
   "Deine private iCloud synchronisiert Fokusprofile mit Timer, Anspruch und Aufgabenfiltern. Die App-Auswahl und laufende Sitzungen bleiben auf diesem Gerät.": "Your private iCloud syncs focus profiles with timers, demand ratings and task filters. App selections and active sessions stay on this device.",
   "Die Auswahl gilt jeweils für das ganze Fokusprofil. Bei geänderten Profilen musst du erlaubte Apps auf diesem Gerät neu wählen.": "Your choice applies to each entire focus profile. For changed profiles, choose allowed apps again on this device.",
   "Das Fokusprofil wurde geändert oder gelöscht. Schließe den Entwurf und wähle das Profil erneut.": "The focus profile was changed or deleted. Close the draft and choose the profile again.",
-  "Das Fokusprofil wurde geändert oder gelöscht. Wähle das Profil erneut.": "The focus profile was changed or deleted. Choose the profile again."
+  "Das Fokusprofil wurde geändert oder gelöscht. Wähle das Profil erneut.": "The focus profile was changed or deleted. Choose the profile again.",
+  "Die Zeiträume zweier Experimente überschneiden sich. Prüfe beide Versuche vor dem nächsten Abgleich. Einen laufenden oder geplanten Versuch kannst du vorzeitig beenden. Deine Einträge bleiben erhalten.": "Two experiments overlap. Review both before syncing again. You can end a current or scheduled experiment early. Your entries will be kept."
 }

@@ -1426,6 +1426,35 @@ struct CloudSyncTests {
         #expect(ExperimentSamples.open(device.container).loadFailed)
     }
 
+    @Test func consecutiveOfflineDrawsSyncWhenOnlyBerlinHasReachedTheNextRoutineDay() async throws {
+        let db = Database()
+        let west = try Device(db)
+        let east = try Device(db)
+        defer { west.cleanUp(); east.cleanUp() }
+        let berlin = testCalendar()
+        var pacific = berlin
+        pacific.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let clock = ExperimentSamples.Clock()
+        clock.now = ExperimentSamples.start.date(wallMinutes: 600, calendar: pacific)
+        let local = ExperimentStore(container: west.container, now: { clock.now }, calendar: pacific)
+        let earlier = try local.start(ExperimentSamples.focusPlan(start: ExperimentSamples.start, calendar: pacific)) { true }
+        clock.now = ExperimentSamples.next.date(wallMinutes: 600, calendar: berlin)
+        let later = try east.experiments.start(ExperimentSamples.focusPlan(start: ExperimentSamples.next, calendar: berlin)) { true }
+        #expect(local.today == ExperimentSamples.second && east.experiments.today == ExperimentSamples.next)
+        await west.sync.sync()
+        await east.sync.sync()
+        await west.sync.sync()
+        local.reload()
+        #expect(west.sync.failure == nil && east.sync.failure == nil)
+        #expect(!local.loadFailed && local.experiments == east.experiments.experiments)
+        #expect(local.active?.id == earlier && local.focusSuggestion == .b)
+        #expect(east.experiments.active?.id == later && east.experiments.focusSuggestion == .a)
+        #expect(local.openExperiments.map(\.id) == [earlier, later])
+        let writes = db.writes
+        await east.sync.sync()
+        #expect(db.writes == writes)
+    }
+
     @Test func simultaneousOfflineStartsWaitForOneStopAndKeepBothHistories() async throws {
         let db = Database()
         let first = try Device(db)
