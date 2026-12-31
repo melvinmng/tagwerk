@@ -15,6 +15,15 @@ struct RemoteSelection: Equatable {
         manual = active ?? remembered ?? []
     }
 
+    func removalCandidates(state: SourceState?, loading: Bool, availableIDs: Set<String>?) -> Set<String> {
+        guard mode == .manual, state == .loaded, !loading, let availableIDs else { return [] }
+        return manual.subtracting(availableIDs)
+    }
+
+    mutating func remove(confirmedIDs: Set<String>, stillMissing: Set<String>) {
+        manual.subtract(confirmedIDs.intersection(stillMissing))
+    }
+
     static func summary(_ ids: Set<String>?) -> String {
         guard let ids else { return String(localized: "Automatisch") }
         return String(localized: "Manuell · \(ids.count)")
@@ -57,19 +66,24 @@ struct RemoteSelectionPage: View {
     let source: TaskSource
     let groups: [Group]
     let canEdit: Bool
+    // A presented alert can retain an earlier view value. Read the provider again on confirmation.
+    let currentAvailableIDs: () -> Set<String>?
     let reload: @MainActor @Sendable () async -> Void
     let commit: (RemoteSelection, RemoteSelection) -> Void
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @State private var draft: RemoteSelection
     @State private var original: RemoteSelection
+    @State private var pendingRemoval: Set<String>?
     @State private var query = ""
 
     init(source: TaskSource, groups: [Group], selection: RemoteSelection, canEdit: Bool = true,
+         currentAvailableIDs: @escaping () -> Set<String>?,
          reload: @escaping @MainActor @Sendable () async -> Void, commit: @escaping (RemoteSelection, RemoteSelection) -> Void) {
         self.source = source
         self.canEdit = canEdit
         self.groups = groups
+        self.currentAvailableIDs = currentAvailableIDs
         self.reload = reload
         self.commit = commit
         _draft = State(initialValue: selection)
@@ -79,10 +93,28 @@ struct RemoteSelectionPage: View {
     private var loading: Bool { environment.taskList.loadingSources.contains(source) }
     private var missing: Set<String> { draft.manual.subtracting(groups.flatMap { $0.entries.map(\.id) }) }
 
+    private var removalCandidates: Set<String> {
+        guard canEdit else { return [] }
+        return draft.removalCandidates(state: environment.taskList.sourceStates[source], loading: loading,
+                                       availableIDs: currentAvailableIDs())
+    }
+
     var body: some View {
         searchableList
             .navigationTitle(source == .github ? Text("Projekte") : Text("Jira"))
             .refreshable { [reload] in await reload() }
+            .alert("Nicht verfügbare Einträge entfernen?", isPresented: Binding(
+                get: { pendingRemoval != nil },
+                set: { if !$0 { pendingRemoval = nil } }
+            ), presenting: pendingRemoval) { confirmedIDs in
+                Button("Entfernen", role: .destructive) {
+                    let stillMissing = removalCandidates
+                    draft.remove(confirmedIDs: confirmedIDs, stillMissing: stillMissing)
+                }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { confirmedIDs in
+                Text("Betroffene Einträge (\(confirmedIDs.count))\nTagwerk entfernt nur Einträge aus der Auswahl, die weiterhin fehlen.")
+            }
             .onDisappear {
                 guard draft != original else { return }
                 commit(original, draft)
@@ -151,9 +183,10 @@ struct RemoteSelectionPage: View {
                     Section {
                         Text("Nicht verfügbar, aber weiterhin ausgewählt · \(missing.count)")
                             .foregroundStyle(.secondaryText)
-                        if canEdit && environment.taskList.sourceStates[source] == .loaded {
+                        if !removalCandidates.isEmpty {
                             Button("Nicht verfügbare Einträge aus der Auswahl entfernen", role: .destructive) {
-                                draft.manual.subtract(missing)
+                                let candidates = removalCandidates
+                                if !candidates.isEmpty { pendingRemoval = candidates }
                             }
                         }
                     }

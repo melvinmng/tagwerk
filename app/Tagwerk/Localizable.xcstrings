@@ -12564,6 +12564,16 @@
         }
       }
     },
+    "Betroffene Einträge (%lld)\nTagwerk entfernt nur Einträge aus der Auswahl, die weiterhin fehlen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affected items (%lld)\nTagwerk will only remove items from your selection if they are still unavailable."
+          }
+        }
+      }
+    },
     "Betroffene Einträge (%lld)": {
       "localizations": {
         "en": {
@@ -38396,6 +38406,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove unavailable items from selection"
+          }
+        }
+      }
+    },
+    "Nicht verfügbare Einträge entfernen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove unavailable items?"
           }
         }
       }
