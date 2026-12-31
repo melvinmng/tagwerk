@@ -19481,6 +19481,16 @@
         }
       }
     },
+    "Du kannst diesem Kalender keine Termine mehr hinzufügen. Wähle einen anderen Kalender.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can no longer add events to this calendar. Choose another calendar."
+          }
+        }
+      }
+    },
     "Du kannst sie in den Einstellungen einschalten.": {
       "localizations": {
         "en": {
@@ -30480,6 +30490,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calendars on this device"
+          }
+        }
+      }
+    },
+    "Kalender auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a calendar"
           }
         }
       }
