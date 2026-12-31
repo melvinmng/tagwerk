@@ -9101,6 +9101,16 @@
         }
       }
     },
+    "Anhang: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attachment: %@"
+          }
+        }
+      }
+    },
     "Anheften": {
       "localizations": {
         "en": {
@@ -52611,6 +52621,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Water goal reached"
+          }
+        }
+      }
+    },
+    "Webseitentitel: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page title: %@"
           }
         }
       }
