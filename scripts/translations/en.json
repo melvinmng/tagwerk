@@ -5712,5 +5712,7 @@
   "%@\nDieser Stand lässt sich danach nicht mehr zurückholen.": "%@\nThis state can no longer be restored afterwards.",
   "Die Sicherheitskopie vom %@ ließ sich nicht löschen. Prüfe, ob der Ordner erreichbar ist und du Dateien löschen darfst.": "Couldn’t delete the safety copy from %@. Check that the folder is available and you have permission to delete files.",
   "Erneut löschen": "Try deleting again",
-  "Kopie vom %@ erneut löschen": "Try deleting the copy from %@ again"
+  "Kopie vom %@ erneut löschen": "Try deleting the copy from %@ again",
+  "Aktuelle Konflikte prüfen": "Review current conflicts",
+  "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": "The conflicts have changed. Review the updated list."
 }

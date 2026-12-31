@@ -7363,6 +7363,16 @@
         }
       }
     },
+    "Aktuelle Konflikte prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review current conflicts"
+          }
+        }
+      }
+    },
     "Aktuelle Phase zeigen": {
       "localizations": {
         "en": {
@@ -16977,6 +16987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The buttons in the tab log right away. Log drinks with calories under “Food”."
+          }
+        }
+      }
+    },
+    "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The conflicts have changed. Review the updated list."
           }
         }
       }
