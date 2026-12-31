@@ -8,6 +8,7 @@ import TagwerkCore
 struct MorningSheet: View {
     let model: RoutinesModel
     let day: PlanDay
+    @State private var decisionDestination: DecisionDestination?
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
 
@@ -49,7 +50,10 @@ struct MorningSheet: View {
             Form {
                 DaylightHeader(title: String(localized: "Guten Morgen"),
                                detail: String(localized: "Alle Angaben sind freiwillig."))
-                if day == model.today { focusSection }
+                if day == model.today {
+                    focusSection
+                    DecisionReviewSection(scope: .morning(day), destination: $decisionDestination)
+                }
                 NoteField(model: dream, session: dreamSession)
                 Section {
                     ForEach(0..<visibleFields, id: \.self) { index in
@@ -78,6 +82,9 @@ struct MorningSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .opaqueNavigationBar()
             .navigationTitle("Tagesstart")
+            .navigationDestination(item: $decisionDestination) { target in
+                DecisionsPage(initialCardID: target.cardID)
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

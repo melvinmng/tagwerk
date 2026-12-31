@@ -583,6 +583,7 @@ final class AppEnvironment {
             eventsWithReminders: { [planning = self.planning] interval in
                 gateway.calendarAccessState == .fullAccess ? gateway.events(in: interval, calendarIDs: planning.readableCalendarIDs()) : nil
             },
+            decisionReviewDays: { [decisions = self.decisions] in try decisions.pendingReviews().map(\.day) },
             followUps: { [taskList] in taskList.followUpReminders })
         let intake = IntakeStore(context: context)
         let mirror = HealthMirror(store: intake, health: healthStore)
@@ -1514,6 +1515,12 @@ final class AppEnvironment {
             hasher.combine(taskList.waitingMarks)
             hasher.combine(taskList.detachedWaitingMarks)
             hasher.combine(settings.waitingFollowUpNotifications)
+            let reviewsOn = settings.decisionsModuleEnabled && settings.decisionReviewNotifications
+            hasher.combine(reviewsOn)
+            if reviewsOn {
+                hasher.combine(decisions.revision)
+                hasher.combine(decisionLock.externalRevision)
+            }
             // Quiet hours; the bedtime counts while the window starts at it.
             hasher.combine(settings.quietHoursEnabled)
             hasher.combine(settings.quietHoursStartsAtBedtime)

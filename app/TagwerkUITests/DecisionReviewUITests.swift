@@ -1,15 +1,21 @@
 import XCTest
 
-/// Use the in-memory store and a fixed device-owner check.
+/// Real entry points with an in-memory store and a fixed device-owner check.
 @MainActor
 final class DecisionReviewUITests: UITestCase {
     override var extraLaunchArguments: [String] {
-        let modules = name.contains("OptIn") ? "none" : "decisions"
+        let modules = name.contains("OptIn") ? "none" : "decisions,capture"
         var arguments = ["-TagwerkUITestModules", modules, "-TagwerkUITestNow", "2027-01-11T09:30",
                          "-TagwerkUITestLockAuthentication", "succeed,fail,succeed"]
+        if name.contains("AX5") { arguments += ["-TagwerkUITestTextSize", "accessibility5"] }
         if name.contains("English") {
-            arguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-TagwerkUITestTextSize", "accessibility5"]
+            arguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
         }
+        if name.contains("Morning") || name.contains("Weekly") || name.contains("NotificationTap") {
+            arguments.append("-TagwerkUITestDecisionReview")
+        }
+        if name.contains("Protected") { arguments.append("-TagwerkUITestDecisionLocked") }
+        if name.contains("NotificationTap") { arguments.append("-TagwerkUITestDecisionTap") }
         if name.contains("Finance") { arguments.append("-TagwerkUITestFinance") }
         return arguments
     }
@@ -150,5 +156,116 @@ final class DecisionReviewUITests: UITestCase {
         scrollTo(save, maxSwipes: 32)
         XCTAssertEqual(save.label, "Save decision")
         XCTAssertFalse(save.isEnabled)
+    }
+
+    private func assertConcealed() {
+        XCTAssertFalse(app.buttons["decision.reviewCard"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["decision.due"].firstMatch.exists)
+        XCTAssertFalse(app.debugDescription.contains("Testweg?"))
+        XCTAssertFalse(app.debugDescription.contains("Testprognose"))
+    }
+
+    private func openMorning() {
+        tab("Erfassen")
+        captureButton("Tagesstart").tap()
+        XCTAssertTrue(app.navigationBars["Tagesstart"].fastWaitForExistence(timeout: Self.timeout))
+    }
+
+    func testMorningOpensDueCardAndProvidesReviewAction() {
+        openMorning()
+        let row = app.buttons["decision.reviewCard"].firstMatch
+        scrollTo(row)
+        XCTAssertTrue(row.label.contains("Testweg?"))
+        XCTAssertTrue(row.label.contains("Wiedervorlage"))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Testweg?"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        tapRow("decision.review")
+        XCTAssertTrue(app.buttons["decision.hit"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+    }
+
+    func testProtectedMorningShowsOnlyNeutralEntranceAtAX5() throws {
+        openMorning()
+        let row = app.buttons["decision.protectedEntry"].firstMatch
+        dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: "Protected decisions")
+        XCTAssertEqual(row.label, "Entscheidungen öffnen")
+        XCTAssertGreaterThanOrEqual(row.frame.height, Self.minimumTapTarget)
+        try AuditAllowlist.audit(app, screen: "Protected morning AX5", for: [.textClipped, .elementDetection])
+        assertConcealed()
+        row.tap()
+        XCTAssertTrue(app.buttons["decision.unlock"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        assertConcealed()
+    }
+
+    func testEnglishWeeklyReviewAtAX5OpensTheCard() throws {
+        tab("Log")
+        onScreen(label: "Weekly review", matching: true).tap()
+        XCTAssertTrue(app.navigationBars["Weekly review"].fastWaitForExistence(timeout: Self.timeout))
+        let row = app.buttons["decision.reviewCard"].firstMatch
+        dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: "Decision review")
+        XCTAssertTrue(row.label.contains("Testweg?"))
+        XCTAssertTrue(row.label.contains("Review due on"))
+        XCTAssertGreaterThanOrEqual(row.frame.height, Self.minimumTapTarget)
+        try AuditAllowlist.audit(app, screen: "Weekly decisions AX5", for: [.textClipped, .elementDetection])
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Decisions"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Testweg?"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+    }
+
+    func testProtectedWeeklyReviewHidesContentAndOpensTheLock() {
+        tab("Erfassen")
+        onScreen(label: "Wochenrückblick", matching: true).tap()
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].fastWaitForExistence(timeout: Self.timeout))
+        let row = app.buttons["decision.protectedEntry"].firstMatch
+        scrollTo(row)
+        XCTAssertEqual(row.label, "Entscheidungen öffnen")
+        assertConcealed()
+        row.tap()
+        XCTAssertTrue(app.buttons["decision.unlock"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        assertConcealed()
+    }
+
+    func testProtectedNotificationTapRequiresUnlockAndDoesNotEnableReminders() {
+        let unlock = app.buttons["decision.unlock"].firstMatch
+        XCTAssertTrue(unlock.fastWaitForExistence(timeout: Self.timeout))
+        assertConcealed()
+        unlock.tap()
+        let due = app.buttons["decision.due"].firstMatch
+        XCTAssertTrue(due.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(due.label.contains("Testweg?"))
+        let toggle = app.switches["decision.notifications"].firstMatch
+        scrollTo(toggle)
+        XCTAssertEqual(toggle.value as? String, "0")
+    }
+
+    func testEmptyHistoryOffersAnIndependentNotificationSwitchAtAX5() throws {
+        openModule()
+        let toggle = app.switches["decision.notifications"].firstMatch
+        dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Review reminders")
+        XCTAssertEqual(toggle.value as? String, "0")
+        try AuditAllowlist.audit(app, screen: "Decision reminders AX5", for: [.textClipped, .elementDetection])
+        tapSettingsSwitch(toggle)
+        eventually("Review reminders stayed off") { toggle.value as? String == "1" }
+        tapSettingsSwitch(toggle)
+        eventually("Review reminders stayed on") { toggle.value as? String == "0" }
+    }
+
+    func testNotificationTapWhenOffRequiresExplicitOptIn() {
+        let toggle = app.switches["settings.module.decisions"].firstMatch
+        dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Disabled decisions")
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.buttons["decision.create"].exists)
+        assertConcealed()
+    }
+
+    func testReminderFromSelectedListIsAvailableInTheEditor() {
+        openModule()
+        tapRow("decision.create")
+        let tasks = app.buttons["Aufgabe"].firstMatch
+        scrollTo(tasks, maxSwipes: 16)
+        tasks.tap()
+        let reminder = app.buttons["Erinnerungen · Pretest vorbereiten"].firstMatch
+        scrollTo(reminder, maxSwipes: 16)
+        reminder.tap()
+        eventually("Reminder selection is missing") { reminder.isSelected }
     }
 }

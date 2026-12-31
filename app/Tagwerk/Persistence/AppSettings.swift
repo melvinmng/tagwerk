@@ -102,6 +102,7 @@ final class AppSettings {
     var experimentsModuleEnabled: Bool? = nil
     var recallModuleEnabled: Bool = false
     var decisionsModuleEnabled: Bool = false
+    var decisionReviewNotifications: Bool = false
     /// Device-local and independent of the notes and finance sessions.
     var decisionLockEnabled: Bool = false
     var booksModuleEnabled: Bool = false

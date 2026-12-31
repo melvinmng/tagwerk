@@ -12,9 +12,28 @@ struct DecisionLinks: Codable, Equatable, Sendable {
     var project: Project?
     var localTaskID: UUID?
     var calculationID: UUID?
+    // Version 1 cards keep their local UUID. A source reference never carries a cached title.
+    var sourceTaskID: TaskID?
+
+    var taskID: TaskID? {
+        get { localTaskID.map { TaskID(source: .local, rawValue: $0.uuidString) } ?? sourceTaskID }
+        set {
+            if let newValue, newValue.source == .local {
+                localTaskID = UUID(uuidString: newValue.rawValue)
+                sourceTaskID = nil
+            } else {
+                localTaskID = nil
+                sourceTaskID = newValue
+            }
+        }
+    }
 
     var isValid: Bool {
-        switch project {
+        if let sourceTaskID {
+            guard localTaskID == nil, sourceTaskID.source != .local,
+                  !sourceTaskID.rawValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        }
+        return switch project {
         case .remindersList(let id), .gitHubProject(let id):
             !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .local, nil: true
@@ -91,5 +110,25 @@ struct DecisionReviewDate: Identifiable, Equatable, Sendable, Comparable {
 
     static func < (lhs: Self, rhs: Self) -> Bool {
         (lhs.day, lhs.id.uuidString) < (rhs.day, rhs.id.uuidString)
+    }
+}
+
+enum DecisionReviewScope {
+    case morning(PlanDay)
+    case week(start: PlanDay, today: PlanDay)
+
+    func rows(in cards: [DecisionCard], calendar: Calendar) -> [DecisionCard] {
+        switch self {
+        case .morning(let day):
+            return cards.filter { $0.isDue(on: day) }.sorted { $0.reviewDay < $1.reviewDay }
+        case .week(let start, let today):
+            let week = start...start.adding(days: 6, calendar: calendar)
+            return cards.filter { card in
+                if let review = card.review {
+                    return week.contains(PlanDay(date: review.completedAt, calendar: calendar))
+                }
+                return week.contains(card.reviewDay) || (week.contains(today) && card.isDue(on: today))
+            }.sorted { $0.reviewDay < $1.reviewDay }
+        }
     }
 }

@@ -1728,6 +1728,16 @@
         }
       }
     },
+    "Eine Wiedervorlage ist fällig.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A review is due."
+          }
+        }
+      }
+    },
     "Eine halbe Stunde vorm Schlafen ins Bett legen": {
       "localizations": {
         "en": {

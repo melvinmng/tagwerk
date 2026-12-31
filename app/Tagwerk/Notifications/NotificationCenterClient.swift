@@ -37,6 +37,7 @@ enum NotificationPayload {
 
     static func userInfo(for target: PlannedNotification.Target) -> [String: String] {
         switch target {
+        case .decisionReviews: ["review": "1"]
         case .task(let id):
             [taskKey: id.key]
         case .event(let id, let day):
@@ -45,6 +46,7 @@ enum NotificationPayload {
     }
 
     static func target(from userInfo: [String: String]) -> PlannedNotification.Target? {
+        if userInfo == ["review": "1"] { return .decisionReviews }
         if let key = userInfo[taskKey], let id = TaskID(key: key) { return .task(id) }
         guard let eventID = userInfo[eventID], let text = userInfo[day] else { return nil }
         let parts = text.split(separator: "-").compactMap { Int($0) }
@@ -93,7 +95,7 @@ final class SystemNotificationCenter: NotificationCenterClient {
         content.body = notification.body
         content.sound = .default
         content.interruptionLevel = .active
-        content.threadIdentifier = notification.source?.rawValue ?? "deadline"
+        content.threadIdentifier = notification.target == .decisionReviews ? "review" : (notification.source?.rawValue ?? "deadline")
         content.userInfo = NotificationPayload.userInfo(for: notification.target)
         // Absolute moment with its time zone, so a trip does not shift a timed deadline until the next reschedule.
         // A fixed offset keeps the repeated hour at the end of summer time unambiguous.

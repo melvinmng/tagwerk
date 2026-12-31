@@ -10,6 +10,9 @@ struct DecisionsPage: View {
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
+    var initialCardID: UUID? = nil
+    @State private var didOpenInitialCard = false
     @State private var screen: Screen = .history
     @State private var selected: DecisionCard?
     @State private var selectedRevision = 0
@@ -89,6 +92,15 @@ struct DecisionsPage: View {
         .navigationTitle("Entscheidungen")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: lock.externalRevision) { discard = false }
+        .onChange(of: lock.canRead && scenePhase == .active, initial: true) { _, visible in
+            guard visible, !didOpenInitialCard, let initialCardID else { return }
+            if let card = try? environment.decisions.cards().first(where: { $0.id == initialCardID }) {
+                didOpenInitialCard = true
+                selected = card
+                selectedRevision = lock.externalRevision
+                screen = .detail
+            }
+        }
         .onDisappear { lock.lockNow() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
             lock.lockNow()
@@ -148,6 +160,10 @@ struct DecisionsPage: View {
     }
 
     private func showHistory() {
+        if didOpenInitialCard {
+            dismiss()
+            return
+        }
         initialDraft = nil
         draft = DecisionDraft(reviewDay: today)
         review = DecisionReviewDraft()

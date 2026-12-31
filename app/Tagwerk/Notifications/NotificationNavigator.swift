@@ -5,6 +5,7 @@ import UserNotifications
 
 /// Where a tap on a notification leads.
 enum NotificationRoute: Equatable {
+    case decisionReviews
     /// The task list with the task scrolled into view and marked.
     case task(TaskID)
     /// The task no longer exists: only the task list.
@@ -33,6 +34,9 @@ final class NotificationNavigator {
     func takeRoute(taskList: TaskListModel) -> NotificationRoute? {
         guard let target = pendingTarget else { return nil }
         switch target {
+        case .decisionReviews:
+            pendingTarget = nil
+            return .decisionReviews
         case .event(_, let day):
             pendingTarget = nil
             return .day(day)

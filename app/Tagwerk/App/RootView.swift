@@ -266,9 +266,12 @@ struct RootView: View {
             if presented { editingTask = nil; openEvent = nil; recurringEdit = nil; environment.routines.sheet = nil; environment.closeSearch(); environment.assistant.isPresented = false }
         }
         .modifier(PlanRefresh(planning: environment.planning, selected: selectedTab == 0))
-        .onChange(of: environment.notificationNavigator.receivedCount) { _, _ in openNotificationTarget() }
+        .onChange(of: environment.notificationNavigator.receivedCount, initial: true) { _, _ in openNotificationTarget() }
         .onChange(of: environment.router.receivedCount) { _, _ in openRouterTarget() }
-        .onChange(of: environment.settings.setupCompleted) { _, _ in openRouterTarget() }
+        .onChange(of: environment.settings.setupCompleted) { _, _ in
+            openNotificationTarget()
+            openRouterTarget()
+        }
         .sheet(item: $calendarImport) { CalendarImportSheet(request: $0) }
         .onOpenURL { url in
             if url.isFileURL && url.pathExtension.lowercased() == "ics" {
@@ -397,6 +400,13 @@ struct RootView: View {
         environment.goalPlanning.dismissed()
         environment.shareInbox.dismissCurrent()
         switch route {
+        case .decisionReviews:
+            if environment.modules.isEnabled(.decisions) {
+                environment.pluginPath = [.decisions]
+                selectedTab = 4
+            } else {
+                environment.openDisabledModule(.decisions)
+            }
         case .task(let id): showTask(id)
         case .tasksTab:
             environment.tasksPath = []

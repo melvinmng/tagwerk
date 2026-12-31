@@ -288,7 +288,7 @@ struct ModelStoreLocationTests {
             "ZALARMMODULEENABLED", "ZFRIENDSMODULEENABLED", "ZEXPERIMENTSMODULEENABLED",
             "ZJOURNALMODULEENABLED", "ZBIBLESTUDYMODULEENABLED", "ZSTUDYGOALSMODULEENABLED",
             "ZDECISIONSMODULEENABLED", "ZDECISIONLOCKENABLED",
-            "ZRECALLMODULEENABLED",
+            "ZRECALLMODULEENABLED", "ZDECISIONREVIEWNOTIFICATIONS",
         ]
         for column in newColumns {
             #expect(!legacyColumns.contains(column))
@@ -306,9 +306,15 @@ struct ModelStoreLocationTests {
         }
         try autoreleasepool {
             let reopened = try ModelContainerFactory.make(url: storeURL)
-            #expect(try StudyGoalBackup.collect(in: reopened.mainContext) == [goal])
-            let settings = try AppSettings.current(in: reopened.mainContext)
-            #expect(!settings.studyGoalsModuleEnabled)
+            let context = reopened.mainContext
+            let settings = try AppSettings.current(in: context)
+            #expect(!settings.decisionsModuleEnabled)
+            #expect(!settings.decisionReviewNotifications)
+            #expect(!settings.decisionLockEnabled)
+            #expect(try context.fetchCount(FetchDescriptor<DecisionRecord>()) == 0)
+            #expect(try context.fetchCount(FetchDescriptor<LocalTask>()) == 1)
+            #expect(try StudyGoalBackup.collect(in: context) == [goal])
+            #expect(!settings.studyGoalsModuleEnabled && !settings.recallModuleEnabled)
         }
     }
 
@@ -354,6 +360,7 @@ struct ModelStoreLocationTests {
         #expect(RemoteSelection(active: settings.jiraSelections["site"].map(Set.init), remembered: nil).mode == .manual)
         #expect(settings.appleModelFallbackEnabled)
         #expect(settings.moduleSetupVersion == 0)
+        #expect(!settings.decisionReviewNotifications)
 
         // Existing-install classification upgrades cleanly without forcing fresh onboarding.
         let modules = ModuleController(settings: settings, context: context)

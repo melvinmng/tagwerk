@@ -83,6 +83,13 @@ enum DemoData {
             if UITestMode.isActive {
                 let planning = environment.planning
                 let today = PlanDay(date: UITestMode.now(), calendar: planning.calendar)
+                if settings.decisionsModuleEnabled, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestDecisionReview") {
+                    let card = DecisionCard(id: UUID(), createdAt: UITestMode.now(), question: "Testweg?",
+                                            options: ["Alpha", "Beta"], choice: 1, assumptions: "Testannahme",
+                                            confidence: 60, prediction: "Testprognose", reviewDay: today, links: DecisionLinks())
+                    try environment.decisions.create(card)
+                    settings.decisionLockEnabled = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestDecisionLocked")
+                }
                 if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBookGoal") {
                     let file = environment.books.temporary()
                     let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 300, height: 400))

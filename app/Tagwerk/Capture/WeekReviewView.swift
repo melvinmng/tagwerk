@@ -6,6 +6,7 @@ import TagwerkCore
 /// and completed tasks.
 struct WeekReviewView: View {
     @State var model: WeekReviewModel
+    @State private var decisionDestination: DecisionDestination?
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
     @State private var picking = false
@@ -26,6 +27,9 @@ struct WeekReviewView: View {
         }
         .opaqueNavigationBar()
         .navigationTitle("Wochenrückblick")
+        .navigationDestination(item: $decisionDestination) { target in
+            DecisionsPage(initialCardID: target.cardID)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .animation(.snappy, value: model.review)
         .sensoryFeedback(.selection, trigger: model.weekStart)
@@ -71,6 +75,8 @@ struct WeekReviewView: View {
                                                       now: UITestMode.now(), calendar: model.calendar)
                     ProjectStatusDraftButton(project: nil, range: range)
                 }
+                DecisionReviewSection(scope: .week(start: model.weekStart, today: model.today),
+                                      destination: $decisionDestination)
                 if let review = model.review, review.weekStart == model.weekStart {
                     summary(review, proxy: proxy)
                     if let sleep = model.weekSleep, sleep.isVisible {

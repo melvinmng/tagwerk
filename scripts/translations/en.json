@@ -6100,10 +6100,7 @@
   "Ist die Prognose eingetroffen?": "Did the prediction come true?",
   "Kalibrierung": "Calibration",
   "Keine gespeicherten Rechnungen": "No saved calculations",
-  "Keine lokalen Aufgaben": "No local tasks",
   "Letzte Option entfernen": "Remove last option",
-  "Lokale Aufgabe": "Local task",
-  "Lokale Aufgabe: %@": "Local task: %@",
   "Mit Gerätecode oder Biometrie schützen": "Protect with device passcode or biometrics",
   "Modul, Entscheidungen, Prognose, Wiedervorlage, Kalibrierung": "Module, Decisions, Prediction, Review, Calibration",
   "Neue Entscheidung": "New decision",
@@ -6364,5 +6361,11 @@
   "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Entscheidungen oder Prüfungen.": "Without a backup password, the safety copy will not include your previous decisions or reviews.",
   "Auch gesperrte Entscheidungen und Prüfungen werden über dein privates iCloud-Konto abgeglichen. Übernommene Karten sind zunächst gesperrt.": "Locked decisions and reviews also sync through your private iCloud account. Imported cards start out locked.",
   "Richte einen Gerätecode ein, um Entscheidungen geschützt wiederherzustellen. Es wurde nichts ersetzt.": "Set a device passcode to restore decisions securely. Nothing was replaced.",
-  "Wiederhergestellt. Die unverschlüsselte Sicherheitskopie enthält keine bisherigen Entscheidungen oder Prüfungen.": "Restored. The unencrypted safety copy does not include previous decisions or reviews."
+  "Wiederhergestellt. Die unverschlüsselte Sicherheitskopie enthält keine bisherigen Entscheidungen oder Prüfungen.": "Restored. The unencrypted safety copy does not include previous decisions or reviews.",
+  "An Wiedervorlagen erinnern": "Remind me about reviews",
+  "Am Prüftag um 9 Uhr, höchstens einmal täglich. Auch bei Geräteschutz erscheint ein Hinweis ohne Karteninhalt. Ruhezeiten und Fokus gelten.": "At 9 am on the review date, at most once a day. Even with device protection, a reminder appears without card details. Quiet hours and Focus apply.",
+  "Entscheidungen öffnen": "Open decisions",
+  "Aufgabe: %@": "Task: %@",
+  "Keine verfügbaren Aufgaben": "No tasks available",
+  "Eine Wiedervorlage ist fällig.": "A review is due."
 }

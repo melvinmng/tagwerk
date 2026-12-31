@@ -82,6 +82,25 @@ struct DecisionStoreTests {
         #expect(try container.mainContext.fetchCount(FetchDescriptor<DecisionRecord>()) == 0)
     }
 
+    @Test func routinePreviewIsNeutralEvenWhenProtectedSessionIsOpenOrEmpty() async throws {
+        let original = card()
+        let scope = DecisionReviewScope.morning(original.reviewDay)
+        let calendar = testCalendar()
+        #expect(store.preview(for: scope, calendar: calendar) == .disabled)
+        settings.decisionsModuleEnabled = true
+        #expect(store.preview(for: scope, calendar: calendar) == .rows([]))
+        try store.create(original)
+        #expect(store.preview(for: scope, calendar: calendar) == .rows([
+            .init(id: original.id, question: original.question, day: original.reviewDay, reviewed: false)
+        ]))
+        settings.decisionLockEnabled = true
+        #expect(store.preview(for: scope, calendar: calendar) == .protected)
+        #expect(await lock.authenticate())
+        #expect(store.preview(for: scope, calendar: calendar) == .protected)
+        try store.delete(original)
+        #expect(store.preview(for: scope, calendar: calendar) == .protected)
+    }
+
     @Test func lockGuardsReadsWritesAndBadgesButAllowsNeutralDates() async throws {
         settings.decisionsModuleEnabled = true
         let original = card()
