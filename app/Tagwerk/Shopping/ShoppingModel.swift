@@ -193,13 +193,28 @@ final class ShoppingModel {
         case raiseOrAppend(locale: Locale)
     }
 
+    // A yield between writes must not let another add start with a stale list snapshot.
+    @ObservationIgnored private var adding = false
+    @ObservationIgnored private var waitingAdds: [CheckedContinuation<Void, Never>] = []
+
     /// Adds items without creating duplicates: an open item of the same name stays (with `existing` deciding what happens to
     /// its quantity), a recently completed one is reopened, anything else becomes a new plain reminder.
     /// A caller that loaded the list just before passes `reloadFirst: false` to save the second read.
-    func add(_ items: [ParsedItem], reloadFirst: Bool = true, existing policy: ExistingItemPolicy = .replaceQuantity) async -> AddReport {
-        if reloadFirst { await reload() }
+    func add(_ items: [ParsedItem], reloadFirst: Bool = true, existing policy: ExistingItemPolicy = .replaceQuantity,
+             progress: ((Int) -> Void)? = nil) async -> AddReport {
+        let requestedList = settings.shoppingListID
+        let queued = adding
+        if queued {
+            await withCheckedContinuation { waitingAdds.append($0) }
+        }
+        adding = true
+        defer {
+            if waitingAdds.isEmpty { adding = false }
+            else { waitingAdds.removeFirst().resume() }
+        }
+        if reloadFirst || queued { await reload() }
         var report = AddReport()
-        guard state == .ready, let listID = settings.shoppingListID else {
+        guard state == .ready, let listID = requestedList, settings.shoppingListID == listID else {
             report.failed = items.map(\.name)
             report.failedIndices = Array(items.indices)
             report.errorMessage = state == .accessDenied
@@ -211,8 +226,24 @@ final class ShoppingModel {
         var open = Dictionary(openRecords.map { (ShoppingName.key($0.title), $0) }, uniquingKeysWith: { first, _ in first })
         var completed = Dictionary(completedRecords.map { (ShoppingName.key($0.title), $0) }, uniquingKeysWith: { first, _ in first })
         for (index, item) in items.enumerated() {
+            if index > 0, index.isMultiple(of: 12) {
+                progress?(index)
+                await Task.yield()
+            }
+            guard !Task.isCancelled, settings.shoppingListID == listID, store.accessState == .fullAccess else {
+                report.failed += items[index...].map(\.name)
+                report.failedIndices += index..<items.count
+                report.errorMessage = Task.isCancelled ? String(localized: "Abgebrochen.")
+                    : store.accessState != .fullAccess ? TaskListModel.message(for: TaskWriteError.accessDenied)
+                    : String(localized: "Die Einkaufsliste wurde geändert.")
+                break
+            }
             let key = ShoppingName.key(item.name)
-            guard !key.isEmpty else { continue }
+            guard !key.isEmpty else {
+                report.failed.append(item.name)
+                report.failedIndices.append(index)
+                continue
+            }
             do {
                 if let existing = open[key] {
                     switch policy {

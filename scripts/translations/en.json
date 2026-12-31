@@ -1410,7 +1410,6 @@
   "Erlaube Tagwerk in den iOS-Einstellungen den vollen Zugriff auf Erinnerungen.": "Allow Tagwerk full access to Reminders in iOS Settings.",
   "Erledigt · %lld": "Completed · %lld",
   "Erledigte entfernen": "Remove Completed",
-  "Höchstens 20 Artikel auf einmal": "At most 20 items at a time",
   "Kategorie": "Category",
   "Kategorien verwalten": "Manage Categories",
   "Kein Zugriff auf Erinnerungen": "No Access to Reminders",
@@ -1495,13 +1494,8 @@
   "Anheftung lösen": "Unpin",
   "Einkaufsliste ändern": "Change shopping list",
   "Es ist keine Einkaufsliste eingerichtet. Einstellungen › Einkaufsliste.": "No shopping list is set up. Settings › Shopping List.",
-  "Höchstens 30 Artikel je Aufruf.": "At most 30 items per call.",
   "%@ stehen schon auf der Liste.": "%@ are already on the list.",
   "%@ steht schon auf der Liste.": "%@ is already on the list.",
-  "%lld Artikel ausgelassen. Höchstens 20 Artikel auf einmal.": {
-    "one": "%lld item omitted. At most 20 items at a time.",
-    "other": "%lld items omitted. At most 20 items at a time."
-  },
   "%lld Artikel hinzugefügt:": {
     "one": "%lld item added:",
     "other": "%lld items added:"
@@ -4527,7 +4521,6 @@
   "In der Wochenansicht kannst du selbst planen oder den KI-Plan starten. Beim Öffnen wird nichts gesendet.": "Plan manually or start the AI plan in week view. Opening it sends nothing.",
   "%lld verarbeitet": "%lld processed",
   "%lld von %lld Artikeln": "%lld of %lld items",
-  "Danach im Entwurf · %lld": "Remaining in draft · %lld",
   "%lld hinzufügen": "Add %lld",
   "Nur der Plantag ändert sich.": "Only the planned day changes.",
   "Nur die Fälligkeit ändert sich.": "Only the due date changes.",
@@ -5578,5 +5571,10 @@
   "ChatGPT hat die Anmeldung abgelehnt. Prüfe dein Konto und versuche es erneut. Details: %@": "ChatGPT rejected the sign-in. Check your account and try again. Details: %@",
   "Die Freigabe für KI-Anfragen fehlt. Prüfe, ob dein Plus- oder Pro-Tarif dafür berechtigt ist. Wenn ja, melde dich erneut an und erlaube Tagwerk die Nutzung deines Tarifs.": "Permission to use your plan for AI requests is missing. Check whether your Plus or Pro plan is eligible. If it is, sign in again and allow Tagwerk to use your plan.",
   "Keine Verbindung zu ChatGPT. Prüfe deine Internetverbindung und versuche es erneut.": "Can’t connect to ChatGPT. Check your internet connection and try again.",
-  "Für KI-Anfragen über ChatGPT brauchst du einen berechtigten Plus- oder Pro-Tarif. ChatGPT Free unterstützt diese Funktion nicht. Tagwerk und den Kalender kannst du ohne ChatGPT nutzen.": "AI requests through ChatGPT require an eligible Plus or Pro plan. ChatGPT Free doesn’t support this feature. You can use Tagwerk and its calendar without ChatGPT."
+  "Für KI-Anfragen über ChatGPT brauchst du einen berechtigten Plus- oder Pro-Tarif. ChatGPT Free unterstützt diese Funktion nicht. Tagwerk und den Kalender kannst du ohne ChatGPT nutzen.": "AI requests through ChatGPT require an eligible Plus or Pro plan. ChatGPT Free doesn’t support this feature. You can use Tagwerk and its calendar without ChatGPT.",
+  "Abgebrochen.": "Canceled.",
+  "Die Einkaufsliste wurde geändert.": "The shopping list changed.",
+  "Schon auf der Liste: %lld": "Already on the list: %lld",
+  "Wieder geöffnet: %lld": "Reopened: %lld",
+  "Höchstens 30 Artikel je Aufruf abhaken.": "Check off at most 30 items per call."
 }

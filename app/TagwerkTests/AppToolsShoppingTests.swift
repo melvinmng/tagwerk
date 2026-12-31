@@ -145,10 +145,10 @@ struct AppToolsShoppingTests {
         #expect(store.records.values.first { $0.title == "Hefe" }?.notes == nil)
     }
 
-    @Test func updateShopping_moreThanThirty_isError() async {
-        let adds = (1...31).map { #"{"name":"A\#($0)","quantity":null}"# }.joined(separator: ",")
+    @Test func updateShopping_acceptsLargeAdditionsAndStillGuardsCheckOffs() async {
+        let adds = (1...100).map { #"{"name":"A\#($0)","quantity":null}"# }.joined(separator: ",")
         let result = await run(await makeTools(), "update_shopping", #"{"add":[\#(adds)],"check_off":[]}"#)
-        #expect(result["error"] != nil && store.createCount == 0)
+        #expect((result["added"] as? [String])?.count == 100 && store.createCount == 100)
         let ids = (1...31).map { #""id\#($0)""# }.joined(separator: ",")
         #expect(await run(await makeTools(), "update_shopping", #"{"add":[],"check_off":[\#(ids)]}"#)["error"] != nil)
     }

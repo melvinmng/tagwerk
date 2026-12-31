@@ -71,6 +71,40 @@ struct ShoppingModelTests {
         #expect(store.records == original)
     }
 
+    @Test func longDraftRetriesOnlyTheFailedQuantityAcrossBothEntryPoints() async throws {
+        let lines = ["Äpfel", "Birnen", "Brot", "Butter", "2 Eier", "Käse", "Quark", "Joghurt", "Salz",
+                     "Pfeffer", "Essig", "Öl", "Karotten", "Lauch", "Zwiebeln", "Gurken", "Paprika", "Trauben",
+                     "Haferflocken", "Kaffee", "Tee", "1,5 kg Mehl", "2 Dosen Tomaten", "3 l Milch", "Brot",
+                     "Bananen", "Honig", "Zitronen"]
+        let text = lines.joined(separator: "\n")
+        var share = ShareShoppingDraft(text: text)
+        var draft = ShoppingInput.Draft(text, wasDictated: true)
+        let submitted = draft
+        let request = share.beginAdding(hasList: true)
+        #expect(request == submitted.items && submitted.items.count == 28 && submitted.showsChips)
+        store.failingSaveIDs = ["milk"]
+        let report = await model.add(submitted.items)
+        #expect(report.failedIndices == [23] && report.alreadyOnList == ["Brot", "Bananen"])
+        #expect(report.added.count == 24 && report.reopened == ["Eier"])
+        let remaining = draft.finish(submitted, report: report)
+        #expect(remaining == 1)
+        var stored: [String] = []
+        let finished = share.completeAddition(failedIndices: report.failedIndices, errorMessage: report.errorMessage) { stored = $0 }
+        #expect(!finished && stored == ["3 l Milch"] && draft.text == share.text)
+        #expect(store.records.values.first { $0.title == "Mehl" }?.notes == "1,5 kg")
+        #expect(store.records.values.first { $0.title == "Tomaten" }?.notes == "2 Dosen")
+        store.failingSaveIDs = []
+        let retry = share.beginAdding(hasList: true)
+        let items = try #require(retry)
+        let result = await model.add(items)
+        let done = share.completeAddition(failedIndices: result.failedIndices, errorMessage: result.errorMessage) { _ in
+            Issue.record("Unexpected checkpoint")
+        }
+        #expect(done && share.processed == 28 && store.createCount == 24)
+        #expect(store.records["milk"]?.notes == "3 l")
+        #expect(store.records.values.filter { $0.title == "Brot" }.count == 1)
+    }
+
     @Test func add_newItem_createsPlainReminderInShoppingList() async throws {
         let report = await model.add([ParsedItem(name: "Kaffee", quantity: "2 Packungen")])
         let record = try #require(store.records.values.first { $0.title == "Kaffee" })

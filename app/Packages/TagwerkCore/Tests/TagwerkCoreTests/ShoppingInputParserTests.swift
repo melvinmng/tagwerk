@@ -89,15 +89,15 @@ struct ShoppingInputParserTests {
 
     @Test func entries_preserveQuantitiesBeyondFirstBatch() {
         let text = Array(repeating: "Reis", count: 20).joined(separator: ",") + "; zwei kg Mehl und 1,5 l Milch, 0.5 kg Tee"
-        let rest = ShoppingInputParser.entries(text).dropFirst(ShoppingInputParser.maxItems)
+        let rest = ShoppingInputParser.entries(text).dropFirst(20)
         #expect(rest.map(\.source) == ["zwei kg Mehl", "1,5 l Milch", "0.5 kg Tee"])
         #expect(ShoppingInputParser.parse(rest.map(\.source).joined(separator: "\n")) == rest.map(\.item))
     }
 
-    @Test func parseAll_keepsTwentyAndCountsTheRest() {
-        let result = ShoppingInputParser.parseAll((1...23).map { "Artikel\($0)" }.joined(separator: ","))
-        #expect(result.items.count == 20 && result.droppedCount == 3)
-        #expect(ShoppingInputParser.parseAll("Kaffee").droppedCount == 0)
+    @Test(arguments: [", ", "\n", "\r\n", "; "])
+    func parse_preservesEveryItemInOrder(separator: String) {
+        let names = (1...100).map { "Artikel\($0)" }
+        #expect(ShoppingInputParser.parse(names.joined(separator: separator)).map(\.name) == names)
     }
 
     @Test func quantityFromNotes_firstLineAndLongFlag() {

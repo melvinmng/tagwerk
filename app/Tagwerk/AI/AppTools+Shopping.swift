@@ -5,7 +5,7 @@ import TagwerkCore
 /// category names to ChatGPT, like task titles in the chat. Changing runs only after the user confirmed the card.
 extension AppTools {
     static let maxListedShoppingItems = 100
-    static let maxShoppingChanges = 30
+    static let maxShoppingCheckOffs = 30
 
     /// The shopping model with fresh data, or the error every shopping function answers without a usable list.
     private func readyShopping() async throws -> ShoppingModel {
@@ -36,8 +36,8 @@ extension AppTools {
     func updateShopping(_ args: Arguments) async throws -> String {
         let additions = args.values["add"] as? [[String: Any]] ?? []
         let checkOff = args.strings("check_off")
-        guard additions.count <= Self.maxShoppingChanges, checkOff.count <= Self.maxShoppingChanges else {
-            throw ToolError(String(localized: "Höchstens 30 Artikel je Aufruf."))
+        guard checkOff.count <= Self.maxShoppingCheckOffs else {
+            throw ToolError(String(localized: "Höchstens 30 Artikel je Aufruf abhaken."))
         }
         let shopping = try await readyShopping()
         let items = additions.compactMap { entry -> ParsedItem? in

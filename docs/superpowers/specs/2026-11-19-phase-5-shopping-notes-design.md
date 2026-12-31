@@ -197,7 +197,7 @@ Ein Wechsel von `shoppingListID` löst zentral in `AppEnvironment` aus: Aufgaben
 1. Trennen an `,` `;` Zeilenumbruch sowie an ` und ` / ` and `.
 2. Führende Menge abtrennen: Ziffern oder Zahlwort (ein/eine bis zwölf, one bis twelve), optional gefolgt von einer Einheit (g, kg, ml, l, Stück, Packung(en), Dose(n), Flasche(n), Glas, Becher, Bund, Tüte(n), Kasten; pack(s), can(s), bottle(s), bag(s)). Beispiele: „2 Zwiebeln“ → Menge „2“, Name „Zwiebeln“; „500 g Hackfleisch“ → „500 g“; „zwei Packungen Hafermilch“ → „2 Packungen“.
 3. Name: erster Buchstabe groß, höchstens 80 Zeichen; leere Teile entfallen.
-4. Höchstens 20 Artikel je Eingabe; weitere werden nicht angelegt, die Oberfläche meldet es.
+4. Alle erkannten Artikel auf einmal übernehmen. Fehlgeschlagene Zeilen bleiben im Entwurf.
 
 Die Trennung an „und“ zerlegt auch „Salz und Pfeffer“ (gewollt) und „Fisch und Chips“ (ungewollt). Dagegen steht die Vorschau in §5.4.
 
@@ -353,7 +353,7 @@ Zwei neue Funktionen in `AppTools`; `list_shopping` kommt in `readTools`.
 | Funktion | Art | Parameter | Antwort |
 |---|---|---|---|
 | `list_shopping` | lesen | `include_completed: boolean` | `{"ok":true,"list":"Einkauf","open":[{"id","name","quantity","category"}],"completed":[{"id","name"}]}`; höchstens 100 offene; `completed` nur auf Wunsch und nur letzte 7 Tage |
-| `update_shopping` | schreiben, „Needs confirmation“ | `add: [{name: string, quantity: string\|null}]`, `check_off: [string]` (Kennungen aus `list_shopping`); je höchstens 30 | `{"ok":true,"added":[…],"reopened":[…],"already_on_list":[…],"checked_off":[…],"not_found":[…]}` |
+| `update_shopping` | schreiben, „Needs confirmation“ | `add: [{name: string, quantity: string\|null}]`, `check_off: [string]` (Kennungen aus `list_shopping`); höchstens 30 beim Abhaken | `{"ok":true,"added":[…],"reopened":[…],"already_on_list":[…],"checked_off":[…],"not_found":[…]}` |
 
 - Schemas nach dem bestehenden Muster: `strict`, alle Felder erforderlich, optionale als `null` **[Code: `AppTools+Definitions.swift:4–29`]**.
 - `add` läuft über R4, also ohne Dubletten und mit Wiederöffnen.
@@ -529,7 +529,7 @@ Umgesetzt sind die Tasks 2–17 des Plans. Die Regeln R1–R12 und §5.3–§5.1
 - A2: `ShoppingModel` liest `EventKitGateway.changes` nicht selbst; `AppEnvironment.startObservingChanges()` lädt es mit. Eine eigene Entprellung gibt es nicht.
 - A3: `AppEnvironment.init` nimmt einen `reminderStore` entgegen (Standard: das Gateway).
 - A4: Eine Zuordnung ohne Kategorie bedeutet „Sonstiges“ und schlägt das Wörterbuch. Das gilt für Handzuordnungen und für übernommene Vorschläge von ChatGPT.
-- A5: `ShoppingInputParser.parseAll(_:)` meldet zusätzlich die Zahl der weggelassenen Artikel.
+- A5: `ShoppingInputParser.entries(_:)` erhält den Text für erneute Versuche.
 - A6: `setShoppingList(_:)` plant Mitteilungen und Snapshot ausdrücklich neu.
 
 **Zusätzlich bei der Umsetzung:**

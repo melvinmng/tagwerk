@@ -16,13 +16,13 @@ struct ShareShoppingSheet: View {
         _draft = State(initialValue: ShareShoppingDraft(text: item.text ?? item.title))
     }
 
+    @State private var completed = 0
+
     private var hasList: Bool { environment.settings.shoppingListID != nil }
 
     var body: some View {
-        let entries = ShoppingInputParser.entries(draft.text)
-        let total = entries.count + draft.queued.count
-        let batch = entries.prefix(ShoppingInputParser.maxItems)
-        let remaining = entries.dropFirst(batch.count).map(\.source) + draft.queued
+        let batch = draft.entries
+        let total = batch.count
         NavigationStack {
             Form {
                 Section {
@@ -32,14 +32,9 @@ struct ShareShoppingSheet: View {
                     if let errorText = draft.errorText {
                         Text(errorText).foregroundStyle(.redText)
                     }
-                    if !remaining.isEmpty {
-                        Text("\(batch.count) von \(total) Artikeln").font(.headline)
-                        ProgressView(value: Double(draft.processed), total: Double(draft.processed + total))
-                            .accessibilityLabel("Verarbeitet")
-                        DisclosureGroup("Danach im Entwurf · \(remaining.count)") {
-                            ForEach(remaining.indices, id: \.self) { index in
-                                Text(remaining[index])
-                            }
+                    if draft.isAdding {
+                        ProgressView(value: Double(completed), total: Double(total)) {
+                            Text("\(completed) von \(total) Artikeln")
                         }
                     }
                     TextEditor(text: $draft.text)
@@ -86,20 +81,16 @@ struct ShareShoppingSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        if batch.isEmpty {
-                            draft.revealQueuedLines()
-                            return
-                        }
+                        completed = 0
                         guard let items = draft.beginAdding(hasList: hasList) else { return }
                         Task { await add(items) }
                     } label: {
                         if draft.isAdding { ProgressView() }
-                        else if batch.isEmpty && !draft.queued.isEmpty { Text("Weiter") }
                         else if draft.errorText != nil { Text("Erneut versuchen") }
-                        else if remaining.isEmpty { Text("Hinzufügen") }
+                        else if total == 1 { Text("Hinzufügen") }
                         else { Text("\(batch.count) hinzufügen") }
                     }
-                    .disabled(batch.isEmpty ? draft.queued.isEmpty : !hasList)
+                    .disabled(batch.isEmpty || !hasList)
                 }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Verwerfen", role: .destructive) {
@@ -119,7 +110,7 @@ struct ShareShoppingSheet: View {
     }
 
     private func add(_ items: [ParsedItem]) async {
-        let report = await environment.shopping.add(items)
+        let report = await environment.shopping.add(items, progress: { completed = $0 })
         if draft.completeAddition(failedIndices: report.failedIndices, errorMessage: report.errorMessage, using: persistRemaining) {
             onFinished()
             dismiss()

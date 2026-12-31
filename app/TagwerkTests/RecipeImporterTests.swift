@@ -260,10 +260,10 @@ struct RecipeImporterTests {
         #expect(result.map(\.alreadyOnList) == [true, false])
     }
 
-    @Test func validate_capsAt40() throws {
+    @Test func validate_preservesAllIngredients() throws {
         let many = (1...55).map { ("Zutat \($0)", Optional("1"), "Sonstiges") }
         let result = try validate(many)
-        #expect(result.count == 40 && result.first?.name == "Zutat 1" && result.last?.name == "Zutat 40")
+        #expect(result.count == 55 && result.first?.name == "Zutat 1" && result.last?.name == "Zutat 55")
     }
 
     @Test func validate_trimsNamesAndQuantities() throws {
