@@ -273,16 +273,17 @@ struct TimelineCanvas: View {
                 }
                 // Mockup VA1: where a changed suggestion was, faded, until the next change.
                 ForEach(changedFrom, id: \.id) { suggestion in
-                    if let start = suggestion.previousPosition?.startMinutes, let minutes = suggestion.previousPosition?.minutes {
+                    if let previous = suggestion.previousPosition, previous.startMinutes != nil, previous.minutes != nil {
+                        let range = suggestionLayout.block(previous)
                         RoundedRectangle(cornerRadius: 7)
                             .strokeBorder(Color.assistantAccent.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                            .frame(width: TimelineGridMetrics.blockWidth(width), height: max(22, height(minutes)))
-                            .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(start, shown))
+                            .frame(width: TimelineGridMetrics.blockWidth(width), height: max(22, height(range.count)))
+                            .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(range.lowerBound, shown))
                             .allowsHitTesting(false)
                     }
                 }
                 ForEach(blockSuggestions) { suggestion in
-                    let range = Self.range(of: suggestion)
+                    let range = suggestionLayout.block(suggestion.position)
                     let slot = SuggestionText.placement(suggestion, includeDay: false, calendar: model.calendar)
                     SuggestionBlock(suggestion: suggestion, timeText: slot ?? timeText(range),
                                     acceptEnabled: !SuggestionText.isWaiting(suggestion, planning: model),
@@ -362,16 +363,12 @@ struct TimelineCanvas: View {
     private var extensionRanges: [Range<Int>] {
         guard let change = plan.suggestions.first(where: { $0.kind == .dayChange }),
               let start = change.startMinutes, let end = change.endMinutes else { return [] }
-        guard let hours = model.workHours(on: plan.day), hours.minutes > 0 else { return [start..<end] }
-        var ranges: [Range<Int>] = []
-        if start < hours.startMinutes { ranges.append(start..<hours.startMinutes) }
-        if end > hours.endMinutes { ranges.append(hours.endMinutes..<end) }
-        return ranges
+        return suggestionLayout.extensions(proposed: WorkHours(startMinutes: start, endMinutes: end),
+                                           regular: model.workHours(on: plan.day))
     }
 
-    static func range(of suggestion: PlanSuggestion) -> Range<Int> {
-        let start = suggestion.startMinutes ?? 0
-        return start..<(start + max(15, suggestion.minutes ?? 15))
+    private var suggestionLayout: TimelineSuggestionLayout {
+        TimelineSuggestionLayout(day: plan.day, calendar: model.calendar)
     }
 
     /// Minutes for a y position in the canvas (used for drops from the "Ohne Uhrzeit" bar).
