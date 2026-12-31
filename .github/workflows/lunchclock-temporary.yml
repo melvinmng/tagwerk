@@ -1,0 +1,79 @@
+name: LunchClock targeted verification
+on:
+  push:
+    branches: [verify/lunchclock-53008795173]
+permissions:
+  contents: read
+env:
+  # The project is built and tested with exactly this toolchain (see README). The xcode-27 image ships
+  # several Xcode 27.x versions and points /Applications/Xcode.app at 27.1, so 27.2 is selected explicitly.
+  XCODE_APP: /Applications/Xcode_27.2.app
+  XCODE_BUILD_VERSION: 27B52
+  SIMULATOR_RUNTIME: iOS 27.2
+  XCODEGEN_VERSION: 2.46.0
+  XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+  # Immediate UI shards only. A PR adds one deferred shard. Manual runs keep this limit, including repetitions.
+  UI_SHARD_COUNT: "4"
+
+jobs:
+  target:
+    name: LunchClockTests only
+    runs-on: xcode-27
+    # Limits from the measured cold run, see the header. The job limit is 10 minutes above the step limit.
+    timeout-minutes: 55
+    env:
+      # The simulator follows the time zone of the host. TZ sets it for the build and for xcodebuild; TEST_RUNNER_TZ
+      # is passed (without the prefix) to the test runner process, which xcodebuild does not give other variables.
+      TZ: Europe/Berlin
+      TEST_RUNNER_TZ: Europe/Berlin
+      # Build only (build-for-testing, no tests) for pushes to main, see "Cache refresh on merge" in the header.
+      TAGWERK_BUILD_ONLY: ""
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          # The full history (about 8 MB) is needed to restore the modification times of the sources.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare the toolchain
+        id: prepare
+        uses: ./.github/actions/prepare-xcode-job
+
+      - name: Restore the build cache
+        id: build_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/Library/Developer/Tagwerk/DerivedData-ci
+            ~/Library/Developer/Xcode/DerivedData
+          # Exact key: toolchain, image, manifests and commit; it never exists for a new commit, so the restore keys
+          # below pick the newest cache that main saved: same manifests first, then same image, then same Xcode.
+          key: derived-fast-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-${{ hashFiles('app/project.yml', 'app/project-watch.yml', 'app/Packages/*/Package.swift', 'app/Packages/*/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            derived-fast-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-${{ hashFiles('app/project.yml', 'app/project-watch.yml', 'app/Packages/*/Package.swift', 'app/Packages/*/Package.resolved') }}-
+            derived-fast-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-
+
+      - name: Run LunchClockTests only
+        id: tests
+        # Limits the test step below the job timeout, so the artifact upload still runs when the tests hang.
+        timeout-minutes: 45
+        env:
+          # fast = packages and app scheme. With TAGWERK_BUILD_ONLY (job environment) the stages are built, not tested.
+          TAGWERK_SKIP_UI_TESTS: "1"
+          TAGWERK_TEST_LOG_DIR: ${{ runner.temp }}/tagwerk-test-logs
+          TAGWERK_TEST_RESULTS_DIR: ${{ runner.temp }}/tagwerk-test-results
+          # Watchdog limits per xcodebuild call (see the header): well below the step limit.
+          TAGWERK_STAGE_SILENCE_SECONDS: "900"
+          TAGWERK_STAGE_MAX_SECONDS: "1800"
+        run: zsh app/test-lunchclock-temporary.sh
+
+      - name: Upload diagnostics
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lunchclock-target-diagnostics
+          path: |
+            ${{ runner.temp }}/tagwerk-test-logs
+            ${{ runner.temp }}/tagwerk-test-results
+          if-no-files-found: warn
