@@ -111,7 +111,7 @@ final class ShareInboxTests {
         #expect(remaining.count == 1)
     }
 
-    @Test func unreadableManifestsReserveSpaceAndProtectOldFolders() throws {
+    @Test func unreadableManifestsProtectOldFoldersWithoutLimitingWrites() throws {
         let inbox = makeInbox()
         let manager = FileManager.default
         let source = ShareInboxSource(url: try makeSourceFile("a.txt"), name: "a.txt", typeIdentifier: "public.plain-text")
@@ -119,7 +119,7 @@ final class ShareInboxTests {
         let file = try #require(stored.files.first)
         let copy = try #require(inbox.fileURL(for: file, in: stored))
         let manifest = inboxDirectory.appending(path: "\(stored.id.uuidString).json")
-        // A corrupt sibling claiming this ID must never make the protected share an eviction candidate.
+        // A corrupt sibling claiming this ID must never cause deletion of the protected share.
         let duplicate = inboxDirectory.appending(path: "\(UUID().uuidString).json")
         try manager.copyItem(at: manifest, to: duplicate)
         let orphan = inboxDirectory.appending(path: UUID().uuidString)
@@ -132,43 +132,130 @@ final class ShareInboxTests {
         #expect(inbox.pending().isEmpty)
         #expect(!manager.fileExists(atPath: orphan.path))
         #expect(!manager.fileExists(atPath: duplicate.path))
-        for index in 1...ShareInbox.maximumItems {
+        for index in 1...24 {
             try inbox.write(item("n\(index)", at: clock.addingTimeInterval(Double(index))))
         }
-        #expect(inbox.pending().count == ShareInbox.maximumItems - 1)
+        #expect(inbox.pending().count == 24)
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: manifest.path)
         let recovered = makeInbox().pending()
-        #expect(recovered.count == ShareInbox.maximumItems)
+        #expect(recovered.count == 25)
         #expect(recovered.filter { $0.id == stored.id } == [stored])
-        #expect(!recovered.contains { $0.title == "n1" })
+        #expect(recovered.contains { $0.title == "n1" })
         #expect(try Data(contentsOf: copy) == Data(contentsOf: source.url))
     }
 
-    @Test func fullUnreadableInboxRejectsWriteWithoutDeletingShares() throws {
+    @Test func unreadableInboxStillAcceptsNewShares() throws {
         let inbox = makeInbox()
-        let items = (0..<ShareInbox.maximumItems).map { item("n\($0)") }
+        let items = (0..<20).map { item("n\($0)") }
         for entry in items { try inbox.write(entry) }
         let manifests = items.map { inboxDirectory.appending(path: "\($0.id.uuidString).json") }
         for manifest in manifests {
             try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: manifest.path)
         }
-        #expect(throws: ShareInbox.Failure.inboxUnavailable) { try inbox.write(self.item("Overflow")) }
+        #expect(throws: ShareInbox.Failure.duplicateID) { try inbox.write(items[0]) }
+        let added = try inbox.write(item("Offline"))
         for manifest in manifests {
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: manifest.path)
         }
-        #expect(Set(inbox.pending()) == Set(items))
+        #expect(Set(inbox.pending()) == Set(items + [added]))
     }
 
-    @Test func full_dropsOldest() throws {
+    @Test(arguments: [3, 20, 25])
+    func brokenSourceRollsBackOnlyTheNewShare(count: Int) throws {
         let inbox = makeInbox()
-        for index in 0..<ShareInbox.maximumItems {
-            try inbox.write(item("n\(index)", at: clock.addingTimeInterval(Double(index))))
+        let source = ShareInboxSource(url: try makeSourceFile("local.bin"), name: "local.bin", typeIdentifier: "public.data")
+        let missing = ShareInboxSource(url: root.appending(path: "missing"), name: "missing", typeIdentifier: "public.data")
+        let existing = try (0..<count).map { index in
+            try inbox.write(item("n\(index)", at: clock.addingTimeInterval(Double(index))), copying: [source])
         }
-        try inbox.write(item("neu", at: clock.addingTimeInterval(100)))
-        let titles = inbox.pending().map(\.title)
-        #expect(titles.count == ShareInbox.maximumItems)
-        #expect(!titles.contains("n0"))
-        #expect(titles.last == "neu")
+        let manager = FileManager.default
+        let before = try manager.contentsOfDirectory(atPath: inboxDirectory.path).sorted()
+        let candidate = item("Incomplete")
+        #expect(throws: ShareInbox.Failure.unreadableSource) {
+            try inbox.write(candidate, copying: [source, missing])
+        }
+        #expect(try manager.contentsOfDirectory(atPath: inboxDirectory.path).sorted() == before)
+        #expect(makeInbox().pending() == existing)
+        for entry in existing {
+            let copy = try #require(inbox.fileURL(for: entry.files[0], in: entry))
+            #expect(try Data(contentsOf: copy) == Data(contentsOf: source.url))
+        }
+        let retry = try inbox.write(candidate, copying: [source])
+        #expect(Set(makeInbox().pending()) == Set(existing + [retry]))
+    }
+
+    @Test func failedPublicationDoesNotRunExpiryCleanup() throws {
+        let inbox = makeInbox()
+        let source = ShareInboxSource(url: try makeSourceFile("old.bin"), name: "old.bin", typeIdentifier: "public.data")
+        let old = try inbox.write(item("Old"), copying: [source])
+        let manifest = inboxDirectory.appending(path: "\(old.id.uuidString).json")
+        let bytes = try Data(contentsOf: manifest)
+        clock = clock.addingTimeInterval(ShareInbox.maximumAge + 1)
+        try FileManager.default.removeItem(at: source.url)
+        #expect(throws: ShareInbox.Failure.unreadableSource) { try inbox.write(self.item("New"), copying: [source]) }
+        #expect(try Data(contentsOf: manifest) == bytes)
+        let copy = try #require(inbox.fileURL(for: old.files[0], in: old))
+        #expect(try Data(contentsOf: copy) == Data(repeating: 7, count: 16))
+        #expect(inbox.pending().isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func duplicateIDPreservesManifestAndUndoReservation(withFile: Bool) throws {
+        let inbox = makeInbox()
+        let source = ShareInboxSource(url: try makeSourceFile("original"), name: "original", typeIdentifier: "public.data")
+        let original = try inbox.write(item("Original"), copying: withFile ? [source] : [])
+        var duplicate = original
+        duplicate.title = "Replacement"
+        let manifest = inboxDirectory.appending(path: "\(original.id.uuidString).json")
+        let bytes = try Data(contentsOf: manifest)
+        #expect(throws: ShareInbox.Failure.duplicateID) { try inbox.write(duplicate) }
+        #expect(throws: ShareInbox.Failure.duplicateID) { try inbox.write(duplicate, copying: [source]) }
+        #expect(try Data(contentsOf: manifest) == bytes)
+
+        let snapshot = try inbox.takeForUndo(original.id)
+        #expect(throws: ShareInbox.Failure.duplicateID) { try inbox.write(duplicate, copying: [source]) }
+        #expect(!FileManager.default.fileExists(atPath: manifest.path))
+        #expect(inbox.pending().isEmpty)
+        try inbox.restore(snapshot)
+        #expect(makeInbox().pending() == [original])
+        if let file = original.files.first {
+            let copy = try #require(inbox.fileURL(for: file, in: original))
+            #expect(try Data(contentsOf: copy) == Data(contentsOf: source.url))
+        }
+    }
+
+    @Test func concurrentPublishersKeepDistinctSharesAndCommitOneDuplicate() async throws {
+        let directory = inboxDirectory
+        let timestamp = clock
+        let sharedID = UUID()
+        let source = ShareInboxSource(url: try makeSourceFile("offline"), name: "offline", typeIdentifier: "public.data")
+        let committed = try await withThrowingTaskGroup(of: ShareInboxItem?.self) { group in
+            for index in 0..<26 {
+                group.addTask {
+                    let inbox = ShareInbox(directory: directory, now: { timestamp })
+                    let entry = ShareInboxItem(id: index < 2 ? sharedID : UUID(), createdAt: timestamp,
+                                               target: .note, title: "Share \(index)", url: URL(string: "https://example.invalid/"))
+                    do {
+                        return try inbox.write(entry, copying: [source])
+                    } catch ShareInbox.Failure.duplicateID {
+                        return nil
+                    }
+                }
+            }
+            var entries: [ShareInboxItem] = []
+            for try await entry in group {
+                if let entry { entries.append(entry) }
+            }
+            return entries
+        }
+        #expect(committed.count == 25)
+        #expect(committed.filter { $0.id == sharedID }.count == 1)
+        let inbox = makeInbox()
+        #expect(Set(inbox.pending()) == Set(committed))
+        for entry in committed {
+            let copy = try #require(inbox.fileURL(for: entry.files[0], in: entry))
+            #expect(try Data(contentsOf: copy) == Data(contentsOf: source.url))
+        }
     }
 
     @Test func remove_deletesFiles() throws {
