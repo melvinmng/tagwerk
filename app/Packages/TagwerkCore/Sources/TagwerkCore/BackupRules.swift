@@ -34,14 +34,18 @@ public enum BackupRules {
     /// Whether a file name is exactly the pattern of `fileName(for:calendar:encrypted:)`, with either extension. Only such files are
     /// ever deleted.
     public static func isOwnFile(_ name: String) -> Bool {
-        name.range(of: #"^Tagwerk-Sicherung-\d{4}-\d{2}-\d{2}-\d{4}\.(json|tagwerk)$"#, options: .regularExpression) != nil
+        name.range(of: #"^Tagwerk-Sicherung-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}\.(json|tagwerk)\z"#, options: .regularExpression) != nil
     }
 
-    /// The own files that go when only the newest `keeping` stay, counted across both extensions. The names sort by their time
-    /// stamp; files that do not follow the pattern are never listed.
-    public static func filesToDelete(names: [String], keeping: Int = keptFiles) -> [String] {
-        let own = names.filter(isOwnFile).sorted { stamp($0) == stamp($1) ? $0 > $1 : stamp($0) > stamp($1) }
-        return Array(own.dropFirst(max(0, keeping)))
+    /// Reserve one of the retained slots for the completed write even if the clock moved backwards.
+    public static func filesToDelete(names: [String], keeping: Int = keptFiles, justWritten: String? = nil) -> [String] {
+        var candidates = Set(names.filter(isOwnFile))
+        var slots = max(0, keeping)
+        if let justWritten, candidates.remove(justWritten) != nil {
+            slots = max(0, slots - 1)
+        }
+        let newestFirst = candidates.sorted { stamp($0) == stamp($1) ? $0 > $1 : stamp($0) > stamp($1) }
+        return Array(newestFirst.dropFirst(slots))
     }
 
     /// "2026-11-19-1423" of an own file name.
