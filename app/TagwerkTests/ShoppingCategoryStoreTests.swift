@@ -105,24 +105,103 @@ struct ShoppingCategoryStoreTests {
         store.assign(nameKey: "saft", to: drinks, manual: true)
         store.assign(nameKey: "schrauben", to: nil, manual: true)
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
-        store.delete(chilled, undo: undo)
+        #expect(store.delete(chilled, undo: undo))
         #expect(store.categories().count == 9)
         #expect(Set(store.assignments().keys) == ["saft", "schrauben"])
         undo.perform()
         #expect(try id(.chilled) == chilled)
+        #expect(undo.notice?.caption.key == "Kategorie wiederhergestellt")
+        #expect(undo.notice?.title == "Kühlregal")
         #expect(store.assignments()["milch"]?.categoryID == chilled)
     }
 
-    @Test func undoCategoryDeletion_preservesLaterAssignments() throws {
+    @Test func undoCategoryDeletion_countsLaterAssignmentsIncludingOther_andRestoresFreeKeys() throws {
         store.seedIfNeeded()
         let chilled = try id(.chilled), drinks = try id(.drinks)
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
         store.assign(nameKey: "milch", to: chilled, manual: true)
-        store.delete(chilled, undo: undo)
+        store.assign(nameKey: "käse", to: chilled, manual: true)
+        store.assign(nameKey: "quark", to: chilled, manual: false)
+        var refreshes = 0
+        let deleted = store.delete(chilled, undo: undo) { refreshes += 1 }
+        #expect(deleted)
         store.assign(nameKey: "milch", to: drinks, manual: true)
+        store.assign(nameKey: "käse", to: nil, manual: true)
         undo.perform()
         #expect(try id(.chilled) == chilled)
-        #expect(store.assignments()["milch"]?.categoryID == drinks)
+        #expect(store.assignments()["milch"] == ShoppingAssignmentInfo(categoryID: drinks, isManual: true))
+        #expect(store.assignments()["käse"] == ShoppingAssignmentInfo(categoryID: nil, isManual: true))
+        #expect(store.assignments()["quark"] == ShoppingAssignmentInfo(categoryID: chilled, isManual: false))
+        #expect(refreshes == 1)
+        #expect(undo.notice?.title == "Übersprungene Zuordnungen: 2")
+        #expect(undo.notice?.showsAction == false)
+    }
+
+    @Test func undoCategoryDeletion_reportsTakenNameWithoutRestoringAssignments() throws {
+        let category = try store.add(name: "Tierbedarf")
+        store.assign(nameKey: "futter", to: category.id, manual: true)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        #expect(store.delete(category.id, undo: undo))
+        let replacement = try store.add(name: "TIERBEDARF")
+        let revision = store.revision
+        undo.perform()
+        #expect(store.revision == revision)
+        #expect(store.categories() == [replacement])
+        #expect(store.assignments().isEmpty)
+        #expect(undo.notice?.title == "Diese Kategorie gibt es schon.")
+        #expect(undo.notice?.showsAction == false)
+    }
+
+    @Test func undoCategoryDeletion_checksTheCurrentTranslatedName() throws {
+        store.seedIfNeeded()
+        let drinks = try id(.drinks)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        #expect(store.delete(drinks, undo: undo))
+        try store.add(name: "Drinks")
+        settings.shoppingLanguage = VoiceLanguage.english.rawValue
+        undo.perform()
+        #expect(!store.categories().contains { $0.id == drinks })
+        #expect(undo.notice?.title == "Diese Kategorie gibt es schon.")
+    }
+
+    @Test func failedCategoryDeletion_rollsBackBothRecordsWithoutOfferingUndo() throws {
+        let category = try store.add(name: "Tierbedarf")
+        store.assign(nameKey: "futter", to: category.id, manual: true)
+        let failing = ShoppingCategoryStore(context: container.mainContext, settings: settings,
+                                            saveCategoryChange: { _ in throw CocoaError(.fileWriteUnknown) })
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        #expect(failing.categories() == [category])
+        settings.shoppingLanguage = VoiceLanguage.english.rawValue
+        #expect(!failing.delete(category.id, undo: undo))
+        #expect(settings.shoppingLanguage == VoiceLanguage.english.rawValue)
+        #expect(undo.notice == nil)
+        #expect(failing.revision == 0)
+        #expect(failing.categories() == [category])
+        #expect(failing.assignments()["futter"]?.categoryID == category.id)
+        #expect(!container.mainContext.hasChanges)
+    }
+
+    @Test func failedCategoryRestore_rollsBackBothRecordsWithoutRefreshing() throws {
+        let category = try store.add(name: "Tierbedarf")
+        store.assign(nameKey: "futter", to: category.id, manual: true)
+        var fail = false
+        let failing = ShoppingCategoryStore(context: container.mainContext, settings: settings, saveCategoryChange: {
+            if fail { throw CocoaError(.fileWriteUnknown) }
+            try $0.save()
+        })
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        var refreshed = false
+        let deleted = failing.delete(category.id, undo: undo) { refreshed = true }
+        #expect(deleted)
+        fail = true
+        undo.perform()
+        #expect(!refreshed)
+        #expect(failing.revision == 1)
+        #expect(failing.categories().isEmpty)
+        #expect(failing.assignments().isEmpty)
+        #expect(!container.mainContext.hasChanges)
+        #expect(undo.notice?.caption.key == "Kategorie nicht wiederhergestellt")
+        #expect(undo.notice?.showsAction == false)
     }
 
     @Test func restoreBuiltins_appendsOnlyMissing_keepsRenamedAndCustom() throws {
