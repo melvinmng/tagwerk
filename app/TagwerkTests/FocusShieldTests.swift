@@ -179,6 +179,27 @@ struct FocusShieldTests {
         }
     }
 
+    @Test func readingFocusSharesShieldAndActivityAcrossPauses() async throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let shield = probe.controller(clock)
+        let activity = FakeFocusActivity()
+        let timer = FocusTimerModel(store: FocusStore(context: container.mainContext), settings: { .init() },
+                                    activity: activity, notifications: FakeFocusNotifications(),
+                                    now: { clock.now }, wakesAtPhaseEnd: false, shield: shield)
+        await configure(shield)
+        await timer.start(task: nil, block: nil, choice: .minutes(8), readingID: UUID())
+        #expect(probe.blocked && probe.registered?.work.first?.duration == 480)
+        #expect(activity.latest?.phaseEnd == clock.now.addingTimeInterval(480))
+        clock.advance(minutes: 2)
+        await timer.handle(.togglePause)
+        #expect(!probe.blocked && activity.latest?.pausedRemaining == 360)
+        clock.advance(minutes: 3)
+        await timer.handle(.togglePause)
+        #expect(probe.blocked && activity.latest?.phaseEnd == clock.now.addingTimeInterval(360))
+        await timer.stop()
+        #expect(!activity.isActive && !probe.blocked && probe.registered == nil)
+    }
+
     @Test func timerPauseResumeBreakSkipAndControlStop() async throws {
         let container = try ModelContainerFactory.make(inMemory: true)
         let shield = probe.controller(clock)

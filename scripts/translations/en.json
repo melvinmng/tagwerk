@@ -6001,5 +6001,22 @@
   "Lade das PDF oder importiere das Original erneut.": "Download the PDF or import the original again.",
   "PDF nicht verfügbar": "PDF unavailable",
   "Leseplan nicht verfügbar": "Reading plan unavailable",
-  "Zum Zitieren „Notizen“ aktivieren": "Enable Notes to save quotes"
+  "Zum Zitieren „Notizen“ aktivieren": "Enable Notes to save quotes",
+  "Lesefokus": "Reading focus",
+  "Lesefokus starten · %lld Min.": "Start reading focus · %lld min",
+  "Lesefokus · noch %@": "Reading focus · %@ remaining",
+  "Lesefokus fortsetzen": "Resume reading focus",
+  "Lesefokus pausieren": "Pause reading focus",
+  "Fokus-Timer öffnen": "Open focus timer",
+  "Lesefokus stoppen": "Stop reading focus",
+  "Ein anderer Fokus läuft.": "Another focus session is in progress.",
+  "Lesezeit verwerfen": "Discard reading time",
+  "Beim Speichern der gelesenen Seiten zählt nur die Lesezeit ohne Pausen.": "Reading time excludes pauses and is saved when you mark the pages as read.",
+  "Lesezeit · %@": "Reading time · %@",
+  "Lesezeit konnte nicht geladen werden. Versuche es erneut.": "Couldn’t load reading time. Try again.",
+  "Lesetempo anpassen?": "Adjust reading pace?",
+  "%lld Abschnitte · %lld Seiten · %@": "%lld sections · %lld pages · %@",
+  "Lesezeit geteilt durch Seiten, auf ganze Minuten gerundet (mindestens eine). Bisher %lld Min. pro Seite.": "Reading time divided by pages, rounded to whole minutes (at least one). Currently %lld min per page.",
+  "%lld Min. pro Seite übernehmen": "Use %lld min per page",
+  "Bisheriges Lesetempo behalten": "Keep current reading pace"
 }

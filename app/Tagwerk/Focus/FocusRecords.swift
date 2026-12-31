@@ -11,6 +11,8 @@ final class FocusSessionRecord {
     var taskKey: String? = nil
     /// Identifier of the time block the session was started from.
     var blockEventID: String? = nil
+    /// Device-local link to an unfinished reading section. Never exported with focus history.
+    var readingID: UUID? = nil
     var title: String = ""
     var start: Date = Date.distantPast
     /// JSON of `[DateInterval]`, the finished pauses.

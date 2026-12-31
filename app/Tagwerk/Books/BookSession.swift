@@ -55,12 +55,24 @@ struct BookSession: View {
                     Text(book.chapter(today.lowerBound)).font(.headline)
                     Text(bookPages(today) + " · " + String(localized: "ca. \(position.minutes(forPages: today.count)) Min."))
                 }
-                Button("Als gelesen markieren") { record(today.upperBound) }
+                if environment.modules.isEnabled(.books) {
+                    BookFocusControls(book: book, day: day, failure: $failure)
+                }
+                Button("Als gelesen markieren") { Task { await record(today.upperBound) } }
                     .bookAction("read", for: book)
-                Button("Heute überspringen") { record(nil) }
+                Button("Heute überspringen") { Task { await record(nil) } }
                     .bookAction("skip", for: book)
             } else if position.action == day {
                 if position.skipped { Text("Heute übersprungen") } else { Text("Bis Seite \(position.read) gelesen") }
+                if let seconds = book.readingSeconds(on: day) {
+                    Text("Lesezeit · \(FocusTimerText.spoken(seconds))")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityValue(Text(verbatim: book.title))
+                        .accessibilityIdentifier("books.savedTime.\(book.id)")
+                }
+            }
+            if let suggestion = book.paceSuggestion {
+                paceReview(suggestion)
             }
             if let pages = book.excerpt(on: day) {
                 Button("Heutigen Abschnitt zusammenfassen") { excerpt = BookExcerpt(book: book, pages: pages) }
@@ -97,10 +109,27 @@ struct BookSession: View {
         catch { failure = error }
     }
 
-    private func record(_ page: Int?) {
-        save { item in
-            item.recordSession(through: page, on: day, calendar: environment.routines.calendar)
+    @ViewBuilder
+    private func paceReview(_ suggestion: ReadingBook.Measurements) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Lesetempo anpassen?").font(.headline)
+            Text("\(suggestion.sections) Abschnitte · \(suggestion.pages) Seiten · \(FocusTimerText.spoken(suggestion.seconds))")
+            Text("Lesezeit geteilt durch Seiten, auf ganze Minuten gerundet (mindestens eine). Bisher \(book.position.minutesPerPage) Min. pro Seite.")
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: book.title))
+        .accessibilityIdentifier("books.pace.\(book.id)")
+        Button("\(suggestion.minutesPerPage) Min. pro Seite übernehmen") { save { $0.reviewPace(accept: true) } }
+            .bookAction("acceptPace", for: book)
+        Button("Bisheriges Lesetempo behalten") { save { $0.reviewPace(accept: false) } }
+            .bookAction("keepPace", for: book)
+    }
+
+    private func record(_ page: Int?) async {
+        do {
+            try await environment.books.finishReading(book, through: page, on: day, calendar: environment.routines.calendar)
+        } catch { failure = error }
     }
 }
 
@@ -123,7 +152,7 @@ private struct BookProgressEditor: View {
             Form {
                 TextField("Gelesen bis Seite", value: $page, format: .number).keyboardType(.numberPad)
                 Button {
-                    save()
+                    Task { await save() }
                 } label: {
                     if case .write = failure { Text("Erneut versuchen") } else { Text("Speichern") }
                 }
@@ -142,11 +171,9 @@ private struct BookProgressEditor: View {
         }
     }
 
-    private func save() {
+    private func save() async {
         do {
-            try environment.books.saveUpdate(original) {
-                $0.recordSession(through: page, on: day, calendar: environment.routines.calendar)
-            }
+            try await environment.books.finishReading(original, through: page, on: day, calendar: environment.routines.calendar)
             dismiss()
         } catch {
             failure = error

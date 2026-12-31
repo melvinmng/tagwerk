@@ -186,9 +186,16 @@ enum DemoData {
                     ("\(chapter) \(page)" as NSString).draw(at: CGPoint(x: 30, y: 40), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
                 }
             }
-            let book = ReadingBook(id: try BookPDF.digest(copy), title: title, pages: 4, last: 4,
+            var book = ReadingBook(id: try BookPDF.digest(copy), title: title, pages: 4, last: 4,
                                    chapters: [.init(title: chapter, start: 1), .init(title: "Rückweg", start: 3)],
                                    position: .init(read: reader ? 1 : 0, next: day, budget: 1))
+            if title == "Alpenlicht", ProcessInfo.processInfo.arguments.contains("-TagwerkUITestReadingPace") {
+                let calendar = environment.routines.calendar
+                book.position.next = day.adding(days: -3, calendar: calendar)
+                for (offset, seconds) in [180, 240, 120].enumerated() {
+                    book.recordSession(through: offset + 1, on: book.position.next, calendar: calendar, readingSeconds: seconds)
+                }
+            }
             try library.install(book, copy: copy)
             if reader, title == "Blaue See" { try FileManager.default.removeItem(at: library.file(book.id)) }
         }

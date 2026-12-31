@@ -18,6 +18,16 @@ final class FocusTimerModel {
         /// Title of the task or block; empty for a free session. Stays on the device.
         let title: String
         var state: FocusTimerState
+        let readingID: UUID?
+
+        init(_ record: FocusSessionRecord, state: FocusTimerState) {
+            id = record.id
+            taskKey = record.taskKey
+            blockEventID = record.blockEventID
+            title = record.title
+            self.state = state
+            readingID = record.readingID
+        }
     }
 
     /// A request to start a session; the start sheet is shown for it (FO7b).
@@ -78,6 +88,18 @@ final class FocusTimerModel {
 
     var isRunning: Bool { session != nil }
 
+    /// An open record can still be waiting for foreground restoration.
+    var canStartReading: Bool { !isRunning && pendingStart == nil && store.runningSession() == nil }
+
+    func stopReading(_ id: UUID) async {
+        if !isRunning, store.runningSession()?.readingID == id { await restore() }
+        if session?.readingID == id { await stop() }
+    }
+
+    func readingSeconds(for id: UUID) throws -> Int {
+        try store.readingSeconds(for: id)
+    }
+
     /// The state of the running session at `date`.
     func snapshot(at date: Date) -> FocusTimerSnapshot? {
         session.map { FocusTimerRules.snapshot(of: $0.state, at: date) }
@@ -107,7 +129,7 @@ final class FocusTimerModel {
 
     /// Starts a session. While one runs, it is shown instead. Without a `choice` the settings apply, and a block without
     /// Pomodoro sets the work time to what is left of the block (at least 5 minutes).
-    func start(task: TaskItem?, block: CalendarEvent?, choice: FocusStartChoice? = nil) async {
+    func start(task: TaskItem?, block: CalendarEvent?, choice: FocusStartChoice? = nil, readingID: UUID? = nil) async {
         guard session == nil else {
             isPresented = true
             return
@@ -117,12 +139,15 @@ final class FocusTimerModel {
         let remaining = block.map { FocusStart.remainingMinutes(blockStart: $0.start, blockEnd: $0.end, now: moment) }
         let timerSettings = FocusStart.settings(base: settings(), choice: choice, blockRemainingMinutes: remaining)
         let state = FocusTimerState(start: moment, settings: timerSettings)
-        let new = FocusSessionRecord(taskKey: task?.id.key, blockEventID: block?.id, title: task?.title ?? block?.title ?? "", state: state)
+        let title = readingID == nil ? (task?.title ?? block?.title ?? "") : String(localized: "Lesefokus")
+        let new = FocusSessionRecord(taskKey: task?.id.key, blockEventID: block?.id, title: title, state: state)
+        new.readingID = readingID
         store.insert(new)
         record = new
-        session = Session(id: new.id, taskKey: new.taskKey, blockEventID: new.blockEventID, title: new.title, state: state)
+        session = Session(new, state: state)
         lastPiece = nil
-        isPresented = true
+        // Keep the PDF and the evening sheet reachable while the timer runs inline.
+        isPresented = readingID == nil
         _ = bumpOutputGeneration()
         shield.sync(session?.state)
         if let content = currentContent() {
@@ -235,7 +260,7 @@ final class FocusTimerModel {
             return
         }
         record = newest
-        session = Session(id: newest.id, taskKey: newest.taskKey, blockEventID: newest.blockEventID, title: newest.title, state: newest.state)
+        session = Session(newest, state: newest.state)
         shield.sync(session?.state)
         if !activity.adopt(), let content = currentContent() { await activity.start(content) }
         await syncOutputs(shieldPrepared: true)
@@ -252,9 +277,10 @@ final class FocusTimerModel {
         let moment = now()
         let state = FocusTimerState(start: moment, settings: previous.state.settings)
         let new = FocusSessionRecord(taskKey: previous.taskKey, blockEventID: previous.blockEventID, title: previous.title, state: state)
+        new.readingID = previous.readingID
         store.insert(new)
         record = new
-        session = Session(id: new.id, taskKey: new.taskKey, blockEventID: new.blockEventID, title: new.title, state: state)
+        session = Session(new, state: state)
         isPresented = true
         _ = bumpOutputGeneration()
         shield.sync(session?.state)

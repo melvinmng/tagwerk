@@ -37,11 +37,12 @@ struct ReadingBackupServiceTests {
         let sourceStore = try ModelContainerFactory.make(inMemory: true)
         let writer = try service(sourceStore, books: source)
         let first = try install(in: source, content: bytes)
-        try source.saveUpdate(first) { $0.recordSession(through: 7, on: day, calendar: .current) }
+        try source.saveUpdate(first) { $0.recordSession(through: 7, on: day, calendar: .current, readingSeconds: 421) }
         let expected = try source.backupMetadata()
         let plain = try writer.makeBackupData()
         #expect(try writer.inspect(plain).readingLibrary == nil)
         #expect(plain.range(of: Data("Test Island".utf8)) == nil)
+        #expect(plain.range(of: Data("readingSeconds".utf8)) == nil)
         let encrypted = try writer.makeBackupFile().data
         #expect(BackupCrypto.isEncrypted(encrypted))
         #expect(try writer.inspectFile(writer.makeSafetyCopyData()).readingLibrary == expected)
@@ -62,6 +63,7 @@ struct ReadingBackupServiceTests {
         _ = try install(in: target, content: bytes)
         #expect(target.stored(first.id))
         #expect(target.book(first.id)?.position.read == 7)
+        #expect(target.book(first.id)?.readingSeconds(on: day) == 421)
         #expect(target.book(first.id)?.history == [first.position])
         let beforeLegacy = try target.backupMetadata()
         try reader.restore(reader.inspect(plain))

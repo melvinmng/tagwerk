@@ -50,6 +50,19 @@ final class FocusStore {
         revision += 1
     }
 
+    /// Include early stops, even when they were too short to earn a focus reward.
+    func readingSeconds(for id: UUID) throws -> Int {
+        _ = revision
+        let descriptor = FetchDescriptor<FocusSessionRecord>(predicate: #Predicate {
+            $0.readingID == id && $0.endedAt != nil
+        })
+        return try context.fetch(descriptor).reduce(0) { total, record in
+            let (seconds, overflow) = total.addingReportingOverflow(record.focusedSeconds)
+            guard !overflow, record.focusedSeconds >= 0 else { throw CocoaError(.fileReadCorruptFile) }
+            return seconds
+        }
+    }
+
     /// Sessions of a task that ended after `since` (all of them without `since`), without the discarded ones.
     func sessions(for taskKey: String, since: Date?) -> [FocusSessionRecord] {
         let all = ((try? context.fetch(FetchDescriptor<FocusSessionRecord>(

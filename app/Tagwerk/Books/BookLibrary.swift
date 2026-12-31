@@ -9,12 +9,14 @@ final class BookLibrary {
     private struct State: Codable, Equatable {
         var books: [String: ReadingBook] = [:]
         var activeIDs: Set<String> = []
+        /// Unconfirmed reading time belongs to this device, outside snapshots and cloud rows.
+        var readingFocusIDs: [String: UUID] = [:]
         var owner: String?
         var baseline: CloudRows = [:]
         var files: [String: UUID] = [:]
         var cleanup: Set<UUID> = []
 
-        private enum CodingKeys: CodingKey { case books, activeIDs, owner, baseline, files, cleanup }
+        private enum CodingKeys: CodingKey { case books, activeIDs, owner, baseline, files, cleanup, readingFocusIDs }
         private enum LegacyKeys: CodingKey { case active }
 
         init() {}
@@ -30,6 +32,7 @@ final class BookLibrary {
                 if let id = try legacy.decodeIfPresent(String.self, forKey: .active) { activeIDs = [id] }
             }
             activeIDs.formIntersection(books.keys)
+            readingFocusIDs = try values.decodeIfPresent([String: UUID].self, forKey: .readingFocusIDs) ?? [:]
             owner = try values.decodeIfPresent(String.self, forKey: .owner)
             baseline = BookPlanSync.migrateBaseline(try values.decode(CloudRows.self, forKey: .baseline))
             files = try values.decode([String: UUID].self, forKey: .files)
@@ -45,6 +48,7 @@ final class BookLibrary {
         case missingPDF(String)
     }
 
+    @ObservationIgnored weak var readingTimer: FocusTimerModel?
     private var state = State()
     private let folder: URL
     private var readable = true
@@ -115,6 +119,7 @@ final class BookLibrary {
         var next = state
         for book in metadata.books {
             next.books[book.id] = book
+            next.readingFocusIDs[book.id] = nil
             next.activeIDs.remove(book.id)
         }
         next.activeIDs.formUnion(metadata.activeIDs)
@@ -178,11 +183,42 @@ final class BookLibrary {
     func uploaded(_ id: String) -> Bool { state.files["BookFile/" + id] != nil }
     func book(_ id: String) -> ReadingBook? { state.books[id] }
 
-    private func persist(_ next: State) throws {
+    func readingFocusID(for id: String) -> UUID? { state.readingFocusIDs[id] }
+
+    func setReadingFocusID(_ id: UUID?, for expected: ReadingBook) throws(UpdateFailure) {
+        guard book(expected.id) == expected, activeIDs.contains(expected.id) else { throw .changed }
+        guard state.readingFocusIDs[expected.id] != id else { return }
+        var next = state
+        next.readingFocusIDs[expected.id] = id
+        do { try persist(next) } catch { throw .write(error.localizedDescription) }
+    }
+
+    private func persist(_ proposed: State) throws {
         guard readable else { throw CloudFailure.invalidData }
+        var next = proposed
+        // Consume a draft atomically with its section. A bookmark or title change leaves it intact.
+        for (id, token) in state.readingFocusIDs where next.readingFocusIDs[id] == token {
+            guard next.activeIDs.contains(id), let old = state.books[id], let new = next.books[id] else {
+                next.readingFocusIDs[id] = nil
+                continue
+            }
+            if old.position.read != new.position.read || old.position.action != new.position.action ||
+                old.position.next != new.position.next || old.position.budget != new.position.budget ||
+                old.last != new.last || old.chapters != new.chapters {
+                next.readingFocusIDs[id] = nil
+            }
+        }
         try PropertyListEncoder().encode(next).write(to: folder.appending(path: "library.plist"),
                                                     options: [.atomic, .completeFileProtection])
         let removed = Set(state.books.keys).subtracting(next.books.keys)
+        // A plan can also be paused, replaced or deleted on another device.
+        if let timer = readingTimer, let id = timer.session?.readingID,
+           state.readingFocusIDs.values.contains(id), !next.readingFocusIDs.values.contains(id) {
+            Task {
+                guard timer.session?.readingID == id else { return }
+                await timer.stop()
+            }
+        }
         state = next
         for id in removed { removeDownload(id) }
     }
