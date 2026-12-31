@@ -37,7 +37,8 @@ struct SuggestionFacts: Equatable {
 
     init(suggestion: PlanSuggestion, task: TaskItem?, effort: Int?, blocked: Int, today: PlanDay, now: Date, calendar: Calendar) {
         self.init(task: task, today: today, now: now, calendar: calendar)
-        let total = task == nil ? nil : effort.flatMap { $0 > 0 ? $0 : nil }
+        let estimate = suggestion.adjustedTotalMinutes ?? effort
+        let total = task == nil ? nil : estimate.flatMap { $0 > 0 ? $0 : nil }
         switch suggestion.kind {
         case .move:
             self.effort = total.map(CapacityText.duration)
@@ -60,8 +61,9 @@ struct SuggestionFacts: Equatable {
 
     init(unscheduled: UnscheduledTask, task: TaskItem?, effort: Int?, blocked: Int, today: PlanDay, now: Date, calendar: Calendar) {
         self.init(task: task, today: today, now: now, calendar: calendar)
-        if let effort, effort > 0 {
-            self.effort = String(localized: "\(CapacityText.duration(max(0, effort - blocked))) offen")
+        let remaining = unscheduled.adjustedRemainingMinutes ?? effort.flatMap { $0 > 0 ? max(0, $0 - blocked) : nil }
+        if let remaining {
+            self.effort = String(localized: "\(CapacityText.duration(remaining)) offen")
         }
     }
 

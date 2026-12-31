@@ -32,6 +32,13 @@ enum DayPlanText {
 
     // MARK: Reasons
 
+    static var historyAdjustment: String { String(localized: "Dauer nach Historie angepasst.") }
+
+    static func explainEffort(_ reason: String, task: PlanInputTask?) -> String {
+        guard task?.expectedMinutes != nil else { return reason }
+        return historyAdjustment + " " + reason
+    }
+
     /// The reason of one placement. `deadlineMinutes` is the wall-clock time of the deadline of a task with `deadline`.
     static func reason(for placement: DayPlacement, endMinutes: Int, deadlineMinutes: Int?, recoveryMinutes: Int,
                        calendar: Calendar, movement: MovementRule = MovementRule()) -> String {

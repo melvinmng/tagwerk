@@ -5888,5 +5888,6 @@
   "Keine passenden Wecker": "No matching alarms",
   "Name oder Uhrzeit": "Name or time",
   "Nicht verfügbare Einträge entfernen?": "Remove unavailable items?",
-  "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history."
+  "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history.",
+  "Dauer nach Historie angepasst.": "Duration adjusted based on past activity."
 }

@@ -964,7 +964,8 @@ final class AIPlanner {
 
     // MARK: Input and batches
 
-    func makeInput(scope: PlanScope, only: Set<TaskID>?, lookahead: Set<PlanDay> = [], excluding: Set<TaskID> = []) -> PlanInput {
+    func makeInput(scope: PlanScope, only: Set<TaskID>?, lookahead: Set<PlanDay> = [], excluding: Set<TaskID> = [],
+                   forRulePlanner: Bool = false) -> PlanInput {
         let today = planning.today
         let days = planning.days.compactMap(\.planInput).filter { day in
             switch scope {
@@ -998,7 +999,8 @@ final class AIPlanner {
             // work due today (decision 6); the re-check on accepting uses the same rule.
             earliestWorkDay: scope == .day && planning.isTodayOver && planning.anchor == planning.nextPlanDay
                 ? planning.nextPlanDay : nil,
-            expectedMinutes: expectedMinutes(tasks),
+            expectedMinutes: forRulePlanner && !planning.settings.effortHistoryInPlanning ? [:] : expectedMinutes(tasks),
+            applyHistoryToDay: forRulePlanner,
             calendar: planning.calendar
         )
         if scope == .day {

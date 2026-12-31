@@ -230,7 +230,7 @@ struct DayPlanBar: View {
             return String(localized: "Nicht eingeplant: \(entries.map(\.title).joined(separator: ", "))")
         }
         let minutes = entries.compactMap { entry in
-            environment.planning.taskList.items.first { $0.id.key == entry.taskKey }
+            entry.adjustedRemainingMinutes ?? environment.planning.taskList.items.first { $0.id.key == entry.taskKey }
                 .map { $0.estimateMinutes ?? environment.planning.defaultTaskMinutes }
         }.reduce(0, +)
         return DayPlanText.leftOutLine(count: entries.count, firstTitle: entries.first?.title, minutes: minutes)

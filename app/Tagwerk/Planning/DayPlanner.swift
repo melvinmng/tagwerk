@@ -153,19 +153,24 @@ final class DayPlanner {
             return kept
         }
         for placement in proposal.placements {
+            let task = tasks[placement.taskKey]
+            let reason = DayPlanText.reason(for: placement, endMinutes: inputDay.wallMinutes(forElapsed: placement.end),
+                                            deadlineMinutes: task.flatMap(Self.deadlineMinutes),
+                                            recoveryMinutes: request.rules.recoveryMinutes, calendar: planning.calendar,
+                                            movement: request.rules.movement)
             suggestions.append(PlanSuggestion(
                 id: UUID(), kind: .block, taskKey: placement.taskKey, title: titles[placement.taskKey] ?? placement.taskKey, day: day,
                 startMinutes: inputDay.wallMinutes(forElapsed: placement.start), minutes: placement.minutes,
-                reason: DayPlanText.reason(for: placement, endMinutes: inputDay.wallMinutes(forElapsed: placement.end),
-                                           deadlineMinutes: tasks[placement.taskKey].flatMap(Self.deadlineMinutes),
-                                           recoveryMinutes: request.rules.recoveryMinutes, calendar: planning.calendar,
-                                           movement: request.rules.movement),
-                reasonCode: placement.reason.rawValue, load: placement.load))
+                reason: DayPlanText.explainEffort(reason, task: task),
+                reasonCode: placement.reason.rawValue, load: placement.load, adjustedTotalMinutes: task?.expectedMinutes))
         }
         suggestions.sort { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }
-        let leftOver = proposal.leftOver.map {
-            UnscheduledTask(taskKey: $0.taskKey, title: titles[$0.taskKey] ?? $0.taskKey, reason: DayPlanText.leftOver($0.reason),
-                            code: $0.reason.code)
+        let leftOver = proposal.leftOver.map { entry in
+            let task = tasks[entry.taskKey]
+            let reason = DayPlanText.explainEffort(DayPlanText.leftOver(entry.reason), task: task)
+            return UnscheduledTask(taskKey: entry.taskKey, title: titles[entry.taskKey] ?? entry.taskKey, reason: reason,
+                                   code: entry.reason.code,
+                                   adjustedRemainingMinutes: task?.expectedMinutes == nil ? nil : task?.remainingMinutes)
         }
         var batch = SuggestionBatch(id: UUID(), scope: .day, days: [day], createdAt: planning.now(), suggestions: suggestions,
                                     unscheduled: rejected + leftOver, risks: [], estimates: [:], origin: .rules,
@@ -205,7 +210,7 @@ final class DayPlanner {
         }.map { $0.id.key }).subtracting(keys).subtracting(elsewhere)
         guard !available.isEmpty else { return [] }
         let excluded = Set(planning.taskList.items.filter { !available.contains($0.id.key) }.map(\.id))
-        let input = planner.makeInput(scope: .day, only: nil, excluding: excluded)
+        let input = planner.makeInput(scope: .day, only: nil, excluding: excluded, forRulePlanner: true)
         let extras = input.tasks.filter { available.contains($0.id) && $0.plannedDay == nil && $0.remainingMinutes != 0 }
         request.input.tasks += extras
         for task in extras { request.loads.taskLoads[task.id] = task.ratedLoad?.level }
@@ -216,7 +221,7 @@ final class DayPlanner {
     private func makeRequest(plan: DayPlan, keys: Set<String>, pinned: [PlanSuggestion]) -> DayPlanRequest? {
         guard plan.planInput != nil else { return nil }
         let ids = Set(keys.compactMap { TaskID(key: $0) })
-        var input = planner.makeInput(scope: .day, only: ids)
+        var input = planner.makeInput(scope: .day, only: ids, forRulePlanner: true)
         guard !input.days.isEmpty else { return nil }
         input.days[0] = planning.localPlanningInput(input.days[0])
         let rules = settings.dayPlannerRules
@@ -307,7 +312,8 @@ final class DayPlanner {
             let load = request.loads.taskLoads[task.id]?.rawValue ?? "-"
             let due = Self.deadlineSignature(task.due)
             let anchor = Self.deadlineSignature(task.anchor)
-            return "\(task.id)=\(effort)/\(priority)/\(load)/\(due)/\(anchor)"
+            let history = task.expectedMinutes.map { "/history=\($0)" } ?? ""
+            return "\(task.id)=\(effort)/\(priority)/\(load)/\(due)/\(anchor)\(history)"
         }
         parts.append("tasks:" + tasks.joined(separator: ","))
         let rules = request.rules
