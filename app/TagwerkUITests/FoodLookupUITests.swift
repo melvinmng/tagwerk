@@ -259,6 +259,21 @@ final class FoodResultLayoutUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Online suchen"].waitForExistence(timeout: Self.timeout))
     }
 
+    // A sliver behind the navigation bar can be reported as hittable after an audit.
+    // Position the whole fixture in the sheet before measuring it and before tapping it.
+    private func centerOwnFood(_ row: XCUIElement) {
+        let top = app.navigationBars["Essen"].firstMatch.frame.maxY
+        let bottom = app.frame.maxY - 50
+        for _ in 0..<6 {
+            let frame = row.frame
+            if frame.minY >= top && frame.maxY <= bottom { break }
+            dragPageSlowly(by: (top + bottom) / 2 - frame.midY)
+            waitUntilScreenIsStable()
+        }
+        XCTAssertGreaterThanOrEqual(row.frame.minY, top)
+        XCTAssertLessThanOrEqual(row.frame.maxY, bottom)
+    }
+
     private func checkPair(online: Bool, large: Bool) throws -> XCUIElement {
         let rows = online
             ? app.descendants(matching: .any).matching(identifier: AccessibilityID.FoodLookup.results)
@@ -280,16 +295,7 @@ final class FoodResultLayoutUITests: UITestCase {
                     dragPage(towardsTop: false)
                 }
             } else {
-                // Keep both ends of this fixture clear of the sheet chrome during the clipping audit.
-                let top = app.navigationBars["Essen"].firstMatch.frame.maxY
-                let bottom = app.frame.maxY - 50
-                for _ in 0..<6 {
-                    let offset = (top + bottom) / 2 - vanilla.frame.midY
-                    if abs(offset) <= 4 { break }
-                    dragPageSlowly(by: offset)
-                    waitUntilScreenIsStable()
-                }
-                XCTAssertGreaterThanOrEqual(vanilla.frame.minY, top)
+                centerOwnFood(vanilla)
             }
             XCTAssertLessThanOrEqual(vanilla.frame.maxY, app.frame.maxY - 50)
         }
@@ -312,6 +318,7 @@ final class FoodResultLayoutUITests: UITestCase {
                 waitUntilScreenIsStable()
                 scrollTo(auditedRow, maxSwipes: 16)
             }
+            if !online { centerOwnFood(auditedRow) }
             XCTAssertTrue(auditedRow.isHittable)
             return auditedRow
         } else {
