@@ -115,10 +115,13 @@ enum HabitText {
     static func sourceSubtitle(_ source: HabitSource, owner: Habit? = nil) -> String? {
         let detail = source == .movement ? String(localized: "Training erfasst oder Schrittziel erreicht") : nil
         guard let owner else { return detail }
-        let reservation = owner.pausedSince == nil
+        return [detail, sourceReservation(owner)].compactMap { $0 }.joined(separator: "\n")
+    }
+
+    static func sourceReservation(_ owner: Habit) -> String {
+        owner.pausedSince == nil
             ? String(localized: "Belegt durch „\(owner.name)“ (aktiv)")
             : String(localized: "Belegt durch „\(owner.name)“ (pausiert)")
-        return [detail, reservation].compactMap { $0 }.joined(separator: "\n")
     }
 
     // MARK: States of a row (GW2a, GW3b)
