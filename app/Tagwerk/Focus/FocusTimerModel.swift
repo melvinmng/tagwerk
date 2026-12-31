@@ -273,7 +273,7 @@ final class FocusTimerModel {
         let open = store.openSessions().sorted { $0.start > $1.start }
         guard let newest = open.first else {
             shield.sync(nil)
-            if activity.adopt() { await activity.end() }
+            if activity.adopt(for: nil) { await activity.end() }
             publishControlState()
             await shield.settle()
             return
@@ -283,7 +283,7 @@ final class FocusTimerModel {
         if moment.timeIntervalSince(newest.start) > Self.staleAge {
             shield.sync(nil)
             close(newest, at: moment, as: nil)
-            if activity.adopt() { await activity.end() }
+            if activity.adopt(for: nil) { await activity.end() }
             await notifications.cancel()
             publishControlState()
             await shield.settle()
@@ -291,7 +291,7 @@ final class FocusTimerModel {
         }
         activate(newest)
         shield.sync(session?.state, profile: session?.profile)
-        if !activity.adopt(), let content = currentContent() { await activity.start(content) }
+        if !activity.adopt(for: newest.id), let content = currentContent() { await activity.start(content) }
         await syncOutputs(shieldPrepared: true)
     }
 
@@ -345,7 +345,8 @@ final class FocusTimerModel {
 
     private func currentContent() -> FocusActivityContent? {
         guard let session, let snap = snapshot(at: now()) else { return nil }
-        return FocusActivityContent(title: session.title, state: session.state, snapshot: snap, hasTask: session.taskKey != nil)
+        return FocusActivityContent(title: session.title, state: session.state, snapshot: snap,
+                                    hasTask: session.taskKey != nil, sessionID: session.id)
     }
 
     /// Tells the focus control whether a session runs and when it ends, and reloads the control when that changed. A

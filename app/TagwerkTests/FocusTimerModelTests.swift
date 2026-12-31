@@ -233,7 +233,7 @@ struct FocusTimerModelTests {
     private final class PresentationProbeActivity: FocusActivityControlling {
         weak var model: FocusTimerModel?
         private(set) var presentedAtEnd: [Bool] = []
-        func adopt() -> Bool { false }
+        func adopt(for sessionID: UUID?) -> Bool { false }
         func start(_ content: FocusActivityContent) async {}
         func update(_ content: FocusActivityContent) async {}
         func end() async { presentedAtEnd.append(model?.isPresented ?? false) }

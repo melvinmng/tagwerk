@@ -54,10 +54,10 @@ struct FocusControlStateTests {
         #expect(state.isFocusOn(at: clock.now) == false)
     }
 
-    @Test func completingFromTheLiveActivity_clearsIt() async {
+    @Test func completingFromTheLiveActivity_clearsIt() async throws {
         let model = makeModel()
         await model.start(task: makeTask("Aufgabe", source: .local), block: nil)
-        await model.handle(.complete)
+        await model.handle(.complete, for: try #require(model.session?.id))
         #expect(state.isFocusOn(at: clock.now) == false)
     }
 

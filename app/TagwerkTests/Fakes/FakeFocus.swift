@@ -22,13 +22,15 @@ final class FakeFocusActivity: FocusActivityControlling {
     private(set) var updated: [FocusActivityContent] = []
     private(set) var endCount = 0
     private(set) var adoptCount = 0
+    private(set) var adoptedSessionID: UUID?
 
     var isActive: Bool { existing || (!started.isEmpty && endCount == 0) }
     var latest: FocusActivityContent? { updated.last ?? started.last }
 
-    func adopt() -> Bool {
+    func adopt(for sessionID: UUID?) -> Bool {
         guard existing else { return false }
         adoptCount += 1
+        adoptedSessionID = sessionID
         return true
     }
 

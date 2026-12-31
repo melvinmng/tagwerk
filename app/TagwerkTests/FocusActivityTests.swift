@@ -34,6 +34,7 @@ struct FocusActivityTests {
         await restarted.restore()
         #expect(survivor.started.isEmpty)
         #expect(survivor.adoptCount == 1)
+        #expect(survivor.adoptedSessionID == restarted.session?.id)
         #expect(survivor.isActive)
     }
 
@@ -59,28 +60,63 @@ struct FocusActivityTests {
         #expect(!activity.isActive)
     }
 
-    @Test func intentHandler_routesToTheModel() async {
+    @Test func intentHandler_routesToTheModel() async throws {
         let model = makeModel()
         await model.start(task: nil, block: nil)
         model.installIntentHandler()
         // Read at once: other tests may install their own handler once this one suspends.
         let handler = FocusActionBridge.handler
-        await handler?(.togglePause)
+        await handler?(.togglePause, try #require(model.session?.id))
         #expect(model.snapshot(at: clock.now)?.isPaused == true)
-        await handler?(.togglePause)
+        await handler?(.togglePause, try #require(model.session?.id))
         #expect(model.snapshot(at: clock.now)?.isPaused == false)
     }
 
-    @Test func intentHandler_afterABackgroundLaunch_restoresTheSessionFirst() async {
+    @Test func intentHandler_afterABackgroundLaunch_restoresTheSessionFirst() async throws {
         await makeModel().start(task: nil, block: nil)
         clock.advance(minutes: 10)
         // The app was started in the background by the button; nothing called `restore()` yet.
         let survivor = FakeFocusActivity()
         survivor.existing = true
         let restarted = makeModel(activity: survivor)
-        await restarted.handle(.togglePause)
+        await restarted.handle(.togglePause, for: try #require(activity.latest?.sessionID))
         #expect(restarted.snapshot(at: clock.now)?.isPaused == true)
         #expect(survivor.adoptCount == 1)
+        #expect(survivor.adoptedSessionID == restarted.session?.id)
+    }
+
+    @Test func staleActivityCannotModifyTheReplacementSessionEvenAfterAColdLaunch() async throws {
+        let first = makeModel()
+        await first.start(task: nil, block: nil, readingID: UUID())
+        let oldID = try #require(activity.started.last?.sessionID)
+        await first.stop()
+        await first.start(task: makeTask("Example", source: .local), block: nil)
+        let currentID = try #require(activity.started.last?.sessionID)
+        #expect(oldID != currentID)
+
+        let restored = makeModel(activity: FakeFocusActivity())
+        var writes = 0
+        restored.completeTask = { _ in writes += 1 }
+        restored.postponeTask = { _ in writes += 1 }
+        for action in [FocusIntentAction.complete, .postpone, .togglePause, .keepGoing, .showCurrent] {
+            await restored.handle(action, for: oldID)
+            #expect(restored.session?.id == currentID)
+            #expect(restored.snapshot(at: clock.now)?.isPaused == false)
+        }
+        #expect(writes == 0)
+        await restored.handle(.complete, for: currentID)
+        #expect(writes == 1 && !restored.isRunning)
+    }
+
+    @Test func activityActionsKeepTheIdentityOfTheRenderedSession() throws {
+        let id = UUID()
+        #expect(FocusCompleteIntent(sessionID: id).sessionID == id.uuidString)
+        #expect(FocusPauseIntent(sessionID: id).sessionID == id.uuidString)
+        #expect(FocusPostponeIntent(sessionID: id).sessionID == id.uuidString)
+        #expect(FocusContinueIntent(sessionID: id).sessionID == id.uuidString)
+        #expect(FocusShowCurrentIntent(sessionID: id).sessionID == id.uuidString)
+        let legacy = Data(#"{"title":"Example","isPomodoro":false}"#.utf8)
+        #expect(try JSONDecoder().decode(FocusActivityAttributes.self, from: legacy).sessionID == nil)
     }
 
     @Test func contentState_mapsPhaseAndTimes() {
@@ -169,24 +205,24 @@ struct FocusActivityTests {
         #expect(attributes.hasTask == nil)
     }
 
-    @Test func handle_showCurrent_updatesTheActivity() async {
+    @Test func handle_showCurrent_updatesTheActivity() async throws {
         let model = makeModel()
         await model.start(task: nil, block: nil)
         // The work phase ended while the activity was stale; the break runs by the timestamps.
         clock.advance(minutes: 26)
         let before = activity.updated.count
-        await model.handle(.showCurrent)
+        await model.handle(.showCurrent, for: try #require(model.session?.id))
         #expect(activity.updated.count > before)
         #expect(activity.latest?.kind == .shortBreak)
         #expect(model.session != nil)
     }
 
-    @Test func handle_everyAction_refreshes() async {
+    @Test func handle_everyAction_refreshes() async throws {
         let model = makeModel()
         await model.start(task: makeTask("Aufgabe", source: .local), block: nil)
         var count = activity.updated.count
         for action in [FocusIntentAction.togglePause, .togglePause, .showCurrent, .keepGoing] {
-            await model.handle(action)
+            await model.handle(action, for: try #require(model.session?.id))
             #expect(activity.updated.count > count, "\(action) refreshes the activity")
             count = activity.updated.count
         }
