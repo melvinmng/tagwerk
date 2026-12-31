@@ -708,6 +708,7 @@ struct ShoppingListView: View {
                 result.caption = "Übersetzung"
                 result.symbol = "exclamationmark.triangle"
                 result.showsAction = false
+                result.titleLineLimit = nil
                 center.show(result)
             }
         })
