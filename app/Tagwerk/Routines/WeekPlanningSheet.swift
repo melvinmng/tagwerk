@@ -95,7 +95,7 @@ struct WeekPlanningSheet: View {
         let review = model.weekReview
         Section {
             if let result = review.review {
-                WeekSummaryRows(review: result, gitHub: review.gitHub, jira: review.jira)
+                WeekSummaryRows(review: result, model: review)
             } else {
                 ProgressView()
             }
