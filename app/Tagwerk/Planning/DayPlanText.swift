@@ -39,8 +39,8 @@ enum DayPlanText {
             : String(localized: "Block von Hand festgelegt.")
     }
 
-    static func explainEffort(_ reason: String, task: PlanInputTask?) -> String {
-        guard task?.expectedMinutes != nil else { return reason }
+    static func explainEffort(_ reason: String, adjusted: Bool) -> String {
+        guard adjusted else { return reason }
         return historyAdjustment + " " + reason
     }
 

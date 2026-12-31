@@ -110,7 +110,7 @@ final class DayPlanner {
         let fixedTasks = extractFixedTasks(excluded, from: &request)
         for index in rejected.indices {
             let task = fixedTasks[rejected[index].taskKey]
-            rejected[index].adjustedRemainingMinutes = task?.expectedMinutes == nil ? nil : task?.remainingMinutes
+            rejected[index].adjustedRemainingMinutes = task?.remainingMinutes
         }
         if excluded.contains(MovementRule.key(for: day)) { request.input.days[0].hasMovement = true }
         let waiting = planning.taskList.separateWaitingTasks(from: &request.input)
@@ -156,6 +156,7 @@ final class DayPlanner {
             kept.previousPosition = nil
             let adjusted = fixedTasks[suggestion.taskKey]?.expectedMinutes
             if kept.adjustedTotalMinutes != nil || adjusted != nil {
+                kept.placementReason = kept.placementReason ?? kept.reason
                 kept.adjustedTotalMinutes = adjusted
                 kept.reason = DayPlanText.manualBlockReason(adjusted: adjusted != nil)
             }
@@ -170,13 +171,14 @@ final class DayPlanner {
             suggestions.append(PlanSuggestion(
                 id: UUID(), kind: .block, taskKey: placement.taskKey, title: titles[placement.taskKey] ?? placement.taskKey, day: day,
                 startMinutes: inputDay.wallMinutes(forElapsed: placement.start), minutes: placement.minutes,
-                reason: DayPlanText.explainEffort(reason, task: task),
-                reasonCode: placement.reason.rawValue, load: placement.load, adjustedTotalMinutes: task?.expectedMinutes))
+                reason: DayPlanText.explainEffort(reason, adjusted: task?.expectedMinutes != nil),
+                reasonCode: placement.reason.rawValue, load: placement.load, adjustedTotalMinutes: task?.expectedMinutes,
+                placementReason: task?.expectedMinutes == nil ? nil : reason))
         }
         suggestions.sort { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }
         let leftOver = proposal.leftOver.map { entry in
             let task = tasks[entry.taskKey]
-            let reason = DayPlanText.explainEffort(DayPlanText.leftOver(entry.reason), task: task)
+            let reason = DayPlanText.explainEffort(DayPlanText.leftOver(entry.reason), adjusted: task?.expectedMinutes != nil)
             return UnscheduledTask(taskKey: entry.taskKey, title: titles[entry.taskKey] ?? entry.taskKey, reason: reason,
                                    code: entry.reason.code,
                                    adjustedRemainingMinutes: task?.expectedMinutes == nil ? nil : task?.remainingMinutes)
@@ -333,9 +335,7 @@ final class DayPlanner {
         }
         parts.append("tasks:" + tasks.joined(separator: ","))
         for task in fixedTasks.values.sorted(by: { $0.id.utf8.lexicographicallyPrecedes($1.id.utf8) }) {
-            if let expected = task.expectedMinutes {
-                parts.append("fixed:\(task.id)=\(expected)/\(task.remainingMinutes ?? -1)")
-            }
+            parts.append("fixed:\(task.id)=\(task.expectedMinutes ?? -1)/\(task.remainingMinutes ?? -1)")
         }
         let rules = request.rules
         let movement = rules.movement
@@ -400,8 +400,10 @@ final class DayPlanner {
         AppTelemetry.client.record(.proposalDiscarded)
         batch.suggestions.removeAll { $0.id == suggestion.id }
         if !batch.unscheduled.contains(where: { $0.taskKey == suggestion.taskKey }) {
-            let remaining = suggestion.adjustedTotalMinutes.flatMap { total in
-                suggestion.taskID.map { max(0, total - planning.loadedBlockedMinutes(of: $0, on: suggestion.day)) }
+            let task = planning.taskList.items.first { $0.id.key == suggestion.taskKey }
+            let total = suggestion.adjustedTotalMinutes ?? task.flatMap { planning.effortMinutes(of: $0, on: suggestion.day) }
+            let remaining = suggestion.taskID.flatMap { id in
+                total.map { max(0, $0 - planning.loadedBlockedMinutes(of: id, on: suggestion.day)) }
             }
             batch.unscheduled.append(UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
                                                      reason: DayPlanText.rejectedByUserReason, code: UnscheduledCode.rejectedByUser,

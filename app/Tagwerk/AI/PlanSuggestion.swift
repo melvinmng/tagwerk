@@ -32,6 +32,14 @@ struct PlanSuggestion: Codable, Hashable, Identifiable {
     var load: CognitiveLoad?
     /// The corrected total at proposal time keeps the effort bar consistent with the preview.
     var adjustedTotalMinutes: Int?
+    /// Original placement explanation without the history note, retained across manual edits and recomputations.
+    var placementReason: String?
+
+    mutating func clearManualPosition() {
+        aiPosition = nil
+        guard let placementReason else { return }
+        reason = DayPlanText.explainEffort(placementReason, adjusted: adjustedTotalMinutes != nil)
+    }
 
     var isMovement: Bool {
         kind == .block && reasonCode == PlacementReason.recovery.rawValue && taskKey == MovementRule.key(for: day)
@@ -84,7 +92,7 @@ struct UnscheduledTask: Codable, Hashable {
     /// Rule-based plans: the code of the reason (`LeftOverReason.code`, "rejectedByUser", "failedOnApply"); `nil` for the AI.
     var code: String?
 
-    /// Net effort at proposal time, including the historical correction.
+    /// Net effort at proposal time, including any historical correction.
     var adjustedRemainingMinutes: Int?
 
     init(taskKey: String, title: String, reason: String, code: String? = nil, adjustedRemainingMinutes: Int? = nil) {

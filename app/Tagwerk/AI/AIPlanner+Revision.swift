@@ -29,7 +29,7 @@ extension AIPlanner {
         revised[index].place(at: target, fromDay: batch.days.first)
         if batch.origin == .rules, planning.conflictsWithReservation(revised[index]) { return PlanningModel.reservationConflict }
         if revised[index].aiPosition == nil { revised[index].aiPosition = original.position }
-        if revised[index].position == revised[index].aiPosition { revised[index].aiPosition = nil }
+        if revised[index].position == revised[index].aiPosition { revised[index].clearManualPosition() }
         revised[index].previousPosition = nil
         let rejected = await newViolations(in: batch, revised: &revised, changed: [original.id])
         if let reason = rejected[original.id] { return reason }
@@ -50,7 +50,7 @@ extension AIPlanner {
             notice = PlanningModel.reservationConflict
             return
         }
-        batch.suggestions[index].aiPosition = nil
+        batch.suggestions[index].clearManualPosition()
         var revised = batch.suggestions
         _ = await newViolations(in: batch, revised: &revised, changed: [])
         batch.suggestions = revised
