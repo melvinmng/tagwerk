@@ -80,6 +80,43 @@ final class FocusProfileUITests: UITestCase {
         XCTAssertTrue(app.buttons[AccessibilityID.Focus.done].firstMatch.exists)
     }
 
+    func testEnglishDefaultAtAX5AppliesToTheNextFreeStartOnly() throws {
+        tab("Log")
+        let start = app.buttons["Start without a task"].firstMatch
+        dragUntilClearOfBars(start, towardsTopWhileAbsent: false, what: "Free start")
+        start.tap()
+        let name = "Review meeting notes"
+        openEditor(name: name)
+        save(name)
+        tapButton("focus.profile.choose")
+        tapButton("focus.profile.none")
+        let picker = app.buttons["focus.profile.choose"].firstMatch
+        eventually("The current draft still has a profile") { picker.exists && picker.value as? String == "No profile" }
+        picker.tap()
+        let defaults = app.buttons["focus.profile.preference"].firstMatch
+        dragUntilClearOfBars(defaults, towardsTopWhileAbsent: false, what: "Default profile")
+        XCTAssertEqual(defaults.label, "Select default profile")
+        XCTAssertEqual(defaults.value as? String, "No profile")
+        defaults.tap()
+        let row = app.buttons["focus.preference.item"].firstMatch
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(row.label, name)
+        XCTAssertGreaterThanOrEqual(row.frame.height, Self.minimumTapTarget)
+        row.tap()
+        eventually("The profile was not selected") { row.isSelected }
+        XCTAssertFalse(app.buttons["focus.preference.none"].firstMatch.isSelected)
+        try AuditAllowlist.audit(app, screen: "Default profile AX5", for: [.textClipped, .elementDetection])
+        app.navigationBars["Select default profile"].buttons.element(boundBy: 0).tap()
+        eventually("The default profile is missing from the picker") { defaults.exists && defaults.value as? String == name }
+        tapButton("Close")
+        eventually("The default replaced the open draft") { picker.exists && picker.value as? String == "No profile" }
+        tapButton("Close")
+        XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(start, towardsTopWhileAbsent: false, what: "Free start")
+        start.tap()
+        eventually("The new start did not use the default profile") { picker.exists && picker.value as? String == name }
+    }
+
     func testEnglishFreeStartAtAX5ExposesTheProfileNameAndActions() throws {
         tab("Log")
         let start = app.buttons["Start without a task"].firstMatch

@@ -40,8 +40,9 @@ struct FocusStartButton: View {
         var planned: Int?
         if case .task = subject {
             let settings = environment.settings
-            planned = FocusStart.plannedMinutes(base: settings.focusTimerSettings,
-                                                lastMinutes: settings.focusAsksDurationAtStart ? settings.focusLastStartMinutes : nil)
+            let last = settings.focusAsksDurationAtStart ? settings.focusLastStartMinutes : nil
+            planned = environment.focus.profiles.preferred?.timer.workMinutes
+                ?? FocusStart.plannedMinutes(base: settings.focusTimerSettings, lastMinutes: last)
         }
         return FocusTimerText.startTitle(plannedMinutes: planned, isRunning: environment.focus.isRunning)
     }

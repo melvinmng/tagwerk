@@ -58,6 +58,7 @@ struct TagwerkApp: App {
             ControlActionRouter(writer: services, focus: environment.focus, router: environment.router).install()
             // The watch app talks to the phone here too; hosted tests never activate the system session.
             if !isTestHost { WatchBridge.install(environment: environment, services: services) }
+            FocusProfileEntitySource.profiles = { profiles.controlProfiles.profiles }
             HabitEntitySource.activeHabits = { services.activeHabits() }
             FriendEntitySource.provider = { services.friendEntities(includePaused: $0) }
             // New article names become speakable, also after a Siri add that launched the app in the background

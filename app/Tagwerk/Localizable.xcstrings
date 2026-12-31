@@ -12563,6 +12563,16 @@
         }
       }
     },
+    "Bei aktivierter Option hält Tagwerk während des Fokus Mitteilungen zu Aufgaben und Deadline-Terminen zurück. Sie kommen, sobald der Fokus endet. Meldet iOS das Ende nicht, kommen sie spätestens nach 4 Stunden. Fällt dieser Zeitpunkt in die Ruhezeit, kommen sie an deren Ende. Nichts entfällt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When this option is on, Tagwerk holds task and deadline notifications until the Focus ends. If iOS does not report the end, they arrive after 4 hours at the latest. If that falls within quiet hours, they arrive when quiet hours end. Nothing is dropped."
+          }
+        }
+      }
+    },
     "Bei der Übergabe verlässt der Vorgang deine Aufgaben.": {
       "localizations": {
         "en": {
@@ -17609,6 +17619,16 @@
         }
       }
     },
+    "Der iOS-Fokus hat dieses Profil vorgewählt. Wenn du hier ein anderes wählst, bleibt deine Wahl auch danach erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS Focus selected this profile. If you choose another one here, your choice stays in effect after the Focus ends."
+          }
+        }
+      }
+    },
     "Der lokale Schlafverlauf ist unvollständig. Prüfe ihn unter Wecker.": {
       "localizations": {
         "en": {
@@ -19425,6 +19445,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The time is invalid."
+          }
+        }
+      }
+    },
+    "Die Vorauswahl gilt auf diesem Gerät für neue Starts. Offene Startdialoge und laufende Timer bleiben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This choice applies to new timers on this device. It leaves open start screens and running timers unchanged."
+          }
+        }
+      }
+    },
+    "Die Vorauswahl konnte nicht gespeichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save your default profile."
           }
         }
       }
@@ -25551,6 +25591,16 @@
         }
       }
     },
+    "Fokusprofil und Mitteilungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus profile and notifications"
+          }
+        }
+      }
+    },
     "Fokusprofil wählen": {
       "localizations": {
         "en": {
@@ -26672,6 +26722,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Paste the ingredient list or the whole recipe. At most %lld characters are read."
+          }
+        }
+      }
+    },
+    "Füge im Kontrollzentrum das Steuerelement „Fokusprofil“ hinzu und wähle ein Profil. Mit „Fokus“ startest oder beendest du den Timer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add the “Focus profile” control in Control Center and choose a profile. Use “Focus” to start or stop the timer."
           }
         }
       }
@@ -31920,6 +31980,16 @@
         }
       }
     },
+    "In den iOS-Einstellungen kannst du unter „Fokus“ den Fokusfilter von Tagwerk hinzufügen und ein Profil wählen. Wenn der Fokus endet, gilt wieder deine eigene Vorauswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In iOS Settings, go to Focus, add the Tagwerk Focus filter and choose a profile. When the Focus ends, your own default applies again."
+          }
+        }
+      }
+    },
     "In den nächsten %lld Tagen ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
       "localizations": {
         "de": {
@@ -31982,12 +32052,12 @@
         }
       }
     },
-    "In der App wählst du die Dauer vor dem Start. Siri, Kontrollzentrum und Kurzbefehle verwenden immer die Werte von oben.": {
+    "In der App kannst du die Dauer vor dem Start ändern. Siri, Kontrollzentrum und Kurzbefehle verwenden das vorgewählte Profil oder die Werte von oben.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In the app, you choose the duration before starting. Siri, Control Center and Shortcuts always use the values above."
+            "value": "In the app, you can change the duration before starting. Siri, Control Center and Shortcuts use the selected profile or the settings above."
           }
         }
       }
@@ -36067,6 +36137,16 @@
         }
       }
     },
+    "Kontrollzentrum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control Center"
+          }
+        }
+      }
+    },
     "Konzentration, am Stück, anspruchsvolle Aufgaben, Minuten": {
       "localizations": {
         "en": {
@@ -36764,6 +36844,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start with an exam and a deadline. Then divide the material into study units."
+          }
+        }
+      }
+    },
+    "Lege zuerst im Startdialog unter „Fokusprofil wählen“ ein Profil an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First create a profile under “Choose focus profile” when starting a timer."
           }
         }
       }
@@ -40117,16 +40207,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notifications for tasks and deadline events that fall within quiet hours arrive at the end of quiet hours instead of being dropped. Routine reminders are exempt. You set the target bedtime under Routines."
-          }
-        }
-      }
-    },
-    "Mitteilungen zurückhalten": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold Notifications"
           }
         }
       }
@@ -44983,6 +45063,16 @@
         }
       }
     },
+    "Optional kannst du für die Dauer des Fokus ein Fokusprofil vorwählen. Das geht auch ohne das Zurückhalten von Mitteilungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can also select a focus profile for the duration of this Focus, even if you keep notifications on."
+          }
+        }
+      }
+    },
     "Optionen": {
       "localizations": {
         "en": {
@@ -46422,6 +46512,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete profile"
+          }
+        }
+      }
+    },
+    "Profil vorwählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select default profile"
           }
         }
       }
@@ -50131,16 +50231,6 @@
         }
       }
     },
-    "Solange der Fokus läuft, hält Tagwerk Mitteilungen zu Aufgaben und Deadline-Terminen zurück. Sie kommen, sobald der Fokus endet. Meldet iOS das Ende nicht, kommen sie spätestens nach 4 Stunden. Fällt dieser Zeitpunkt in die Ruhezeit, kommen sie an deren Ende. Nichts entfällt.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "While the Focus is running, Tagwerk holds back notifications for tasks and deadline events. They arrive as soon as the Focus ends. If iOS does not report the end, they arrive after 4 hours at the latest. If that moment falls into the quiet hours, they arrive at the end of them. Nothing is dropped."
-          }
-        }
-      }
-    },
     "Soll dieser Tag zählen, stelle die Arbeitszeit für ihn in der Tagesansicht ein.": {
       "localizations": {
         "en": {
@@ -52802,16 +52892,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk loads the page only when you tap “Get ingredients”, and sends only the text it read, not the address."
-          }
-        }
-      }
-    },
-    "Tagwerk meldet sich nach dem Fokus, spätestens nach 4 Stunden. Nichts entfällt.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tagwerk notifies you after the Focus, after 4 hours at the latest. Nothing is dropped."
           }
         }
       }
@@ -56511,6 +56591,16 @@
         }
       }
     },
+    "Vorausgewählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected"
+          }
+        }
+      }
+    },
     "Vorbereiten": {
       "localizations": {
         "en": {
@@ -59826,6 +59916,16 @@
         }
       }
     },
+    "Wähle für diesen Fokus ein Timer-Profil oder halte Mitteilungen bis zum Ende des Fokus zurück. Beides ist optional.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a timer profile for this Focus or hold notifications until it ends. Both settings are optional."
+          }
+        }
+      }
+    },
     "Wähle für diesen Vorgang den passenden Status in Jira.": {
       "localizations": {
         "en": {
@@ -59933,6 +60033,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose …"
+          }
+        }
+      }
+    },
+    "Wählt ein Profil für den nächsten Fokus-Timer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selects a profile for the next focus timer."
           }
         }
       }
@@ -63329,6 +63439,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open iOS settings"
+          }
+        }
+      }
+    },
+    "iOS-Fokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS Focus"
           }
         }
       }

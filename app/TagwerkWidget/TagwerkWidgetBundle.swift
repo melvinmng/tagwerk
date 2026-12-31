@@ -15,6 +15,7 @@ struct TagwerkWidgetBundle: WidgetBundle {
         HabitControl()
         DictateControl()
         FocusControl()
+        FocusProfileControl()
         CaptureControl()
         RoutineControl()
         ShoppingControl()

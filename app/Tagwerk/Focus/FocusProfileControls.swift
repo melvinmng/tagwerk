@@ -103,6 +103,7 @@ struct FocusProfileControls: View {
                 }
                 choice(nil)
                 ForEach(focus.profiles.catalog.profiles) { item in choice(item) }
+                Section { FocusProfilePreferenceLink() }
             }
             .navigationTitle("Fokusprofile")
             .navigationBarTitleDisplayMode(.inline)

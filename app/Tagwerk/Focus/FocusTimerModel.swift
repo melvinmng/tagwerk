@@ -27,6 +27,7 @@ final class FocusTimerModel {
         let id = UUID()
         let task: TaskItem?
         let block: CalendarEvent?
+        var initialProfile: FocusProfile?
     }
 
     /// A session older than this is treated as lost when the app starts again.
@@ -83,6 +84,7 @@ final class FocusTimerModel {
         self.wakesAtPhaseEnd = wakesAtPhaseEnd
         self.controlState = controlState
         self.controlReloader = controlReloader
+        profiles.connectControls(state: controlState, reloader: controlReloader)
     }
 
     var isRunning: Bool { session != nil }
@@ -114,16 +116,19 @@ final class FocusTimerModel {
 
     /// Shows the start sheet, or starts at once with the settings when "Dauer beim Start fragen" is off. While a session
     /// runs, that session is opened instead. Siri, the control and shortcuts call `start` and never show the sheet.
-    func requestStart(task: TaskItem?, block: CalendarEvent?) async {
+    func requestStart(task: TaskItem?, block: CalendarEvent?, quickChoice: FocusStartChoice? = nil) async {
         submitted = nil
         guard session == nil else {
             isPresented = true
             return
         }
-        if asksDurationAtStart() {
-            pendingStart = StartRequest(task: task, block: block)
+        let profile = profiles.preferred
+        // A quick start must never silently discard the task or bypass the profile filter.
+        let excluded = task.map { profile?.matches($0) == false } ?? false
+        if excluded || (quickChoice == nil && asksDurationAtStart()) {
+            pendingStart = StartRequest(task: task, block: block, initialProfile: profile)
         } else {
-            await start(task: task, block: block)
+            await start(task: task, block: block, choice: profile?.choice ?? quickChoice, profile: profile)
         }
     }
 
@@ -148,7 +153,7 @@ final class FocusTimerModel {
     /// Starts a session. While one runs, it is shown instead. Without a `choice` the settings apply, and a block without
     /// Pomodoro sets the work time to what is left of the block (at least 5 minutes).
     func start(task: TaskItem?, block: CalendarEvent?, choice: FocusStartChoice? = nil, profile: FocusProfile? = nil,
-               readingID: UUID? = nil) async {
+               readingID: UUID? = nil, present: Bool = true) async {
         submitted = nil
         guard session == nil else {
             isPresented = true
@@ -172,7 +177,7 @@ final class FocusTimerModel {
         activate(new)
         lastPiece = nil
         // Keep the PDF and the evening sheet reachable while the timer runs inline.
-        isPresented = readingID == nil
+        isPresented = present && readingID == nil
         _ = bumpOutputGeneration()
         shield.sync(session?.state, profile: session?.profile)
         if let content = currentContent() {
