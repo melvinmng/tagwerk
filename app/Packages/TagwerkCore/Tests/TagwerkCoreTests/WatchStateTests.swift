@@ -34,6 +34,32 @@ struct WatchStateTests {
         #expect(state.snapshot?.createdAt == start.addingTimeInterval(10))
     }
 
+    @Test func receive_olderSnapshotPreservesFilesForRestartAndComplications() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        var state = WatchState()
+        let confirmed = state.completeTask(task("A"), now: start)
+        let pending = state.completeTask(task("B"), now: start)
+        var newest = snapshot(at: 10, applied: [confirmed.id])
+        newest.tasks = [task("B")]
+        let older = snapshot(at: 5, applied: [pending.id])
+
+        let accepted = state.receive(newest, persistingTo: directory)
+        #expect(accepted)
+        let acceptedOlder = state.receive(older, persistingTo: directory)
+        #expect(!acceptedOlder)
+        #expect(state.snapshot == newest)
+        #expect(state.queue.entries.map(\.action) == [pending])
+
+        let stored = try #require(WatchSnapshot.load(from: directory))
+        let queue = WatchActionQueue.load(from: directory)
+        let restarted = WatchState(snapshot: stored, queue: queue)
+        #expect(restarted.snapshot == newest)
+        #expect(restarted.queue.entries.map(\.action) == [pending])
+        #expect(stored.applying(queue.entries.map(\.action)).tasks.isEmpty)
+    }
+
     @Test func checkedTask_staysVisibleForOneSecond_thenLeaves() {
         var state = WatchState(snapshot: snapshot())
         state.completeTask(task("A"), now: start)
