@@ -34,6 +34,8 @@ AdviceUITests 280
 # Initial estimate for two override flows using the mean of 13 DayPlanner cases.
 DayOverrideUITests 100
 DayPlannerUITests 650
+# Estimate for the historical-duration preview and accessibility audit.
+DayPlannerHistoryUITests 60
 DayWaitingPreviewUITests 45
 AssistantBatchLayoutUITests 70
 AssistantCardFollowUpUITests 65
