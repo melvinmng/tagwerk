@@ -3,6 +3,9 @@ import XCTest
 @MainActor
 class FinanceForecastUITestCase: FinanceUITestCase {
     override var auditLaunchArguments: [String] {
+        if name.contains("testGoalSources") {
+            return ["-TagwerkUITestNow", "2026-12-31T09:30", "-TagwerkUITestFinanceGoalSources"]
+        }
         if name.contains("PlannedDateNotice") || name.contains("testForecastFilterShowsOnlyCountedItems") {
             return ["-TagwerkUITestNow", "2026-12-31T09:30", "-TagwerkUITestFinanceDateNotices"]
         }
@@ -126,6 +129,20 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertTrue(goal.waitForExistence(timeout: Self.timeout), "The seeded savings goal did not show")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "171,43")).firstMatch.exists)
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "21,43")).firstMatch.exists)
+    }
+
+    func testGoalSourcesShowManualEntryLatestBalanceAndArchivedAccountWithoutBalance() {
+        openForecastArea("goals")
+        for (title, source) in [
+            ("Urlaub", "Manuell erfasst"),
+            ("Auto", "Tagesgeld · Stand vom 29. Dezember 2026"),
+            ("Rad", "Reserve · archiviert · Noch kein Stand")
+        ] {
+            let goal = element("financeGoals.goal.\(title)")
+            scrollTo(goal)
+            XCTAssertTrue(goal.label.contains(source) || goal.staticTexts[source].firstMatch.exists,
+                          "Missing source for \(title): \(source)")
+        }
     }
 
     func testGoalPreviewUpdatesBeforeSaveAndCancelDiscardsChanges() {

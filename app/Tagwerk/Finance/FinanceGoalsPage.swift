@@ -45,6 +45,9 @@ struct FinanceGoalsPage: View {
         VStack(alignment: .leading, spacing: 6) {
             let tracked = model.trackedGoal(goal)
             FinanceEntryHeading(title: goal.title, amount: FinanceText.amount(goal.targetCents))
+            Text(verbatim: FinanceText.goalSource(model.goalSource(goal), calendar: model.calendar))
+                .font(.subheadline).foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
             if let date = FinanceDay(key: goal.targetDayKey) {
                 Text("bis \(FinanceText.fullDate(date, calendar: model.calendar))")
                     .font(.subheadline).foregroundStyle(.secondaryText)
