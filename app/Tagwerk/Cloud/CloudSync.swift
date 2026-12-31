@@ -193,6 +193,7 @@ final class CloudSync {
         try Task.checkCancellation()
         guard try await database.account() == account else { throw CloudFailure.accountChanged }
         if remote == nil, state?.hashes != nil { throw CloudFailure.missingSnapshot }
+        if let remote { try RecallCloud.validateKeys(in: remote.rows) }
         if state == nil { try save(Checkpoint(account: account)) }
         flush()
         let checkingConflicts = review != nil || resolution != nil
