@@ -100,6 +100,8 @@ final class AppSettings {
     var alarmModuleEnabled: Bool? = nil
     var friendsModuleEnabled: Bool? = nil
     var experimentsModuleEnabled: Bool? = nil
+    var booksModuleEnabled: Bool = false
+    var booksInEvening: Bool = false
     var journalModuleEnabled: Bool? = nil
     var bibleStudyModuleEnabled: Bool? = nil
     /// Last model list from ChatGPT (JSON of `[AIModel]`), kept to avoid loading it on every call.

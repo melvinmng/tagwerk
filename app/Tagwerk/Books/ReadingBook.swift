@@ -1,0 +1,49 @@
+import Foundation
+import TagwerkCore
+
+struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
+    struct Chapter: Codable, Equatable, Sendable {
+        var title: String
+        var start: Int
+        var inferred = false
+    }
+    struct Position: Codable, Equatable, Sendable {
+        var read: Int
+        var next: PlanDay
+        var budget = 8
+        var minutesPerPage = 2
+        var action: PlanDay?
+        var skipped = false
+    }
+    let id: String
+    var title: String
+    let pages: Int
+    var last: Int
+    var chapters: [Chapter]
+    var position: Position
+    var history: [Position] = []
+    var canUndo = false
+
+    var schedule: BookSchedule? { BookSchedule(starts: chapters.map(\.start), last: last) }
+    var valid: Bool {
+        id.count == 64 && id.allSatisfy(\.isHexDigit) && last <= pages && schedule != nil &&
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        chapters.allSatisfy { !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } &&
+        position.budget > 0 && position.minutesPerPage > 0
+    }
+    var sessions: [ClosedRange<Int>] {
+        schedule?.sessions(after: position.read, budget: position.budget) ?? []
+    }
+    func chapter(_ page: Int) -> String { chapters.last { $0.start <= page }?.title ?? title }
+    func due(_ day: PlanDay) -> Bool { position.next <= day && position.read < last && position.action != day }
+    mutating func change(_ update: (inout Position) -> Void) {
+        history.append(position)
+        update(&position)
+        canUndo = true
+    }
+    mutating func undo() {
+        guard canUndo, let previous = history.popLast() else { return }
+        position = previous
+        canUndo = false
+    }
+}

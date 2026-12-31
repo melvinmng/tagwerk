@@ -23,7 +23,7 @@ struct CloudSnapshot: Codable, Equatable {
         return snapshot
     }
 
-    static func isFile(_ key: String) -> Bool { key.hasPrefix("NoteAttachmentRecord/") }
+    static func isFile(_ key: String) -> Bool { key.hasPrefix("NoteAttachmentRecord/") || key.hasPrefix("BookFile/") }
 }
 
 enum CloudChoice { case local, remote }

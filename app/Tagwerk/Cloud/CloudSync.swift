@@ -27,6 +27,7 @@ final class CloudSync {
     @ObservationIgnored private var requested = false
     @ObservationIgnored private var resetHistory = false
     @ObservationIgnored private var lastSyncedRemote: CloudSnapshot?
+    @ObservationIgnored weak var books: BookLibrary?
     private static let preference = "tagwerk.cloud.enabled"
 
     init(local: CloudLocalStore, database: any CloudDatabase, defaults: UserDefaults = .standard,
@@ -89,6 +90,7 @@ final class CloudSync {
         guard !running else { return }
         defaults.set(value, forKey: Self.preference)
         enabled = value
+        if !value { books?.stopSync() }
         failure = nil
         conflicts = []
         scheduled?.cancel()
@@ -129,6 +131,7 @@ final class CloudSync {
         }
         do {
             try await reconcile(choice: choice)
+            books?.requestSync()
             failure = nil
             conflicts = []
         } catch CloudFailure.changed {

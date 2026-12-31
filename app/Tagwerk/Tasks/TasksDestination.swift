@@ -3,6 +3,7 @@ import TagwerkCore
 
 /// Pages pushed onto the navigation stack of the "Aufgaben" tab (phase 5).
 enum TasksDestination: Hashable {
+    case books
     case shopping
     case shoppingSettings
     case shoppingCategories

@@ -119,6 +119,12 @@ struct EveningSheet: View {
                                        onJournal: { openJournal() }, onBibleStudy: { openBibleStudy(environment: environment) })
                 }
 
+                if environment.modules.isEnabled(.books), environment.settings.booksInEvening,
+                   day == model.eveningDay, let book = environment.books.active,
+                   book.due(day) || book.position.action == day {
+                    BookSession(book: book, day: day)
+                }
+
                 // Sundays: the weekly planning is one tap away (it contains the reflection).
                 if UITestMode.weekday(of: day, calendar: model.calendar) == 1 {
                     Section {

@@ -16,12 +16,13 @@ protocol CloudDatabase {
 final class PrivateCloudDatabase: CloudDatabase {
     private let container: CKContainer
     private var database: CKDatabase { container.privateCloudDatabase }
-    private let head = CKRecord.ID(recordName: "tagwerk")
+    private let head: CKRecord.ID
     private var current: CKRecord?
     private var cached: CloudSnapshot?
     private var owner: String?
 
-    init(identifier: String) {
+    init(identifier: String, headName: String = "tagwerk") {
+        head = CKRecord.ID(recordName: headName)
         container = CKContainer(identifier: identifier)
     }
 

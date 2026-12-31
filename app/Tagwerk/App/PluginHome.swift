@@ -54,6 +54,7 @@ struct DestinationPage: View {
     let destination: TasksDestination
     var body: some View {
         switch destination {
+        case .books: BooksPage()
         case .shopping: ShoppingListView(model: environment.shopping)
         case .shoppingSettings: ShoppingSettingsView()
         case .shoppingCategories:

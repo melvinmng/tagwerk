@@ -4,6 +4,7 @@ import RemindersKit
 import UniformTypeIdentifiers
 import SwiftData
 import Testing
+import TagwerkCore
 @testable import Tagwerk
 
 @MainActor
@@ -67,6 +68,54 @@ struct CloudSyncTests {
             UserDefaults.standard.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: directory)
         }
+    }
+
+    @Test func bookSummaryUsesExactlyOneAvailableRoute() {
+        #expect(BookSummaryRoute.select(signedIn: true, local: .available) == .chatGPT)
+        #expect(BookSummaryRoute.select(signedIn: true, local: .unavailable) == .chatGPT)
+        #expect(BookSummaryRoute.select(signedIn: false, local: .available) == .device)
+        #expect(BookSummaryRoute.select(signedIn: false, local: .notEnabled) == nil)
+    }
+
+    @Test func privateBooksDownloadOnDemandAndRetainProgress() async throws {
+        let db = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let source = BookLibrary(folder: first.directory.appending(path: "library"))
+        let target = BookLibrary(folder: second.directory.appending(path: "library"))
+        source.connect(db, cloud: first.sync)
+        target.connect(db, cloud: second.sync)
+        let file = source.temporary()
+        try Data("Synthetic book".utf8).write(to: file)
+        let day = PlanDay(year: 2026, month: 12, day: 31)
+        let item = ReadingBook(id: try BookPDF.digest(file), title: "Insellicht", pages: 48, last: 48,
+                               chapters: [.init(title: "Ankunft", start: 1)], position: .init(read: 8, next: day))
+        try source.install(item, copy: file)
+        await source.waitForSync()
+        #expect(source.uploaded(item.id))
+        target.requestSync()
+        await target.waitForSync()
+        #expect(target.active == item)
+        #expect(!target.stored(item.id))
+        try await target.download(item.id)
+        #expect(target.stored(item.id))
+        source.update(item) { book in
+            book.change { $0.next = day.adding(days: 3, calendar: .tagwerk) }
+        }
+        await source.waitForSync()
+        target.requestSync()
+        await target.waitForSync()
+        #expect(target.active?.position.read == 8)
+        #expect(target.active?.position.next == PlanDay(year: 2027, month: 1, day: 3))
+        #expect(db.files.count == 1)
+        let changed = try #require(target.active)
+        target.update(changed, delete: true)
+        await target.waitForSync()
+        source.requestSync()
+        await source.waitForSync()
+        #expect(source.books.isEmpty)
+        #expect(!source.stored(item.id))
     }
 
     @Test(arguments: [true, false])

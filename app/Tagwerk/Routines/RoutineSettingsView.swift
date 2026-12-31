@@ -18,6 +18,11 @@ struct RoutineSettingsView: View {
             morningEnabled: settings.morningReminderEnabled, morningMinutes: settings.morningReminderMinutes,
             weekEnabled: settings.weekPlanningReminderEnabled, weekMinutes: settings.weekPlanningReminderMinutes)
         Form {
+            if environment.modules.isEnabled(.books) {
+                Section("Bücher") {
+                    Toggle("Im Tagesabschluss zeigen", isOn: $settings.booksInEvening)
+                }
+            }
             Section {
                 DatePicker("Zielschlafzeit", selection: $settings.bedtimeMinutes.asTime(), displayedComponents: .hourAndMinute)
                 Toggle("Erinnerungen am Abend", isOn: $settings.eveningRemindersEnabled)

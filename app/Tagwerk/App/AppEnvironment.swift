@@ -154,6 +154,7 @@ final class AppEnvironment {
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
         isEnabled: { [settings] in settings.friendEveningQuestionEnabled })
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
+    let books = BookLibrary()
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.
     let advice: AdviceModel
@@ -733,6 +734,7 @@ final class AppEnvironment {
                 self.writeSnapshot()
             }
         )
+        self.modules.hasBooks = { [weak self] in self?.books.books.isEmpty == false }
         self.modules.classifyInitialInstall(freshInstall: freshInstall, isUITest: UITestMode.isActive,
                                             uiTestArguments: ProcessInfo.processInfo.arguments)
         taskList.onCompletionChanged = { id, isCompleted in
@@ -1175,6 +1177,7 @@ final class AppEnvironment {
             self.notes.ensureDefaultFolders()
             await self.reloadAfterRestore()
         })
+        books.connect(PrivateCloudDatabase(identifier: identifier, headName: "reading-books-v1"), cloud: service)
         service.observe(context)
         cloud = service
     }
