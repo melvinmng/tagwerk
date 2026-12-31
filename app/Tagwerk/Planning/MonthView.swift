@@ -4,6 +4,7 @@ import TagwerkCore
 /// Month grid with a load bar and separate marks for deadlines and suggestions.
 struct MonthView: View {
     @Bindable var model: PlanningModel
+    @Environment(AppEnvironment.self) private var environment
     @State private var drawerHandleHeight: CGFloat = 58
     let onSelectDay: (PlanDay) -> Void
     let onOpenEvent: (CalendarEvent) -> Void
@@ -19,6 +20,12 @@ struct MonthView: View {
         ScrollView {
             if model.days.contains(where: { !$0.isPast }) {
                 AIPlanBar(scope: .month)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+            }
+            if environment.settings.deadlineForecastEnabled, model.anchor.year > model.today.year
+                || (model.anchor.year == model.today.year && model.anchor.month >= model.today.month) {
+                DeadlineForecastEntry(scope: .month(containing: model.anchor, calendar: model.calendar))
                     .padding(.horizontal)
                     .padding(.vertical, 8)
             }

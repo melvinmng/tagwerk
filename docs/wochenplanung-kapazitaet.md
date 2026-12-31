@@ -43,3 +43,18 @@ let forecast = try snapshot.forecast(for: selected, checkpoints: snapshot.calend
 ## Wochenplanung
 
 Schritt 3 und 4 verwenden dieselben Fälligkeiten. Schritt 4 zeigt die Aufgabe einmal mit Zuordnung, Blocktagen und Frist. Die Schnellzuweisung prüft Aufgabe, frühesten Beginn, Kalenderblöcke und bestehende Planung erneut und speichert nur den lokalen Tag. Eine überholte Zuordnung darf ersetzt werden. Die Wochenansicht ist optional. Der Rückweg merkt sich die Woche während der laufenden App-Sitzung, lädt den gesicherten Rückblick und öffnet wieder Schritt 4. Über „Weiter“ bleiben Schritt 5 und der Abschluss erreichbar.
+
+## Fristenprognose
+
+„Einstellungen → Planung und Zeiten → Fristenprognose“ aktiviert die Einträge in Woche, Monat und Projektfortschritt. Die Option ist anfangs ausgeschaltet. Die Prognose benötigt vollen Kalenderzugriff und liest die ausgewählten Kalender. Die Simulation gilt bis zum Schließen des Blatts. Der Schalter für Erfahrungswerte gilt wie bisher für die gesamte Planung.
+
+```swift
+let scope = DeadlineForecastScope.month(containing: anchor, calendar: environment.planning.calendar)
+let report = try await environment.deadlineCapacity.report(for: scope, simulate: false)
+```
+
+- `calendar(range)` erfasst die offenen persönlichen Aufgaben bis zum Ende der Seite. Der Kalender enthält alle Tage zwischen heute und einer späteren Seite. Die Monatsansicht verwendet den tatsächlichen Monatsletzten. Die nutzbare Zeit beginnt immer am Beobachtungszeitpunkt.
+- `project(reference, facts: load.facts, incomplete: …)` vergleicht den Bedarf aller offenen, nicht archivierten Projektvorgänge einschließlich anderer Bearbeiter mit der eigenen freien Zeit. Die Ansicht zeigt veraltete oder unvollständige Projektdaten an. Für GitHub-Boards gelten Aufwand und Frist der jeweiligen Karte. Kalendertermine beeinflussen die freie Zeit projektübergreifend. Nur verknüpfte Kalenderfristen der Projektaufgaben werden im Projekt aufgelistet.
+- Der Projektzeitraum reicht mindestens bis Monatsende und darüber hinaus bis zur letzten bekannten Aufgaben- oder Epic-Frist. Dadurch werden auch verknüpfte Termine für undatierte Aufgaben innerhalb dieses Zeitraums erkannt. Kalenderabfragen erfolgen je Kalenderjahr. Der Saldo und die Anrechnung von Blöcken laufen durchgehend über die Jahresgrenzen.
+- `limits` enthält den kumulierten Bedarf je Zeitpunkt. Die früheste einschlägige Frist löst den Bedarf genau einmal aus. Spätere P1-, Epic-, Kalender- und Boardfristen bleiben als Prüfpunkte sichtbar. Die Spanne umfasst den geschätzten und den anhand der Messwerte korrigierten Rest. Fehlende Schätzungen sind separat ausgewiesen. Nur `simulate: true` setzt dafür die eingestellte Standarddauer ein.
+- `tightDays` meldet Unterdeckung an Fristen, überzählige Minuten aus Wiederholungen und überbuchte Tageszuordnungen. Eine Zuordnung reserviert keine Uhrzeit. `advance(_:to:in:)` prüft die Aufgabe, Zuordnung und Blocklage vor dem Speichern erneut und ändert ausschließlich den lokalen Planungstag. Für Aufgaben mit Zeitblöcken öffnet sich die Aufgabenbearbeitung. Terminprobe und Arbeitszeitausnahme verwenden die bestehenden Dialoge.

@@ -180,7 +180,7 @@ struct DeadlineCapacityServiceTests {
         #expect(try await service.assign(task, to: day, week: week) == false)
         harness.calendarStore.storedEvents.removeAll()
         harness.planStore.assign(task.id, to: PlanDay(due(15)))
-        #expect(try harness.planStore.assignOpen(task.id, to: day, replacing: nil) == false)
+        #expect(try harness.planStore.assignIfUnchanged(task.id, to: day, replacing: nil) == false)
         #expect(try await service.assign(task, to: day, week: week) == false)
         #expect(try await service.assign(task, to: day, week: week, replacing: PlanDay(due(15))))
         #expect(harness.planStore.confirmsAssignment(task.id, to: day))
@@ -190,5 +190,149 @@ struct DeadlineCapacityServiceTests {
         let result = try await service.weekOverview(start: week)
         #expect(result.earlier.isEmpty && result.row(for: task.id)?.assigned == day)
         #expect(result.row(for: task.id)?.choices.isEmpty == true)
+    }
+
+    @Test func yearBoundaryKeepsLinkedDeadlinesAndCreditsFromBothCalendarQueries() async throws {
+        let due = DueDate(year: 2027, month: 1, day: 4)
+        let task = ProbeHarness.task("Release", due: due, estimate: 150)
+        let harness = try ProbeHarness(tasks: [task])
+        harness.settings.deadlineCalendarIDs = ["deadlines"]
+        let model = await harness.makeModel()
+        let january = PlanDay(year: 2027, month: 1, day: 1)
+        harness.store("december", from: harness.date(12, 31, 10), minutes: 45)
+        harness.store("january", from: january.date(wallMinutes: 600, calendar: harness.calendar), minutes: 30)
+        harness.store("limit", from: january.date(wallMinutes: 660, calendar: harness.calendar), calendarID: "deadlines")
+        for index in harness.calendarStore.storedEvents.indices {
+            harness.calendarStore.storedEvents[index].url = TaskLinkURL.make(task.id)
+        }
+        let service = DeadlineCapacityService(planning: model)
+        let report = try await service.report(for: .calendar(january...PlanDay(due)), simulate: false)
+        let row = try #require(report.limits.first)
+        #expect(row.events.map(\.eventID) == ["limit"])
+        #expect(row.id == DueDate(year: 2027, month: 1, day: 1, hour: 11, minute: 0))
+        #expect(row.balance.nominalOpenMinutes == 75)
+        #expect(report.days.filter { $0.id == january }.count == 1)
+        #expect(report.days.last?.id == PlanDay(due))
+        #expect(harness.calendarStore.writes.isEmpty)
+    }
+
+    @Test func projectIncludesLinkedCalendarDeadlineWithoutBoardDueDate() async throws {
+        let harness = try ProbeHarness()
+        harness.settings.deadlineCalendarIDs = ["deadlines"]
+        let model = await harness.makeModel()
+        let id = TaskID(source: .github, rawValue: "outside")
+        let reference = ProjectProgressReference(kind: .gitHubProject, id: "board", title: "Test")
+        let fact = ProjectItemFact(id: id.rawValue, title: "Release", estimateMinutes: 45)
+        let scope = DeadlineForecastScope.project(reference, facts: [fact], incomplete: false)
+        harness.store("release", from: harness.at(24, 11), calendarID: "deadlines")
+        harness.calendarStore.storedEvents[0].url = TaskLinkURL.make(id)
+        harness.store("private", from: harness.at(26, 11), calendarID: "deadlines")
+        let report = try await DeadlineCapacityService(planning: model).report(for: scope, simulate: false)
+        #expect(report.limits.count == 1)
+        #expect(report.limits.first?.tasks.first?.id == id)
+        #expect(report.limits.first?.balance.nominalOpenMinutes == 45)
+        #expect(report.last == harness.planDay(11, 30))
+    }
+
+    @Test func forecastAdvanceRequiresTheSameAssignmentAndNoNewBlock() async throws {
+        let task = ProbeHarness.task("Release", due: due(21), estimate: 75)
+        let harness = try ProbeHarness(tasks: [task])
+        let model = await harness.makeModel()
+        let service = DeadlineCapacityService(planning: model)
+        let target = PlanDay(due(19))
+        let scope = DeadlineForecastScope.calendar(harness.today...PlanDay(due(22)))
+        harness.planStore.assign(task.id, to: PlanDay(due(21)))
+        let report = try await service.report(for: scope, simulate: false)
+        let choice = try #require(report.candidates.first)
+        let milestone = harness.store("milestone", from: harness.at(21, 12), calendarID: "plan")
+        harness.calendarStore.storedEvents[0].url = TaskLinkURL.make(task.id)
+        model.deadlineMarks.mark(milestone, series: false)
+        let anchored = try await service.report(for: scope, simulate: false)
+        #expect(anchored.candidates.first?.hasBlocks == false)
+        harness.calendarStore.storedEvents.removeAll()
+        harness.store("new", title: task.title, from: harness.at(20, 10))
+        await #expect(throws: DeadlineCapacityService.ForecastError.self) {
+            try await service.advance(choice, to: target, in: scope)
+        }
+        #expect(harness.planStore.assignment(for: task.id) == PlanDay(due(21)))
+        harness.calendarStore.storedEvents.removeAll()
+        harness.planStore.assign(task.id, to: PlanDay(due(20)))
+        await #expect(throws: DeadlineCapacityService.ForecastError.self) {
+            try await service.advance(choice, to: target, in: scope)
+        }
+        let fresh = try await service.report(for: scope, simulate: false)
+        let updated = try #require(fresh.candidates.first)
+        try await service.advance(updated, to: target, in: scope)
+        #expect(harness.planStore.confirmsAssignment(task.id, to: target))
+        #expect(harness.taskList.items.first?.due == due(21))
+        #expect(harness.calendarStore.writes.isEmpty)
+    }
+
+    @Test func projectOnlyTaskReceivesExplicitCalendarCreditAndItsOwnHistory() async throws {
+        let harness = try ProbeHarness()
+        let model = await harness.makeModel()
+        let id = TaskID(source: .github, rawValue: "outside")
+        let reference = ProjectProgressReference(kind: .gitHubProject, id: "board", title: "Test")
+        let fact = ProjectItemFact(id: id.rawValue, title: "New", due: due(19), estimateMinutes: 100)
+        let scope = DeadlineForecastScope.project(reference, facts: [fact], incomplete: false)
+        harness.store("past", from: harness.at(17, 15), minutes: 25)
+        harness.store("scheduled", from: harness.at(19, 9), minutes: 30)
+        for i in harness.calendarStore.storedEvents.indices {
+            harness.calendarStore.storedEvents[i].url = TaskLinkURL.make(id)
+        }
+        let service = DeadlineCapacityService(planning: model, expectations: { tasks, _ in
+            Dictionary(uniqueKeysWithValues: tasks.map { ($0.id.key, 120) })
+        })
+        let report = try await service.report(for: scope, simulate: false)
+        let limit = try #require(report.limits.first)
+        #expect(limit.balance.nominalOpenMinutes == 45)
+        #expect(limit.balance.correctedOpenMinutes == 65)
+        #expect(report.candidates.isEmpty)
+        harness.settings.effortHistoryInPlanning = false
+        let nominal = try await service.report(for: scope, simulate: false)
+        #expect(nominal.limits.first?.balance.correctedOpenMinutes == 45)
+        #expect(!nominal.usesHistory)
+        #expect(harness.calendarStore.writes.isEmpty)
+    }
+
+    @Test func forecastDoesNotShowCalendarFreeTimeAfterLosingAccess() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let service = DeadlineCapacityService(planning: planning)
+        let viewModel = DeadlineForecastModel()
+        let scope = DeadlineForecastScope.calendar(harness.today...PlanDay(due(20)))
+        await viewModel.load(scope: scope, service: service)
+        guard case .loaded(let report) = viewModel.state else {
+            Issue.record("Missing forecast")
+            return
+        }
+        #expect(report.days.count == 3)
+        harness.calendarStore.calendarAccessState = .denied
+        await viewModel.load(scope: scope, service: service)
+        guard case .noCalendar = viewModel.state else {
+            Issue.record("Stale calendar capacity is still visible")
+            return
+        }
+    }
+
+    @Test func forecastPreferenceStartsOffAndSurvivesOptionalBackupAndCloudFields() throws {
+        let harness = try ProbeHarness()
+        let settings = harness.settings
+        #expect(!settings.deadlineForecastEnabled)
+        settings.deadlineForecastEnabled = true
+        var backup = AppSettingsBackup(settings)
+        let preferences = CloudPreferences()
+        var rows = try preferences.read(settings)
+        settings.deadlineForecastEnabled = false
+        backup.apply(to: settings)
+        #expect(settings.deadlineForecastEnabled)
+        settings.deadlineForecastEnabled = false
+        try preferences.apply(rows, to: settings)
+        #expect(settings.deadlineForecastEnabled)
+        rows.removeValue(forKey: "settings/deadlineForecastEnabled")
+        backup.deadlineForecastEnabled = nil
+        try preferences.apply(rows, to: settings)
+        backup.apply(to: settings)
+        #expect(settings.deadlineForecastEnabled)
     }
 }

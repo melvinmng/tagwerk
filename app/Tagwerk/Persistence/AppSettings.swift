@@ -79,6 +79,8 @@ final class AppSettings {
     var deadlineCalendarIDs: [String]? = nil
     /// Duration counted for tasks without effort.
     var defaultTaskMinutes: Int = 30
+    /// Opt in to the local forecast in the calendar and project progress.
+    var deadlineForecastEnabled: Bool = false
     var defaultEventMinutes: Int = 60
     /// Shows identical events from several calendars as one row (design §13.11).
     var mergeDuplicateEvents: Bool = true

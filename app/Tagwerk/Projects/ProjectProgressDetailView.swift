@@ -134,6 +134,12 @@ struct ProjectProgressDetailView: View {
         }
         periodSection(range)
         headerSection(summary, range: range, proxy: proxy)
+        if environment.settings.deadlineForecastEnabled {
+            let complete: Bool = if case .loaded = state { !load.isTruncated } else { false }
+            Section {
+                DeadlineForecastEntry(scope: .project(reference, facts: load.facts, incomplete: !complete))
+            }
+        }
         if load.facts.isEmpty {
             Section { Text("In diesem Projekt gibt es noch nichts.").foregroundStyle(.secondaryText) }
         } else {

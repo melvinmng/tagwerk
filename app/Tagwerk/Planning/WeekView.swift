@@ -57,6 +57,9 @@ struct WeekView: View {
                         .listRowSeparator(.hidden)
                 }
             }
+            if environment.settings.deadlineForecastEnabled, model.range.upperBound >= model.today {
+                Section { DeadlineForecastEntry(scope: .calendar(model.range)) }
+            }
             let marks = model.currentExtras
             ForEach(model.days) { plan in
                 let content = model.weekContent(for: plan)

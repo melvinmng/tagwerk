@@ -950,6 +950,16 @@
         }
       }
     },
+    "%@ offen · %@ frei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ remaining · %2$@ free"
+          }
+        }
+      }
+    },
     "%@ ohne Projekt": {
       "localizations": {
         "en": {
@@ -8288,6 +8298,16 @@
         }
       }
     },
+    "Alle offenen Projektaufgaben mit Frist im Vergleich zu deiner freien Zeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All open project tasks with deadlines compared with your free time."
+          }
+        }
+      }
+    },
     "Alle offenen lokalen Aufgaben gemeinsam anlegen": {
       "localizations": {
         "en": {
@@ -10252,6 +10272,16 @@
         }
       }
     },
+    "Arbeitstag anpassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust workday"
+          }
+        }
+      }
+    },
     "Arbeitstag verschoben": {
       "localizations": {
         "en": {
@@ -11262,6 +11292,16 @@
         }
       }
     },
+    "Aufgaben vorziehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move tasks earlier"
+          }
+        }
+      }
+    },
     "Aufgaben werden erst nach deiner Bestätigung angelegt. Die Auswahl ändert die Vorlage nicht.": {
       "localizations": {
         "en": {
@@ -11585,6 +11625,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Effort, tasks without effort, minutes"
+          }
+        }
+      }
+    },
+    "Aufwandsspanne · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effort range · %@"
           }
         }
       }
@@ -13716,6 +13766,16 @@
         }
       }
     },
+    "Bis %@ fehlen bis zu %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortfall by %1$@ · up to %2$@."
+          }
+        }
+      }
+    },
     "Bis Blockende · %lld min": {
       "localizations": {
         "en": {
@@ -13858,6 +13918,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Until the deadline · %1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "Bis zur Frist fehlen bis zu %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shortfall at the deadline is up to %@."
           }
         }
       }
@@ -18285,6 +18355,16 @@
         }
       }
     },
+    "Die Aufgabe konnte nicht vorgezogen werden. Prüfe die Aufgabe und ihre Zeitblöcke.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t move the task earlier. Check the task and its time blocks."
+          }
+        }
+      }
+    },
     "Die Aufgabe wurde inzwischen geändert.": {
       "localizations": {
         "en": {
@@ -19545,6 +19625,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Columns are grouped by Jira status."
+          }
+        }
+      }
+    },
+    "Die Spanne vergleicht Schätzung und Erfahrungswert. Ohne passende Messungen bleibt die Schätzung gleich. Der Schalter gilt für die gesamte Planung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The range compares your estimate with past effort. Without matching records, the estimate stays the same. This setting applies to all planning."
           }
         }
       }
@@ -23197,6 +23287,36 @@
         }
       }
     },
+    "Engpasstage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Days with shortfalls"
+          }
+        }
+      }
+    },
+    "Engpasstage · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Days with shortfalls · %lld"
+          }
+        }
+      }
+    },
+    "Engpässe und Tageskapazität": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortfalls and daily capacity"
+          }
+        }
+      }
+    },
     "Entferne Zugangsdaten aus deiner Nachricht. Sie wurde nicht gesendet.": {
       "localizations": {
         "en": {
@@ -23633,6 +23753,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Epic"
+          }
+        }
+      }
+    },
+    "Epic · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Epic · %@"
           }
         }
       }
@@ -25221,12 +25351,42 @@
         }
       }
     },
+    "Fehlende Schätzungen mit %@ simulieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use %@ for missing estimates in this simulation"
+          }
+        }
+      }
+    },
+    "Fehlende Schätzungen · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing estimates · %lld"
+          }
+        }
+      }
+    },
     "Fehlende Tage": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Missing days"
+          }
+        }
+      }
+    },
+    "Fehlende Zeit · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortfall · %@"
           }
         }
       }
@@ -26500,6 +26660,16 @@
         }
       }
     },
+    "Freie Zeit · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free time · %@"
+          }
+        }
+      }
+    },
     "Freier Fokus": {
       "localizations": {
         "en": {
@@ -26830,6 +27000,16 @@
         }
       }
     },
+    "Fristenprognose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline forecast"
+          }
+        }
+      }
+    },
     "Fristtermin auswählen": {
       "localizations": {
         "en": {
@@ -26866,6 +27046,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Past experiments"
+          }
+        }
+      }
+    },
+    "Früheren Tag wählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an earlier day"
           }
         }
       }
@@ -28911,6 +29101,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimated study time: %lld min"
+          }
+        }
+      }
+    },
+    "Geschätzter Rest · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated remaining work · %@"
           }
         }
       }
@@ -33180,6 +33380,16 @@
         }
       }
     },
+    "Jede Frist zählt den offenen Aufwand bis dahin. Freie Zeit berücksichtigt Termine, Puffer, Fahrzeiten, Pausen, Zeitblöcke und Wiederholungen. Einzelne Zeitfenster können zu kurz sein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each deadline includes all remaining work due by then. Free time accounts for events, buffers, travel, breaks, time blocks and recurring tasks. Individual slots may be too short."
+          }
+        }
+      }
+    },
     "Jede Zeile braucht einen Text und darf keinen Zeilenumbruch enthalten.": {
       "localizations": {
         "en": {
@@ -34143,6 +34353,16 @@
         }
       }
     },
+    "Kapazität, Engpass, Fristen, Projektfortschritt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capacity, shortfall, deadlines, project progress"
+          }
+        }
+      }
+    },
     "Kapitalwert": {
       "localizations": {
         "en": {
@@ -34908,6 +35128,16 @@
         }
       }
     },
+    "Keine Aufgabe lässt sich weiter vorziehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tasks can be moved any earlier."
+          }
+        }
+      }
+    },
     "Keine Aufgaben": {
       "localizations": {
         "en": {
@@ -35044,6 +35274,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No travel time for this event"
+          }
+        }
+      }
+    },
+    "Keine Frist bis %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No deadlines through %@."
           }
         }
       }
@@ -40324,6 +40564,16 @@
         }
       }
     },
+    "Mit Erfahrungswerten · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Based on past effort · %@"
+          }
+        }
+      }
+    },
     "Mit Face ID schützen": {
       "localizations": {
         "en": {
@@ -44253,6 +44503,16 @@
         }
       }
     },
+    "Nur der Planungstag ändert sich. Die Fälligkeit bleibt erhalten. Die Zuordnung reserviert keine Uhrzeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the planned day changes. The due date stays the same. Assigning a day doesn’t reserve a time slot."
+          }
+        }
+      }
+    },
     "Nur der Text dieser Zeile wird als Aufgabentitel übernommen. Du kannst ihn vor dem Speichern ändern.": {
       "localizations": {
         "en": {
@@ -45506,6 +45766,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Measured without estimate"
+          }
+        }
+      }
+    },
+    "Ohne Simulation bleiben Aufgaben ohne Schätzung aus der Summe. Die Simulation ändert keine Aufgaben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The total excludes tasks without estimates unless you enable the simulation. The simulation leaves tasks unchanged."
+          }
+        }
+      }
+    },
+    "Ohne Standarddauer · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without default duration · %@"
           }
         }
       }
@@ -47326,6 +47606,16 @@
         }
       }
     },
+    "Prognose nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forecast unavailable"
+          }
+        }
+      }
+    },
     "Project": {
       "extractionState": "stale",
       "localizations": {
@@ -47438,6 +47728,16 @@
         }
       }
     },
+    "Projektdaten sind unvollständig oder veraltet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project data is incomplete or out of date."
+          }
+        }
+      }
+    },
     "Projekte": {
       "localizations": {
         "en": {
@@ -47504,6 +47804,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Project progress"
+          }
+        }
+      }
+    },
+    "Projektfrist · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project deadline · %@"
           }
         }
       }
@@ -50936,6 +51246,16 @@
         }
       }
     },
+    "Simulation mit Standarddauer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulating with the default duration"
+          }
+        }
+      }
+    },
     "Siri & Kurzbefehle": {
       "localizations": {
         "en": {
@@ -53434,6 +53754,16 @@
         }
       }
     },
+    "Tageskapazität": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily capacity"
+          }
+        }
+      }
+    },
     "Tageslicht": {
       "localizations": {
         "en": {
@@ -53587,6 +53917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel workday change"
+          }
+        }
+      }
+    },
+    "Tageszuordnung · %@ zu viel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assigned tasks · %@ over capacity"
           }
         }
       }
@@ -59336,6 +59676,16 @@
         }
       }
     },
+    "Weitere Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other days"
+          }
+        }
+      }
+    },
     "Weitere Vorgänge laden": {
       "localizations": {
         "en": {
@@ -60169,6 +60519,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recurrence is managed in Jira."
+          }
+        }
+      }
+    },
+    "Wiederholungen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring tasks · %@"
+          }
+        }
+      }
+    },
+    "Wiederholungen · %@ zu viel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring tasks · %@ over capacity"
           }
         }
       }
@@ -61157,6 +61527,16 @@
         }
       }
     },
+    "Zeigt freie Zeit und offenen Aufwand in Woche, Monat und Projektfortschritt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows free time and remaining effort in the week, month and project progress views."
+          }
+        }
+      }
+    },
     "Zeigt offene Fokusaufgaben im heutigen Tagesplan.": {
       "localizations": {
         "en": {
@@ -61488,6 +61868,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time blocks %lld"
+          }
+        }
+      }
+    },
+    "Zeitblöcke bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit time blocks"
           }
         }
       }

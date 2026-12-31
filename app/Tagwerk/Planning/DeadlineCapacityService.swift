@@ -66,7 +66,10 @@ struct DeadlineCapacityService {
     let planning: PlanningModel
     var expectations: ([TaskItem], Date) -> [String: Int] = { _, _ in [:] }
 
-    func snapshot(in range: ClosedRange<PlanDay>, asOf observation: Date? = nil) async throws -> DeadlineCapacitySnapshot {
+    /// A project may supply its own estimates and items outside the personal task selection.
+    /// Keep calendar links and recurring reservations global even for a project-only balance.
+    func snapshot(in range: ClosedRange<PlanDay>, asOf observation: Date? = nil,
+                  forecastTasks: [TaskItem]? = nil) async throws -> DeadlineCapacitySnapshot {
         let reminders = await planning.planningReminders()
         let now = observation ?? planning.now()
         let calendar = planning.calendar
@@ -81,14 +84,15 @@ struct DeadlineCapacityService {
             }
         }
         let rules = planning.recurrenceRules(for: series)
-        let state = planning.resolvedDayPlans(in: range, series: series)
+        let state = try calendarRead(in: range, series: series)
         let events = state.plans.flatMap(\.deadlines).filter(\.isEvent)
-        let anchors = planning.deadlineAnchors(for: events) { state.links[$0] }
+        let anchors = planning.deadlineAnchors(for: events) { state.eventLinks[$0] }
         let ordinaryStart = today.adding(days: -60, calendar: calendar)
         let windows = sessionStarts(plans: state.plans, series: series, today: today, calendar: calendar)
         let first = windows.values.compactMap { $0.values.min() }.min() ?? max(today, range.lowerBound)
         let history = workHistory(from: min(first, ordinaryStart).startDate(in: calendar), until: now)
-        let worked = open.reduce(into: [TaskID: Int]()) { result, task in
+        let selected = forecastTasks ?? open
+        let worked = selected.reduce(into: [TaskID: Int]()) { result, task in
             let minutes = history.workedMinutes(for: task.id, since: ordinaryStart.startDate(in: calendar))
             if minutes > 0 { result[task.id] = minutes }
         }
@@ -99,7 +103,7 @@ struct DeadlineCapacityService {
         var plans: [DayPlan] = []
         if prefix < range.lowerBound {
             let before = prefix...range.lowerBound.adding(days: -1, calendar: calendar)
-            plans = planning.resolvedDayPlans(in: before, series: series, withDeadlines: false).plans
+            plans = try calendarRead(in: before, series: series, withDeadlines: false).plans
         }
         plans += state.plans
         let inputs = plans.map { plan in
@@ -129,10 +133,31 @@ struct DeadlineCapacityService {
         }
         let allDays = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
         return DeadlineCapacitySnapshot(calendar: calendar, asOf: now, hasCalendarAccess: planning.calendarStore.calendarAccessState == .fullAccess,
-                                        days: days, tasks: open, assignments: planning.planStore.assignments(in: allDays),
+                                        days: days, tasks: selected, assignments: planning.planStore.assignments(in: allDays),
                                         recurrenceRules: rules, events: events, anchors: anchors,
-                                        eventLinks: state.links.filter { state.deadlineEventIDs.contains($0.key) }, workedMinutes: worked,
-                                        expectedMinutes: expectations(open, now))
+                                        eventLinks: state.eventLinks, workedMinutes: worked,
+                                        expectedMinutes: planning.settings.effortHistoryInPlanning ? expectations(selected, now) : [:])
+    }
+
+    /// Keep each calendar query within one year while preserving every day of long project horizons.
+    /// Recurrence sessions and cumulative credits run across the joined plans, including year boundaries.
+    private func calendarRead(in range: ClosedRange<PlanDay>, series: [RecurringSeries], withDeadlines: Bool = true) throws
+        -> (plans: [DayPlan], eventLinks: [String: TaskID]) {
+        var plans: [DayPlan] = []
+        var links: [String: TaskID] = [:]
+        var start = range.lowerBound
+        while start <= range.upperBound {
+            try Task.checkCancellation()
+            let end = min(range.upperBound, PlanDay(year: start.year, month: 12, day: 31))
+            let state = planning.resolvedDayPlans(in: start...end, series: series, withDeadlines: withDeadlines)
+            plans += state.plans
+            for key in state.deadlineEventIDs {
+                if let id = state.links[key] { links[key] = id }
+            }
+            if end == range.upperBound { break }
+            start = end.adding(days: 1, calendar: planning.calendar)
+        }
+        return (plans, links)
     }
 
     /// Treat explicit links as evidence of elapsed work. Matching a title alone in the past is ambiguous.
