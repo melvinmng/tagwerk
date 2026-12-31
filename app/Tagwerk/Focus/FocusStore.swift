@@ -59,7 +59,7 @@ final class FocusStore {
         return all.filter { ($0.endedAt ?? .distantPast) > since }
     }
 
-    /// Sessions that ended inside `interval` and left a piece of the collection or not, newest first.
+    /// Finished sessions, newest first. An end at midnight belongs only to the following day.
     func finishedSessions(in interval: DateInterval? = nil) -> [FocusSessionRecord] {
         _ = revision
         let descriptor: FetchDescriptor<FocusSessionRecord>
@@ -75,7 +75,11 @@ final class FocusStore {
         }
         let all = (try? context.fetch(descriptor)) ?? []
         guard let interval else { return all }
-        return all.filter { interval.contains($0.endedAt ?? .distantPast) }
+        let bounds = interval.start..<interval.end
+        return all.filter { record in
+            guard let endedAt = record.endedAt else { return false }
+            return bounds.contains(endedAt)
+        }
     }
 
     // MARK: Samples

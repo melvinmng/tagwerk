@@ -32,11 +32,12 @@ struct WeekReflectionSections: View {
         ExperimentReviewSection(planning: environment.planning, route: $experimentDestination)
 
         WeekReflectionFields(reflection: $model.reflection)
+            .disabled(!model.canEditReflection)
 
         Section {
             Button {
                 // What was typed here is saved first: the sheet works on the same stored reflection.
-                model.saveReflection()
+                guard model.saveReflection() else { return }
                 environment.routines.openWeek()
             } label: {
                 HStack {
@@ -51,6 +52,7 @@ struct WeekReflectionSections: View {
                 if sheet == nil { Task { await model.reload() } }
             }
             WeekPlanningChecklist(reflection: $model.reflection)
+                .disabled(!model.canEditReflection)
             Button { model.planNextWeek() } label: {
                 HStack {
                     Text("Woche planen")
@@ -114,5 +116,37 @@ struct WeekPlanningChecklist: View {
         Toggle("Termine und Gewohnheiten in den Kalender eingetragen?", isOn: $reflection.calendarPlanned)
         Toggle("Projekte und Tasks der Woche eingetragen?", isOn: $reflection.tasksPlanned)
         Toggle("Kurzen Moment für Dankbarkeit genommen?", isOn: $reflection.gratitudeTaken)
+    }
+}
+
+/// Outside the scrolling content so that failed navigation always leaves recovery actions visible.
+struct ReflectionFailureBar: View {
+    let model: WeekReviewModel
+    @State private var confirmingDiscard = false
+
+    var body: some View {
+        if model.reflectionLoadFailed || model.reflectionSaveFailed {
+            VStack(spacing: 8) {
+                if model.reflectionLoadFailed {
+                    Text("Reflexion konnte nicht geladen werden.")
+                } else {
+                    Text("Reflexion konnte nicht gespeichert werden. Dein Entwurf ist noch hier.")
+                }
+                ActionGridLayout {
+                    Button("Erneut versuchen") { model.retryReflection() }
+                    if model.reflectionSaveFailed {
+                        Button("Entwurf verwerfen", role: .destructive) { confirmingDiscard = true }
+                            .confirmationDialog("Änderungen verwerfen", isPresented: $confirmingDiscard) {
+                                Button("Verwerfen", role: .destructive) { model.discardReflection() }
+                                Button("Abbrechen", role: .cancel) {}
+                            }
+                    }
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding()
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+        }
     }
 }

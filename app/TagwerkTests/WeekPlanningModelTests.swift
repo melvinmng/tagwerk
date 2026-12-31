@@ -23,13 +23,13 @@ struct WeekPlanningModelTests {
 
     /// Wednesday is the 18th, Sunday the 22nd of November 2026.
     private func make(today: Int, tasks: [TaskItem] = [], events: [WeekPlanningModel.DeadlineEvent] = [],
-                      now: (() -> Date)? = nil) -> WeekPlanningModel {
+                      now: (() -> Date)? = nil, routineStore: RoutineStore? = nil) -> WeekPlanningModel {
         let noon = DueDate(year: 2026, month: 11, day: today, hour: 12).startDate(in: calendar)
         let clock = now ?? { noon }
         let opened = self.opened
         let review = WeekReviewModel(store: store, health: FakeHealthStore(), settings: settings, calendar: calendar, now: clock,
                                      completedReminders: { _ in [] }, completedLocalTasks: { _ in [] },
-                                     routineStore: routines, openPlanWeek: { opened.days.append($0) })
+                                     routineStore: routineStore ?? routines, openPlanWeek: { opened.days.append($0) })
         return WeekPlanningModel(weekReview: review, calendar: calendar, now: clock, tasks: { tasks }, deadlineEvents: { _ in events })
     }
 
@@ -47,6 +47,49 @@ struct WeekPlanningModelTests {
         #expect(reflection(9).wentWell == "Viel geschafft")
         // Not the running week.
         #expect(reflection(16) == WeekReflection())
+    }
+
+    private final class SaveControl { var fails = true }
+
+    @Test func failedInsert_keepsPlanningOpenAndRetriesOnTheReviewedWeek() async {
+        let control = SaveControl()
+        let failing = RoutineStore(context: container.mainContext, commitReflection: { context in
+            if control.fails { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        })
+        let model = make(today: 18, routineStore: failing)
+        await model.load()
+        model.next()
+        model.weekReview.reflection.wentWell = "Draft"
+        model.next()
+        model.back()
+        #expect(!model.close())
+        #expect(!model.openPlanWeek())
+        #expect(model.step == .reflection && opened.days.isEmpty)
+        #expect(model.weekReview.reflectionSaveFailed && model.weekReview.reflection.wentWell == "Draft")
+        #expect(reflection(9) == WeekReflection() && failing.revision == 0)
+        control.fails = false
+        model.weekReview.retryReflection()
+        #expect(model.close())
+        #expect(!model.weekReview.hasUnsavedReflection && !model.weekReview.reflectionSaveFailed)
+        #expect(reflection(9).wentWell == "Draft" && failing.revision == 1)
+        model.next()
+        #expect(model.step == .deadlines)
+    }
+
+    @Test func failedChecklistSave_explicitDiscardRestoresStoredReflectionAndAllowsClose() async {
+        seed(9, "Stored")
+        let failing = RoutineStore(context: container.mainContext, commitReflection: { _ in throw CocoaError(.fileWriteUnknown) })
+        let model = make(today: 18, routineStore: failing)
+        await model.load()
+        for _ in 0..<4 { model.next() }
+        model.weekReview.reflection.tasksPlanned = true
+        #expect(!model.close())
+        #expect(model.isLastStep && model.weekReview.reflection.tasksPlanned)
+        model.weekReview.discardReflection()
+        #expect(model.close())
+        #expect(model.weekReview.reflection == WeekReflection(wentWell: "Stored"))
+        #expect(!model.weekReview.reflectionSaveFailed && failing.revision == 0)
     }
 
     @Test func weekPlanning_onSunday_reviewsTheRunningWeek() async {

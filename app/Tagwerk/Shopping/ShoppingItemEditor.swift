@@ -17,12 +17,14 @@ final class ShoppingItemEditor {
     var categoryID: UUID?
 
     private let model: ShoppingModel
+    private let snapshot: ShoppingModel.EditorSnapshot
     private let initialCategoryID: UUID?
     private var state: State = .editing
 
     init(model: ShoppingModel, item: ShoppingItem) {
         self.model = model
         self.item = item
+        self.snapshot = model.editorSnapshot(for: item)
         self.name = item.name
         self.quantity = item.quantity ?? ""
         let categoryID = model.categoryID(of: item)
@@ -42,11 +44,7 @@ final class ShoppingItemEditor {
     }
 
     var hasChanges: Bool {
-        hasReminderChanges || categoryID != initialCategoryID
-    }
-
-    private var hasReminderChanges: Bool {
-        name != item.name || (!item.hasLongNotes && quantity != (item.quantity ?? ""))
+        snapshot.hasReminderChanges(name: name, quantity: quantity) || categoryID != initialCategoryID
     }
 
     var errorMessage: String? {
@@ -56,21 +54,15 @@ final class ShoppingItemEditor {
 
     func save() async -> Bool {
         guard canSave else { return false }
-        let submittedCategory = categoryID
         return await perform(fallback: String(localized: "Speichern fehlgeschlagen. Bitte erneut versuchen.")) {
-            if hasReminderChanges {
-                try await model.update(id: item.id, name: name, quantity: quantity)
-            }
-            // Remember the category under the saved name, only after the reminder write has succeeded.
-            if submittedCategory != initialCategoryID {
-                model.setCategory(submittedCategory, forItemID: item.id)
-            }
+            try await model.saveEdit(snapshot, name: name, quantity: quantity,
+                                     category: categoryID == initialCategoryID ? .unchanged : .set(categoryID))
         }
     }
 
     func delete(undo: UndoCenter) async -> Bool {
         await perform(fallback: String(localized: "Löschen fehlgeschlagen. Bitte erneut versuchen.")) {
-            try await model.delete(id: item.id, undo: undo)
+            try await model.delete(snapshot, undo: undo)
         }
     }
 
@@ -81,6 +73,8 @@ final class ShoppingItemEditor {
             try await operation()
             state = .finished
             return true
+        } catch ShoppingModel.EditorError.conflict {
+            state = .failed(String(localized: "Der Artikel wurde geändert. Kopiere deine Änderungen und öffne den Artikel erneut."))
         } catch TaskWriteError.accessDenied {
             state = .failed(String(localized: "Kein Zugriff auf Erinnerungen"))
         } catch TaskWriteError.notFound {

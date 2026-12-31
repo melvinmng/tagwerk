@@ -49,7 +49,7 @@ final class FocusActivityController: FocusActivityControlling {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let current = generation
         // Never two: a leftover activity ends before the new one starts.
-        await Self.end(only: nil)
+        await endExistingActivities()
         guard generation == current else { return }
         let attributes = FocusActivityAttributes(title: content.title, isPomodoro: content.isPomodoro, hasTask: content.hasTask)
         activityID = (try? Activity.request(attributes: attributes, content: activityContent(content), pushType: nil))?.id
@@ -62,8 +62,8 @@ final class FocusActivityController: FocusActivityControlling {
 
     func end() async {
         generation += 1
-        await Self.end(only: nil)
         activityID = nil
+        await endExistingActivities()
     }
 
     // Activities are not Sendable, so they are looked up by identifier inside nonisolated helpers.
@@ -74,9 +74,14 @@ final class FocusActivityController: FocusActivityControlling {
         }
     }
 
-    /// Ends the activities with these identifiers, or all of them.
-    private nonisolated static func end(only ids: Set<String>?) async {
-        for activity in Activity<FocusActivityAttributes>.activities where ids?.contains(activity.id) ?? true {
+    /// Capture the identifiers before suspending so delayed cleanup cannot end a newer session.
+    private func endExistingActivities() async {
+        let ids = Set(Activity<FocusActivityAttributes>.activities.map(\.id))
+        if !ids.isEmpty { await Self.end(only: ids) }
+    }
+
+    private nonisolated static func end(only ids: Set<String>) async {
+        for activity in Activity<FocusActivityAttributes>.activities where ids.contains(activity.id) {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
     }

@@ -59,6 +59,7 @@ final class FocusTimerModel {
     @ObservationIgnored var showsWhenRestored = false
     @ObservationIgnored private var wake: Task<Void, Never>?
     @ObservationIgnored private var outputGeneration = 0
+    @ObservationIgnored private var desiredNotice: FocusPhaseNotice?
 
     init(store: FocusStore, settings: @escaping () -> FocusTimerSettings, activity: FocusActivityControlling,
          notifications: FocusNotificationScheduling, now: @escaping () -> Date = Date.init, wakesAtPhaseEnd: Bool = true,
@@ -128,7 +129,7 @@ final class FocusTimerModel {
         if let content = currentContent() {
             await activity.start(content)
             guard session?.id == new.id else {
-                await activity.end()
+                if session == nil { await activity.end() }
                 return
             }
         }
@@ -144,21 +145,21 @@ final class FocusTimerModel {
     }
 
     func resume() async {
-        guard var current = session, let since = current.state.pausedSince else { return }
+        guard var current = session, current.state.pausedSince != nil else { return }
         _ = bumpOutputGeneration()
-        current.state.pauses.append(DateInterval(start: since, end: max(since, now())))
-        current.state.pausedSince = nil
+        closePause(in: &current.state, at: now())
         update(current)
         await syncOutputs()
     }
 
     /// Ends a running break at once; the next work phase starts now.
     func skipBreak() async {
-        guard session != nil, let snap = snapshot(at: now()), snap.phase.isBreak else { return }
+        let moment = now()
+        guard var current = session, snapshot(at: moment)?.phase.isBreak == true else { return }
         _ = bumpOutputGeneration()
-        if snap.isPaused { await resume() }
-        guard var current = session else { return }
-        current.state.skips.append(now())
+        // Persist both changes before the first suspension so they always belong to the same session.
+        closePause(in: &current.state, at: moment)
+        current.state.skips.append(moment)
         update(current)
         await syncOutputs()
     }
@@ -188,7 +189,7 @@ final class FocusTimerModel {
             } else if snap.phase == .finished {
                 // A finished session is closed with its piece, the next one starts for the same task. The sheet stays open
                 // meanwhile: closing it and presenting it again right away would drop the second presentation.
-                await end(.completed, dismissSheet: false)
+                guard await end(.completed, dismissSheet: false) else { return }
                 await startFollowUp(of: current)
             }
         }
@@ -227,9 +228,10 @@ final class FocusTimerModel {
         let moment = now()
         if moment.timeIntervalSince(newest.start) > Self.staleAge {
             shield.sync(nil)
+            let generation = bumpOutputGeneration()
             close(newest, at: moment, as: nil)
             if activity.adopt() { await activity.end() }
-            await notifications.cancel()
+            if outputGeneration == generation { await setNotice(nil) }
             publishControlState()
             await shield.settle()
             return
@@ -261,7 +263,7 @@ final class FocusTimerModel {
         if let content = currentContent() {
             await activity.start(content)
             guard session?.id == new.id else {
-                await activity.end()
+                if session == nil { await activity.end() }
                 return
             }
         }
@@ -302,21 +304,35 @@ final class FocusTimerModel {
     private func syncOutputs(shieldPrepared: Bool = false) async {
         if !shieldPrepared { shield.sync(session?.state) }
         defer { publishControlState() }
-        let generation = bumpOutputGeneration()
         guard let session, let snap = snapshot(at: now()), let content = currentContent() else { return }
+        let generation = bumpOutputGeneration()
         let sessionID = session.id
         await activity.update(content)
         guard outputGeneration == generation, self.session?.id == sessionID else { return }
         if let phaseEnd = snap.phaseEnd {
             let kind = FocusActivityContent(title: "", state: session.state, snapshot: snap).kind
-            await notifications.schedule(FocusPhaseNotice(endingKind: kind, fireDate: phaseEnd,
-                                                          taskTitle: session.title.isEmpty ? nil : session.title, taskKey: session.taskKey))
+            await setNotice(FocusPhaseNotice(endingKind: kind, fireDate: phaseEnd,
+                                             taskTitle: session.title.isEmpty ? nil : session.title, taskKey: session.taskKey))
         } else {
-            await notifications.cancel()
+            await setNotice(nil)
         }
         guard outputGeneration == generation, self.session?.id == sessionID else { return }
         scheduleWake(at: snap.phaseEnd)
         await shield.settle()
+    }
+
+    /// A scheduler call already in flight can finish after a replacement session has published its notice.
+    private func setNotice(_ notice: FocusPhaseNotice?) async {
+        desiredNotice = notice
+        var pending: FocusPhaseNotice?
+        repeat {
+            pending = desiredNotice
+            if let pending {
+                await notifications.schedule(pending)
+            } else {
+                await notifications.cancel()
+            }
+        } while pending != desiredNotice
     }
 
     /// Syncs the outputs again right after the phase ended while the app is in use. State itself never depends on it.
@@ -333,9 +349,11 @@ final class FocusTimerModel {
 
     /// Ends the running session with `outcome` and removes the Live Activity and the notification. The sheet closes with it
     /// unless `dismissSheet` is false, for an end that is followed by a new session in the same sheet.
-    private func end(_ outcome: FocusOutcome, dismissSheet: Bool = true) async {
-        guard let record else { return }
-        _ = bumpOutputGeneration()
+    /// Returns whether this end still owns the transition, even if a replacement already started and stopped.
+    @discardableResult
+    private func end(_ outcome: FocusOutcome, dismissSheet: Bool = true) async -> Bool {
+        guard let record else { return false }
+        let generation = bumpOutputGeneration()
         shield.sync(nil)
         close(record, at: now(), as: outcome)
         wake?.cancel()
@@ -344,18 +362,23 @@ final class FocusTimerModel {
         self.record = nil
         publishControlState()
         await activity.end()
-        await notifications.cancel()
+        if outputGeneration == generation { await setNotice(nil) }
         await shield.settle()
+        return outputGeneration == generation && session == nil
+    }
+
+    private func closePause(in state: inout FocusTimerState, at moment: Date) {
+        if let since = state.pausedSince {
+            state.pauses.append(DateInterval(start: since, end: max(since, moment)))
+            state.pausedSince = nil
+        }
     }
 
     /// Writes the end of a session. Without `outcome` it is derived: a session that ran through is completed, any other
     /// is aborted, or discarded when under a minute.
     private func close(_ record: FocusSessionRecord, at moment: Date, as outcome: FocusOutcome?) {
         var state = record.state
-        if let since = state.pausedSince {
-            state.pauses.append(DateInterval(start: since, end: max(since, moment)))
-            state.pausedSince = nil
-        }
+        closePause(in: &state, at: moment)
         let before = FocusTimerRules.snapshot(of: state, at: moment)
         let ended = before.finishedAt.map { min($0, moment) } ?? moment
         state.endedAt = outcome == nil ? ended : moment

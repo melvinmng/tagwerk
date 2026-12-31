@@ -28,9 +28,9 @@ struct WeekPlanningSheet: View {
             }
             .safeAreaInset(edge: .bottom) { navigation }
             .task { await model.load() }
-            // Swiping the sheet away saves what was typed.
-            .onDisappear { model.close() }
+            .safeAreaInset(edge: .top) { ReflectionFailureBar(model: model.weekReview) }
         }
+        .interactiveDismissDisabled(model.weekReview.hasUnsavedReflection)
     }
 
     private var stepList: some View {
@@ -49,7 +49,9 @@ struct WeekPlanningSheet: View {
             }
             switch model.step {
             case .review: reviewSteps
-            case .reflection: WeekReflectionFields(reflection: Bindable(model.weekReview).reflection, inPlanning: true)
+            case .reflection:
+                WeekReflectionFields(reflection: Bindable(model.weekReview).reflection, inPlanning: true)
+                    .disabled(!model.weekReview.canEditReflection)
             case .deadlines: deadlineSteps
             case .plan: planSteps
             case .habits: habitSteps
@@ -77,15 +79,17 @@ struct WeekPlanningSheet: View {
         .background(.bar)
     }
 
-    private func close() {
-        model.close()
+    @discardableResult
+    private func close() -> Bool {
+        guard model.close() else { return false }
         environment.routines.closeSheet()
+        return true
     }
 
     /// "Fertig": the planning is done, so the card "Wochenplanung" in "Planen" stays away for today (RO15b).
     private func finish() {
+        guard close() else { return }
         environment.routines.hideWeekPlanningCardToday()
-        close()
     }
 
     // MARK: 1 Review
@@ -111,8 +115,7 @@ struct WeekPlanningSheet: View {
         }
         Section {
             Button {
-                close()
-                environment.router.open(.review)
+                if close() { environment.router.open(.review) }
             } label: {
                 HStack {
                     Text("Ganzen Wochenrückblick öffnen")
@@ -196,8 +199,7 @@ struct WeekPlanningSheet: View {
     }
 
     private func openPlanWeek() {
-        model.openPlanWeek()
-        environment.routines.closeSheet()
+        if model.openPlanWeek() { environment.routines.closeSheet() }
     }
 
     // MARK: 5 Habits and appointments
@@ -206,6 +208,7 @@ struct WeekPlanningSheet: View {
     private var habitSteps: some View {
         Section {
             WeekPlanningChecklist(reflection: Bindable(model.weekReview).reflection)
+                .disabled(!model.weekReview.canEditReflection)
         }
         let habits = environment.habits.habits.filter { $0.pausedSince == nil }
         Section {

@@ -60,6 +60,22 @@ struct FocusStoreTests {
         #expect(store.runningSession()?.state == state)
     }
 
+    @Test func finishedSessions_countBoundaryCompletionOnlyInTheFollowingPeriod() {
+        let boundary = start.addingTimeInterval(30 * 60)
+        let before = session(endedAfter: 29, outcome: .completed, focused: 1740)
+        let atBoundary = session(endedAfter: 30, outcome: .completed, focused: 1800)
+        store.insert(before)
+        store.insert(atBoundary)
+        store.insert(session())
+
+        let first = store.finishedSessions(in: DateInterval(start: start, end: boundary))
+        let second = store.finishedSessions(in: DateInterval(start: boundary, duration: 3600))
+        #expect(first.map(\.id) == [before.id])
+        #expect(second.map(\.id) == [atBoundary.id])
+        #expect(store.finishedSessions(in: DateInterval(start: boundary, duration: 0)).isEmpty)
+        #expect(store.finishedSessions().count == 2)
+    }
+
     @Test func sessions_forTaskSinceDate() {
         store.insert(session(endedAfter: 25, outcome: .completed, focused: 1500, startOffset: 0))
         store.insert(session(endedAfter: 25, outcome: .completed, focused: 1500, startOffset: 120))
