@@ -78,7 +78,7 @@ struct SafetyCopyStoreTests {
         #expect(SafetyCopy.numbersByID(newestFirst: store.list()) == [first.id: 1, second.id: 2])
         #expect(try store.data(of: first) == Data([1]))
         #expect(try store.data(of: second) == Data([2]))
-        store.delete(first)
+        try store.delete(first)
         #expect(store.list() == [second])
         #expect(SafetyCopy.numbersByID(newestFirst: store.list()).isEmpty)
         #expect(try store.data(of: second) == Data([2]))
@@ -95,7 +95,7 @@ struct SafetyCopyStoreTests {
         let newest = try #require(copies.first)
         #expect(try reconnected.data(of: newest) == Data([2]))
         #expect(try reconnected.data(of: offline) == Data([2]))
-        reconnected.delete(newest)
+        try reconnected.delete(newest)
         #expect(try reconnected.data(of: first) == Data([1]))
     }
 
@@ -110,7 +110,7 @@ struct SafetyCopyStoreTests {
         try FileManager.default.removeItem(at: hidden)
         try FileManager.default.moveItem(at: unavailable, to: hidden)
         #expect(store().list() == [second, first])
-        store().delete(second)
+        try store().delete(second)
         #expect(try store().data(of: first) == Data([1]))
     }
 
@@ -188,11 +188,73 @@ struct SafetyCopyStoreTests {
         #expect(store.list().count == names.count + 1)
     }
 
+    @Test(arguments: [true, false])
+    func delete_requiresReachableDirectoryEvenWhenFileIsMissing(withBackupFolder: Bool) throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = store(withBackupFolder: withBackupFolder)
+        let copy = try store.write(Data([1]))
+        let other = try store.write(Data([2]))
+        let directory = withBackupFolder ? hidden : local
+        let disconnected = root.appendingPathComponent("disconnected")
+        try FileManager.default.moveItem(at: directory, to: disconnected)
+        #expect(throws: (any Error).self) { try store.delete(copy) }
+        try FileManager.default.moveItem(at: disconnected, to: directory)
+        #expect(try store.data(of: copy) == Data([1]))
+        try store.delete(copy)
+        try store.delete(copy)
+        #expect(store.list() == [other])
+        #expect(try store.data(of: other) == Data([2]))
+    }
+
+    @Test func delete_readOnlyFolderAllowsRetryWithoutRenumberingOnFailure() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = store()
+        let first = try store.write(Data([1]))
+        let second = try store.write(Data([2]))
+        let manager = FileManager.default
+        try manager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: hidden.path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: hidden.path) }
+        #expect(throws: (any Error).self) { try store.delete(second) }
+        #expect(SafetyCopy.numbersByID(newestFirst: store.list()) == [first.id: 1, second.id: 2])
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: hidden.path)
+        try store.delete(second)
+        #expect(store.list() == [first])
+        #expect(try store.data(of: first) == Data([1]))
+    }
+
+    @Test func delete_neverRemovesAReplacementDirectory() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let copy = try store().write(Data([1]))
+        let path = hidden.appendingPathComponent(copy.id)
+        try FileManager.default.removeItem(at: path)
+        try FileManager.default.createDirectory(at: path, withIntermediateDirectories: false)
+        let unrelated = path.appendingPathComponent("other")
+        try Data([2]).write(to: unrelated)
+        #expect(throws: (any Error).self) { try store().delete(copy) }
+        #expect(try Data(contentsOf: unrelated) == Data([2]))
+    }
+
+    @Test func delete_leavesSameNameInOtherLocationsUntouched() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let copy = try store().write(Data([1]))
+        let other = SafetyCopyStore(localDirectory: local, hiddenDirectory: root.appendingPathComponent("other"),
+                                    now: { clock.now }, calendar: calendar)
+        let sameName = try other.write(Data([2]))
+        #expect(copy.id == sameName.id)
+        try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
+        let localFile = local.appendingPathComponent(copy.id)
+        try Data([3]).write(to: localFile)
+        #expect(throws: (any Error).self) { try other.delete(copy) }
+        try store().delete(copy)
+        #expect(try other.data(of: sameName) == Data([2]))
+        #expect(try Data(contentsOf: localFile) == Data([3]))
+    }
+
     @Test func delete_andDataOf_workInTheRightPlace() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let copy = try store().write(Data("hello".utf8))
         #expect(try store().data(of: copy) == Data("hello".utf8))
-        store().delete(copy)
+        try store().delete(copy)
         #expect(store().list().isEmpty)
         #expect(throws: (any Error).self) { try store().data(of: copy) }
     }

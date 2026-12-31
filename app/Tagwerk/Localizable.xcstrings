@@ -58,6 +58,16 @@
         }
       }
     },
+    "%@\nDieser Stand lässt sich danach nicht mehr zurückholen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@\nThis state can no longer be restored afterwards."
+          }
+        }
+      }
+    },
     "%@ %@ am %@": {
       "extractionState": "stale",
       "localizations": {
@@ -17405,6 +17415,16 @@
         }
       }
     },
+    "Die Sicherheitskopie vom %@ ließ sich nicht löschen. Prüfe, ob der Ordner erreichbar ist und du Dateien löschen darfst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t delete the safety copy from %@. Check that the folder is available and you have permission to delete files."
+          }
+        }
+      }
+    },
     "Die Sicherung enthält dein Tagebuch unverschlüsselt.": {
       "localizations": {
         "en": {
@@ -18553,16 +18573,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "This folder itself"
-          }
-        }
-      }
-    },
-    "Dieser Stand lässt sich danach nicht mehr zurückholen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This state can no longer be restored afterwards."
           }
         }
       }
@@ -21509,6 +21519,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reload"
+          }
+        }
+      }
+    },
+    "Erneut löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try deleting again"
           }
         }
       }
@@ -32406,6 +32426,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Header row, column %lld"
+          }
+        }
+      }
+    },
+    "Kopie vom %@ erneut löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try deleting the copy from %@ again"
           }
         }
       }
