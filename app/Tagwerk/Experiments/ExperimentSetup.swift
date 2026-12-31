@@ -33,13 +33,13 @@ struct ExperimentSetup: View {
     @State private var failed = false
     private let discardTitle: LocalizedStringResource = "Experimententwurf verwerfen?"
 
-    init(planning: PlanningModel) {
+    init(planning: PlanningModel, prefill: ExperimentPlan? = nil) {
         self.planning = planning
         let start = planning.today
         let calendar = planning.calendar
         let initial = ExperimentKind.buffer.draft(start: start, calendar: calendar)
-        _draft = State(initialValue: initial)
-        _weekText = State(initialValue: String(initial.weeks))
+        _draft = State(initialValue: prefill ?? initial)
+        _weekText = State(initialValue: String(prefill?.weeks ?? initial.weeks))
         _templateDefaults = State(initialValue: Dictionary(uniqueKeysWithValues: ExperimentKind.allCases.map { kind in
             (kind, kind == .buffer ? initial : kind.draft(start: start, calendar: calendar))
         }))

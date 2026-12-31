@@ -669,6 +669,20 @@ enum DemoData {
                      protein: protein, carbs: carbs, fat: fat, isEstimated: true)
         }
         let intake = environment.intake
+        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPatterns") {
+            UserDefaults.standard.removeObject(forKey: "tagwerk.patternLabEnabled")
+            // Sixteen complete weeks ending on the pinned Sunday, split evenly around 1,500 ml.
+            for index in 0..<112 {
+                let date = calendar.date(byAdding: .day, value: index - 111, to: today)!.addingTimeInterval(8 * 3600)
+                let item = estimated("Test", "1", Double(1400 + index), protein: 40, carbs: 200, fat: 50)
+                let meal = MealValue(id: UUID(), date: date, kind: .breakfast, title: "Test", items: [item], origin: .estimated)
+                context.insert(MealRecord(meal, estimatedAt: date))
+                let water = (index < 56 ? 1100 : 1600) + index
+                context.insert(DrinkRecord(DrinkValue(id: UUID(), date: date, milliliters: water)))
+            }
+            try context.save()
+            return
+        }
         if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestWeightHistory") {
             environment.settings.bodyFatEnabled = true
             for offset in -5...0 {

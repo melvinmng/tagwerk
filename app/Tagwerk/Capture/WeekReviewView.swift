@@ -10,6 +10,8 @@ struct WeekReviewView: View {
     @State private var picking = false
     @State private var experimentDestination: ExperimentDestination?
     @State private var pendingSave: Task<Void, Never>?
+    @AppStorage("tagwerk.patternLabEnabled") private var patternLabEnabled = false
+    @State private var showingPatterns = false
 
     var body: some View {
         PagedContainer(canGoBack: true, canGoForward: model.canGoForward, isLocked: false, excludesLeadingEdge: true,
@@ -29,7 +31,14 @@ struct WeekReviewView: View {
         .task { await model.reload() }
         // Keep the presentation alive across lazy list updates, including when a start or stop replaces the source row.
         .sheet(item: $experimentDestination) { destination in
-            ExperimentSheet(planning: environment.planning, destination: destination)
+            if environment.modules.isEnabled(.experiments) {
+                ExperimentSheet(planning: environment.planning, destination: destination)
+            }
+        }
+        .sheet(isPresented: $showingPatterns) {
+            if patternLabEnabled && environment.modules.isEnabled(.capture) {
+                PatternLab(model: model)
+            }
         }
         // The reflection is saved shortly after typing and when the page closes.
         .onChange(of: model.reflection) { _, _ in
@@ -73,6 +82,21 @@ struct WeekReviewView: View {
                 EffortReviewSection(model: model)
                 // Phase 7: also in a week without any entry.
                 WeekReflectionSections(model: model, experimentDestination: $experimentDestination)
+                if environment.modules.isEnabled(.capture) {
+                    Section {
+                        Toggle(isOn: $patternLabEnabled) {
+                            WrappingTextLabel(text: String(localized: "Musterlabor aktivieren"))
+                        }
+                        .accessibilityLabel("Musterlabor aktivieren")
+                        .accessibilityIdentifier("patterns.enable")
+                        if patternLabEnabled {
+                            Button("Musterlabor öffnen") { showingPatterns = true }
+                                .accessibilityIdentifier("patterns.open")
+                        }
+                    } footer: {
+                        Text("Vergleiche zwei Signale aus bereits vorhandenen Daten auf diesem Gerät.")
+                    }
+                }
             }
             .listSectionSpacing(.compact)
             .contentMargins(.top, 12, for: .scrollContent)
