@@ -1302,13 +1302,14 @@ final class PlanningModel {
         return removed
     }
 
-    /// Puts the planned days back to what they were (`nil` = not planned); the counterpart of `releaseForWaiting` and of planning a
-    /// task out of a waiting mark. Reloads once.
-    func restorePlannedDays(_ days: [TaskID: PlanDay?]) async {
-        for (id, day) in days {
-            if let day { planStore.restore(id, to: day) } else { planStore.unassign(id) }
+    /// Check even unchanged days. Waiting undo must skip the entire task when its plan changed.
+    /// The caller restores the mark in the same main actor turn and reloads once after the batch.
+    func restorePlannedDay(of id: TaskID, from expected: PlanDay?, to previous: PlanDay?) -> Bool {
+        guard planStore.assignment(for: id) == expected else { return false }
+        if previous != expected {
+            if let previous { planStore.restore(id, to: previous) } else { planStore.unassign(id) }
         }
-        if !days.isEmpty { await reload() }
+        return true
     }
 
     /// Planned day and future blocks of a task, for the editor's "Geplant" section.

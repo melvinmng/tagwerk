@@ -3975,6 +3975,16 @@
         }
       }
     },
+    "%lld geänderte Aufgaben übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped %lld changed tasks"
+          }
+        }
+      }
+    },
     "%lld h": {
       "localizations": {
         "en": {
@@ -6132,6 +6142,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove 1 completed item?"
+          }
+        }
+      }
+    },
+    "1 geänderte Aufgabe übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped 1 changed task"
           }
         }
       }
@@ -42472,6 +42492,16 @@
         }
       }
     },
+    "Rückgängig nicht möglich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to undo"
+          }
+        }
+      }
+    },
     "Rückstand wächst": {
       "localizations": {
         "en": {
@@ -46770,6 +46800,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Subtotal on %@"
+          }
+        }
+      }
+    },
+    "Teilweise rückgängig gemacht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partially undone"
           }
         }
       }

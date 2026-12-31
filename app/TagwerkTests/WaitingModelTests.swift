@@ -249,6 +249,112 @@ struct WaitingModelTests {
         #expect(github.appliedEdits.isEmpty && github.createdDrafts.isEmpty && github.deleted.isEmpty)
     }
 
+    // MARK: Changes while the undo capsule is visible
+
+    @Test func bulkUndoOnlyRestoresUnchangedTasksAndAnnouncesSkippedCount() async throws {
+        let (waiting, _) = await system()
+        let unchanged = try task("Fahrrad")
+        let edited = try task("Bericht")
+        let replanned = try task("Abgabe")
+        let tasks = [unchanged, edited, replanned]
+        for item in tasks { planStore.assign(item.id, to: today) }
+        let original = store.set(WaitingDraft(note: "Original", followUp: today), for: unchanged)
+        waiting.requestSheet(forAll: tasks.map(\.id))
+        let request = try #require(waiting.sheet)
+        let sheet = waiting.makeSheetModel(for: request)
+        sheet.choice = .days(7)
+        await waiting.save(sheet.draft, for: sheet.tasks, deleteFutureBlocks: false)
+        let kept = try #require(store.mark(for: replanned.id))
+        let newer = store.set(WaitingDraft(note: "Changed", followUp: day(7)), for: edited)
+        planStore.assign(replanned.id, to: day(4))
+
+        undo.perform()
+
+        #expect(store.mark(for: unchanged.id) == original)
+        #expect(planStore.assignment(for: unchanged.id) == today)
+        #expect(store.mark(for: edited.id) == newer)
+        #expect(planStore.assignment(for: edited.id) == nil)
+        #expect(store.mark(for: replanned.id) == kept)
+        #expect(planStore.assignment(for: replanned.id) == day(4))
+        let notice = try #require(undo.notice)
+        #expect(!notice.showsAction)
+        #expect(notice.spokenText == "Teilweise rückgängig gemacht: 2 geänderte Aufgaben übersprungen")
+    }
+
+    @Test func movingFollowUpDoesNotReviveDeletedMarkOrDay() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(followUp: today), for: item)
+        planStore.assign(item.id, to: today)
+        await waiting.moveFollowUp(item, to: day(5))
+        store.remove(item.id)
+
+        undo.perform()
+
+        #expect(store.mark(for: item.id) == nil)
+        #expect(planStore.assignment(for: item.id) == nil)
+        #expect(caption == "Rückgängig nicht möglich")
+    }
+
+    @Test func answerUndoPreservesNewMarkAndLeavesItsPlanAlone() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Bericht")
+        store.set(WaitingDraft(personName: "Anna", followUp: today), for: item)
+        await waiting.answered(item, next: .planTomorrow)
+        let newer = store.set(WaitingDraft(personName: "Lea", followUp: today), for: item)
+
+        undo.perform()
+
+        #expect(store.mark(for: item.id) == newer)
+        #expect(planStore.assignment(for: item.id) == day(1))
+        #expect(undo.notice?.showsAction == false)
+    }
+
+    @Test(arguments: [true, false])
+    func answerUndoRespectsReschedulingAndUnplanning(reschedule: Bool) async throws {
+        let (waiting, _) = await system()
+        let item = try task("Bericht")
+        store.set(WaitingDraft(followUp: today), for: item)
+        planStore.assign(item.id, to: day(3))
+        await waiting.answered(item, next: .planToday)
+        if reschedule { planStore.assign(item.id, to: day(1)) } else { planStore.unassign(item.id) }
+
+        undo.perform()
+
+        #expect(store.mark(for: item.id) == nil)
+        #expect(planStore.assignment(for: item.id) == (reschedule ? day(1) : nil))
+        #expect(undo.notice?.spokenText == "Rückgängig nicht möglich: 1 geänderte Aufgabe übersprungen")
+    }
+
+    @Test func backToFlowUndoSkipsCompletedTaskEvenWhenMarkAndDayStillMatch() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(followUp: today), for: item)
+        await waiting.backToFlow(item)
+        _ = await taskList.complete(item.id)
+
+        undo.perform()
+
+        #expect(!taskList.items.contains { $0.id == item.id })
+        #expect(store.mark(for: item.id) == nil)
+        #expect(caption == "Rückgängig nicht möglich")
+    }
+
+    @Test func remoteAnswerUndoKeepsNewFollowUpAndDay() async throws {
+        github.tasks[0].blockerLogins = ["alex"]
+        taskList.blockerContact = { _ in ("contact:1", "Alex") }
+        let (waiting, _) = await system()
+        let issue = try task("Export", .github)
+        await waiting.answered(issue, next: .planToday)
+        let updated = try #require(store.setFollowUp(day(6), for: issue.id))
+
+        undo.perform()
+
+        #expect(store.mark(for: issue.id) == updated)
+        #expect(planStore.assignment(for: issue.id) == today)
+        #expect(caption == "Rückgängig nicht möglich")
+    }
+
     // MARK: Ending a mark
 
     @Test func backToFlow_removesMark_undoRestoresPersonDateNote() async throws {
@@ -519,6 +625,23 @@ struct WaitingModelTests {
         await performUndo { store.mark(for: item.id) != nil }
         #expect(store.mark(for: item.id)?.personName == "Mira")
         #expect(store.mark(for: item.id)?.detachedReason == .handedOver)
+    }
+
+    @Test func detachedUndoPreservesReplacementMark() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Export", .github)
+        store.set(WaitingDraft(personName: "Anna"), for: item)
+        var saved = item
+        saved.assignees = ["mira"]
+        taskList.didSave(saved)
+        let detached = try #require(taskList.detachedWaitingMarks.first)
+        waiting.removeDetached(detached)
+        let replacement = store.set(WaitingDraft(personName: "Mira"), for: saved)
+
+        undo.perform()
+
+        #expect(store.mark(for: item.id) == replacement)
+        #expect(caption == "Rückgängig nicht möglich")
     }
 
     @Test func handOverNotice_andDetachedRow_coexist() async throws {

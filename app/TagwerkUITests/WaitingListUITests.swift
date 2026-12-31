@@ -217,6 +217,33 @@ final class WaitingListUITests: WaitingUITestCase {
         }
     }
 
+    func testAnswerUndoKeepsNewPlanFromTaskMenu() {
+        let title = "Angebot Druckerei prüfen"
+        openTasks()
+        askAnswer(for: title)
+        dialogButton("Heute einplanen").tap()
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout))
+        scrollClearOfTabBar(row(title), above: undoButtons.firstMatch).press(forDuration: 1.0)
+        onScreen(label: "Morgen").tap()
+        waitUntilGone(app.buttons["Morgen"].firstMatch)
+        eventually("The answer capsule should still be available") { self.undoButtons.firstMatch.isHittable }
+        undoButtons.firstMatch.tap()
+
+        let conflict = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", "Rückgängig nicht möglich", "1 geänderte Aufgabe übersprungen"
+        )).firstMatch
+        XCTAssertTrue(conflict.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(undoButtons.firstMatch.exists)
+        let task = scrollClearOfTabBar(row(title), above: conflict)
+        XCTAssertFalse(label(of: title).contains("wartet"))
+        task.press(forDuration: 1.0)
+        menuButton("Warte auf …").tap()
+        tapButton(AccessibilityID.Waiting.followUpChoice("7"))
+        let plannedDay = app.descendants(matching: .any)[AccessibilityID.Waiting.sheetPlanning].firstMatch
+        scrollTo(plannedDay)
+        XCTAssertTrue(plannedDay.label.contains("Geplant für morgen"), plannedDay.label)
+    }
+
     func testBackToFlowMakesTaskUnplannedAgain() {
         let search = app.textFields["Ungeplante suchen"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "The unplanned drawer did not open")
