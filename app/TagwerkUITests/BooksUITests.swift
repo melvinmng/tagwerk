@@ -73,8 +73,19 @@ final class BooksUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "AX5 Books · Chapter", for: [.textClipped])
         action("reader", book: "Blaue See").tap()
         readerPage(3)
+        verifyDisplayedText("An der Küste 3")
         waitUntilGone(tapButton("books.reader.close"))
         XCTAssertTrue(target.exists)
+        tapButton("Close")
+        waitUntilGone(target)
+        tapButton("Cancel")
+        waitUntilGone(field)
+
+        // Reopen outside the chapter result so only a saved bookmark can select page three.
+        openBooks()
+        action("reader", book: "Blaue See").tap()
+        readerPage(3)
+        verifyDisplayedText("An der Küste 3")
     }
 
     func testParallelReadingHabitFollowsSkipReadAndUndo() {
@@ -124,11 +135,26 @@ final class BooksUITests: UITestCase {
     }
 
     private func selectPageAndChoose(_ action: String) {
-        tapButton("books.reader.menu")
-        let select = tapButton("Seitentext auswählen")
+        let english = name.contains("English")
+        let menu = app.buttons["books.reader.menu"].firstMatch
+        XCTAssertTrue(menu.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(menu.label, english ? "Text selection and book note" : "Textauswahl und Buchnotiz")
+        menu.tap()
+        let select = tapButton(english ? "Select page text" : "Seitentext auswählen")
         waitUntilGone(select)
         tapButton("books.reader.menu")
         tapButton(action)
+    }
+
+    private func verifyDisplayedText(_ expected: String) {
+        // Check the PDF itself, not just the page counter restored by SwiftUI.
+        let english = name.contains("English")
+        selectPageAndChoose(english ? "Summarize selection" : "Auswahl zusammenfassen")
+        let preview = app.staticTexts["books.summary.selection"].firstMatch
+        XCTAssertTrue(preview.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(preview.label, expected)
+        tapButton(english ? "Close" : "Schließen")
+        waitUntilGone(preview)
     }
 
     func testReaderResumesTheDisplayedPageWithoutCheckingOffAX5() throws {
@@ -143,13 +169,7 @@ final class BooksUITests: UITestCase {
         waitUntilGone(tapButton("books.reader.close"))
         action("reader", book: "Alpenlicht").tap()
         readerPage(3)
-        // Check the PDF itself, not just the page counter restored by SwiftUI.
-        selectPageAndChoose("Auswahl zusammenfassen")
-        let preview = app.staticTexts["books.summary.selection"].firstMatch
-        XCTAssertTrue(preview.fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertEqual(preview.label, "Wege über den Pass 3")
-        tapButton("Schließen")
-        waitUntilGone(preview)
+        verifyDisplayedText("Wege über den Pass 3")
         waitUntilGone(tapButton("books.reader.close"))
         _ = action("read", book: "Alpenlicht")
     }
@@ -173,6 +193,24 @@ final class BooksUITests: UITestCase {
         tapButton("Hinzufügen")
         waitUntilGone(title)
         readerPage(2)
+        waitUntilGone(tapButton("books.reader.close"))
+        tapButton("Abschließen")
+        waitUntilGone(app.navigationBars["Tagesabschluss"])
+
+        let task = "Wege über den Pass 2"
+        tab("Planen")
+        openSearch(typing: task + "\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        let hit = app.buttons[AccessibilityID.Tasks.row(task)].firstMatch
+        scrollTo(hit)
+        hit.tap()
+        let editor = app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(editor.value as? String, task)
+        let source = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "value == %@", "Alpenlicht · Seite 2")).firstMatch
+        scrollTo(source)
+        XCTAssertEqual(source.value as? String, "Alpenlicht · Seite 2")
     }
 
     func testReaderAllowsImageOnlyPagesAndExplainsMissingFilesInEnglish() {

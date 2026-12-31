@@ -1,3 +1,4 @@
+import Combine
 import PDFKit
 import SwiftUI
 import TagwerkCore
@@ -32,6 +33,7 @@ struct BookReader: View {
     let book: ReadingBook
     @State private var pdf: BookReaderPDF?
     @State private var page: Int
+    @State private var pendingChapter: Int?
     @State private var saved: Int?
     @State private var selection: BookPassage?
     @State private var destination: Destination?
@@ -42,6 +44,7 @@ struct BookReader: View {
         self.book = book
         let start = chapterPage.flatMap { $0 > 0 && $0 <= book.pages ? $0 : nil }
         _page = State(initialValue: start ?? book.readerStart(on: day))
+        _pendingChapter = State(initialValue: start)
         _saved = State(initialValue: book.lastViewedPage)
     }
 
@@ -162,15 +165,20 @@ struct BookReader: View {
             }
             .padding(.horizontal)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .PDFViewPageChanged, object: pdf)) { _ in
-            guard let current = pdf.pageNumber, current != page else { return }
-            page = current
-            pdf.clearSelection()
-            selection = nil
-            if UIAccessibility.isVoiceOverRunning {
-                UIAccessibility.post(notification: .pageScrolled,
-                                     argument: String(localized: "Seite \(current) von \(book.pages)"))
+        .onReceive(pdf.displayedPage.compactMap { $0 }.receive(on: RunLoop.main)) { current in
+            // An explicit chapter jump can match the counter before PDFKit displays the page.
+            guard current == pdf.pageNumber, current != page || current == pendingChapter else { return }
+            pendingChapter = nil
+            if current != page {
+                page = current
+                pdf.clearSelection()
+                selection = nil
+                if UIAccessibility.isVoiceOverRunning {
+                    UIAccessibility.post(notification: .pageScrolled,
+                                         argument: String(localized: "Seite \(current) von \(book.pages)"))
+                }
             }
+            guard current != saved else { return }
             do {
                 try library.saveReaderPage(current, for: book, replacing: saved)
                 saved = current

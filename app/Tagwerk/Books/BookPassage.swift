@@ -34,7 +34,7 @@ struct BookPassage: Equatable {
     /// Keep a PDF's markup literal in the Markdown editor and in plain-text search.
     static func literal(_ text: String) -> String {
         text.unicodeScalars.reduce(into: "") { result, scalar in
-            if "\\[]<>&*_`~|".unicodeScalars.contains(scalar) {
+            if "\\[]<>&*_`~|#+-.)=".unicodeScalars.contains(scalar) {
                 result += "&#\(scalar.value);"
             } else {
                 result.unicodeScalars.append(scalar)
