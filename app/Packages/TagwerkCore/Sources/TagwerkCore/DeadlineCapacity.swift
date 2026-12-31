@@ -1,0 +1,119 @@
+import Foundation
+
+/// A snapshot for one local day. All ranges in the snapshot count elapsed minutes from its start.
+public struct DeadlineDayInput: Sendable {
+    public let day: PlanDay
+    private let input: CapacityInput
+    private let linkedBlocks: [TaskID: [Range<Int>]]
+    let recurringMinutes: [TaskID: Int]
+
+    /// Use the resolved capacity, blocks and links of the same DayPlan. Pass the remaining effort of
+    /// unfinished occurrences by task, before crediting future blocks. Untimed assignments are information
+    /// only in CapacityInput. Their estimates enter the forecast through the open tasks exactly once.
+    public init(day: PlanDay, capacityInput: CapacityInput, calendar: Calendar,
+                blocks: [CalendarEvent] = [], links: [String: TaskID] = [:], recurringMinutes: [TaskID: Int] = [:]) {
+        self.day = day
+        self.recurringMinutes = recurringMinutes
+        let start = day.startDate(in: calendar)
+        let length = day.dayLengthMinutes(in: calendar)
+        var ranges: [TaskID: [Range<Int>]] = [:]
+        for block in blocks where !block.isAllDay {
+            guard let id = links[block.id] else { continue }
+            let lower = max(0, Int(block.start.timeIntervalSince(start) / 60))
+            let upper = min(length, Int(block.end.timeIntervalSince(start) / 60))
+            if lower < upper { ranges[id, default: []].append(lower..<upper) }
+        }
+        linkedBlocks = ranges
+        // A linked interval may already be in the snapshot. Capacity takes the union in either case.
+        var resolved = capacityInput
+        resolved.blockIntervals += ranges.values.flatMap { $0 }
+        input = resolved
+    }
+
+    /// Build a snapshot without an app day plan. Hours and lunch are wall-clock times. Travel segments
+    /// are already elapsed minutes, as in CapacityInput. Supply resolved block links only (exclude deadline
+    /// anchors), and the IDs of any calendar copies of those blocks in `excludedEventIDs`.
+    public init(day: PlanDay, calendar: Calendar, schedule: WeekSchedule, overrides: [PlanDay: DayOverride] = [:],
+                lunch: Range<Int>? = nil, bufferMinutes: Int = 0, events: [CalendarEvent] = [],
+                travelIntervals: [Range<Int>] = [], links: [String: TaskID] = [:], excludedEventIDs: Set<String> = [],
+                recurringMinutes: [TaskID: Int] = [:]) {
+        func elapsed(_ minute: Int) -> Int { day.elapsedMinutes(forWallMinutes: minute, calendar: calendar) }
+        let hours = workHours(on: day, schedule: schedule, overrides: overrides, calendar: calendar).map {
+            WorkHours(startMinutes: elapsed($0.startMinutes), endMinutes: elapsed($0.endMinutes))
+        }
+        let lunchStart = lunch.map { elapsed($0.lowerBound) } ?? 0
+        let lunchLength = lunch.map { max(0, elapsed($0.upperBound) - lunchStart) } ?? 0
+        let busy = busyIntervals(events: events, on: day, calendar: calendar,
+                                 excluding: excludedEventIDs.union(links.keys))
+        let input = CapacityInput(hours: hours, lunchStartMinutes: lunchStart, lunchMinutes: lunchLength,
+                                  bufferMinutes: max(0, bufferMinutes), busyIntervals: busy, untimedPlannedMinutes: 0,
+                                  estimatedCount: 0, travelIntervals: travelIntervals)
+        self.init(day: day, capacityInput: input, calendar: calendar, blocks: events, links: links,
+                  recurringMinutes: recurringMinutes)
+    }
+
+    /// Use a single observation time across all snapshots, overriding any stale nowMinutes.
+    public func netCapacity(asOf now: Date, calendar: Calendar) -> DeadlineCapacity {
+        var window = input
+        window.nowMinutes = nil
+        if let hours = input.hours {
+            let sinceStart = Int(now.timeIntervalSince(day.startDate(in: calendar)) / 60)
+            window.hours = WorkHours(startMinutes: max(hours.startMinutes, sinceStart), endMinutes: hours.endMinutes)
+        }
+        let credits = usableBlocks(in: window)
+        let recurring = recurringMinutes.reduce(0) { total, entry in
+            total + max(0, entry.value - (credits[entry.key]?.count ?? 0))
+        }
+        return DeadlineCapacity(day: day, calendarFreeMinutes: max(0, capacity(window).freeMinutes),
+                                recurringMinutes: recurring, window: window, credits: credits)
+    }
+
+    /// Only minutes that can actually serve a task count as planned work. Match the breakdown order
+    /// of capacity(_:) where blocks precede a local reservation. A conflict between different tasks
+    /// still occupies the calendar, but the disputed minutes cannot safely be credited to either one.
+    private func usableBlocks(in window: CapacityInput) -> [TaskID: IndexSet] {
+        guard !linkedBlocks.isEmpty, let hours = window.hours, hours.minutes > 0 else { return [:] }
+        let events = bufferedEventIntervals(window.busyIntervals, lunch: window.lunch, travel: window.travelIntervals,
+                                            buffer: window.bufferMinutes)
+        let bounds = hours.startMinutes..<hours.endMinutes
+        var available = IndexSet(integersIn: bounds)
+        for range in events + window.travelIntervals { available.remove(integersIn: range.clamped(to: bounds)) }
+        if let lunch = window.lunch { available.remove(integersIn: lunch.clamped(to: bounds)) }
+
+        var claimed = IndexSet()
+        var conflicts = IndexSet()
+        let credits = linkedBlocks.mapValues { ranges in
+            var minutes = IndexSet()
+            for range in ranges { minutes.insert(integersIn: range) }
+            minutes.formIntersection(available)
+            conflicts.formUnion(minutes.intersection(claimed))
+            claimed.formUnion(minutes)
+            return minutes
+        }
+        return credits.mapValues { $0.subtracting(conflicts) }
+    }
+}
+
+/// Free working minutes from the observation time. Recurring overflow stays visible on its own day.
+public struct DeadlineCapacity: Sendable {
+    public let day: PlanDay
+    /// Remaining time after lunch, travel, buffered events, blocks and local reservations.
+    public let calendarFreeMinutes: Int
+    /// Uncovered work of unfinished recurring occurrences after usable blocks.
+    public let recurringMinutes: Int
+    public var freeMinutes: Int { max(0, calendarFreeMinutes - recurringMinutes) }
+    public var recurringOverflowMinutes: Int { max(0, recurringMinutes - calendarFreeMinutes) }
+
+    fileprivate let window: CapacityInput
+    let credits: [TaskID: IndexSet]
+
+    /// Untimed occurrences can use the end of the day. Only the part that cannot fit later
+    /// competes with a timed deadline. Keep the original meeting buffers across the cutoff.
+    func freeMinutes(before cutoff: Int) -> Int {
+        guard let hours = window.hours, hours.startMinutes < cutoff else { return 0 }
+        guard cutoff < hours.endMinutes else { return freeMinutes }
+        var prefix = window
+        prefix.hours = WorkHours(startMinutes: hours.startMinutes, endMinutes: cutoff)
+        return min(freeMinutes, capacity(prefix).freeMinutes)
+    }
+}
