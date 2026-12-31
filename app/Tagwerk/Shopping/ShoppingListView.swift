@@ -537,6 +537,11 @@ struct ShoppingListView: View {
             : String(localized: "Sie verschwinden auch aus Apple Erinnerungen.")
     }
 
+    static func deletionNotice(_ report: ShoppingModel.DeletionReport) -> String? {
+        guard report.skipped > 0 || report.failed > 0 else { return nil }
+        return String(localized: "\(report.deleted) gelöscht, \(report.skipped) übersprungen, \(report.failed) fehlgeschlagen.")
+    }
+
     private func refreshCompletedTotal() {
         Task { completedTotal = await model.allCompletedCount() }
     }
@@ -578,7 +583,8 @@ struct ShoppingListView: View {
 
     private func confirmDeletion(_ plan: ShoppingModel.DeletionPlan) {
         Task {
-            await model.remove(plan, undo: environment.undo, didRestore: refreshCompletedTotal)
+            let report = await model.remove(plan, undo: environment.undo, didRestore: refreshCompletedTotal)
+            if let message = Self.deletionNotice(report) { notice = message }
             completedTotal = await model.allCompletedCount()
         }
     }
