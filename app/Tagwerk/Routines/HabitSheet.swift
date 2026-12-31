@@ -10,6 +10,7 @@ struct HabitSheet: View {
     @State private var draft: HabitSheetDraft
     @State private var confirmsDeletion = false
     @State private var confirmsDiscard = false
+    @State private var conflictingOwner: Habit?
 
     init(model: HabitsModel, habit: Habit?) {
         self.model = model
@@ -17,7 +18,6 @@ struct HabitSheet: View {
         _draft = State(initialValue: HabitSheetDraft(habit: habit, today: model.today, calendar: model.calendar))
     }
 
-    private var trimmedName: String { draft.values.name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var sources: [HabitSource] { [.manual, .movement, .water, .workout, .steps, .eveningClosed, .journal, .bibleStudy] }
 
     var body: some View {
@@ -101,7 +101,15 @@ struct HabitSheet: View {
                         if draft.hasChanges { confirmsDiscard = true } else { dismiss() }
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done, action: save).disabled(trimmedName.isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done, action: save).disabled(draft.trimmedName.isEmpty) }
+            }
+            .alert("Erfüllt durch", isPresented: Binding(
+                get: { conflictingOwner != nil },
+                set: { if !$0 { conflictingOwner = nil } }
+            ), presenting: conflictingOwner) { _ in
+                Button("Weiterbearbeiten", role: .cancel) {}
+            } message: { owner in
+                Text(HabitText.sourceTitle(owner.source) + "\n" + HabitText.sourceReservation(owner))
             }
             .confirmationDialog("Gewohnheit löschen?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {
@@ -125,16 +133,10 @@ struct HabitSheet: View {
     }
 
     private func save() {
-        let fields = draft.values
-        var value = habit ?? Habit(name: trimmedName, symbol: fields.symbol, order: model.habits.count, start: fields.start)
-        value.name = trimmedName
-        value.symbol = fields.symbol
-        value.source = fields.source
-        value.daysPerWeek = fields.daysPerWeek
-        value.start = fields.start
-        model.save(value)
-        if let habit, fields.isPaused != (habit.pausedSince != nil) { model.setPaused(value.id, fields.isPaused) }
-        dismiss()
+        switch draft.save(habit: habit, in: model) {
+        case .saved: dismiss()
+        case .sourceTaken(let owner): conflictingOwner = owner
+        }
     }
 }
 
@@ -161,6 +163,22 @@ struct HabitSheetDraft {
     }
 
     var hasChanges: Bool { values != initial }
+
+    var trimmedName: String { values.name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    @MainActor
+    func save(habit: Habit?, in model: HabitsModel) -> HabitsModel.SaveResult {
+        var value = habit ?? Habit(name: trimmedName, symbol: values.symbol, order: model.habits.count, start: values.start)
+        value.name = trimmedName
+        value.symbol = values.symbol
+        value.source = values.source
+        value.daysPerWeek = values.daysPerWeek
+        value.start = values.start
+        let result = model.save(value)
+        guard result == .saved else { return result }
+        if let habit, values.isPaused != (habit.pausedSince != nil) { model.setPaused(value.id, values.isPaused) }
+        return .saved
+    }
 
     // Only the calendar day is editable, regardless of the time the picker supplies.
     var startDate: Date {
