@@ -337,8 +337,11 @@ final class AppEnvironment {
         guard let defaults = sleepDefaults ?? UserDefaults(suiteName: UUID().uuidString) else {
             throw CocoaError(.fileReadUnknown)
         }
-        let sleepSession = SleepSession(history: SleepHistoryStore(context: context), defaults: defaults)
+        let healthStore = health ?? HealthKitStore()
+        let sleepSession = SleepSession(history: SleepHistoryStore(context: context), defaults: defaults,
+                                        sleepHealth: healthStore as? any SleepHealthStoring)
         self.sleepSession = sleepSession
+        if settings.alarmModuleEnabled == false { sleepSession.healthSync.disableAll() }
         settings.migrateWorkoutGoalIfNeeded()
         settings.migrateVoiceAnswerLanguageIfNeeded()
         let gateway = EventKitGateway()
@@ -372,6 +375,7 @@ final class AppEnvironment {
                                     wakePlansProvider: { WakeStore.shared.plans },
                                     wakePlansRestorer: { try WakeStore.shared.restorePlans($0) },
                                     afterRestore: { [noteStore] in
+            if settings.alarmModuleEnabled == false { sleepSession.healthSync.disableAll() }
             sleepSession.reloadHistory(afterReplacement: true)
             noteStore.ensureDefaultFolders()
             noteStore.save()
@@ -566,7 +570,6 @@ final class AppEnvironment {
                 gateway.calendarAccessState == .fullAccess ? gateway.events(in: interval, calendarIDs: planning.readableCalendarIDs()) : nil
             },
             followUps: { [taskList] in taskList.followUpReminders })
-        let healthStore = health ?? HealthKitStore()
         let intake = IntakeStore(context: context)
         let mirror = HealthMirror(store: intake, health: healthStore)
         self.health = healthStore
@@ -769,6 +772,7 @@ final class AppEnvironment {
             hasFinanceData: { financeStore.hasData },
             onChanged: { [weak self] module, enabled in
                 guard let self else { return }
+                if module == .alarm && !enabled { sleepSession.healthSync.disableAll() }
                 if module == .remote {
                     Task {
                         if enabled {
@@ -1263,6 +1267,7 @@ final class AppEnvironment {
     /// After a restore replaced the data: everything that keeps a copy in memory reads again.
     func reloadAfterRestore() async {
         // Invalidate derived data before any of the asynchronous reloads can yield to a view.
+        if !modules.isEnabled(.alarm) { sleepSession.healthSync.disableAll() }
         sleepSession.reloadHistory()
         friendsStore.noteExternalChange()
         financeStore.noteExternalChange()
@@ -1500,7 +1505,7 @@ final class AppEnvironment {
     }
 
     /// The weekly review (phase 4); completed reminders only from the selected lists and with full access.
-    func makeWeekReviewModel() -> WeekReviewModel {
+    func makeWeekReviewModel(includeSleep: Bool = true) -> WeekReviewModel {
         let reminderStore = self.reminderStore
         let settings = self.settings
         let local = LocalTaskProvider(context: modelContainer.mainContext)
@@ -1513,7 +1518,7 @@ final class AppEnvironment {
             jiraClosedDates = { interval in try await source.closedIssueDates(in: interval) }
         }
         return WeekReviewModel(store: intake, health: health, settings: settings, budgets: budgets, calendar: capture.calendar,
-                               now: { UITestMode.now() }, weights: capture.weights,
+                               now: { UITestMode.now() }, weights: capture.weights, sleep: includeSleep ? sleepSession : nil,
                                completedReminders: { [weak self] interval in
                                    await reminderStore.completionDates(in: interval, listIDs: self?.taskReminderListIDs())
                                },
@@ -1533,7 +1538,7 @@ final class AppEnvironment {
     func makeWeekPlanningModel() -> WeekPlanningModel {
         let taskList = self.taskList, planning = self.planning
         return WeekPlanningModel(
-            weekReview: makeWeekReviewModel(), calendar: capture.calendar, now: { UITestMode.now() },
+            weekReview: makeWeekReviewModel(includeSleep: false), calendar: capture.calendar, now: { UITestMode.now() },
             tasks: { taskList.items.filter { !$0.isCompleted } },
             deadlineEvents: { range in
                 await planning.planInputs(in: range).flatMap { day in

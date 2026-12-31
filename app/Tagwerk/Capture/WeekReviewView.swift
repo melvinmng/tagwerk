@@ -7,6 +7,7 @@ import TagwerkCore
 struct WeekReviewView: View {
     @State var model: WeekReviewModel
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
     @State private var picking = false
     @State private var experimentDestination: ExperimentDestination?
     @State private var pendingSave: Task<Void, Never>?
@@ -27,6 +28,10 @@ struct WeekReviewView: View {
         .animation(.snappy, value: model.review)
         .sensoryFeedback(.selection, trigger: model.weekStart)
         .task { await model.reload() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.refreshSleep() } }
+            else { model.clearSleepHealth() }
+        }
         // Keep the presentation alive across lazy list updates, including when a start or stop replaces the source row.
         .sheet(item: $experimentDestination) { destination in
             ExperimentSheet(planning: environment.planning, destination: destination)
@@ -59,6 +64,9 @@ struct WeekReviewView: View {
                 }
                 if let review = model.review, review.weekStart == model.weekStart {
                     summary(review, proxy: proxy)
+                    if let sleep = model.weekSleep, sleep.isVisible {
+                        SleepWeekSection(review: sleep) { await model.refreshSleep() }
+                    }
                     if review.daysWithMeals > 0 { caloriesSection(review) }
                     // Steps can be the only recorded values in a week.
                     if model.showsSteps { stepsSection(review) }

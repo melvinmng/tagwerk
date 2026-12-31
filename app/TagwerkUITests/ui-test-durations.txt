@@ -192,6 +192,8 @@ PhysicalChallengeLayoutUITests 550
 PlanningChoicesUITests 200
 PlanningSettingsLayoutUITests 360
 PluginLayoutUITests 470
+# Initial estimate for two consent and weekly review flows at AX5.
+SleepWeekUITests 120
 PreferenceSettingsLayoutUITests 355
 PrivacyLayoutUITests 755
 ProposalLayoutUITests 265

@@ -16468,6 +16468,16 @@
         }
       }
     },
+    "Der Timer zählt als Bettzeit. Die Regelmäßigkeit vergleicht die Endzeiten der längsten Phasen an aufeinanderfolgenden Tagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The timer measures time in bed. Regularity compares the end times of the longest periods on consecutive days."
+          }
+        }
+      }
+    },
     "Der Titel ist die erste Zeile der Notiz.": {
       "localizations": {
         "en": {
@@ -16554,6 +16564,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t save the waiting mark. Try again."
+          }
+        }
+      }
+    },
+    "Der Wochenrückblick zeigt auch Schlafphasen der Apple Watch. Health-Daten bleiben nur in der Ansicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The weekly review also shows sleep stages from Apple Watch. Health data stays in this view only."
           }
         }
       }
@@ -16724,6 +16744,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud sync includes your finances. Backup files only include them when encrypted."
+          }
+        }
+      }
+    },
+    "Der lokale Schlafverlauf ist unvollständig. Prüfe ihn unter Wecker.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local sleep history is incomplete. Check it under Alarm."
           }
         }
       }
@@ -25213,6 +25243,16 @@
         }
       }
     },
+    "Für die Regelmäßigkeit fehlen zwei aufeinanderfolgende Tage.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regularity needs two consecutive days of data."
+          }
+        }
+      }
+    },
     "Für die Zielplanung gehen Angaben über deinen Körper und deine Ernährung nur dann an ChatGPT, wenn du in den Einstellungen unter „Erfassen“ „Ziele mit ChatGPT planen“ eingeschaltet hast und im Chat „Ziele planen“ vor dem Gespräch ausgewählt hast, was mitgeht: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Einzelne Mahlzeiten, Fotos, Notizen, Aufgaben und Termine gehören nie dazu. Dieses Datenpaket gilt nur für das laufende Gespräch und wird nicht im Verlauf gespeichert; der Verlauf hält fest, welche Gruppen gelesen wurden. Deine Nachrichten und die Antworten des Assistenten bleiben im Verlauf und können Zahlen daraus nennen, etwa dein Gewicht oder Durchschnittswerte. Tagwerk gibt keine medizinische Beratung.": {
       "localizations": {
         "en": {
@@ -26323,6 +26363,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finished"
+          }
+        }
+      }
+    },
+    "Geschlafen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asleep"
           }
         }
       }
@@ -28266,6 +28316,26 @@
         }
       }
     },
+    "Health konnte die Anfrage nicht abschließen. Versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health couldn’t complete the request. Try again."
+          }
+        }
+      }
+    },
+    "Health konnte die Bettzeiten nicht aktualisieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health couldn’t update time in bed."
+          }
+        }
+      }
+    },
     "Health liefert keine Aktivität.": {
       "localizations": {
         "en": {
@@ -29009,6 +29079,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The balance may fall below the buffer in %@ (≈ estimated)."
+          }
+        }
+      }
+    },
+    "Im Bett": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In bed"
           }
         }
       }
@@ -32453,6 +32533,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No recipes found."
+          }
+        }
+      }
+    },
+    "Keine Schlafdaten aus Health sichtbar. Möglicherweise fehlt die Lesefreigabe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sleep data is visible from Health. Read access may be missing."
           }
         }
       }
@@ -37049,6 +37139,16 @@
         }
       }
     },
+    "Mittlere Abweichung der Endzeit: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mean change in end time: %lld min"
+          }
+        }
+      }
+    },
     "Mitverschieben": {
       "localizations": {
         "en": {
@@ -38129,6 +38229,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New task"
+          }
+        }
+      }
+    },
+    "Neue Bettzeiten in Health sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save new time in bed to Health"
           }
         }
       }
@@ -40203,6 +40313,16 @@
     },
     "Nur für die Entwicklung: Der Mitschnitt schickt eine Testanfrage ohne persönliche Daten an OpenAI.": {
       "shouldTranslate": false
+    },
+    "Nur hier beendete Timer samt späteren Änderungen und Löschungen. Beim Ausschalten bleiben bisherige Einträge in Health.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only timers stopped on this device, including later edits and deletions. Turning this off keeps existing entries in Health."
+          }
+        }
+      }
     },
     "Nur im Notfall": {
       "localizations": {
@@ -44635,6 +44755,16 @@
         }
       }
     },
+    "Schlaf aus Health lesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read sleep from Health"
+          }
+        }
+      }
+    },
     "Schlaf, Schlafenszeit, Abendroutine": {
       "localizations": {
         "en": {
@@ -44651,6 +44781,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sleep, bedtime, day start, day wrap-up, evening, morning, habits"
+          }
+        }
+      }
+    },
+    "Schlafdaten aus Health konnten nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load sleep data from Health."
           }
         }
       }
@@ -44892,6 +45032,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Read-only"
+          }
+        }
+      }
+    },
+    "Schreibzugriff fehlt. Prüfe in Health die Freigabe für Schlaf und schalte das Sichern erneut ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write access is missing. Check sleep permissions in Health, then turn saving back on."
           }
         }
       }
@@ -48228,6 +48378,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Daily mean"
+          }
+        }
+      }
+    },
+    "Tagesmittel %@ · Erfasste Tage: %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Tagesmittel %1$@ · Erfasste Tage: %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily average %1$@ · Days recorded: %2$lld"
           }
         }
       }
