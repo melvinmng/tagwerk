@@ -360,7 +360,7 @@ final class AppEnvironment {
         self.financeLock = financeLock
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() },
-                                    wakePlansProvider: { WakeStore.shared.plans },
+                                    books: books, wakePlansProvider: { WakeStore.shared.plans },
                                     wakePlansRestorer: { try WakeStore.shared.restorePlans($0) },
                                     afterRestore: { [noteStore] in
             noteStore.ensureDefaultFolders()

@@ -223,7 +223,7 @@ struct BooksPage: View {
                     Button("Download entfernen") { library.removeDownload(book.id) }
                         .bookAction("removeDownload", for: book)
                 }
-            } else {
+            } else if library.uploaded(book.id) {
                 Button("PDF laden") {
                     work = Task {
                         defer { work = nil }
@@ -233,6 +233,9 @@ struct BooksPage: View {
                 }
                 .bookAction("download", for: book)
                 .disabled(work != nil || !library.enabled)
+            } else {
+                Text("Importiere dieselbe PDF-Datei, um sie wieder mit diesem Leseplan zu verknüpfen.")
+                    .foregroundStyle(.secondaryText)
             }
             Button("Plan exportieren") {
                 do {

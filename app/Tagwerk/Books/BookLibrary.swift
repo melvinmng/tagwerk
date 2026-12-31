@@ -97,11 +97,50 @@ final class BookLibrary {
         return Snapshot(books: state.books, activeIDs: state.activeIDs)
     }
 
+    func backupMetadata() throws -> ReadingLibraryBackup {
+        let current = try snapshot()
+        return try ReadingLibraryBackup(books: Array(current.books.values), activeIDs: current.activeIDs)
+    }
+
+    func checkRestore(_ metadata: ReadingLibraryBackup) throws {
+        guard readable, !busy, conflict == nil else { throw CloudFailure.changed }
+        try metadata.validate()
+    }
+
+    /// The caller restores the other stores synchronously and schedules sync only after all writes succeed.
+    /// Keep unrelated books and all local PDFs. A later failure can restore the original plist without downloads.
+    func restoreMetadata(_ metadata: ReadingLibraryBackup) throws -> @MainActor () throws -> Void {
+        try checkRestore(metadata)
+        let previous = state
+        var next = state
+        for book in metadata.books {
+            next.books[book.id] = book
+            next.activeIDs.remove(book.id)
+        }
+        next.activeIDs.formUnion(metadata.activeIDs)
+        if previous != next { try persist(next) }
+        return { [self] in
+            guard state == next else { throw CloudFailure.changed }
+            if previous != next { try persist(previous) }
+        }
+    }
+
+    /// Restored plans may precede their PDFs. Keep such plans local until reimport or a matching
+    /// cloud asset appears. Never hide a formerly synced book from deletion/conflict detection.
+    private func awaitingPDF(in value: State, remote: CloudSnapshot? = nil) -> Set<String> {
+        Set(value.books.keys.filter { id in
+            let key = "BookFile/" + id
+            return !stored(id) && value.baseline[key] == nil && value.files[key] == nil && remote?.files[key] == nil
+        })
+    }
+
     var enabled: Bool { cloud?.enabled == true }
     var configured: Bool { database != nil }
     var pending: Bool {
-        if state.books.isEmpty && state.baseline.isEmpty && state.cleanup.isEmpty { return false }
-        return !state.cleanup.isEmpty || (try? state.rows().mapValues(CloudSnapshot.digest)) != state.baseline
+        var ready = state
+        for id in awaitingPDF(in: state) { ready.books[id] = nil }
+        if ready.books.isEmpty && ready.baseline.isEmpty && ready.cleanup.isEmpty { return false }
+        return !ready.cleanup.isEmpty || (try? ready.rows().mapValues(CloudSnapshot.digest)) != ready.baseline
     }
 
     init(folder: URL = URL.applicationSupportDirectory.appending(path: "ReadingBooks")) {
@@ -156,11 +195,15 @@ final class BookLibrary {
 
     func install(_ book: ReadingBook, copy: URL) throws {
         guard book.valid else { throw CloudFailure.invalidData }
-        if !stored(book.id) {
+        let installsFile = !stored(book.id)
+        if installsFile {
             try FileManager.default.moveItem(at: copy, to: file(book.id))
             localIDs.insert(book.id)
         }
-        guard state.books[book.id] == nil else { return }
+        guard state.books[book.id] == nil else {
+            if installsFile { requestSync() }
+            return
+        }
         var next = state
         next.books[book.id] = book
         next.activeIDs.insert(book.id)
@@ -306,7 +349,11 @@ final class BookLibrary {
         }
         if remote == nil && state.books.isEmpty { return }
         let original = state
-        let here = try original.rows()
+        let deferred = awaitingPDF(in: original, remote: remote)
+        var ready = original
+        for id in deferred { ready.books[id] = nil }
+        if remote == nil && ready.books.isEmpty { return }
+        let here = try ready.rows()
         let merged: CloudRows
         switch CloudMerge.merge(local: here, remote: there, baseline: original.baseline,
                                 defaults: [:], resolution: resolution) {
@@ -321,6 +368,10 @@ final class BookLibrary {
         next.owner = owner
         next.books = contents.books
         next.activeIDs = contents.activeIDs
+        for id in deferred {
+            next.books[id] = original.books[id]
+            if original.activeIDs.contains(id) { next.activeIDs.insert(id) }
+        }
         var snapshot = try BookPlanSync.manifest(merged, activeIDs: contents.activeIDs)
         var uploads: [UUID: URL] = [:]
         for item in contents.books.values {

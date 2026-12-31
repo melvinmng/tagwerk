@@ -32,12 +32,14 @@ final class BackupService {
         var includesPrivateNotes: Bool
         var includesFinance: Bool?
         var entities: BackupEntities
+        var readingLibrary: ReadingLibraryBackup?
     }
 
     /// A file that was read and checked, before anything is replaced.
     struct Inspection: Equatable {
         var header: Header
         var entities: BackupEntities
+        var readingLibrary: ReadingLibraryBackup?
         var tasks: Int { entities.localTasks.count }
         var notes: Int { entities.notes.count }
         var habits: Int { entities.habits.count }
@@ -115,6 +117,7 @@ final class BackupService {
     /// Whether the device can check its owner (a passcode is set). A restore that brings locked notes turns the protection on
     /// only when it can; the settings of the lock are not part of a backup.
     @ObservationIgnored private let canProtectNotes: @MainActor () -> Bool
+    @ObservationIgnored private let books: BookLibrary?
     @ObservationIgnored private let wakePlansProvider: @MainActor () -> [WakePlan]
     @ObservationIgnored private let wakePlansRestorer: @MainActor ([WakePlan]) throws -> Void
     @ObservationIgnored private var cachedFolderBookmark: Data?
@@ -126,9 +129,11 @@ final class BackupService {
     init(context: ModelContext, settings: AppSettings, calendar: Calendar = .tagwerk, appVersion: String? = nil,
          now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil, keyStore: BackupKeyStore = BackupKeyStore(),
          safetyCopyDirectory: URL = BackupService.safetyCopyDirectory, canProtectNotes: @escaping @MainActor () -> Bool = { false },
+         books: BookLibrary? = nil,
          wakePlansProvider: @escaping @MainActor () -> [WakePlan] = { [] },
          wakePlansRestorer: @escaping @MainActor ([WakePlan]) throws -> Void = { _ in },
          afterRestore: @escaping @MainActor () -> Void = {}) {
+        self.books = books
         self.keyStore = keyStore
         self.localSafetyCopyDirectory = safetyCopyDirectory
         self.canProtectNotes = canProtectNotes
@@ -223,7 +228,8 @@ final class BackupService {
     /// JSON or, with encryption on, the encrypted file, with the name that goes with it.
     func makeBackupFile(includePrivate: Bool? = nil) throws -> (data: Data, fileName: String) {
         let key = try writingKey()
-        let plain = try makeBackupData(includePrivate: includePrivate, includeFinance: includesFinance(key: key))
+        let plain = try makeBackupData(includePrivate: includePrivate, includeFinance: includesFinance(key: key),
+                                       readingLibrary: key == nil ? nil : try books?.backupMetadata())
         guard let key else { return (plain, BackupRules.fileName(for: now(), calendar: calendar)) }
         return (try BackupCrypto.encrypt(plain, with: key), BackupRules.fileName(for: now(), calendar: calendar, encrypted: true))
     }
@@ -231,13 +237,17 @@ final class BackupService {
     /// The whole backup as JSON. `includePrivate` defaults to the setting "Tagebuch und Bible Study einschließen". `includeFinance`
     /// stays off unless the caller writes an encrypted file (`makeBackupFile`, `makeSafetyCopyData`): a plain JSON never holds finance.
     func makeBackupData(includePrivate: Bool? = nil, includeFinance: Bool = false) throws -> Data {
+        try makeBackupData(includePrivate: includePrivate, includeFinance: includeFinance, readingLibrary: nil)
+    }
+
+    private func makeBackupData(includePrivate: Bool?, includeFinance: Bool, readingLibrary: ReadingLibraryBackup?) throws -> Data {
         let includePrivate = includePrivate ?? settings.backupIncludesPrivateNotes
         let envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
                                 createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
                                 includesFinance: includeFinance,
                                 entities: BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate,
                                                          includeFinance: includeFinance, attachments: attachments,
-                                                         wakePlans: wakePlansProvider()))
+                                                         wakePlans: wakePlansProvider()), readingLibrary: readingLibrary)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(envelope)
@@ -248,6 +258,10 @@ final class BackupService {
     /// Checks a file and decodes it. Nothing is changed. Throws `.notABackup` for other files and `.newerVersion` for files that a
     /// newer version of the app wrote.
     func inspect(_ data: Data) throws -> Inspection {
+        try inspect(data, encrypted: false)
+    }
+
+    private func inspect(_ data: Data, encrypted: Bool) throws -> Inspection {
         let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: data) else { throw BackupError.notABackup }
         switch BackupRules.compatibility(format: header.format, schemaVersion: header.schemaVersion) {
@@ -256,7 +270,13 @@ final class BackupService {
         case .readable: break
         }
         guard let envelope = try? decoder.decode(Envelope.self, from: data) else { throw BackupError.damaged }
-        return Inspection(header: header, entities: envelope.entities)
+        if let library = envelope.readingLibrary {
+            guard encrypted else { throw BackupError.damaged }
+            do { try library.validate() }
+            catch ReadingLibraryBackup.Failure.unsupportedVersion { throw BackupError.newerVersion(library.version) }
+            catch { throw BackupError.damaged }
+        }
+        return Inspection(header: header, entities: envelope.entities, readingLibrary: envelope.readingLibrary)
     }
 
     /// Like `inspect`, for a file that may be encrypted. An encrypted file opens with the key of this device when its salt matches,
@@ -292,7 +312,7 @@ final class BackupService {
 
     private func inspectEncrypted(_ data: Data, key: Data) throws -> Inspection {
         do {
-            return try inspect(try BackupCrypto.decrypt(data, key: key))
+            return try inspect(try BackupCrypto.decrypt(data, key: key), encrypted: true)
         } catch let error as BackupCrypto.CryptoError {
             switch error {
             case .wrongPassword: throw BackupError.wrongPassword
@@ -309,6 +329,11 @@ final class BackupService {
     /// When putting the previous state back fails as well, the error is logged and `.recoveryFailed` is thrown, so the caller
     /// never reports a recovery that did not happen.
     func restore(_ inspection: Inspection, recoveringFrom safetyCopy: Data? = nil) throws {
+        if let metadata = inspection.readingLibrary {
+            guard let books else { throw BackupError.restoreFailed }
+            try books.checkRestore(metadata)
+        }
+        var undoBooks: (@MainActor () throws -> Void)?
         do {
             try inspection.entities.restore(into: context, settings: settings, replacePrivate: inspection.header.includesPrivateNotes,
                                             replaceFinance: inspection.header.includesFinance == true, attachments: attachments)
@@ -321,6 +346,9 @@ final class BackupService {
                     logger.error("Saving the note lock switch after a restore failed: \(error.localizedDescription, privacy: .public)")
                 }
             }
+            if let metadata = inspection.readingLibrary {
+                undoBooks = try books?.restoreMetadata(metadata)
+            }
             // Commit alarms last. On failure their previous state is still live, so recovery
             // must only roll back the database and attachments, never replace the tickets again.
             if let plans = inspection.entities.wakePlans {
@@ -330,11 +358,14 @@ final class BackupService {
                     throw BackupError.wakePlansRestoreFailed
                 }
             }
+            if undoBooks != nil { books?.requestSync() }
             afterRestore()
         } catch {
             logger.error("Restore failed: \(error.localizedDescription, privacy: .public)")
             context.rollback()
             var recoveryError: Error?
+            do { try undoBooks?() }
+            catch { recoveryError = error }
             if let safetyCopy {
                 do {
                     let previous = try inspectFile(safetyCopy)
@@ -360,7 +391,8 @@ final class BackupService {
     func makeSafetyCopyData() throws -> Data {
         let key = try writingKey()
         let includeFinance = key != nil && (settings.financeEnabled || financeCounts().hasData)
-        let data = try makeBackupData(includePrivate: true, includeFinance: includeFinance)
+        let data = try makeBackupData(includePrivate: true, includeFinance: includeFinance,
+                                      readingLibrary: key == nil ? nil : try books?.backupMetadata())
         return try key.map { try BackupCrypto.encrypt(data, with: $0) } ?? data
     }
 

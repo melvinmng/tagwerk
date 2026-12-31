@@ -89,6 +89,15 @@ struct RestoreComparisonSheet: View {
                             }
                         }
                     }
+                    if let library = inspection.readingLibrary, !library.books.isEmpty {
+                        LabeledContent("Lesepläne in der Sicherung", value: library.books.count.formatted())
+                        Text("Bei identischen PDFs wird der gespeicherte Lesestand übernommen. Andere Bücher bleiben erhalten.")
+                            .font(.footnote).foregroundStyle(.secondaryText)
+                        if !encryptionEnabled {
+                            Text("Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lesepläne.")
+                                .foregroundStyle(.orangeText)
+                        }
+                    }
                     Divider()
                     Text("Bleibt erhalten").font(.headline).accessibilityAddTraits(.isHeader)
                     ForEach(rows.filter { $0.file == nil }, id: \.title) { row in

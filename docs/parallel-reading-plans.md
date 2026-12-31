@@ -22,11 +22,17 @@ Der Schalter „Im Tagesabschluss zeigen“ gilt für alle Bücher gemeinsam. Be
 | --- | --- |
 | `books: [String: ReadingBook]` | Alle Bücher einschließlich pausierter und archivierter Pläne, Kapitel, Position, Verlauf und Rücknahmestatus. Der Schlüssel ist der SHA-256-Wert der PDF. |
 | `activeIDs: Set<String>` | Gleichzeitig aktive IDs aus demselben lokalen Stand. |
-| `library.stored(id)`, `library.file(id)` | Lokale Verfügbarkeit und Dateipfad. Die PDF-Bytes sind separat zu sichern. |
+| `library.stored(id)`, `library.file(id)` | Lokale Verfügbarkeit und Dateipfad. Die PDF-Bytes bleiben außerhalb der lokalen Sicherung. |
 | `library.conflict` | Während einer offenen Prüfung stehen `local` und `remote` als eingefrorene Metadatenstände sowie `bookIDs` und `review` bereit. Ein fehlender Bucheintrag kennzeichnet die gelöschte Seite. |
 | `library.requestSync(CloudResolution(review: conflict.review, choice: .local))` | Übernimmt bei den Konflikten die lokale Fassung. Mit `.remote` gilt die iCloud-Fassung. Geänderte Konfliktversionen verlangen eine erneute Prüfung. Unabhängige Änderungen bleiben erhalten. |
 
-Der Snapshot enthält weder Account noch Asset-IDs, Prüfstand, Bereinigungsaufträge oder Cachezustand. Er reserviert keine Dateien. Eine spätere vollständige Sicherung muss die PDF-Kopien prüfen, fehlende Dateien berücksichtigen und nach asynchronem Kopieren den Metadatenstand erneut vergleichen. Für eine Wiederherstellung sind ID-Zuordnung, Buchdaten, aktive Menge und PDF-Prüfsummen vor dem Ersetzen zu validieren. Die bestehende Dateisicherung bleibt unverändert.
+## Verschlüsselte Sicherung und Wiederherstellung
+
+Die optionale Eigenschaft `readingLibrary` der Sicherung enthält in Version 1 eine nach PDF-Hash sortierte Buchliste und die sortierte Auswahl aktiver IDs. Nur passwortgeschützte Dateien und verschlüsselte Sicherheitskopien enthalten diese Daten. Alte Dateien und unverschlüsselte Exporte lassen die Bibliothek beim Wiederherstellen unverändert. Konten, Cloud-Dateikennungen, Prüfsummen des letzten Abgleichs und ausstehende Bereinigungen bleiben gerätegebunden.
+
+Die Wiederherstellung prüft Version, IDs, Seitenbereiche, Termine und Verlauf vor dem ersten Schreibzugriff. Während einer laufenden Synchronisierung oder offenen Konfliktentscheidung kann die Bibliothek nicht ersetzt werden. Die Sicherung ersetzt nur die Metadaten passender Buch-IDs. Andere Bücher und lokale PDF-Dateien bleiben erhalten. Schlägt das anschließende Einspielen der Wecker fehl, stellt die Bibliothek den vorherigen Metadatenstand wieder her. Erst nach erfolgreichem Abschluss wird der private Abgleich angefordert.
+
+Die Original-PDF ist zum Lesen weiterhin erforderlich. Ohne passende lokale oder private Cloud-Datei bleibt der wiederhergestellte Plan vorerst lokal. Andere Bücher können sich weiter abgleichen. Beim erneuten Import erkennt Tagwerk eine bytegleiche Datei am SHA-256-Wert und verbindet sie mit dem gespeicherten Fortschritt. Eine abweichende PDF erhält einen eigenen Plan.
 
 ## Prüfung mit synthetischen Daten
 

@@ -27,6 +27,9 @@ struct BackupCoverageView: View {
             }
             Section {
                 ForEach(backedUp, id: \.self) { Text($0) }
+                if environment.settings.backupEncryptionEnabled {
+                    Text(BackupCoverage.readingPlans(encrypted: true))
+                }
             } header: {
                 Text("Gesichert")
                     .foregroundStyle(.secondaryText)
@@ -37,6 +40,10 @@ struct BackupCoverageView: View {
 
             Section {
                 ForEach(notBackedUp, id: \.self) { Text($0) }
+                if !environment.settings.backupEncryptionEnabled {
+                    Text(BackupCoverage.readingPlans(encrypted: false))
+                }
+                Text("Buch-PDFs bleiben separat. Importiere nach der Wiederherstellung dieselbe Datei, um sie wieder zu verknüpfen.")
             } header: {
                 Text("Nicht gesichert")
                     .foregroundStyle(.secondaryText)

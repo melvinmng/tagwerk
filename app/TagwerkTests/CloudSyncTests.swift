@@ -420,6 +420,30 @@ struct CloudSyncTests {
         #expect(database.files.count == 1)
     }
 
+    @Test func restoredPlansWithoutPDFsDoNotBlockOtherUploadsAndRejoinAfterImport() async throws {
+        let db = Database()
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let source = BookLibrary(folder: device.directory.appending(path: "source"))
+        let old = try installBook("Island", in: source)
+        try source.saveUpdate(old) { $0.recordSession(through: 7, on: old.position.next, calendar: .tagwerk) }
+        let library = BookLibrary(folder: device.directory.appending(path: "library"))
+        library.connect(db, cloud: device.sync)
+        _ = try library.restoreMetadata(source.backupMetadata())
+        let other = try installBook("Coast", in: library)
+        await library.waitForSync()
+        #expect(library.uploaded(other.id))
+        #expect(!library.uploaded(old.id))
+        #expect(library.book(old.id)?.position.read == 7)
+        #expect(!library.pending)
+        _ = try installBook("Island", in: library)
+        await library.waitForSync()
+        #expect(library.uploaded(old.id))
+        #expect(library.activeIDs == [old.id, other.id])
+        let data = try #require(db.snapshot?.rows["BookFile/" + old.id])
+        #expect(try JSONDecoder().decode(ReadingBook.self, from: data) == source.book(old.id))
+    }
+
     @Test func privateBooksDownloadOnDemandAndRetainProgress() async throws {
         let db = Database()
         let first = try Device(Database())

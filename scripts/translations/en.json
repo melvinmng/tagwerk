@@ -5891,5 +5891,12 @@
   "Minuten pro Seite": "Minutes per page",
   "Für eine Seite brauchst du mindestens %lld Min. pro Tag.": "Allow at least %lld minutes per day to read one page.",
   "Dauer nach Historie angepasst.": "Duration adjusted based on past activity.",
-  "Andere Lesepläne bleiben aktiv.": "Other reading plans will stay active."
+  "Andere Lesepläne bleiben aktiv.": "Other reading plans will stay active.",
+  "Bücher mit Kapiteln, Leseplänen und Verlauf": "Books with chapters, reading plans and history",
+  "Lesepläne und Verlauf sind nur mit Backup-Passwort gesichert.": "Reading plans and history are backed up only when you set a backup password.",
+  "Buch-PDFs bleiben separat. Importiere nach der Wiederherstellung dieselbe Datei, um sie wieder zu verknüpfen.": "Book PDFs are stored separately. After restoring, import the same file to reconnect it.",
+  "Lesepläne in der Sicherung": "Reading plans in the backup",
+  "Bei identischen PDFs wird der gespeicherte Lesestand übernommen. Andere Bücher bleiben erhalten.": "For matching PDFs, the saved reading progress replaces the current progress. Other books are kept.",
+  "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lesepläne.": "Without a backup password, the safety copy will not include your current reading plans.",
+  "Importiere dieselbe PDF-Datei, um sie wieder mit diesem Leseplan zu verknüpfen.": "Import the same PDF to reconnect it to this reading plan."
 }

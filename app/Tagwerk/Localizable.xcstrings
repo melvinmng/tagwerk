@@ -12113,6 +12113,16 @@
         }
       }
     },
+    "Bei identischen PDFs wird der gespeicherte Lesestand übernommen. Andere Bücher bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For matching PDFs, the saved reading progress replaces the current progress. Other books are kept."
+          }
+        }
+      }
+    },
     "Bei mir verfügbar": {
       "localizations": {
         "en": {
@@ -13580,6 +13590,16 @@
         }
       }
     },
+    "Buch-PDFs bleiben separat. Importiere nach der Wiederherstellung dieselbe Datei, um sie wieder zu verknüpfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book PDFs are stored separately. After restoring, import the same file to reconnect it."
+          }
+        }
+      }
+    },
     "Buchdatei": {
       "localizations": {
         "en": {
@@ -13636,6 +13656,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Books"
+          }
+        }
+      }
+    },
+    "Bücher mit Kapiteln, Leseplänen und Verlauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books with chapters, reading plans and history"
           }
         }
       }
@@ -29189,6 +29219,16 @@
         }
       }
     },
+    "Importiere dieselbe PDF-Datei, um sie wieder mit diesem Leseplan zu verknüpfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import the same PDF to reconnect it to this reading plan."
+          }
+        }
+      }
+    },
     "Importieren": {
       "localizations": {
         "en": {
@@ -34304,6 +34344,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading plan: %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "Lesepläne in der Sicherung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plans in the backup"
+          }
+        }
+      }
+    },
+    "Lesepläne und Verlauf sind nur mit Backup-Passwort gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plans and history are backed up only when you set a backup password."
           }
         }
       }
@@ -40637,6 +40697,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Without a rating, the planner counts the task neither as demanding nor as relief."
+          }
+        }
+      }
+    },
+    "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lesepläne.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a backup password, the safety copy will not include your current reading plans."
           }
         }
       }

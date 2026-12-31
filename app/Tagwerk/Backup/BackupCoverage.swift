@@ -3,6 +3,13 @@ import Foundation
 /// Every model of the schema is either in the backup (it has a `BackupEntity` value) or named here with the reason it is not. The
 /// completeness test compares both lists with `ModelContainerFactory.schema`, so a new model cannot be forgotten.
 enum BackupCoverage {
+    /// The reading library is a separate protected property list outside SwiftData.
+    static func readingPlans(encrypted: Bool) -> String {
+        encrypted
+            ? String(localized: "Bücher mit Kapiteln, Leseplänen und Verlauf")
+            : String(localized: "Lesepläne und Verlauf sind nur mit Backup-Passwort gesichert.")
+    }
+
     /// Models left out on purpose, with the reason.
     static let excluded: [String: String] = [
         "CachedGitHubIssue": "Cache of GitHub issues; loaded again after the next sync.",

@@ -1,0 +1,90 @@
+import Foundation
+import SwiftData
+import TagwerkCore
+import Testing
+@testable import Tagwerk
+
+@MainActor
+struct ReadingBackupServiceTests {
+    private let day = PlanDay(year: 2028, month: 2, day: 29)
+    private let bytes = Data("Synthetic book contents".utf8)
+
+    private func install(in library: BookLibrary, content: Data) throws -> ReadingBook {
+        let copy = library.temporary()
+        try content.write(to: copy)
+        let book = ReadingBook(id: try BookPDF.digest(copy), title: "Test Island", pages: 24, last: 22,
+                               chapters: [.init(title: "Arrival", start: 1)], position: .init(read: 0, next: day))
+        try library.install(book, copy: copy)
+        return book
+    }
+
+    private func service(_ store: ModelContainer, books: BookLibrary, failAlarms: Bool = false) throws -> BackupService {
+        let settings = try AppSettings.current(in: store.mainContext)
+        let service = BackupService(context: store.mainContext, settings: settings, keyStore: .inMemory(), books: books,
+                                    wakePlansRestorer: { _ in
+                                        if failAlarms { throw CocoaError(.fileWriteUnknown) }
+                                    })
+        let salt = Data(repeating: 3, count: 16)
+        let key = BackupCrypto.deriveKey(password: "test password", salt: salt, iterations: 1_000)
+        try service.enableEncryption(with: .init(key: key, salt: salt, iterations: 1_000))
+        return service
+    }
+
+    @Test func encryptedRestoreKeepsOtherBooksAndReattachesOnlyIdenticalFiles() throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = BookLibrary(folder: root.appending(path: "source"))
+        let sourceStore = try ModelContainerFactory.make(inMemory: true)
+        let writer = try service(sourceStore, books: source)
+        let first = try install(in: source, content: bytes)
+        try source.saveUpdate(first) { $0.recordSession(through: 7, on: day, calendar: .current) }
+        let expected = try source.backupMetadata()
+        let plain = try writer.makeBackupData()
+        #expect(try writer.inspect(plain).readingLibrary == nil)
+        #expect(plain.range(of: Data("Test Island".utf8)) == nil)
+        let encrypted = try writer.makeBackupFile().data
+        #expect(BackupCrypto.isEncrypted(encrypted))
+        #expect(try writer.inspectFile(writer.makeSafetyCopyData()).readingLibrary == expected)
+        let targetFolder = root.appending(path: "target")
+        let target = BookLibrary(folder: targetFolder)
+        let targetStore = try ModelContainerFactory.make(inMemory: true)
+        let reader = try service(targetStore, books: target)
+        let other = try install(in: target, content: Data("Different".utf8))
+        let inspection = try reader.inspectFile(encrypted)
+        #expect(inspection.readingLibrary == expected)
+        try reader.restore(inspection)
+        try reader.restore(inspection)
+        #expect(target.books.count == 2)
+        #expect(target.book(other.id) == other)
+        #expect(target.book(first.id) == source.book(first.id))
+        #expect(!target.stored(first.id))
+        #expect(try BookLibrary(folder: targetFolder).backupMetadata() == target.backupMetadata())
+        _ = try install(in: target, content: bytes)
+        #expect(target.stored(first.id))
+        #expect(target.book(first.id)?.position.read == 7)
+        #expect(target.book(first.id)?.history == [first.position])
+        let beforeLegacy = try target.backupMetadata()
+        try reader.restore(reader.inspect(plain))
+        #expect(try target.backupMetadata() == beforeLegacy)
+    }
+
+    @Test func laterAlarmFailureRollsBackMetadataAndPreservesTheLocalPDF() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let books = BookLibrary(folder: folder)
+        let store = try ModelContainerFactory.make(inMemory: true)
+        let backup = try service(store, books: books, failAlarms: true)
+        let original = try install(in: books, content: bytes)
+        var incoming = try backup.inspectFile(backup.makeBackupFile().data)
+        incoming.entities.wakePlans = [WakePlan(time: 420, date: Date(timeIntervalSince1970: 1_800_000_000))]
+        try books.saveUpdate(original) { $0.recordSession(through: 5, on: day, calendar: .current) }
+        let previous = try books.backupMetadata()
+        let safety = try backup.makeSafetyCopyData()
+        #expect(throws: BackupService.BackupError.wakePlansRestoreFailed) {
+            try backup.restore(incoming, recoveringFrom: safety)
+        }
+        #expect(try books.backupMetadata() == previous)
+        #expect(try BookLibrary(folder: folder).backupMetadata() == previous)
+        #expect(try Data(contentsOf: books.file(original.id)) == bytes)
+    }
+}
