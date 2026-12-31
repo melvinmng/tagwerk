@@ -25,18 +25,28 @@ struct MeetingNotes {
     private let recurring: Bool
     private let store: NoteStore
     private let lock: NoteLock
+    var fetchFolders: @MainActor (ModelContext) throws -> [NoteFolderRecord] = {
+        try $0.fetch(FetchDescriptor<NoteFolderRecord>())
+    }
 
     init(event: CalendarEvent, store: NoteStore, lock: NoteLock, defaults: UserDefaults) {
         self.defaults = defaults
         self.store = store
         self.lock = lock
         start = event.start
-        let (base, date) = CalendarBlockRules.parseOccurrenceID(event.id)
-        recurring = event.isRecurring && date != nil && !base.isEmpty
-        let series = recurring ? base : event.id
+        let base = SearchEventID.base(event.id)
+        let date = CalendarBlockRules.parseOccurrenceID(event.id).1
+        recurring = (event.isRecurring || event.isDetached) && date != nil && !base.isEmpty
+        let series: String
+        if recurring, let external = event.externalID, !external.isEmpty {
+            series = "external:" + external
+        } else {
+            series = "local:" + base
+        }
         let scope = "\(recurring):\(event.calendarID.utf8.count):\(event.calendarID)\(series)"
         key = "meetingNotes.v1." + Self.digest(scope)
-        occurrence = Self.digest(event.id)
+        // The original occurrence survives changes to the displayed start and calendar-scoped ID.
+        occurrence = Self.digest(date.map { String($0.timeIntervalSince1970) } ?? event.id)
     }
 
     private static func digest(_ value: String) -> String {
@@ -48,16 +58,28 @@ struct MeetingNotes {
         return try JSONDecoder().decode([String: Entry].self, from: data)
     }
 
-    private func visible(_ note: NoteRecord) -> Bool {
-        note.deletedAt == nil && note.kind == .free && !note.isLocked
-            && !lock.isConcealed(note, in: store) && !store.isPrivate(note)
+    private func visible(_ note: NoteRecord, folders: [NoteFolderRecord]) -> Bool {
+        guard note.deletedAt == nil, note.kindRaw == NoteKind.free.rawValue, !note.isLocked else { return false }
+        // Never interpret a missing, duplicated or cyclic ancestor as a public folder.
+        let byID = Dictionary(grouping: folders, by: \.id)
+        var parent = note.folderID
+        var seen = Set<UUID>()
+        while let id = parent {
+            guard seen.insert(id).inserted, let rows = byID[id], rows.count == 1, let folder = rows.first,
+                  folder.roleRaw == nil || folder.role != nil else { return false }
+            parent = folder.parentID
+        }
+        let privateIDs = NoteFolderRules.privateFolderIDs(in: folders.map(\.info))
+        return !lock.isConcealed(note, privateFolderIDs: privateIDs)
+            && NoteFolderRules.mayLeaveDevice(kind: note.kind, folderID: note.folderID, privateFolderIDs: privateIDs)
     }
 
     func previous(before now: Date) -> NoteRecord? {
-        guard recurring, let entries = try? read() else { return nil }
+        guard recurring, let entries = try? read(), !entries.isEmpty,
+              let folders = try? fetchFolders(store.context) else { return nil }
         let others = entries.filter { $0.key != occurrence }.values.map { (start: $0.start, id: $0.noteID) }
         for id in MeetingMatcher.earlierNotes(others, start: start, now: now) {
-            guard case .present(let note) = store.noteState(id: id), visible(note),
+            guard case .present(let note) = store.noteState(id: id), visible(note, folders: folders),
                   !note.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
             return note
         }
@@ -69,7 +91,9 @@ struct MeetingNotes {
         guard var entries = try? read() else { return nil }
         if let current = entries[occurrence] {
             switch store.noteState(id: current.noteID) {
-            case .present(let note): return visible(note) ? Editor(id: note.id, line: nil) : nil
+            case .present(let note):
+                guard let folders = try? fetchFolders(store.context), visible(note, folders: folders) else { return nil }
+                return Editor(id: note.id, line: nil)
             case .unreadable: return nil
             case .absent: break
             }

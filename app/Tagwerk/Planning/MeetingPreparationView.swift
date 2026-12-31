@@ -14,7 +14,7 @@ struct MeetingPreparationView: View {
         List {
             if phase == .active, let briefing = preparation.briefing(for: event) {
                 Section {
-                    Text(verbatim: event.title).font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: MeetingMatcher.displayText(event.title)).font(.headline).accessibilityAddTraits(.isHeader)
                     if environment.modules.isEnabled(.notes) {
                         Button {
                             editor = preparation.openNote(for: event)
@@ -29,7 +29,7 @@ struct MeetingPreparationView: View {
                     }
                 }
                 if let linked = briefing.linked {
-                    Section("Verknüpfte Aufgabe") { Text(verbatim: linked.title) }
+                    Section("Verknüpfte Aufgabe") { Text(verbatim: MeetingMatcher.displayText(linked.title)) }
                 }
                 if !briefing.waiting.isEmpty {
                     Section("Jetzt nachfragen") {
@@ -38,7 +38,7 @@ struct MeetingPreparationView: View {
                 }
                 if let previous = briefing.previous {
                     Section("Letzte Seriennotiz") {
-                        Text(verbatim: MarkdownText.plainText(previous.text))
+                        Text(verbatim: MeetingMatcher.displayText(MarkdownText.plainText(previous.text)))
                     }
                 }
                 if !briefing.contacts.isEmpty {
@@ -67,8 +67,8 @@ struct MeetingPreparationView: View {
 
     private func detail(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: title).font(.headline)
-            if !text.isEmpty { Text(verbatim: text) }
+            Text(verbatim: MeetingMatcher.displayText(title)).font(.headline)
+            if !text.isEmpty { Text(verbatim: MeetingMatcher.displayText(text)) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -89,7 +89,7 @@ struct MeetingPreparationCard: View {
                 Button { open(event) } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Label("Vorbereiten", systemImage: "list.bullet.clipboard").font(.headline)
-                        Text(verbatim: event.title)
+                        Text(verbatim: MeetingMatcher.displayText(event.title))
                         Text(event.start, style: .time)
                     }
                     .fixedSize(horizontal: false, vertical: true)

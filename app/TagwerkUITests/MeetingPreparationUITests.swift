@@ -29,6 +29,8 @@ final class MeetingPreparationUITests: DayPlannerUITestCase {
         prepare.tap()
         let note = app.buttons[AccessibilityID.Meeting.note].firstMatch
         XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Team-Jour-fixe …"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "@example.invalid")).firstMatch.exists)
         scrollTo(note)
         XCTAssertEqual(note.label, english ? "Open meeting note" : "Meeting-Notiz öffnen")
         XCTAssertGreaterThanOrEqual(note.frame.height, Self.minimumTapTarget)
@@ -41,7 +43,7 @@ final class MeetingPreparationUITests: DayPlannerUITestCase {
         let editor = app.textViews.firstMatch
         eventually("The meeting template did not open for editing") {
             guard editor.exists, let text = editor.value as? String else { return false }
-            return headings.allSatisfy { text.contains("## " + $0) }
+            return !text.contains("@") && headings.allSatisfy { text.contains("## " + $0) }
         }
     }
 }

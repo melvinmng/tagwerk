@@ -6,6 +6,28 @@ struct MeetingMatcherTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let today = PlanDay(year: 2027, month: 1, day: 15)
 
+    @Test func presentationRemovesAddressesAndMailLinksAcrossLines() {
+        let source = "Team <jo@invalid.test> and mailto:sam+1@company.test\nReview other＠example.test"
+        #expect(MeetingMatcher.displayText(source) == "Team … and …\nReview …")
+        #expect(MeetingMatcher.displayText("Team review") == "Team review")
+    }
+
+    @Test func onlyOneTaskMaySupplyTheProjectUnlessManuallyLinked() {
+        var first = task("one", .github)
+        first.url = URL(string: "https://example.invalid/issues/12")
+        var second = task("two", .github)
+        second.url = URL(string: "https://example.invalid/issues/34")
+        var jira = task("jira", .jira)
+        jira.url = URL(string: "https://example.invalid/browse/APP-1")
+        let tasks = [first, second, jira]
+        #expect(MeetingMatcher.linkedTask(title: "Review #12 and #34", tasks: tasks, manual: nil) == nil)
+        #expect(MeetingMatcher.linkedTask(title: "Review #12 APP-1", tasks: tasks, manual: nil) == nil)
+        #expect(MeetingMatcher.linkedTask(title: "Review #12 #12", tasks: tasks, manual: nil) == first.id)
+        #expect(MeetingMatcher.linkedTask(title: "Review #12 and #34", tasks: tasks, manual: second.id) == second.id)
+        second.url = first.url
+        #expect(MeetingMatcher.linkedTask(title: "#12", tasks: [first, second], manual: nil) == nil)
+    }
+
     @Test func onlyUniqueFullNamesMatch() {
         let person = FriendName(id: UUID(), givenName: "Jo", familyName: "Köhler")
         let same = FriendName(id: UUID(), givenName: "Jo", familyName: "Köhler")

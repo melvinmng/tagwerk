@@ -15,6 +15,11 @@ enum DemoData {
     static let launchArgument = "-TagwerkDemoData"
     /// Consecutive groups of simultaneous appointments, first an hour and then a quarter hour.
     static let overlapArgument = "-TagwerkDemoOverlap"
+    private static var meetingFixtureTitle: String {
+        UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMeetingPreparation")
+            ? "Team-Jour-fixe jo@example.invalid" : "Team-Jour-fixe"
+    }
+
     private static let prefix = "Demo "
     private static let planCalendarTitle = "Demo Tagwerk"
 
@@ -590,7 +595,7 @@ enum DemoData {
             let interval = DateInterval(start: today.startDate(in: planning.calendar),
                                         end: today.adding(days: 1, calendar: planning.calendar).startDate(in: planning.calendar))
             let events = planning.calendarStore.events(in: interval, calendarIDs: planning.readableCalendarIDs())
-            if let meeting = events.first(where: { $0.title == "Team-Jour-fixe" }) {
+            if let meeting = events.first(where: { $0.title == meetingFixtureTitle }) {
                 planning.blocks.links.link(eventID: meeting.id, to: first.0)
             }
         }
@@ -802,7 +807,7 @@ enum DemoData {
             let locked = try makeCalendar("Demo Gesperrt", for: .event, color: CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1))
             let eventLinks = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestEventLinks")
             let meetingURL = eventLinks ? URL(string: "https://meet.conference.example.com/room?id=42#join") : nil
-            try event("Team-Jour-fixe", locked, at(0, 10), at(0, 10, 30), url: meetingURL)
+            try event(meetingFixtureTitle, locked, at(0, 10), at(0, 10, 30), url: meetingURL)
             if eventLinks {
                 try event("Termin mit internem Link", work, at(0, 10, 30), at(0, 11),
                           url: URL(string: "tagwerk://plan/today"))

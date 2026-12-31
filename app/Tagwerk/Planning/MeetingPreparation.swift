@@ -32,15 +32,13 @@ struct MeetingPreparation {
     func canPrepare(_ event: CalendarEvent) -> Bool {
         !event.isCancelled && !event.id.isEmpty && !event.calendarID.isEmpty
             && model.calendarStore.calendarAccessState == .fullAccess
-            && environment.settings.selectedCalendarIDs?.contains(event.calendarID) != false
-            && event.calendarID != environment.settings.planCalendarID
+            && model.readableCalendarIDs()?.contains(event.calendarID) != false
             && event.url.flatMap(TaskLinkURL.parse) == nil && !MovementRule.isMovementURL(event.url)
     }
 
     private func current(_ event: CalendarEvent) -> CalendarEvent? {
-        guard canPrepare(event), let live = model.calendarStore.event(id: event.id),
-              live.id == event.id, live.calendarID == event.calendarID, live.start == event.start,
-              canPrepare(live) else { return nil }
+        guard canPrepare(event), let live = model.resolveEvent(matching: event, requireSameOccurrence: true),
+              live.externalID == event.externalID, canPrepare(live) else { return nil }
         return live
     }
 
@@ -58,7 +56,9 @@ struct MeetingPreparation {
         let people = participants(in: live)
         let ids = Set(people.map(\.id))
         let list = model.taskList
-        let linkedID = resolveLinks(events: [live], tasks: list.items, manual: model.blocks.links.manualLinks()).first?.taskID
+        let manual = model.blocks.links.manualLinks()
+        let explicit = Set([manual[live.id], manual[event.id]].compactMap { $0 })
+        let linkedID = explicit.count > 1 ? nil : MeetingMatcher.linkedTask(title: live.title, tasks: list.items, manual: explicit.first)
         let marks = environment.waitingStore.marks().filter { !$0.isDetached }
         let waitingIDs = Set(marks.compactMap(\.taskID))
         let selection = environment.settings.selectedProjectIDs.map(Set.init)
