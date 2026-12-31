@@ -190,8 +190,13 @@ final class IntakeStore {
         save()
     }
 
-    func updateWorkout(_ workout: WorkoutValue) {
-        guard let id = UUID(uuidString: workout.id), let record = workoutRecord(id) else { return addWorkout(workout) }
+    /// Compare the opening snapshot before touching either the workout or its Health state.
+    func updateWorkout(_ workout: WorkoutValue, original: WorkoutValue) -> Bool {
+        guard workout.id == original.id, let id = UUID(uuidString: original.id),
+              let record = workoutRecord(id), record.value == original else { return false }
+        // The editing context may still hold a record changed or deleted in another context.
+        let reader = IntakeStore(context: ModelContext(context.container))
+        guard reader.workoutRecord(id)?.value == original else { return false }
         record.activityRaw = workout.activity.rawValue
         record.start = workout.start
         record.minutes = workout.minutes
@@ -199,6 +204,7 @@ final class IntakeStore {
         record.healthVersion += 1
         record.healthSynced = false
         save()
+        return true
     }
 
     func addWeight(_ weight: WeightValue) {

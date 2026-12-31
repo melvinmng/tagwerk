@@ -4,13 +4,14 @@ import TagwerkCore
 /// A manual workout with editable start and end times and optional calories.
 struct WorkoutSheet: View {
     let model: CaptureModel
-    let existing: WorkoutValue?
+    @State private var existing: WorkoutValue?
     @Environment(\.dismiss) private var dismiss
     @State private var draft: WorkoutDraft
     @State private var original: WorkoutDraft
     @State private var showsDiscardConfirmation = false
     @ScaledMetric(relativeTo: .body) private var energyWidth: CGFloat = 88
     @State private var saving = false
+    @State private var showsConflict = false
 
     /// Siri can prefill the activity and duration. The user still confirms the workout.
     init(model: CaptureModel, existing: WorkoutValue?, initialActivity: WorkoutActivity? = nil, initialMinutes: Int? = nil, locale: Locale = .current) {
@@ -25,7 +26,7 @@ struct WorkoutSheet: View {
 
     private init(model: CaptureModel, existing: WorkoutValue?, draft: WorkoutDraft) {
         self.model = model
-        self.existing = existing
+        _existing = State(initialValue: existing)
         // Preserve the opening values when SwiftUI rebuilds the sheet with a later clock reading.
         _original = State(initialValue: draft)
         _draft = State(initialValue: draft)
@@ -128,14 +129,25 @@ struct WorkoutSheet: View {
                         guard !saving, isValid else { return }
                         saving = true
                         let workout = draft.value
-                        let isNew = existing == nil
-                        Task { await model.saveWorkout(workout, isNew: isNew) }
-                        dismiss()
+                        Task {
+                            if await model.saveWorkout(workout, original: existing) {
+                                dismiss()
+                            } else {
+                                saving = false
+                                showsConflict = true
+                            }
+                        }
                     }
                     .disabled(saving || !isValid)
                 }
             }
-            .interactiveDismissDisabled(hasChanges)
+            .disabled(saving)
+            .interactiveDismissDisabled(hasChanges || saving)
+            .alert("Training nicht gesichert", isPresented: $showsConflict) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Das Training wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Training erneut, falls es noch vorhanden ist.")
+            }
             .alert("Ungesicherte Änderungen verwerfen?", isPresented: $showsDiscardConfirmation) {
                 Button("Verwerfen", role: .destructive) { dismiss() }
                 Button("Weiterbearbeiten", role: .cancel) {}

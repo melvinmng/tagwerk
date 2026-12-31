@@ -1073,6 +1073,8 @@
   "Titel → %@": "Title → %@",
   "Training erfassen": "Log a workout",
   "Training in Tagwerk erfassen": "Log a workout in Tagwerk",
+  "Das Training wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Training erneut, falls es noch vorhanden ist.": "The workout was changed or deleted while you were editing it. Your draft stays open. Reopen the workout if it still exists.",
+  "Training nicht gesichert": "Workout not saved",
   "Training löschen": "Delete workout",
   "Trainings aus Health änderst oder löschst du in der App „Fitness“ oder „Health“.": "Change or delete workouts from Health in the Fitness or Health app.",
   "Trainings pro Woche: %lld": "Workouts per week: %lld",

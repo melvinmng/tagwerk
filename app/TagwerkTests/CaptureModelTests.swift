@@ -597,7 +597,7 @@ struct CaptureModelTests {
         let model = make(health)
         await model.reload()
         await model.saveWorkout(WorkoutValue(id: UUID().uuidString, activity: .strength, start: now.addingTimeInterval(-3600),
-                                             minutes: 45, kilocalories: nil, sourceName: nil, isOwn: true), isNew: true)
+                                             minutes: 45, kilocalories: nil, sourceName: nil, isOwn: true), original: nil)
         #expect(model.workouts.map(\.displayName) == ["Rudern", "Krafttraining"])
         #expect(model.workouts.first?.isOwn == false)
         #expect(model.weekMinutes == 105)
@@ -1058,7 +1058,7 @@ struct CaptureModelTests {
         let second = ownWorkout(at: run.start.addingTimeInterval(900))
         let warning = model.overlapWarning(start: second.start, minutes: second.minutes)
         #expect(warning == "Überschneidet sich mit deinem Eintrag „Laufen“ (11:40). Beide Trainings werden gezählt.")
-        await model.saveWorkout(second, isNew: true)
+        await model.saveWorkout(second, original: nil)
         #expect(model.workouts.count == 2)
         #expect(model.overlapWarning(start: run.start, minutes: 30, excluding: run.id)?.contains("11:55") == true)
         #expect(health.foreignReads.isEmpty)
@@ -1108,7 +1108,7 @@ struct CaptureModelTests {
         #expect(model.workoutDefaults.activity == .strength)
         #expect(model.workoutDefaults.minutes == 45)
         await model.saveWorkout(WorkoutValue(id: UUID().uuidString, activity: .running, start: now, minutes: 30,
-                                             kilocalories: nil, sourceName: nil, isOwn: true), isNew: true)
+                                             kilocalories: nil, sourceName: nil, isOwn: true), original: nil)
         #expect(model.workoutDefaults.activity == .running)
         #expect(model.workoutDefaults.minutes == 30)
     }
