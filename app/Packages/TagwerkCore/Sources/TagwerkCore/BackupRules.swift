@@ -24,8 +24,11 @@ public enum BackupRules {
 
     /// The name of the safety copy made before a restore. It does not follow the pattern of `isOwnFile`, so the clean-up of
     /// automatic backups never touches it.
-    public static func safetyCopyName(for date: Date, calendar: Calendar, encrypted: Bool = false) -> String {
-        "Tagwerk-Vor-Wiederherstellung-" + fileName(for: date, calendar: calendar, encrypted: encrypted).dropFirst("Tagwerk-Sicherung-".count)
+    public static func safetyCopyName(for date: Date, calendar: Calendar, encrypted: Bool = false, writeID: UInt64? = nil) -> String {
+        let minute = stamp(fileName(for: date, calendar: calendar))
+        // The underscore sorts after the legacy dot, and fixed-width IDs sort in write order across both extensions.
+        let suffix = writeID.map { String(format: "_%020llu", $0) } ?? ""
+        return "Tagwerk-Vor-Wiederherstellung-\(minute)\(suffix).\(encrypted ? encryptedFileExtension : fileExtension)"
     }
 
     /// Whether a file name is exactly the pattern of `fileName(for:calendar:encrypted:)`, with either extension. Only such files are
@@ -54,7 +57,12 @@ public enum BackupRules {
 
     /// Whether a file name is exactly the pattern of `safetyCopyName(for:calendar:encrypted:)`, with either extension.
     public static func isSafetyCopy(_ name: String) -> Bool {
-        name.range(of: #"^Tagwerk-Vor-Wiederherstellung-\d{4}-\d{2}-\d{2}-\d{4}\.(json|tagwerk)$"#, options: .regularExpression) != nil
+        name.range(of: #"^Tagwerk-Vor-Wiederherstellung-\d{4}-\d{2}-\d{2}-\d{4}(?:_[0-9]{20})?\.(json|tagwerk)$"#, options: .regularExpression) != nil
+    }
+
+    public static func safetyCopyWriteID(_ name: String) -> UInt64? {
+        guard isSafetyCopy(name), let separator = name.firstIndex(of: "_") else { return nil }
+        return UInt64(name[name.index(after: separator)...].prefix(20))
     }
 
     /// The minute a safety copy was made, read from its name in the time zone of `calendar`; `nil` for other names.

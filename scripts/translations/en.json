@@ -2994,6 +2994,7 @@
   "Verschlüsselung einschalten": "Turn on encryption",
   "Verstanden, verschlüsseln": "Understood, encrypt",
   "verschlüsselt": "encrypted",
+  "%@ · Kopie %lld": "%@ · Copy %lld",
   "Aktionen für die Kopie vom %@": "Actions for the copy from %@",
   "Als Datei sichern": "Save as file",
   "Die Kopien liegen verborgen im Sicherungsordner, im Unterordner „.Sicherheitskopien“. Die Dateien-App zeigt ihn nicht an.": "The copies are hidden in the backup folder, in the subfolder “.Sicherheitskopien”. The Files app does not show it.",

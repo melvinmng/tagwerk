@@ -1456,6 +1456,16 @@
         }
       }
     },
+    "%@ · Kopie %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Copy %lld"
+          }
+        }
+      }
+    },
     "%@ · Nur für „Tag planen“ frei gehalten.": {
       "localizations": {
         "en": {
