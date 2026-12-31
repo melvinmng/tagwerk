@@ -39541,6 +39541,16 @@
         }
       }
     },
+    "Ohne Erinnerung wiederhergestellt – alle vier Plätze sind belegt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restored without a reminder – all four slots are taken"
+          }
+        }
+      }
+    },
     "Ohne Fahrzeit gerechnet.": {
       "localizations": {
         "en": {

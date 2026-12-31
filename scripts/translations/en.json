@@ -5738,5 +5738,6 @@
   "Erneut löschen": "Try deleting again",
   "Kopie vom %@ erneut löschen": "Try deleting the copy from %@ again",
   "Aktuelle Konflikte prüfen": "Review current conflicts",
-  "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": "The conflicts have changed. Review the updated list."
+  "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": "The conflicts have changed. Review the updated list.",
+  "Ohne Erinnerung wiederhergestellt – alle vier Plätze sind belegt": "Restored without a reminder – all four slots are taken"
 }
