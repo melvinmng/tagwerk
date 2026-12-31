@@ -1118,6 +1118,31 @@ struct CloudSyncTests {
         #expect(rows.isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func downgradedReadersMustRejectNewTablesBeforeUsingAnInheritedCheckpoint(withDeck: Bool) throws {
+        var base: CloudRows = ["settings/example": Data([0])]
+        if withDeck { base["RecallDeckRecord/deck"] = Data([1]) }
+        #expect(CloudSnapshot.requiredVersion(for: base) == (withDeck ? 2 : 1))
+        for table in ["SleepNightRecord", "ExperimentRecord", "StudyGoalRecord", "PlaybookRecord"] {
+            var rows = base
+            let key = table + "/example"
+            rows[key] = Data([2])
+            let hashes = rows.mapValues(CloudSnapshot.digest)
+            // Demonstrate the loss a version-1 or deck-only client would cause if allowed to merge.
+            guard case .merged(let legacy) = CloudMerge.merge(local: base, remote: rows, baseline: hashes,
+                                                              defaults: [:]) else {
+                Issue.record("Expected an apparent local deletion")
+                return
+            }
+            #expect(legacy[key] == nil)
+            let current = CloudSnapshot(version: CloudSnapshot.requiredVersion(for: rows), rows: rows)
+            #expect(current.version == 3)
+            #expect(try CloudSnapshot.decode(PropertyListEncoder().encode(current)) == current)
+            let older = CloudSnapshot(rows: rows)
+            #expect(try CloudSnapshot.decode(PropertyListEncoder().encode(older)).rows == rows)
+        }
+    }
+
     @Test func privateSnapshotSyncsOnlyTagwerkNightsAndPropagatesEditsAndDeletions() async throws {
         let db = Database()
         let first = try Device(db)
@@ -1134,6 +1159,7 @@ struct CloudSyncTests {
         try history.insert([original])
         await second.sync.sync()
         #expect(second.sync.failure == nil)
+        #expect(db.snapshot?.version == 3)
         let key = "SleepNightRecord/" + original.id.uuidString
         let rows = try #require(db.snapshot?.rows)
         #expect(rows.keys.filter { $0.hasPrefix("SleepNightRecord/") } == [key])
@@ -1287,6 +1313,7 @@ struct CloudSyncTests {
         #expect(first.sync.failure == nil && second.sync.failure == nil)
         #expect(first.experiments.experiments == second.experiments.experiments)
         let rows = try #require(db.snapshot?.rows)
+        #expect(db.snapshot?.version == 3)
         let full = "ExperimentRecord/" + ids.full.uuidString
         let sparse = "ExperimentRecord/" + ids.sparse.uuidString
         #expect(Set(rows.keys.filter { $0.hasPrefix("Experiment") }) == [full, sparse])

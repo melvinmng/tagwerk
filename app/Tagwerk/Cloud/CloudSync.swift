@@ -242,11 +242,11 @@ final class CloudSync {
             merged = original
         }
 
-        let recall = try RecallCloud.library(in: merged)
+        _ = try RecallCloud.library(in: merged)
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         // An older installation with a newer checkpoint could otherwise mistake unsupported rows for local deletions.
-        var snapshot = CloudSnapshot(version: recall.decks.isEmpty ? 1 : 2, rows: merged)
+        var snapshot = CloudSnapshot(version: CloudSnapshot.requiredVersion(for: merged), rows: merged)
         if tracksPlaybooks || hasLocalPlaybooks {
             snapshot.playbooksVersion = 1
         }

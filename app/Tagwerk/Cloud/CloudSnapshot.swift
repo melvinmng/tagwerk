@@ -17,11 +17,29 @@ struct CloudSnapshot: Codable, Equatable {
 
     static func digest(_ data: Data) -> Data { Data(SHA256.hash(data: data)) }
 
+    /// A downgraded app can inherit hashes for newer tables. If it can read their snapshot,
+    /// its three-way merge can mistake missing adapters for local deletions.
+    static func requiredVersion(for rows: CloudRows) -> Int {
+        let protectedTables = [SleepNightBackup.modelName, ExperimentBackup.modelName,
+                               PlaybookBackup.modelName, StudyGoalBackup.modelName]
+        var version = 1
+        for key in rows.keys {
+            let name = key.prefix { $0 != "/" }
+            if protectedTables.contains(where: { $0 == name }) { return 3 }
+            if name == RecallDeckBackup.modelName || name == RecallCardBackup.modelName { version = 2 }
+        }
+        return version
+    }
+
     static func decode(_ data: Data) throws -> Self {
         let snapshot = try PropertyListDecoder().decode(Self.self, from: data)
+        // Accept previous writers, including pre-migration snapshots. Re-publish with the
+        // required version on the next sync, before recording a checkpoint for the new tables.
         guard snapshot.version == 1 || (snapshot.version == 2 && snapshot.rows.keys.contains(where: {
             $0.hasPrefix(RecallDeckBackup.modelName + "/")
-        })) else { throw CloudFailure.newerVersion }
+        })) || (snapshot.version == 3 && requiredVersion(for: snapshot.rows) == 3) else {
+            throw CloudFailure.newerVersion
+        }
         guard !snapshot.rows.isEmpty, Set(snapshot.files.keys) == Set(snapshot.rows.keys.filter(isFile)),
               Set(snapshot.files.values).count == snapshot.files.count else { throw CloudFailure.invalidData }
         return snapshot
