@@ -2,12 +2,27 @@ import GitHubKit
 import SwiftUI
 import TagwerkCore
 
+enum GitHubPersonalInboxPlaceholder: Equatable {
+    case none, initialLoading, empty
+
+    init(state: SourceState?, loading: Bool, refreshing: Bool, hasMatches: Bool, hasWarning: Bool) {
+        guard !hasMatches, !hasWarning else { self = .none; return }
+        // Reload keeps the previous snapshot, including a confirmed empty result.
+        switch state {
+        case .loaded: self = .empty
+        case nil where loading && !refreshing: self = .initialLoading
+        default: self = .none
+        }
+    }
+}
+
 struct GitHubPersonalInboxView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var planning: GitHubInboxIssue?
     @State private var editing: InboxEdit?
     @State private var justClosed: TaskItem?
     @State private var assignmentWarning: String?
+    @State private var refreshing = false
     @State private var plannedOnly = false
     @State private var query = ""
 
@@ -20,16 +35,20 @@ struct GitHubPersonalInboxView: View {
         let snapshot = TaskInboxSnapshot(environment: environment)
         let issues = snapshot.outside.filter { (!plannedOnly || $0.personalPlan != nil) && search.matches($0.item) }
         let groups = Dictionary(grouping: issues, by: { $0.item.container.id })
+        let warning = snapshot.warning(.github)
+        let placeholder = GitHubPersonalInboxPlaceholder(
+            state: list.sourceStates[.github], loading: list.loadingSources.contains(.github),
+            refreshing: refreshing, hasMatches: !issues.isEmpty, hasWarning: warning != nil
+        )
         List {
-            if let warning = snapshot.warning(.github) {
+            if let warning {
                 Label(warning, systemImage: "exclamationmark.triangle")
             }
-            if list.loadingSources.contains(.github) { ProgressView() }
             Toggle("Nur persönlich geplant", isOn: $plannedOnly)
             if let justClosed {
                 Button("Geschlossenes Issue öffnen") { editing = InboxEdit(item: justClosed) }
             }
-            if issues.isEmpty && !list.loadingSources.contains(.github) && snapshot.warning(.github) == nil {
+            if placeholder == .empty {
                 ContentUnavailableView {
                     Label("Keine passenden Issues", systemImage: search.isEmpty ? "tray" : "magnifyingglass")
                 } actions: {
@@ -51,7 +70,18 @@ struct GitHubPersonalInboxView: View {
         .navigationTitle("GitHub · Ohne Projekt")
         .navigationBarTitleDisplayMode(.inline)
         .adaptiveListSearch(text: $query, prompt: Text("Titel, Repository oder #Nummer"))
-        .refreshable { await list.reload(only: [.github]) }
+        .overlay {
+            if placeholder == .initialLoading {
+                ProgressView("Wird geladen …")
+                    .controlSize(.small)
+                    .allowsHitTesting(false)
+            }
+        }
+        .refreshable {
+            refreshing = true
+            defer { refreshing = false }
+            await list.reload(only: [.github])
+        }
         .alert("Zuweisung fehlgeschlagen", isPresented: Binding(get: { assignmentWarning != nil },
                set: { if !$0 { assignmentWarning = nil } })) {
             Button("OK") {}
