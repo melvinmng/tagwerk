@@ -10,16 +10,11 @@ struct TravelOverrideView: View {
     let model: PlanningModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
-    @State private var mode: Mode
-    @State private var minutes: Int
-    @State private var transport: TravelTransport?
-    @State private var start: TravelStart?
+    @State private var draft: TravelOverrideDraft
     @State private var askingSeries = false
     /// What the plan shows for the event now: the value next to "Automatisch" and the rule that applies to the start.
     private let shown: TravelSegment?
     private let hasPreviousPlace: Bool
-
-    private enum Mode: Hashable { case automatic, none, fixed }
 
     init(event: CalendarEvent, model: PlanningModel) {
         self.event = event
@@ -28,16 +23,8 @@ struct TravelOverrideView: View {
         let shown = model.days.lazy.compactMap { $0.travel.first { $0.eventID == event.id && $0.direction == .toEvent } }.first
         self.shown = shown
         hasPreviousPlace = model.hasPreviousPlace(before: event)
-        switch current.mode {
-        case .automatic: _mode = State(initialValue: .automatic)
-        case .none: _mode = State(initialValue: .none)
-        case .fixed: _mode = State(initialValue: .fixed)
-        }
-        _transport = State(initialValue: current.transport)
-        _start = State(initialValue: current.start)
-        // A fixed time starts from what the plan shows now, so "Feste Dauer" corrects a value instead of starting from zero.
-        let startMinutes = current.mode.storedMinutes > 0 ? current.mode.storedMinutes : (shown?.minutes ?? TravelRules.defaultProvisionalMinutes)
-        _minutes = State(initialValue: TravelOverrideRules.clampedFixedMinutes(startMinutes))
+        let suggested = shown?.minutes ?? TravelRules.defaultProvisionalMinutes
+        _draft = State(initialValue: TravelOverrideDraft(current: current, suggestedMinutes: suggested))
     }
 
     var body: some View {
@@ -49,47 +36,54 @@ struct TravelOverrideView: View {
                                                                calendar: model.calendar, timeZone: model.calendar.timeZone))
                         .foregroundStyle(.secondaryText)
                     if event.isRecurring {
-                        Label("Beim Sichern wählst du, für welche Termine die Änderung gilt.", systemImage: "repeat")
-                            .font(.footnote).foregroundStyle(.secondaryText)
+                        if draft.series != nil {
+                            Picker("Gilt für", selection: $draft.series) {
+                                Text("Nur diesen Termin").tag(false)
+                                Text("Diesen und alle folgenden").tag(true)
+                            }
+                        } else {
+                            Label("Beim Sichern wählst du, für welche Termine die Änderung gilt.", systemImage: "repeat")
+                                .font(.footnote).foregroundStyle(.secondaryText)
+                        }
                     }
                 }
             }
             Section {
-                modeRow(String(localized: "Automatisch"), detail: shown.map(TravelText.valueText), selected: mode == .automatic) {
-                    mode = .automatic
+                modeRow(String(localized: "Automatisch"), detail: shown.map(TravelText.valueText), selected: draft.mode == .automatic) {
+                    draft.mode = .automatic
                 }
-                modeRow(String(localized: "Feste Dauer"), detail: nil, selected: mode == .fixed) { mode = .fixed }
-                if mode == .fixed {
-                    ValueStepper("Dauer", value: $minutes,
+                modeRow(String(localized: "Feste Dauer"), detail: nil, selected: draft.mode == .fixed) { draft.mode = .fixed }
+                if draft.mode == .fixed {
+                    ValueStepper("Dauer", value: $draft.minutes,
                                  in: TravelOverrideRules.minimumFixedMinutes...TravelOverrideRules.maximumFixedMinutes,
                                  step: TravelOverrideRules.stepMinutes, kind: .durationMinutes, unit: "min",
                                  display: CapacityText.duration)
-                    if let preview = FixedTravelDeparturePreview(eventStart: event.start, mode: choice.mode,
+                    if let preview = FixedTravelDeparturePreview(eventStart: event.start, mode: draft.choice.mode,
                                                                  calendar: model.calendar, locale: locale) {
                         departureRow(preview)
                     }
                 }
-                modeRow(String(localized: "Keine"), detail: nil, selected: mode == .none) { mode = .none }
+                modeRow(String(localized: "Keine"), detail: nil, selected: draft.mode == .none) { draft.mode = .none }
             } footer: {
                 Text("Automatisch berechnet Apple Karten die Fahrzeit. „Keine“ und eine feste Dauer gelten nur in Tagwerk, auch ohne Netz, und haben Vorrang.")
                     .foregroundStyle(.secondaryText)
             }
-            if mode == .automatic {
+            if draft.mode == .automatic {
                 Section {
-                    optionRow(TravelText.transportRule(model.settings.travelTransport), selected: transport == nil) { transport = nil }
+                    optionRow(TravelText.transportRule(model.settings.travelTransport), selected: draft.transport == nil) { draft.transport = nil }
                     ForEach(TravelTransport.allCases, id: \.self) { option in
-                        optionRow(TravelText.name(option), symbol: TravelText.symbol(option), selected: transport == option) {
-                            transport = option
+                        optionRow(TravelText.name(option), symbol: TravelText.symbol(option), selected: draft.transport == option) {
+                            draft.transport = option
                         }
                     }
                 } header: {
                     Text("Verkehrsmittel").foregroundStyle(.secondaryText)
                 }
                 Section {
-                    optionRow(TravelText.startRule(shown?.origin ?? .home), selected: start == nil) { start = nil }
-                    optionRow(String(localized: "Zuhause"), selected: start == .home) { start = .home }
-                    optionRow(String(localized: "Vorheriger Termin"), selected: start == .previousEvent,
-                              isEnabled: hasPreviousPlace || start == .previousEvent) { start = .previousEvent }
+                    optionRow(TravelText.startRule(shown?.origin ?? .home), selected: draft.start == nil) { draft.start = nil }
+                    optionRow(String(localized: "Zuhause"), selected: draft.start == .home) { draft.start = .home }
+                    optionRow(String(localized: "Vorheriger Termin"), selected: draft.start == .previousEvent,
+                              isEnabled: hasPreviousPlace || draft.start == .previousEvent) { draft.start = .previousEvent }
                 } header: {
                     Text("Start").foregroundStyle(.secondaryText)
                 }
@@ -98,6 +92,22 @@ struct TravelOverrideView: View {
         .navigationTitle("Fahrzeit")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.save) { save() } } }
+        .disabled(draft.isSaving)
+        .interactiveDismissDisabled(draft.isSaving)
+        // A write can fail while the scope dialog is still dismissing. Keep retry in the form.
+        .safeAreaInset(edge: .bottom) {
+            if draft.series != nil && !draft.isSaving {
+                VStack(spacing: 8) {
+                    Label("Die Fahrzeit konnte nicht gesichert werden.", systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                    Button("Erneut versuchen") { save() }
+                        .buttonStyle(.bordered)
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(.regularMaterial)
+            }
+        }
         .confirmationDialog("Dieser Termin wiederholt sich", isPresented: $askingSeries, titleVisibility: .visible) {
             Button("Nur diesen Termin") { apply(series: false) }
             Button("Diesen und alle folgenden") { apply(series: true) }
@@ -156,24 +166,24 @@ struct TravelOverrideView: View {
         .disabled(!isEnabled)
     }
 
-    private var choice: TravelChoice {
-        switch mode {
-        case .automatic: TravelChoice(transport: transport, start: start)
-        case .none: TravelChoice(mode: .none)
-        case .fixed: TravelChoice(mode: .fixed(minutes: minutes))
+    private func save() {
+        guard !draft.isSaving else { return }
+        if event.isRecurring, draft.series == nil {
+            askingSeries = true
+        } else {
+            apply(series: draft.series ?? false)
         }
     }
 
-    private func save() {
-        if event.isRecurring { askingSeries = true } else { apply(series: false) }
-    }
-
     private func apply(series: Bool) {
-        AppTelemetry.client.record(.planningTravel)
-        let chosen = choice
+        guard let chosen = draft.beginSave(series: series) else { return }
         Task {
-            await model.setTravelChoice(chosen, for: event, series: series)
-            dismiss()
+            if await model.setTravelChoice(chosen, for: event, series: series) {
+                AppTelemetry.client.record(.planningTravel)
+                dismiss()
+            } else {
+                draft.saveFailed()
+            }
         }
     }
 }

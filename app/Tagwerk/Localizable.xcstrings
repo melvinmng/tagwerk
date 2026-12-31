@@ -17145,6 +17145,16 @@
         }
       }
     },
+    "Die Fahrzeit konnte nicht gesichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the travel time."
+          }
+        }
+      }
+    },
     "Die Felder wurden gespeichert. Prüfe den Status in Jira, bevor du den Übergang wiederholst.": {
       "localizations": {
         "en": {

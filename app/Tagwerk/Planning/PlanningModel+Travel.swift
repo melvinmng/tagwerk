@@ -87,18 +87,26 @@ extension PlanningModel {
 
     /// Sets the travel time of an event by hand; `series` applies to this and all following occurrences of a repeating
     /// event. Transport and start chosen before stay.
-    func setTravelOverride(_ mode: TravelOverrideMode, for event: CalendarEvent, series: Bool) async {
-        var choice = travelChoice(for: event)
+    @discardableResult
+    func setTravelOverride(_ mode: TravelOverrideMode, for event: CalendarEvent, series: Bool) async -> Bool {
+        guard let stored = try? TravelOverrideStore(context: marks.modelContext).load() else { return false }
+        var choice = TravelOverrideRules.choice(eventID: event.id, seriesID: travelSeriesID(of: event),
+                                                start: event.start, overrides: stored)
         choice.mode = mode
-        await setTravelChoice(choice, for: event, series: series)
+        return await setTravelChoice(choice, for: event, series: series)
     }
 
-    /// Sets what the user decided for the event (mode, transport, start) and reloads the plan. The default choice removes
-    /// the entry. `series` applies to this and all following occurrences of a repeating event.
-    func setTravelChoice(_ choice: TravelChoice, for event: CalendarEvent, series: Bool) async {
-        TravelOverrideStore(context: marks.modelContext).set(choice, eventID: event.id, seriesID: travelSeriesID(of: event),
-                                                             start: event.start, series: series && event.isRecurring)
+    /// Reload only after the rule has been saved. A failed write leaves the current plan in place.
+    @discardableResult
+    func setTravelChoice(_ choice: TravelChoice, for event: CalendarEvent, series: Bool) async -> Bool {
+        do {
+            try TravelOverrideStore(context: marks.modelContext).set(choice, eventID: event.id, seriesID: travelSeriesID(of: event),
+                                                                     start: event.start, series: series && event.isRecurring)
+        } catch {
+            return false
+        }
         await reload()
+        return true
     }
 
     /// Is there an event with a physical place that has ended before this one on the same day? Without one the start
