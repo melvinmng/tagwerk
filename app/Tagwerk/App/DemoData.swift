@@ -553,6 +553,15 @@ enum DemoData {
                     actualMinutes: 45, method: .blocks, completedAt: Date.now.addingTimeInterval(TimeInterval(-index * 86_400))))
             }
         }
+        if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMeetingPreparation"),
+           let first = ids.first {
+            let interval = DateInterval(start: today.startDate(in: planning.calendar),
+                                        end: today.adding(days: 1, calendar: planning.calendar).startDate(in: planning.calendar))
+            let events = planning.calendarStore.events(in: interval, calendarIDs: planning.readableCalendarIDs())
+            if let meeting = events.first(where: { $0.title == "Team-Jour-fixe" }) {
+                planning.blocks.links.link(eventID: meeting.id, to: first.0)
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPlannerWaiting"), let first = ids.first {
             environment.waitingStore.restore(WaitingMarkValue(
                 taskKey: first.0.key, personName: "Anna", friendID: nil, note: "", followUp: today,
