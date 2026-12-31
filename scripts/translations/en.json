@@ -5819,7 +5819,6 @@
   "Lokale Änderungen übernehmen": "Use local changes",
   "Melde dich für Zusammenfassungen unter Einstellungen › KI an.": "Sign in under Settings › AI to get summaries.",
   "Mindestens eine Seite hat keinen lesbaren Text. Wähle einen Textabschnitt ohne Scan.": "At least one page has no readable text. Choose a section without scanned pages.",
-  "Minuten pro Seite: %lld": "Minutes per page: %lld",
   "Minuten pro Tag": "Minutes per day",
   "Mit iCloud abgeglichen": "Synced with iCloud",
   "Nach Startseite sortieren": "Sort by start page",
@@ -5842,7 +5841,6 @@
   "Seiten pro Tag": "Pages per day",
   "Speichern": "Save",
   "Startseite": "Start page",
-  "Tagesziel: %lld": "Daily target: %lld",
   "Tagwerk prüft ungeschützte PDFs auf diesem Gerät. Bei aktiviertem Abgleich werden Buchdatei, Kapitel, Plan und Lesestand in deiner privaten iCloud gespeichert.": "Tagwerk analyzes unprotected PDFs on this device. When sync is on, your book file, chapters, plan and reading position are stored in your private iCloud.",
   "Vorschlag · bitte prüfen": "Suggestion · review needed",
   "Weiter ab": "Continue from",
@@ -5888,5 +5886,7 @@
   "Keine passenden Wecker": "No matching alarms",
   "Name oder Uhrzeit": "Name or time",
   "Nicht verfügbare Einträge entfernen?": "Remove unavailable items?",
-  "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history."
+  "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history.",
+  "Minuten pro Seite": "Minutes per page",
+  "Für eine Seite brauchst du mindestens %lld Min. pro Tag.": "Allow at least %lld minutes per day to read one page."
 }

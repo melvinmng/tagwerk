@@ -15,6 +15,11 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
         var minutesPerPage = 2
         var action: PlanDay?
         var skipped = false
+
+        func minutes(forPages pages: Int) -> Int {
+            let (minutes, overflow) = pages.multipliedReportingOverflow(by: minutesPerPage)
+            return overflow ? Int.max : minutes
+        }
     }
     let id: String
     var title: String

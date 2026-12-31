@@ -25199,6 +25199,16 @@
         }
       }
     },
+    "Für eine Seite brauchst du mindestens %lld Min. pro Tag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow at least %lld minutes per day to read one page."
+          }
+        }
+      }
+    },
     "Für eine Zusammenfassung mit ChatGPT wird nur der Text des gewählten Abschnitts oder Kapitels verwendet. Ohne Anmeldung kannst du auf unterstützten Geräten lokal zusammenfassen. Die Zusammenfassung wird nicht im Chat gespeichert.": {
       "localizations": {
         "en": {
@@ -36025,12 +36035,12 @@
         }
       }
     },
-    "Minuten pro Seite: %lld": {
+    "Minuten pro Seite": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Minutes per page: %lld"
+            "value": "Minutes per page"
           }
         }
       }
@@ -47927,16 +47937,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel workday change"
-          }
-        }
-      }
-    },
-    "Tagesziel: %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daily target: %lld"
           }
         }
       }
