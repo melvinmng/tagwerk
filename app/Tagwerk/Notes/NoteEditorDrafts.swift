@@ -45,11 +45,18 @@ final class NoteEditorDrafts {
         return drafts.contains(local) ? local : drafts.first
     }
 
-    func remove(_ text: String, for id: UUID) {
-        guard versions[id]?.contains(text) == true else { return }
+    @discardableResult
+    func remove(_ text: String, for id: UUID) -> Bool {
+        guard let previous = versions[id], previous.contains(text) else { return true }
         versions[id]?.removeAll { $0 == text }
         if versions[id]?.isEmpty == true { versions[id] = nil }
         persist(id)
+        // Do not report a discarded version as gone if it could reappear on the next launch.
+        if unsaved.contains(id) {
+            versions[id] = previous
+            return false
+        }
+        return true
     }
 
     func delete(_ id: UUID) {

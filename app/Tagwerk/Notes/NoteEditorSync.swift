@@ -70,9 +70,9 @@ struct NoteEditorSync {
                 switch action {
                 case .useDraft(let reviewed) where reviewed == conflict:
                     guard store.saveEditorText(conflict.local, to: note) else { return .failed }
-                    store.editorDrafts.remove(conflict.local, for: noteID)
+                    guard store.editorDrafts.remove(conflict.local, for: noteID) else { return .failed }
                 case .useStored(let reviewed) where reviewed == conflict:
-                    store.editorDrafts.remove(conflict.local, for: noteID)
+                    guard store.editorDrafts.remove(conflict.local, for: noteID) else { return .failed }
                 default: break
                 }
             }
@@ -94,7 +94,7 @@ struct NoteEditorSync {
         }
 
         lastSaved = note.text
-        store.editorDrafts.remove(lastSaved, for: noteID)
+        guard store.editorDrafts.remove(lastSaved, for: noteID) else { return .failed }
         conflict = store.editorDrafts.draft(for: noteID, preferring: text).map { Conflict(local: $0, stored: lastSaved) }
         text = conflict?.local ?? lastSaved
         return conflict == nil ? .ready : .pending
