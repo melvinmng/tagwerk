@@ -246,7 +246,8 @@ struct CloudSyncTests {
         #expect(db.files.count == 2)
     }
 
-    @Test func remoteDeletionAndMissingFilePreserveLocalProgressUntilReimport() async throws {
+    @Test(arguments: [false, true])
+    func remoteDeletionAndMissingFilePreserveLocalProgressUntilReimport(concurrentPause: Bool) async throws {
         let db = Database()
         let first = try Device(Database())
         let second = try Device(Database())
@@ -265,16 +266,28 @@ struct CloudSyncTests {
         #expect(db.files.isEmpty)
         target.update(book) { $0.recordSession(through: 8, on: book.position.next, calendar: .tagwerk) }
         await target.waitForSync()
-        let review = try #require(target.review)
         let local = try target.snapshot()
-        let writes = db.writes
-        target.requestSync(CloudResolution(review: review, choice: .local))
+        let other: ReadingBook
+        if concurrentPause {
+            other = try installBook("Beta", in: target)
+            await target.waitForSync()
+            db.afterNextPublish = { target.update(other, activate: false) }
+        } else {
+            let review = try #require(target.review)
+            let writes = db.writes
+            target.requestSync(CloudResolution(review: review, choice: .local))
+            await target.waitForSync()
+            #expect(db.writes == writes && target.syncError == nil)
+            #expect(try target.snapshot() == local)
+            other = try installBook("Beta", in: target)
+        }
+        if concurrentPause {
+            let review = try #require(target.review)
+            target.requestSync(CloudResolution(review: review, choice: .local))
+        }
         await target.waitForSync()
-        #expect(db.writes == writes && target.syncError == nil)
-        #expect(target.review == nil && target.hasPlansAwaitingPDF)
-        #expect(try target.snapshot() == local)
-        let other = try installBook("Beta", in: target)
-        await target.waitForSync()
+        #expect(target.review == nil && target.syncError == nil)
+        #expect(target.activeIDs.contains(other.id) == !concurrentPause)
         #expect(target.uploaded(other.id) && !target.uploaded(book.id))
         #expect(db.files.count == 1 && target.hasPlansAwaitingPDF)
         let copy = target.temporary()

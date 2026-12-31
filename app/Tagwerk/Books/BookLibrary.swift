@@ -421,6 +421,13 @@ final class BookLibrary {
         if comparison != original {
             // Preserve edits made during an upload and merge against the acknowledged local rows.
             var latest = state
+            // A confirmed local plan without its asset was intentionally excluded from the upload.
+            // A concurrent edit of a different book must not replay that same conflict.
+            for id in deferred where latest.books[id] == original.books[id]
+                && latest.activeIDs.contains(id) == original.activeIDs.contains(id) {
+                _ = BookPlanSync.deferUpload(of: id, in: &latest.baseline)
+                latest.files["BookFile/" + id] = nil
+            }
             for key in Set(here.keys).union(next.baseline.keys) where here[key] == merged[key] {
                 latest.baseline[key] = next.baseline[key]
                 latest.files[key] = next.files[key]
