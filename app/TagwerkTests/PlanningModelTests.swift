@@ -4306,6 +4306,76 @@ struct PlanningModelTests {
         #expect(model.dayOpeningToken == 0)
     }
 
+    @Test(arguments: [0, 10], [false, true])
+    func zoneChangeRefreshesListGridAndNeighboursOnce(hour: Int, returning: Bool) async throws {
+        let early = timedEvent("early", at(18, 1), at(18, 2))
+        let late = timedEvent("late", at(19, 1), at(19, 2))
+        calendarStore.storedEvents = [early, late]
+        let planner = await model(at: hour, 30)
+        await planner.loadNeighbours()
+        let oldRead = await planner.neighbourRead()
+        let initial = planner.pageRequest
+        let west = try #require(TimeZone(secondsFromGMT: -5 * 3600))
+        let now = planner.now()
+        if returning {
+            planner.planBecameHidden(at: now)
+            planner.planBecameVisible(at: now, timeZone: west, becameActive: true)
+        } else {
+            planner.refreshLocalDay(at: now, timeZone: west)
+        }
+        let request = planner.pageRequest
+        #expect(request.revision == initial.revision + 1)
+        #expect(planner.nowAlignmentToken == 1)
+        #expect(planner.neighbourPlans.isEmpty && planner.neighbourExtras.isEmpty)
+        await planner.loadNeighbours(using: oldRead)
+        #expect(planner.neighbourPlans.isEmpty && planner.neighbourExtras.isEmpty)
+        planner.refreshLocalDay(at: now, timeZone: west)
+        #expect(planner.pageRequest == request)
+        #expect(planner.nowAlignmentToken == 1)
+
+        await planner.reload()
+        await planner.loadNeighbours()
+        let day = hour == 0 ? today.adding(days: -1, calendar: calendar) : today
+        let event = hour == 0 ? early : late
+        let plan = try #require(planner.days.first)
+        #expect(planner.anchor == day && plan.day == day)
+        #expect(planner.gridEntries(for: plan).compactMap(\.calendarEvent) == [event])
+        let row = try #require(planner.timelineWithGaps(for: plan).first { $0.label == event.title })
+        #expect(planner.startMinutes(of: row, on: day) == 19 * 60)
+        let neighbour = hour == 0 ? today : today.adding(days: -1, calendar: calendar)
+        #expect(planner.neighbourPlans[neighbour]?.events == [hour == 0 ? late : early])
+        #expect(planner.neighbourExtras[neighbour] != nil)
+
+        planner.refreshLocalDay(at: now, timeZone: calendar.timeZone)
+        #expect(planner.anchor == today)
+        #expect(planner.pageRequest.revision == request.revision + 1)
+        await planner.reload()
+        #expect(planner.days.first?.events == [early])
+        #expect(calendarStore.storedEvents == [early, late])
+        #expect(calendarStore.writes.isEmpty)
+        #expect(local.appliedEdits.isEmpty && github.appliedEdits.isEmpty)
+    }
+
+    @Test func zoneChangePreservesHandledJumpsAndPagingUntilTodayIsRequested() async throws {
+        let planner = await model(at: 0, 30)
+        let now = planner.now()
+        let west = try #require(TimeZone(secondsFromGMT: -5 * 3600))
+        planner.planBecameHidden(at: now)
+        planner.jump(to: today)
+        planner.openingHandled()
+        planner.planBecameVisible(at: now, timeZone: west, becameActive: true)
+        #expect(planner.anchor == today)
+        planner.step(-1)
+        planner.step(1)
+        planner.refreshLocalDay(at: now, timeZone: calendar.timeZone)
+        planner.refreshLocalDay(at: now, timeZone: west)
+        #expect(planner.anchor == today)
+        planner.showToday()
+        #expect(planner.anchor == today.adding(days: -1, calendar: calendar))
+        planner.refreshLocalDay(at: now, timeZone: calendar.timeZone)
+        #expect(planner.anchor == today)
+    }
+
     @Test func planBecameVisible_after31Minutes_bumps() async {
         let model = await model()
         let hidden = testNow()
