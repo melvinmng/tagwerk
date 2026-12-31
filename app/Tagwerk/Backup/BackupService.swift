@@ -86,6 +86,9 @@ final class BackupService {
         case noFolder
         case folderUnavailable
         case writeFailed
+        case recordsUnavailable
+        case attachmentUnavailable
+        case safetyCopyFailed
         case restoreFailed
         case wakePlansRestoreFailed
         case readingLibraryUnavailable
@@ -109,13 +112,14 @@ final class BackupService {
 
     @ObservationIgnored private let logger = Logger(subsystem: "local.tagwerk", category: "backup")
     @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private let recordSource: any BackupRecordSource
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let appVersion: String
     /// Runs after a restore, also after a failed one that put the old state back (the app files the notes into their folders).
     @ObservationIgnored private let afterRestore: @MainActor () -> Void
-    /// The bytes of the notes' attachments; without it a backup holds none and a restore leaves them alone.
+    /// Required when any note in the snapshot has an attachment.
     @ObservationIgnored private let attachments: NoteAttachmentStore?
     /// The key of the backup password; see `BackupKeyStore`.
     @ObservationIgnored private let keyStore: BackupKeyStore
@@ -137,7 +141,7 @@ final class BackupService {
     init(context: ModelContext, settings: AppSettings, calendar: Calendar = .tagwerk, appVersion: String? = nil,
          now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil, keyStore: BackupKeyStore = BackupKeyStore(),
          safetyCopyDirectory: URL = BackupService.safetyCopyDirectory, canProtectNotes: @escaping @MainActor () -> Bool = { false },
-         books: BookLibrary? = nil,
+         books: BookLibrary? = nil, recordSource: (any BackupRecordSource)? = nil,
          requireSleepHistory: @escaping @MainActor () throws -> Void = {},
          wakePlansProvider: @escaping @MainActor () -> [WakePlan] = { [] },
          wakePlansRestorer: @escaping @MainActor ([WakePlan]) throws -> Void = { _ in },
@@ -152,6 +156,7 @@ final class BackupService {
         self.afterRestore = afterRestore
         self.attachments = attachments
         self.context = context
+        self.recordSource = recordSource ?? context
         self.settings = settings
         self.calendar = calendar
         self.now = now
@@ -174,28 +179,18 @@ final class BackupService {
                       habits: (try? context.fetchCount(FetchDescriptor<HabitRecord>())) ?? 0,
                       meals: (try? context.fetchCount(FetchDescriptor<MealRecord>())) ?? 0,
                       friends: (try? context.fetchCount(FetchDescriptor<FriendRecord>())) ?? 0, privateNotes: privateNotes,
-                      finance: financeCounts().items,
+                      finance: financeItemCount(),
                       sleepNights: (try? SleepHistoryStore(context: context).nights().count) ?? 0,
                       decks: (try? context.fetchCount(FetchDescriptor<RecallDeckRecord>())) ?? 0,
                       cards: (try? context.fetchCount(FetchDescriptor<RecallCardRecord>())) ?? 0)
     }
 
-    /// Accounts and items of the finance area on this device, and whether any finance record exists at all.
-    private func financeCounts() -> (items: Int, hasData: Bool) {
+    /// The comparison only shows items. Export eligibility depends on the actual records read below.
+    private func financeItemCount() -> Int {
         let accounts = (try? context.fetchCount(FetchDescriptor<FinanceAccountRecord>())) ?? 0
         let recurring = (try? context.fetchCount(FetchDescriptor<FinanceRecurringRecord>())) ?? 0
         let planned = (try? context.fetchCount(FetchDescriptor<FinancePlannedItemRecord>())) ?? 0
-        let others = ((try? context.fetchCount(FetchDescriptor<FinanceBalanceRecord>())) ?? 0)
-            + ((try? context.fetchCount(FetchDescriptor<FinanceGoalRecord>())) ?? 0)
-            + ((try? context.fetchCount(FetchDescriptor<FinanceCalculationRecord>())) ?? 0)
-        return (accounts + recurring + planned, accounts + recurring + planned + others > 0)
-    }
-
-    /// The finance data go into a file written with `key`: only encrypted (a plain file never holds them), only with the switch
-    /// "Finanzen in der Sicherung" on, and only when the area is on or holds data.
-    private func includesFinance(key: BackupCrypto.KeyMaterial?) -> Bool {
-        guard key != nil, settings.financeInBackup else { return false }
-        return settings.financeEnabled || financeCounts().hasData
+        return accounts + recurring + planned
     }
 
     // MARK: Writing a backup
@@ -241,32 +236,41 @@ final class BackupService {
     /// JSON or, with encryption on, the encrypted file, with the name that goes with it.
     func makeBackupFile(includePrivate: Bool? = nil) throws -> (data: Data, fileName: String) {
         let key = try writingKey()
-        let plain = try encodeBackup(includePrivate: includePrivate, includeFinance: includesFinance(key: key), encrypted: key != nil)
-        guard let key else { return (plain, BackupRules.fileName(for: now(), calendar: calendar)) }
-        return (try BackupCrypto.encrypt(plain, with: key), BackupRules.fileName(for: now(), calendar: calendar, encrypted: true))
+        let envelope = try collectBackup(includePrivate: includePrivate, encrypted: key != nil, includeFinance: settings.financeInBackup)
+        return (try encode(envelope, key: key), BackupRules.fileName(for: now(), calendar: calendar, encrypted: key != nil))
     }
 
     /// Plain exports and unencrypted safety copies never include financial records.
     func makeBackupData(includePrivate: Bool? = nil) throws -> Data {
-        try encodeBackup(includePrivate: includePrivate, includeFinance: false, encrypted: false)
+        try encode(collectBackup(includePrivate: includePrivate, encrypted: false, includeFinance: false), key: nil)
     }
 
-    private func encodeBackup(includePrivate: Bool?, includeFinance: Bool, encrypted: Bool) throws -> Data {
+    private func collectBackup(includePrivate: Bool?, encrypted: Bool, includeFinance: Bool) throws -> Envelope {
         let includePrivate = includePrivate ?? settings.backupIncludesPrivateNotes
-        var entities = BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate,
-                                      includeFinance: includeFinance, attachments: attachments, wakePlans: wakePlansProvider())
+        var entities: BackupEntities
+        do {
+            entities = try BackupEntities(collecting: recordSource, settings: settings, includePrivate: includePrivate,
+                                          includeFinance: encrypted && includeFinance, attachments: attachments, wakePlans: wakePlansProvider())
+        } catch let error as BackupError { throw error }
+        catch { throw BackupError.recordsUnavailable }
+        var readingLibrary: ReadingLibraryBackup?
         if encrypted {
             entities.sleepNights = try collectSleepHistory()
             do { entities.recall = try RecallStorage(context).archive }
             catch { throw BackupError.writeFailed }
+            do { readingLibrary = try books?.backupMetadata() }
+            catch { throw BackupError.readingLibraryUnavailable }
         }
-        let envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
-                                createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
-                                includesFinance: includeFinance, entities: entities,
-                                readingLibrary: encrypted ? try books?.backupMetadata() : nil)
+        return Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
+                        createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
+                        includesFinance: entities.financeSettings != nil, entities: entities, readingLibrary: readingLibrary)
+    }
+
+    private func encode(_ envelope: Envelope, key: BackupCrypto.KeyMaterial?) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(envelope)
+        let data = try encoder.encode(envelope)
+        return try key.map { try BackupCrypto.encrypt(data, with: $0) } ?? data
     }
 
     private func collectSleepHistory() throws -> [SleepNightBackup] {
@@ -297,9 +301,7 @@ final class BackupService {
         let entities = envelope.entities
         if !encrypted || header.includesFinance != true {
             guard header.includesFinance != true, entities.financeSettings == nil,
-                  entities.financeAccounts.isEmpty, entities.financeBalances.isEmpty,
-                  entities.financeRecurring.isEmpty, entities.financePlannedItems.isEmpty,
-                  entities.financeGoals.isEmpty, entities.financeCalculations.isEmpty else { throw BackupError.damaged }
+                  !entities.hasFinanceRecords else { throw BackupError.damaged }
         }
         if let archive = envelope.entities.recall {
             guard encrypted else { throw BackupError.damaged }
@@ -368,12 +370,12 @@ final class BackupService {
     /// A plain safety copy deliberately excludes finance. Capture these rows with throwing fetches
     /// before replacing them, and keep the result in memory only for the duration of this restore.
     private func financeRecovery() throws -> @MainActor () throws -> Void {
-        let accounts = try context.fetch(FetchDescriptor<FinanceAccountRecord>()).map(FinanceAccountBackup.init)
-        let balances = try context.fetch(FetchDescriptor<FinanceBalanceRecord>()).map(FinanceBalanceBackup.init)
-        let recurring = try context.fetch(FetchDescriptor<FinanceRecurringRecord>()).map(FinanceRecurringBackup.init)
-        let planned = try context.fetch(FetchDescriptor<FinancePlannedItemRecord>()).map(FinancePlannedItemBackup.init)
-        let goals = try context.fetch(FetchDescriptor<FinanceGoalRecord>()).map(FinanceGoalBackup.init)
-        let calculations = try context.fetch(FetchDescriptor<FinanceCalculationRecord>()).map(FinanceCalculationBackup.init)
+        let accounts = try recordSource.backupRecords(FinanceAccountRecord.self).map(FinanceAccountBackup.init)
+        let balances = try recordSource.backupRecords(FinanceBalanceRecord.self).map(FinanceBalanceBackup.init)
+        let recurring = try recordSource.backupRecords(FinanceRecurringRecord.self).map(FinanceRecurringBackup.init)
+        let planned = try recordSource.backupRecords(FinancePlannedItemRecord.self).map(FinancePlannedItemBackup.init)
+        let goals = try recordSource.backupRecords(FinanceGoalRecord.self).map(FinanceGoalBackup.init)
+        let calculations = try recordSource.backupRecords(FinanceCalculationRecord.self).map(FinanceCalculationBackup.init)
         let preferences = FinanceSettingsBackup(settings)
         return { [context, settings] in
             // Attachment recovery can fail after deletion has already been saved. Restore these
@@ -399,12 +401,31 @@ final class BackupService {
         }
     }
 
-    /// Replaces the data of everything in the file. Call `writeSafetyCopy` first and pass its content as `safetyCopy`:
-    /// the replacement saves twice (old unique keys must be gone first), so a failure after the first save would leave
-    /// the store without data. In that case the previous state comes back from the safety copy and `.restoreFailed` is thrown.
-    /// When putting the previous state back fails as well, the error is logged and `.recoveryFailed` is thrown, so the caller
-    /// never reports a recovery that did not happen.
+    /// The settings page writes and reopens the safety copy before starting the replacement.
+    func restoreSavingSafetyCopy(_ inspection: Inspection) throws {
+        let data: Data
+        do { data = try saveSafetyCopy() }
+        catch let error as BackupError where error != .writeFailed { throw error }
+        catch { throw BackupError.safetyCopyFailed }
+        guard let previous = try? inspectFile(data) else { throw BackupError.safetyCopyFailed }
+        try replace(inspection, previous: previous.entities)
+    }
+
+    /// A separately supplied copy must still cover the current state. Never discover an incomplete
+    /// or unreadable copy after the first destructive save. Without one, keep the snapshot in memory.
     func restore(_ inspection: Inspection, recoveringFrom safetyCopy: Data? = nil) throws {
+        let current = try collectBackup(includePrivate: true, encrypted: settings.backupEncryptionEnabled, includeFinance: true)
+        if let safetyCopy {
+            guard let copy = try? inspectFile(safetyCopy),
+                  copy.header.includesPrivateNotes, copy.header.includesFinance == current.includesFinance,
+                  copy.entities == current.entities, copy.readingLibrary == current.readingLibrary else {
+                throw BackupError.safetyCopyFailed
+            }
+        }
+        try replace(inspection, previous: current.entities)
+    }
+
+    private func replace(_ inspection: Inspection, previous: BackupEntities) throws {
         if let metadata = inspection.readingLibrary {
             guard let books else { throw BackupError.readingLibraryUnavailable }
             do { try books.checkRestore(metadata) }
@@ -412,14 +433,15 @@ final class BackupService {
             catch { throw BackupError.readingLibraryUnavailable }
         }
         let replacesFinance = inspection.header.includesFinance == true
-        let recoveryCopy = try safetyCopy ?? makeBackupData(includePrivate: true)
-        let previousFinance = try replacesFinance ? financeRecovery() : nil
+        let previousFinance: (@MainActor () throws -> Void)?
+        do { previousFinance = try replacesFinance ? financeRecovery() : nil }
+        catch { throw BackupError.recordsUnavailable }
         // The safety copy may be plaintext. Keep a separate in-memory undo until alarm replacement succeeds.
         let currentRecall: RecallStorage?
         if let archive = inspection.entities.recall {
             try Self.validateRecall(archive)
             do { currentRecall = try RecallStorage(context) }
-            catch { throw BackupError.restoreFailed }
+            catch { throw BackupError.recordsUnavailable }
         } else {
             currentRecall = nil
         }
@@ -477,11 +499,11 @@ final class BackupService {
             do { try undoBooks?() }
             catch { recoveryError = error }
             do {
-                var previous = try inspectFile(recoveryCopy)
                 // Recover protected rows independently, even if an attachment cannot be written.
-                previous.entities.sleepNights = nil
-                try previous.entities.restore(into: context, settings: settings, replacePrivate: true,
-                                              replaceFinance: false, attachments: attachments)
+                var recovery = previous
+                recovery.sleepNights = nil
+                try recovery.restore(into: context, settings: settings, replacePrivate: true,
+                                     replaceFinance: false, attachments: attachments)
             } catch {
                 context.rollback()
                 logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")
@@ -514,9 +536,7 @@ final class BackupService {
     /// written in plain text then.
     func makeSafetyCopyData() throws -> Data {
         let key = try writingKey()
-        let includeFinance = key != nil && (settings.financeEnabled || financeCounts().hasData)
-        let data = try encodeBackup(includePrivate: true, includeFinance: includeFinance, encrypted: key != nil)
-        return try key.map { try BackupCrypto.encrypt(data, with: $0) } ?? data
+        return try encode(collectBackup(includePrivate: true, encrypted: key != nil, includeFinance: true), key: key)
     }
 
     /// A copy of the current state in `directory`, made before a restore replaces anything.
@@ -524,15 +544,22 @@ final class BackupService {
     func writeSafetyCopy(into directory: URL) throws -> URL {
         let data = try makeSafetyCopyData()
         let store = SafetyCopyStore(localDirectory: directory, hiddenDirectory: nil, now: now, calendar: calendar)
-        return directory.appendingPathComponent(try store.write(data).id)
+        return directory.appendingPathComponent(try writeVerifiedCopy(data, to: store).id)
     }
 
     /// Writes the safety copy of the current state into the hidden folder of the backup folder (or, without one, the app documents)
     /// and returns its content, so a failed restore can put the previous state back.
     func saveSafetyCopy() throws -> Data {
         let data = try makeSafetyCopyData()
-        _ = try withSafetyCopies { try $0.write(data) }
+        _ = try withSafetyCopies { try writeVerifiedCopy(data, to: $0) }
         return data
+    }
+
+    /// Check the final file while its security scope is open, including after fallback and retention.
+    private func writeVerifiedCopy(_ data: Data, to store: SafetyCopyStore) throws -> SafetyCopy {
+        let copy = try store.write(data)
+        guard try store.data(of: copy) == data else { throw BackupError.safetyCopyFailed }
+        return copy
     }
 
     func safetyCopies() -> [SafetyCopy] {
@@ -735,6 +762,12 @@ final class BackupService {
         case .noFolder: String(localized: "Wähle zuerst einen Ordner für die automatische Sicherung.")
         case .folderUnavailable: String(localized: "Der gewählte Ordner ist nicht mehr erreichbar. Wähle ihn neu.")
         case .writeFailed: String(localized: "Die Sicherung ließ sich nicht schreiben. Prüfe den Ordner und den freien Speicher.")
+        case .recordsUnavailable:
+            String(localized: "Tagwerk konnte nicht alle Daten lesen. Versuche die Sicherung erneut. Es wurde nichts ersetzt.")
+        case .attachmentUnavailable:
+            String(localized: "Ein Notizanhang lässt sich nicht vollständig lesen. Prüfe die Anhänge in den Notizen. Es wurde nichts ersetzt.")
+        case .safetyCopyFailed:
+            String(localized: "Die Sicherheitskopie konnte nicht erstellt oder geprüft werden. Es wurde nichts ersetzt.")
         case .readingLibraryUnavailable:
             String(localized: "Die Buchbibliothek ist nicht bereit. Prüfe den Abgleich und offene Konflikte unter Bücher. Es wurde nichts ersetzt.")
         case .sleepHistoryUnavailable: String(localized: "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.")

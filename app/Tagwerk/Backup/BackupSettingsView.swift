@@ -13,6 +13,7 @@ struct BackupSettingsView: View {
     @State private var isChoosingFolder = false
     @State private var protectAfterDismissal = false
     @State private var pendingRestore: BackupService.Inspection?
+    @State private var confirmedRestore: BackupService.Inspection?
     @State private var alertText: String?
     @State private var passwordImport = BackupPasswordImport()
     @State private var passwordResult: Result<BackupService.Inspection, BackupService.BackupError>?
@@ -74,12 +75,18 @@ struct BackupSettingsView: View {
             if protectAfterDismissal {
                 protectAfterDismissal = false
                 isShowingEncryption = true
+            } else if let inspection = confirmedRestore {
+                confirmedRestore = nil
+                restore(inspection, service: service)
             }
         }) {
             if let pendingRestore {
                 RestoreComparisonSheet(inspection: pendingRestore, device: service.currentCounts(),
                                        encryptionEnabled: environment.settings.backupEncryptionEnabled,
-                                       onReplace: { restore(service) }, onCancel: { self.pendingRestore = nil },
+                                       onReplace: {
+                                           confirmedRestore = pendingRestore
+                                           self.pendingRestore = nil
+                                       }, onCancel: { self.pendingRestore = nil },
                                        onProtect: {
                                            protectAfterDismissal = true
                                            self.pendingRestore = nil
@@ -96,7 +103,11 @@ struct BackupSettingsView: View {
         } message: {
             Text("Die Sicherung enthält dein Tagebuch unverschlüsselt.")
         }
-        .alert(alertText ?? "", isPresented: alertBinding) { Button("OK", role: .cancel) {} }
+        .alert("Datensicherung", isPresented: alertBinding) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: alertText ?? "")
+        }
     }
 
     // MARK: Sections
@@ -297,38 +308,47 @@ struct BackupSettingsView: View {
         }
     }
 
-    /// A copy of the current state goes into the app documents first, then the data is replaced.
-    private func restore(_ service: BackupService) {
-        guard let inspection = pendingRestore else { return }
-        AppTelemetry.client.record(.backupRestore)
-        pendingRestore = nil
-        let safetyCopy: Data
+    enum RestoreResult: Equatable {
+        case stopped(String)
+        case failed(String)
+        case restored
+    }
+
+    /// Keep the copy and replacement together. Only a replacement attempt needs a reload.
+    static func performRestore(_ inspection: BackupService.Inspection, service: BackupService) -> RestoreResult {
         do {
-            safetyCopy = try service.saveSafetyCopy()
-        } catch BackupService.BackupError.keyMissing {
-            alertText = BackupService.message(for: .keyMissing) + " " + String(localized: "Es wurde nichts ersetzt.")
-            return
+            try service.restoreSavingSafetyCopy(inspection)
+            return .restored
         } catch {
-            alertText = String(localized: "Die Kopie des bisherigen Stands ließ sich nicht schreiben. Es wurde nichts ersetzt.")
-            return
-        }
-        do {
-            try service.restore(inspection, recoveringFrom: safetyCopy)
-        } catch BackupService.BackupError.readingLibraryUnavailable {
-            alertText = BackupService.message(for: .readingLibraryUnavailable)
-            return
-        } catch {
-            let failure = error as? BackupService.BackupError ?? .restoreFailed
-            Task {
-                await environment.reloadAfterRestore()
-                alertText = BackupService.message(for: failure)
+            let failure = error as? BackupService.BackupError ?? .safetyCopyFailed
+            let message = BackupService.message(for: failure)
+            switch failure {
+            case .restoreFailed, .recoveryFailed, .wakePlansRestoreFailed:
+                return .failed(message)
+            case .keyMissing, .sleepHistoryUnavailable:
+                return .stopped(message + " " + String(localized: "Es wurde nichts ersetzt."))
+            default:
+                return .stopped(message)
             }
+        }
+    }
+
+    /// Present the result after the comparison sheet has closed, so VoiceOver can focus the alert.
+    private func restore(_ inspection: BackupService.Inspection, service: BackupService) {
+        AppTelemetry.client.record(.backupRestore)
+        let result = Self.performRestore(inspection, service: service)
+        if case .stopped(let message) = result {
+            alertText = message
             return
         }
         Task {
             await environment.reloadAfterRestore()
             refreshFolderSummary(service)
-            alertText = String(localized: "Wiederhergestellt. Eine Kopie des vorherigen Stands steht unter „Sicherheitskopien“ in der Datensicherung.")
+            if case .failed(let message) = result {
+                alertText = message
+            } else {
+                alertText = String(localized: "Wiederhergestellt. Eine Kopie des vorherigen Stands steht unter „Sicherheitskopien“ in der Datensicherung.")
+            }
         }
     }
 
@@ -376,6 +396,7 @@ private struct StatusCard: View {
             }
             Text(BackupStatusText.detail(status, folderName: folderName, summary: summary, includesPrivate: includesPrivate, encrypted: encrypted))
                 .font(.footnote).foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)

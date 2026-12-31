@@ -330,7 +330,7 @@ struct ExperimentStoreTests {
         let settings = try AppSettings.current(in: context)
         let id = try store.start(plan(.custom))
         try store.record(.rating(5), id: id, on: start)
-        let snapshot = BackupEntities(collecting: context, settings: settings, includePrivate: true, attachments: nil)
+        let snapshot = try BackupEntities(collecting: context, settings: settings, includePrivate: true, attachments: nil)
         let data = try JSONEncoder().encode(snapshot)
         let json = String(decoding: data, as: UTF8.self)
         #expect(!json.contains("Private question"))

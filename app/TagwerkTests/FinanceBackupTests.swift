@@ -143,7 +143,7 @@ struct FinanceBackupTests {
 
     @Test func theTestData_holdsARecordOfEveryFinanceModel() throws {
         let side = try makeSide(withFinance: true)
-        let entities = BackupEntities(collecting: side.context, settings: side.settings, includePrivate: true, includeFinance: true)
+        let entities = try BackupEntities(collecting: side.context, settings: side.settings, includePrivate: true, includeFinance: true)
         var counts: [String: Int] = [:]
         for child in Mirror(reflecting: entities).children {
             if let list = child.value as? [any BackupEntity], let first = list.first { counts[type(of: first).modelName, default: 0] += list.count }
@@ -154,7 +154,7 @@ struct FinanceBackupTests {
         #expect(financeNames.isSubset(of: Set(counts.keys)))
         #expect(entities.financeSettings != nil)
         // Without the flag nothing financial is collected.
-        let without = BackupEntities(collecting: side.context, settings: side.settings, includePrivate: true)
+        let without = try BackupEntities(collecting: side.context, settings: side.settings, includePrivate: true)
         #expect(without.financeAccounts.isEmpty && without.financeBalances.isEmpty && without.financeRecurring.isEmpty)
         #expect(without.financePlannedItems.isEmpty && without.financeGoals.isEmpty && without.financeCalculations.isEmpty)
         #expect(without.financeSettings == nil)
