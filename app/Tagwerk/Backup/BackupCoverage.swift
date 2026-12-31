@@ -23,6 +23,13 @@ enum BackupCoverage {
             : String(localized: "Entscheidungen, Prüfungen und Moduleinstellung werden nur mit Backup-Passwort gesichert.")
     }
 
+    /// The catalog lives outside SwiftData. Screen Time choices are never portable.
+    static func focusProfiles(encrypted: Bool) -> String {
+        encrypted
+            ? String(localized: "Fokusprofile mit Timer, Anspruch und Aufgabenfiltern")
+            : String(localized: "Fokusprofile sind nur mit Backup-Passwort gesichert.")
+    }
+
     /// Models left out on purpose, with the reason.
     static let excluded: [String: String] = [
         "CachedGitHubIssue": "Cache of GitHub issues; loaded again after the next sync.",

@@ -43,6 +43,10 @@ enum RestoreComparison {
             rows.append(Row(title: String(localized: "Lernstapel"), device: device.decks, file: recall?.decks.count))
             rows.append(Row(title: String(localized: "Lernkarten"), device: device.cards, file: recall?.cards.count))
         }
+        if !device.focusProfilesUnavailable, device.focusProfiles > 0 || file.focusProfiles > 0 {
+            rows.append(Row(title: String(localized: "Fokusprofile"), device: device.focusProfiles,
+                            file: inspection.entities.focusProfiles?.profiles.count))
+        }
         if !device.experimentsUnavailable, device.experiments > 0 || file.experiments > 0 {
             rows.append(Row(title: String(localized: "Persönliche Experimente"), device: device.experiments,
                             file: inspection.entities.experiments?.count))
@@ -66,6 +70,11 @@ enum RestoreComparison {
 
     static func warnsAboutSleep(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
         inspection.entities.sleepNights != nil && device.sleepNights > 0 && !encryptionEnabled
+    }
+
+    static func warnsAboutFocusProfiles(device: BackupService.Counts, inspection: BackupService.Inspection,
+                                        encryptionEnabled: Bool) -> Bool {
+        inspection.entities.focusProfiles != nil && device.focusProfiles > 0 && !encryptionEnabled
     }
 
     static func warnsAboutExperiments(device: BackupService.Counts, inspection: BackupService.Inspection,
@@ -117,7 +126,11 @@ struct RestoreComparisonSheet: View {
         RestoreComparison.warnsAboutExperiments(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
 
-    private var needsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutExperiments || warnsAboutPlaybooks || warnsAboutStudyGoals || warnsAboutDecisions }
+    private var warnsAboutFocusProfiles: Bool {
+        RestoreComparison.warnsAboutFocusProfiles(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
+    private var needsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutExperiments || warnsAboutPlaybooks || warnsAboutStudyGoals || warnsAboutDecisions || warnsAboutFocusProfiles }
 
     var body: some View {
         NavigationStack {
@@ -150,6 +163,9 @@ struct RestoreComparisonSheet: View {
                         WrappingTextLabel(text: String(localized: "Entscheidungen und Moduleinstellung werden ersetzt. Übernommene Karten sind zunächst gesperrt."),
                                           identifier: "restore.decisions")
                     }
+                    if let profiles = inspection.entities.focusProfiles, device.focusProfiles > 0 || !profiles.profiles.isEmpty {
+                        WrappingTextLabel.footnote("Neue und geänderte Fokusprofile starten ohne App-Sperre. Wähle erlaubte Apps auf diesem Gerät neu. Eine laufende Sitzung bleibt unverändert.")
+                    }
                     if !encryptionEnabled, device.decks > 0, inspection.entities.recall != nil {
                         Text("Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.")
                             .foregroundStyle(.orangeText)
@@ -176,6 +192,9 @@ struct RestoreComparisonSheet: View {
                     WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira."),
                                       style: .footnote, color: UIColor(Color.secondaryText))
                     WrappingTextLabel(text: addedLater, style: .subheadline)
+                    if device.focusProfilesUnavailable {
+                        Text("Die Fokusprofile konnten nicht geladen werden.").foregroundStyle(.redText)
+                    }
                     if device.experimentsUnavailable {
                         Text("Die Experimente konnten nicht geladen werden.").foregroundStyle(.redText)
                     }
@@ -199,6 +218,12 @@ struct RestoreComparisonSheet: View {
                                 WrappingTextLabel(
                                     text: String(localized: "Der Schlafverlauf auf diesem iPhone wird ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie den bisherigen Verlauf nicht."),
                                     identifier: "restore.sleepWarning"
+                                )
+                            }
+                            if warnsAboutFocusProfiles {
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Fokusprofile auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Fokusprofile."),
+                                    identifier: "restore.focusProfilesWarning"
                                 )
                             }
                             if warnsAboutExperiments {
@@ -238,7 +263,8 @@ struct RestoreComparisonSheet: View {
                     }
                     .secondaryFormAction()
                     .tint(.redText)
-                    .disabled(device.experimentsUnavailable && inspection.entities.experiments != nil)
+                    .disabled((device.experimentsUnavailable && inspection.entities.experiments != nil)
+                              || (device.focusProfilesUnavailable && (encryptionEnabled || inspection.entities.focusProfiles != nil)))
                     .accessibilityIdentifier("restore.replace")
                 }
                 .padding(16)

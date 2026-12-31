@@ -14,6 +14,8 @@ final class CloudLocalStore {
     private let context: ModelContext
     private let settings: AppSettings
     private let attachments: NoteAttachmentStore
+    let focusProfiles: FocusProfileStore
+    private var lastProfiles = FocusProfileCatalog()
     private let preferences = CloudPreferences()
     private let canProtect: () -> Bool
     private let decisionsChanged: () -> Void
@@ -39,21 +41,25 @@ final class CloudLocalStore {
 
     init(context: ModelContext, settings: AppSettings, attachments: NoteAttachmentStore,
          decisionsChanged: @escaping () -> Void = {},
+         focusProfiles: FocusProfileStore = FocusProfileStore(),
          requireSleepHistory: @escaping () throws -> Void = {}, canProtect: @escaping () -> Bool) {
         self.context = context
         self.settings = settings
         self.attachments = attachments
         self.canProtect = canProtect
         self.decisionsChanged = decisionsChanged
+        self.focusProfiles = focusProfiles
         self.requireSleepHistory = requireSleepHistory
         encoder.outputFormatting = .sortedKeys
         registerTables()
     }
 
+    /// SwiftData entities only. The profile catalog has its own atomic file.
     var modelNames: Set<String> { Set(adapters.keys).union(["NoteAttachmentRecord", "AppSettings", ExperimentBackup.dayModelName]) }
 
     var hasPendingLocalChanges: Bool {
         !tracksChanges || dirtyAll || dirtyPreferences || dirtyFiles || !dirtyTables.isEmpty || context.hasChanges
+            || focusProfiles.unreadable || focusProfiles.catalog != lastProfiles
     }
 
     func enableChangeTracking() {
@@ -101,6 +107,7 @@ final class CloudLocalStore {
 
     func read(forceFullRefresh: Bool = false) throws -> CloudRows {
         do { try requireSleepHistory() } catch { throw CloudFailure.invalidData }
+        guard let profiles = try? focusProfiles.portableCatalog() else { throw CloudFailure.invalidData }
         if context.hasChanges {
             let pending = pendingEntityNames()
             if pending.isEmpty {
@@ -140,6 +147,8 @@ final class CloudLocalStore {
             combined.merge(tableRows) { _, value in value }
         }
         combined.merge(cachedFileRows) { _, value in value }
+        combined.merge(try FocusProfileCloud.rows(for: profiles)) { _, value in value }
+        lastProfiles = profiles
         rows = combined
         return combined
     }
@@ -468,16 +477,35 @@ final class CloudLocalStore {
         return attachments.fileURL(for: record)
     }
 
+    /// SwiftData would upsert an imported history record over an open session with the same UUID.
+    func checkFocusHistory(in incoming: CloudRows) throws {
+        let prefix = FocusSessionBackup.modelName + "/"
+        let changes = incoming.filter { $0.key.hasPrefix(prefix) && rows[$0.key] != $0.value }
+        guard !changes.isEmpty else { return }
+        let open = try context.fetch(FetchDescriptor<FocusSessionRecord>(predicate: #Predicate { $0.outcomeRaw == nil }))
+        let reserved = Set(open.map(\.id))
+        for (key, data) in changes {
+            let session = try JSONDecoder().decode(FocusSessionBackup.self, from: data)
+            guard session.outcomeRaw != nil, key == prefix + session.id.uuidString, !reserved.contains(session.id),
+                  try encoder.encode(session) == data else { throw CloudFailure.invalidData }
+        }
+    }
+
     func apply(_ merged: CloudRows, downloads: [String: URL]) throws {
         guard rows != merged else { return }
+        guard try focusProfiles.portableCatalog() == lastProfiles else { throw CloudFailure.changed }
+        let profiles = try FocusProfileCloud.catalog(in: merged, keepingOrderOf: lastProfiles)
+        try checkFocusHistory(in: merged)
         _ = try RecallCloud.library(in: merged)
         let protectDecisions = try requiresDecisionProtection(for: merged)
         let changedDecisions = rows[DecisionCloud.preference] != merged[DecisionCloud.preference]
             || protectDecisions || rows.keys.contains { $0.hasPrefix(DecisionCloud.prefix) && merged[$0] == nil }
         let groups = Dictionary(grouping: merged.keys) { String($0.prefix { $0 != "/" }) }
-        guard Set(groups.keys).subtracting(["settings", "NoteAttachmentRecord", "protection"]).isSubset(of: adapters.keys) else {
+        let separateGroups: Set<String> = ["settings", "NoteAttachmentRecord", "protection", FocusProfileCloud.modelName]
+        guard Set(groups.keys).subtracting(separateGroups).isSubset(of: adapters.keys) else {
             throw CloudFailure.newerVersion
         }
+        var undoProfiles: (@MainActor () throws -> Void)?
         var undo: [URL: Data] = [:]
         var created = Set<URL>()
         var obsolete = Set<URL>()
@@ -521,12 +549,19 @@ final class CloudLocalStore {
                 obsolete.remove(destination)
                 context.insert(record)
             }
+            undoProfiles = try focusProfiles.replaceCatalog(profiles)
             try context.save()
         } catch {
             context.rollback()
             markAllDirty()
             attachments.removeFiles(at: Array(created))
-            for (url, data) in undo { try data.write(to: url, options: [.atomic, .completeFileProtection]) }
+            var recoveryFailure: Error?
+            do { try undoProfiles?() } catch { recoveryFailure = error }
+            for (url, data) in undo {
+                do { try data.write(to: url, options: [.atomic, .completeFileProtection]) }
+                catch { recoveryFailure = error }
+            }
+            if let recoveryFailure { throw recoveryFailure }
             throw error
         }
         if changedDecisions { decisionsChanged() }

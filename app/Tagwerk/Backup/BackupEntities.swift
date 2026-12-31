@@ -565,6 +565,8 @@ struct BackupEntities: Codable, Equatable {
     var studyGoals: [StudyGoalBackup]?
     /// Cards and their module preference travel together in encrypted files only.
     var decisions: DecisionArchive?
+    /// A missing catalog keeps local profiles. Only an encrypted file can explicitly clear them.
+    var focusProfiles: FocusProfileCatalog?
 
     init() {}
 
@@ -627,6 +629,11 @@ struct BackupEntities: Codable, Equatable {
         wakePlans = try container.decodeIfPresent([WakePlan].self, forKey: .wakePlans)
         sleepNights = try container.decodeIfPresent([SleepNightBackup].self, forKey: .sleepNights)
         if let sleepNights { try SleepNightBackup.validate(sleepNights) }
+        if container.contains(.focusProfiles) {
+            let catalog = try container.decode(FocusProfileCatalog.self, forKey: .focusProfiles)
+            try catalog.validateImport()
+            focusProfiles = catalog
+        }
         if container.contains(.experiments) {
             let values = try container.decode([ExperimentBackup].self, forKey: .experiments)
             _ = try ExperimentBackup.validated(values)

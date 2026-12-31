@@ -11,10 +11,12 @@ struct FocusProfileEditor: View {
     @State private var newLabel = ""
     @State private var confirmsDeletion = false
     @State private var saveFailed = false
+    let original: FocusProfile?
     let focus: FocusTimerModel
     let saved: (FocusProfile?) -> Void
 
-    init(profile: FocusProfile, focus: FocusTimerModel, saved: @escaping (FocusProfile?) -> Void) {
+    init(profile: FocusProfile, isNew: Bool = false, focus: FocusTimerModel, saved: @escaping (FocusProfile?) -> Void) {
+        self.original = isNew ? nil : profile
         self.focus = focus
         self.saved = saved
         _draft = State(initialValue: profile)
@@ -36,6 +38,11 @@ struct FocusProfileEditor: View {
 
     var body: some View {
         Form {
+            if existing != original {
+                Text("Das Fokusprofil wurde geändert oder gelöscht. Schließe den Entwurf und wähle das Profil erneut.")
+                    .foregroundStyle(.redText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Section {
                 TextField("Profilname", text: $draft.name, axis: .vertical)
                     .keyboardDoneButton()
@@ -64,12 +71,13 @@ struct FocusProfileEditor: View {
             }
             filters
             shieldSection
-            if let existing {
+            if let original, existing == original {
                 Button("Profil löschen", role: .destructive) { confirmsDeletion = true }
                     .confirmationDialog("Fokusprofil löschen?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
                         Button("Profil löschen", role: .destructive) {
                             do {
-                                try shield.deleteProfile(existing, from: focus.profiles)
+                                guard existing == original else { return }
+                                try shield.deleteProfile(original, from: focus.profiles)
                                 saved(nil)
                             } catch { saveFailed = true }
                         }
@@ -80,12 +88,15 @@ struct FocusProfileEditor: View {
         .onChange(of: shield.hasVerifiedAccess) { _, granted in
             if !granted { selection = FamilyActivitySelection(includeEntireCategory: false) }
         }
+        .onChange(of: shield.problem) { _, problem in
+            if problem == .access { selection = FamilyActivitySelection(includeEntireCategory: false) }
+        }
         .navigationTitle("Fokusprofil")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 SheetToolbarButton(.save, action: save)
-                    .disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !validSelection)
+                    .disabled(existing != original || draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !validSelection)
                     .accessibilityIdentifier("focus.profile.save")
             }
         }
@@ -195,6 +206,7 @@ struct FocusProfileEditor: View {
     }
 
     private func save() {
+        guard existing == original else { return }
         addLabel()
         do {
             let profile = try shield.saveProfile(draft, selection: hasSelection ? selection : nil, in: focus.profiles)

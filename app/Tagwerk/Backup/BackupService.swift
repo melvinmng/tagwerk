@@ -61,7 +61,8 @@ final class BackupService {
                           experiments: entities.experiments?.count ?? 0,
                           experimentRatings: ExperimentBackup.ratingCount(in: entities.experiments ?? []),
                           playbooks: entities.playbooks?.count ?? 0,
-                          studyGoals: entities.studyGoals?.count ?? 0)
+                          studyGoals: entities.studyGoals?.count ?? 0,
+                          focusProfiles: entities.focusProfiles?.profiles.count ?? 0)
         }
     }
 
@@ -85,6 +86,8 @@ final class BackupService {
         var experimentsUnavailable = false
         var playbooks = 0
         var studyGoals = 0
+        var focusProfiles = 0
+        var focusProfilesUnavailable = false
     }
 
     enum BackupError: Error, Equatable {
@@ -105,6 +108,7 @@ final class BackupService {
         case experimentsUnavailable
         case playbooksUnavailable
         case decisionProtectionRequired
+        case focusProfilesUnavailable
         /// The restore failed and so did putting the previous state back from the safety copy.
         case recoveryFailed
         /// The file is encrypted and neither the key of this device nor a password is available.
@@ -141,6 +145,7 @@ final class BackupService {
     @ObservationIgnored private let canProtectNotes: @MainActor () -> Bool
     @ObservationIgnored private let decisionsChanged: @MainActor () -> Void
     @ObservationIgnored private let books: BookLibrary?
+    @ObservationIgnored private let focusProfiles: FocusProfileStore
     @ObservationIgnored private let requireSleepHistory: @MainActor () throws -> Void
     @ObservationIgnored private let wakePlansProvider: @MainActor () -> [WakePlan]
     @ObservationIgnored private let wakePlansRestorer: @MainActor ([WakePlan]) throws -> Void
@@ -155,12 +160,14 @@ final class BackupService {
          safetyCopyDirectory: URL = BackupService.safetyCopyDirectory, canProtectNotes: @escaping @MainActor () -> Bool = { false },
          decisionsChanged: @escaping @MainActor () -> Void = {},
          books: BookLibrary? = nil, recordSource: (any BackupRecordSource)? = nil,
+         focusProfiles: FocusProfileStore = FocusProfileStore(),
          requireSleepHistory: @escaping @MainActor () throws -> Void = {},
          wakePlansProvider: @escaping @MainActor () -> [WakePlan] = { [] },
          wakePlansRestorer: @escaping @MainActor ([WakePlan]) throws -> Void = { _ in },
          afterRestore: @escaping @MainActor () -> Void = {}) {
         self.decisionsChanged = decisionsChanged
         self.books = books
+        self.focusProfiles = focusProfiles
         self.keyStore = keyStore
         self.localSafetyCopyDirectory = safetyCopyDirectory
         self.canProtectNotes = canProtectNotes
@@ -201,7 +208,8 @@ final class BackupService {
                       experiments: experiments?.count ?? 0, experimentRatings: ExperimentBackup.ratingCount(in: experiments ?? []),
                       experimentsUnavailable: experiments == nil,
                       playbooks: (try? context.fetchCount(FetchDescriptor<PlaybookRecord>())) ?? 0,
-                      studyGoals: (try? context.fetchCount(FetchDescriptor<StudyGoalRecord>())) ?? 0)
+                      studyGoals: (try? context.fetchCount(FetchDescriptor<StudyGoalRecord>())) ?? 0,
+                      focusProfiles: focusProfiles.catalog.profiles.count, focusProfilesUnavailable: focusProfiles.unreadable)
     }
 
     /// The comparison only shows items. Export eligibility depends on the actual records read below.
@@ -285,6 +293,8 @@ final class BackupService {
             catch { throw BackupError.unreadable }
             do { readingLibrary = try books?.backupMetadata() }
             catch { throw BackupError.readingLibraryUnavailable }
+            do { entities.focusProfiles = try focusProfiles.portableCatalog() }
+            catch { throw BackupError.focusProfilesUnavailable }
         }
         return Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
                         createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
@@ -332,7 +342,8 @@ final class BackupService {
         case .readable: break
         }
         guard let envelope = try? decoder.decode(Envelope.self, from: data),
-              encrypted || (envelope.entities.sleepNights == nil && envelope.entities.experiments == nil && envelope.entities.playbooks == nil && envelope.entities.studyGoals == nil) else { throw BackupError.damaged }
+              encrypted || (envelope.entities.sleepNights == nil && envelope.entities.experiments == nil
+                            && envelope.entities.focusProfiles == nil && envelope.entities.playbooks == nil && envelope.entities.studyGoals == nil) else { throw BackupError.damaged }
         let entities = envelope.entities
         if !encrypted || header.includesFinance != true {
             guard header.includesFinance != true, entities.financeSettings == nil,
@@ -487,6 +498,11 @@ final class BackupService {
             currentDecisions = nil
         }
         var undoDecisions: DecisionStorage?
+        if let incoming = inspection.entities.focusProfiles {
+            guard !focusProfiles.unreadable else { throw BackupError.focusProfilesUnavailable }
+            do { try incoming.validateImport() } catch { throw BackupError.damaged }
+        }
+        var undoProfiles: (@MainActor () throws -> Void)?
         let replacesFinance = inspection.header.includesFinance == true
         let previousPlaybooks: [PlaybookBackup]?
         if let incoming = inspection.entities.playbooks {
@@ -571,6 +587,9 @@ final class BackupService {
                 undoDecisions = currentDecisions
                 decisionsChanged()
             }
+            if let incoming = inspection.entities.focusProfiles {
+                undoProfiles = try focusProfiles.replaceCatalog(incoming)
+            }
             // Commit alarms last. On failure their previous state is still live, so recovery
             // must only roll back the database and attachments, never replace the tickets again.
             if let plans = inspection.entities.wakePlans {
@@ -593,6 +612,8 @@ final class BackupService {
                     recoveryError = error
                 }
             }
+            do { try undoProfiles?() }
+            catch { recoveryError = error }
             if let undoRecall {
                 do { try RecallStorage(context).save(undoRecall) }
                 catch { recoveryError = error }
@@ -903,6 +924,7 @@ final class BackupService {
             String(localized: "Die Sicherheitskopie konnte nicht erstellt oder geprüft werden. Es wurde nichts ersetzt.")
         case .readingLibraryUnavailable:
             String(localized: "Die Buchbibliothek ist nicht bereit. Prüfe den Abgleich und offene Konflikte unter Bücher. Es wurde nichts ersetzt.")
+        case .focusProfilesUnavailable: String(localized: "Die Fokusprofile konnten nicht geladen werden.")
         case .experimentsUnavailable: String(localized: "Die Experimente konnten nicht geladen werden.")
         case .playbooksUnavailable: String(localized: "Die Playbooks konnten nicht vollständig gelesen werden.")
         case .decisionProtectionRequired:

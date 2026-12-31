@@ -14,6 +14,8 @@ struct CloudSnapshot: Codable, Equatable {
     var files: [String: UUID] = [:]
     /// Remains present after the last deletion, unlike a snapshot from before playbook support.
     var playbooksVersion: Int?
+    /// Persists even after the last profile is removed. Absence means the writer did not track profiles.
+    var focusProfilesVersion: Int?
 
     static func digest(_ data: Data) -> Data { Data(SHA256.hash(data: data)) }
 
@@ -36,11 +38,12 @@ struct CloudSnapshot: Codable, Equatable {
         let decisions = snapshot.rows.keys.contains { $0.hasPrefix(DecisionBackup.modelName + "/") }
         // Accept previous writers, including pre-migration snapshots. Re-publish with the
         // required version on the next sync, before recording a checkpoint for the new tables.
-        guard (snapshot.version == 1 && !decisions) || (!decisions && snapshot.version == 2 && snapshot.rows.keys.contains(where: {
+        guard snapshot.version == FocusProfileCloud.snapshotVersion || (snapshot.version == 1 && !decisions) || (!decisions && snapshot.version == 2 && snapshot.rows.keys.contains(where: {
             $0.hasPrefix(RecallDeckBackup.modelName + "/")
         })) || (snapshot.version == 3 && requiredVersion(for: snapshot.rows) == 3) else {
             throw CloudFailure.newerVersion
         }
+        try FocusProfileCloud.validateVersion(of: snapshot)
         guard !snapshot.rows.isEmpty, Set(snapshot.files.keys) == Set(snapshot.rows.keys.filter(isFile)),
               Set(snapshot.files.values).count == snapshot.files.count else { throw CloudFailure.invalidData }
         return snapshot
@@ -163,6 +166,7 @@ enum CloudConflictDescriber {
             String(localized: "Finanzen")
         case "ShoppingCategory", "ShoppingAssignment": String(localized: "Einkaufsliste")
         case "BibleStudySessionRecord", "BibleReadingPlanRecord": String(localized: "Bible Study")
+        case FocusProfileCloud.modelName: String(localized: "Fokusprofil")
         case "FocusSessionRecord", "FocusMarkRecord", "EffortSampleRecord": String(localized: "Fokus")
         case "WeekReflectionRecord": String(localized: "Wochenrückblick")
         case "DayAssignment", "DayOverrideRecord", "DayLunchRecord", "EventTaskLink",
@@ -187,6 +191,7 @@ enum CloudConflictDescriber {
             return String(localized: "Gesperrte Notiz")
         }
         if prefix.hasPrefix("Finance") { return String(localized: "Finanzeintrag") }
+        if prefix == FocusProfileCloud.modelName { return categoryName(for: prefix) }
         if prefix == "StudyGoalRecord" || prefix == "SleepNightRecord" || prefix == "PlaybookRecord" || prefix.hasPrefix("Note") || prefix.hasPrefix("Experiment") || prefix.hasPrefix("Recall") {
             return categoryName(for: prefix)
         }

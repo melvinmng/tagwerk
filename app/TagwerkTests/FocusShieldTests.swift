@@ -402,6 +402,34 @@ struct FocusShieldTests {
         #expect(try probe.store.read()?.confirmedWithoutExceptions == true)
     }
 
+    @Test func coldRevocationAndImportedProfilesNeverReactivateGlobalBlocking() async throws {
+        let first = probe.controller(clock)
+        first.sync(running)
+        await configure(first)
+        await first.settle()
+        #expect(probe.blocked)
+        let profiles = FocusProfileStore()
+        let id = UUID()
+        var profile = try profiles.save(FocusProfile(name: "Original"), selectionID: id)
+        let folder = probe.directory.appending(path: "profiles")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: id.uuidString)
+        try Data([1]).write(to: file)
+        probe.granted = false
+        let restored = probe.controller(clock)
+        restored.checkRevocation(denied: true)
+        await restored.settle()
+        #expect(!probe.blocked && probe.registered == nil && restored.problem == .access)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        profile.name = "Imported"
+        try profiles.replaceCatalog(.init(profiles: [profile]))
+        probe.granted = true
+        restored.sync(running, profile: .init(name: profile.name, load: nil, selectionID: profiles.selectionID(for: profile)))
+        await restored.settle()
+        #expect(restored.usesProfile && !restored.isConfigured && restored.plan == nil)
+        #expect(!probe.blocked && probe.requests == 1)
+    }
+
     @Test func profileRevocationOrCorruptSessionLeavesAppsFree() async throws {
         let shield = probe.controller(clock)
         await configure(shield)

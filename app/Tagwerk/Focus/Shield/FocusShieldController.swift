@@ -53,9 +53,13 @@ final class FocusShieldController {
         }, register: { plan in
             try await schedules.replace(with: plan)
         })
+        // Authorization may have been withdrawn while the app was not running.
+        controller.checkRevocation(denied: AuthorizationCenter.shared.authorizationStatus == .denied)
         AuthorizationCenter.shared.$authorizationStatus.dropFirst().sink { [weak controller] _ in
             // The publisher fires before the property changes.
-            Task { @MainActor in controller?.checkRevocation() }
+            Task { @MainActor in
+                controller?.checkRevocation(denied: AuthorizationCenter.shared.authorizationStatus == .denied)
+            }
         }.store(in: &controller.observations)
         controller.tokenExpiryObservation = NotificationCenter.default.addObserver(
             of: ManagedSettingsStore.self, for: .tokensDidExpire
@@ -252,8 +256,8 @@ final class FocusShieldController {
 
     func retry() { syncCurrent() }
 
-    func checkRevocation() {
-        if hasVerifiedAccess, !approved() { reset(.access) }
+    func checkRevocation(denied: Bool = false) {
+        if (hasVerifiedAccess || denied), !approved() { reset(.access) }
     }
 
     /// Intents can finish as soon as the timer returns. Let their registrations

@@ -27,23 +27,14 @@ struct FocusProfileControls: View {
             .accessibilityIdentifier("focus.profile.choose")
             .sheet(isPresented: $showsProfiles) { profilePicker.modifier(UITestAppearance()) }
 
-            if let profile {
+            if let profile, !focus.profiles.catalog.profiles.contains(profile) {
+                Text("Das Fokusprofil wurde geändert oder gelöscht. Wähle das Profil erneut.")
+                    .foregroundStyle(.redText)
+            } else if let profile {
                 Button { editing = profile } label: {
                     FormActionLabel("Profil bearbeiten", systemImage: "pencil")
                 }
                 .accessibilityIdentifier("focus.profile.edit")
-                .sheet(item: $editing) { existing in
-                    NavigationStack {
-                        FocusProfileEditor(profile: existing, focus: focus) { updated in
-                            editing = nil
-                            select(updated)
-                        }
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { editing = nil } }
-                        }
-                    }
-                    .modifier(UITestAppearance())
-                }
                 NavigationLink {
                     FocusProfileTaskPicker(profile: profile, selected: task?.id, choose: chooseTask)
                 } label: {
@@ -64,27 +55,40 @@ struct FocusProfileControls: View {
                         .accessibilityIdentifier("focus.profile.load")
                 }
                 Group {
-                    if allowedApps > 0 {
+                    if allowedApps > 0, focus.shield.problem != .access {
                         Text("Erlaubte Apps · \(allowedApps)")
                     } else {
                         Text("Dieses Profil startet ohne App-Sperre.")
                     }
                 }
-                .onChange(of: focus.profiles.selectionID(for: profile), initial: true) { _, id in
-                    allowedApps = focus.shield.profileSelection(id)?.applicationTokens.count ?? 0
-                }
+                .onChange(of: focus.profiles.selectionID(for: profile), initial: true) { refreshAllowedApps(profile) }
+                .onChange(of: focus.shield.hasVerifiedAccess) { refreshAllowedApps(profile) }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active {
-                        let id = focus.profiles.selectionID(for: profile)
-                        allowedApps = focus.shield.profileSelection(id)?.applicationTokens.count ?? 0
-                    }
+                    if phase == .active { refreshAllowedApps(profile) }
                 }
             }
+        }
+        .sheet(item: $editing) { existing in
+            NavigationStack {
+                FocusProfileEditor(profile: existing, focus: focus) { updated in
+                    editing = nil
+                    select(updated)
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { editing = nil } }
+                }
+            }
+            .modifier(UITestAppearance())
         }
         .font(.subheadline)
         .foregroundStyle(.secondaryText)
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func refreshAllowedApps(_ profile: FocusProfile) {
+        let id = focus.profiles.selectionID(for: profile)
+        allowedApps = focus.shield.profileSelection(id)?.applicationTokens.count ?? 0
     }
 
     private var profilePicker: some View {
@@ -95,7 +99,7 @@ struct FocusProfileControls: View {
                 } else {
                     NavigationLink {
                         FocusProfileEditor(profile: FocusProfile(timer: environment.settings.focusTimerSettings),
-                                           focus: focus, saved: apply)
+                                           isNew: true, focus: focus, saved: apply)
                     } label: {
                         FormActionLabel("Neues Fokusprofil", systemImage: "plus")
                     }

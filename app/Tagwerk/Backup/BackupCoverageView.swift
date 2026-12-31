@@ -28,6 +28,8 @@ struct BackupCoverageView: View {
             Section {
                 ForEach(backedUp, id: \.self) { Text($0) }
                 if environment.settings.backupEncryptionEnabled {
+                    Text(BackupCoverage.focusProfiles(encrypted: true))
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(BackupCoverage.readingPlans(encrypted: true))
                     WrappingTextLabel(text: BackupCoverage.decisions(encrypted: true), identifier: "backup.decisions")
                     Text("Eigene Lernstapel und Lernkarten mit Bewertungsverlauf")
@@ -45,6 +47,8 @@ struct BackupCoverageView: View {
             Section {
                 if !environment.settings.backupEncryptionEnabled {
                     WrappingTextLabel(text: BackupCoverage.decisions(encrypted: false), identifier: "backup.decisions")
+                    Text(BackupCoverage.focusProfiles(encrypted: false))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(notBackedUp, id: \.self) { Text($0) }
                 if !environment.settings.backupEncryptionEnabled {
@@ -111,6 +115,7 @@ struct BackupCoverageView: View {
     private static var deviceBound: [String] {
         [String(localized: "Anmeldung bei ChatGPT, GitHub und Jira"),
          String(localized: "Zugriff auf Kalender, Erinnerungen und Health"),
+         String(localized: "Bildschirmzeit-Freigabe, App-Auswahl und laufender Fokus"),
          String(localized: "Das Passwort der Sicherung: Tagwerk speichert nur den Schlüssel im Schlüsselbund dieses iPhones, nie das Passwort"),
          String(localized: "Der Sicherungsordner dieses iPhones")]
     }

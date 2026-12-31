@@ -52,6 +52,7 @@ final class FocusProfileStore {
 
     @ObservationIgnored private var controlState: ControlState?
     @ObservationIgnored private var reloader: ControlReloading?
+    @ObservationIgnored var catalogDidChange: (@MainActor () -> Void)?
     private let file: URL?
     private var index = Index()
     private(set) var unreadable = false
@@ -98,6 +99,29 @@ final class FocusProfileStore {
         try commit(next)
     }
 
+    /// The local index includes selection identifiers. Exclude its directory before moving
+    /// the original file so atomic rewrites cannot drop the backup exclusion.
+    static func deviceStore(in support: URL) -> FocusProfileStore {
+        let manager = FileManager.default
+        var directory = support.appending(path: "FocusProfiles", directoryHint: .isDirectory)
+        let original = support.appending(path: "FocusProfiles.json")
+        let destination = directory.appending(path: "index.json")
+        do {
+            try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try directory.setResourceValues(values)
+            if manager.fileExists(atPath: original.path), !manager.fileExists(atPath: destination.path) {
+                try manager.moveItem(at: original, to: destination)
+            }
+            return FocusProfileStore(file: destination)
+        } catch {
+            let store = FocusProfileStore()
+            store.unreadable = true
+            return store
+        }
+    }
+
     /// An omitted URL keeps hosted tests and previews in memory.
     init(file: URL? = nil) {
         self.file = file
@@ -111,20 +135,32 @@ final class FocusProfileStore {
         }
     }
 
+    /// An unreadable index is not evidence that the user deleted every profile.
+    func portableCatalog() throws -> FocusProfileCatalog {
+        guard !unreadable else { throw CocoaError(.fileReadCorruptFile) }
+        return catalog
+    }
+
     func selectionID(for profile: FocusProfile) -> UUID? {
         guard catalog.profiles.contains(profile) else { return nil }
         return index.selections[profile.id]
     }
 
-    /// Imported profiles cannot opt into a restriction. Keep existing local choices only for retained identities.
-    func replaceCatalog(_ incoming: FocusProfileCatalog) throws {
-        let catalog = try incoming.validated()
-        let retained = Set(catalog.profiles.map(\.id))
+    /// Keep a device choice only for an unchanged profile. The undo stays in memory because
+    /// neither a safety copy nor a cloud snapshot can restore local selection identifiers.
+    @discardableResult
+    func replaceCatalog(_ incoming: FocusProfileCatalog) throws -> (@MainActor () throws -> Void)? {
+        try incoming.validateImport()
+        let previous = index
+        guard try portableCatalog() != incoming else { return nil }
+        let original = Dictionary(uniqueKeysWithValues: previous.catalog.profiles.map { ($0.id, $0) })
+        let unchanged = Set(incoming.profiles.filter { original[$0.id] == $0 }.map(\.id))
         var next = index
-        next.catalog = catalog
-        next.selections = index.selections.filter { retained.contains($0.key) }
-        next.preference.retain(retained)
+        next.catalog = incoming
+        next.selections = index.selections.filter { unchanged.contains($0.key) }
+        next.preference.retain(Set(incoming.profiles.map(\.id)))
         try commit(next)
+        return { try self.commit(previous) }
     }
 
     @discardableResult
@@ -147,7 +183,9 @@ final class FocusProfileStore {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(next).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
+        let changed = index.catalog != next.catalog
         index = next
         publishControls()
+        if changed { catalogDidChange?() }
     }
 }

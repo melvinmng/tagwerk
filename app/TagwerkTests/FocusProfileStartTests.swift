@@ -154,6 +154,22 @@ struct FocusProfileStartTests {
         #expect(restored.session?.state.settings == FocusTimerSettings())
     }
 
+    @Test func catalogImportAndDeletionLeaveTheRunningProfileIntactAcrossRelaunch() async throws {
+        let focus = timer()
+        var profile = try library.save(FocusProfile(name: "Study"), selectionID: nil)
+        await focus.start(task: nil, block: nil, profile: profile)
+        let session = try #require(focus.session)
+        profile.name = "Other device"
+        profile.timer.workMinutes = 90
+        try library.replaceCatalog(.init(profiles: [profile]))
+        #expect(focus.session == session && activity.started.count == 1)
+        try library.replaceCatalog(.init())
+        let restored = timer()
+        await restored.restore()
+        #expect(restored.session == session && restored.shield.usesProfile && !restored.shield.isConfigured)
+        await restored.stop()
+    }
+
     @Test func oldSheetCannotSupersedeANewerRequestOrRestartAfterAnotherSessionEnded() async throws {
         let focus = timer()
         var profile = FocusProfile(name: "Read")

@@ -52,6 +52,10 @@ final class CloudSync {
     func observe(_ context: ModelContext, experiments: ExperimentStore? = nil) {
         guard observer == nil else { return }
         local.enableChangeTracking()
+        local.focusProfiles.catalogDidChange = { [weak self] in
+            guard let self, self.enabled else { return }
+            self.schedule()
+        }
         // The experiment writer has its own rollback scope. Its saves do not appear
         // in the main context's notification stream.
         experiments?.didSave = { [weak self] in
@@ -205,16 +209,21 @@ final class CloudSync {
         if !checkingConflicts, !local.hasPendingLocalChanges, let remote, remote == lastSyncedRemote, state?.hashes != nil {
             return
         }
+        // Reading consumes dirty flags. A failed publish must retry even when the remote did not change.
+        lastSyncedRemote = nil
         let original = try local.read(forceFullRefresh: checkingConflicts)
         let merged: CloudRows
         let playbookPrefix = PlaybookBackup.modelName + "/"
         let hasLocalPlaybooks = original.keys.contains { $0.hasPrefix(playbookPrefix) }
         var tracksPlaybooks = false
         if let remote {
+            try FocusProfileCloud.validateVersion(of: remote)
+            _ = try FocusProfileCloud.catalog(in: remote.rows)
+            try local.checkFocusHistory(in: remote.rows)
             if let version = remote.playbooksVersion, version != 1 { throw CloudFailure.newerVersion }
             let playbooks = try CloudLocalStore.playbooks(from: remote.rows)
             tracksPlaybooks = remote.playbooksVersion != nil || !playbooks.isEmpty
-            var baseline = state?.hashes
+            var baseline = FocusProfileCloud.baseline(state?.hashes, for: remote)
             if !tracksPlaybooks && hasLocalPlaybooks {
                 // Older clients cannot express a playbook deletion, even after a previous sync.
                 baseline = baseline?.filter { !$0.key.hasPrefix(playbookPrefix) }
@@ -258,6 +267,10 @@ final class CloudSync {
         var snapshot = CloudSnapshot(version: CloudSnapshot.requiredVersion(for: merged), rows: merged)
         if tracksPlaybooks || hasLocalPlaybooks {
             snapshot.playbooksVersion = 1
+        }
+        if remote?.focusProfilesVersion != nil || merged.keys.contains(where: FocusProfileCloud.isProfile) {
+            snapshot.version = FocusProfileCloud.snapshotVersion
+            snapshot.focusProfilesVersion = FocusProfileCloud.catalogVersion
         }
         var uploads: [UUID: URL] = [:]
         var downloads: [String: URL] = [:]
