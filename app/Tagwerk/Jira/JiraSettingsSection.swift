@@ -110,7 +110,11 @@ struct JiraSelectionView: View {
     var body: some View {
         let key = "jira:" + provider.account.namespace
         let selection = RemoteSelection(active: provider.selection, remembered: environment.settings.rememberedSelection(for: key))
-        RemoteSelectionPage(source: .jira, groups: JiraScope.Kind.allCases.map(group), selection: selection) {
+        RemoteSelectionPage(source: .jira, groups: JiraScope.Kind.allCases.map(group), selection: selection, currentAvailableIDs: {
+            guard environment.jira.provider === provider, provider.api.session.active,
+                  provider.catalog.incomplete.isEmpty else { return nil }
+            return Set(provider.catalog.scopes.map(\.id))
+        }) {
             provider.invalidateDirectory()
             await environment.taskList.reload(only: [.jira])
         } commit: { original, draft in
