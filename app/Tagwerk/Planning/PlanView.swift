@@ -168,11 +168,6 @@ struct PlanView: View {
 
     private var livePage: some View {
         page
-            .task(id: "\(model.scope)-\(model.anchor)") {
-                // The page previews and the travel times load in the background once the tab is on screen.
-                model.runsBackgroundLoads = true
-                await model.reload()
-            }
             // The seeded calendar and its task blocks are installed after the first appearance of the tab.
             .task(id: environment.isDemoDataReady) {
                 guard environment.isDemoDataReady, let name = UITestMode.probeScenario, !openedProbeScenario else { return }

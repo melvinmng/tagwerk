@@ -176,8 +176,6 @@ struct TagwerkApp: App {
                             await environment.activateJiraIfUnlocked()
                             await environment.taskList.reloadOnForeground(.jira, maxAge: ForegroundRefreshPolicy.defaultMaxAge)
                         }
-                        // Remaining time and "today" move on while the app is in the background.
-                        await environment.planning.reload()
                         environment.eventAlarmDefaults.requestRun()
                         // The permission may have changed in the iOS settings; the time zone may have changed.
                         await environment.notifications.reschedule()

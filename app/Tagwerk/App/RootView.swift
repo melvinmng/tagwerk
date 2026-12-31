@@ -264,11 +264,7 @@ struct RootView: View {
             // The focus timer is a sheet over the tabs like the chat; other sheets close first.
             if presented { editingTask = nil; openEvent = nil; recurringEdit = nil; environment.routines.sheet = nil; environment.closeSearch(); environment.assistant.isPresented = false }
         }
-        .onChange(of: planIsVisible) { _, visible in
-            // Returning to the plan after a longer absence aligns the day view to "now" again (PL4b).
-            let planning = environment.planning
-            if visible { planning.planBecameVisible(at: planning.now()) } else { planning.planBecameHidden(at: planning.now()) }
-        }
+        .modifier(PlanRefresh(planning: environment.planning, selected: selectedTab == 0))
         .onChange(of: environment.notificationNavigator.receivedCount) { _, _ in openNotificationTarget() }
         .onChange(of: environment.router.receivedCount) { _, _ in openRouterTarget() }
         .onChange(of: environment.settings.setupCompleted) { _, _ in openRouterTarget() }
@@ -430,13 +426,13 @@ struct RootView: View {
             return
         }
         switch request.route {
-        case .planToday: showDay(environment.planning.today)
+        case .planToday: showToday()
         case .planUnplanned:
             environment.planning.showUnplanned()
             selectedTab = 0
         case .adviceToday:
             if environment.advice.isEnabled, environment.advice.currentCard != nil {
-                showDay(environment.planning.today)
+                showToday()
                 presentRoutine(afterSheetClosed: hadOpenSheet) { environment.advice.open() }
             } else {
                 // Switched off: the link leads to the place where that can be changed (it never changes anything itself).
@@ -445,13 +441,13 @@ struct RootView: View {
         case .capture, .captureMeal, .captureWorkout, .review: selectedTab = 3
         case .shopping: environment.openShopping()
         case .routineStart:
-            showDay(environment.planning.today)
+            showToday()
             presentRoutine(afterSheetClosed: hadOpenSheet) { environment.routines.openStart() }
         case .routineEvening:
-            showDay(environment.planning.today)
+            showToday()
             presentRoutine(afterSheetClosed: hadOpenSheet) { environment.routines.openEvening() }
         case .routineWeek:
-            showDay(environment.planning.today)
+            showToday()
             presentRoutine(afterSheetClosed: hadOpenSheet) { environment.routines.openWeek() }
         case .notesDictate: environment.openDictatedNote()
         case .bibleStudyStart: environment.openBibleStudyStart()
@@ -517,8 +513,11 @@ struct RootView: View {
         return environment.financeTasks.queuedBalanceEntry
     }
 
-    /// The plan tab is selected and the app is in the foreground.
-    private var planIsVisible: Bool { selectedTab == 0 && scenePhase == .active }
+    private func showToday() {
+        environment.planning.scope = .day
+        environment.planning.showToday()
+        selectedTab = 0
+    }
 
     private func showDay(_ day: PlanDay) {
         environment.planning.scope = .day
@@ -528,5 +527,40 @@ struct RootView: View {
 
     private var showsSetup: Binding<Bool> {
         Binding(get: { initialPrivacyChoice == nil && !environment.settings.setupCompleted }, set: { _ in })
+    }
+}
+
+/// Keep the reload owner mounted when another tab is selected. The app also
+/// needs fresh planning data on activation while the plan itself is hidden.
+private struct PlanRefresh: ViewModifier {
+    let planning: PlanningModel
+    let selected: Bool
+    @Environment(\.scenePhase) private var scenePhase
+
+    private struct Visibility: Equatable {
+        let active: Bool
+        let selected: Bool
+        var visible: Bool { active && selected }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: Visibility(active: scenePhase == .active, selected: selected)) { old, new in
+                if old.visible && !new.visible { planning.planBecameHidden(at: planning.now()) }
+                if new.visible && !old.visible {
+                    planning.planBecameVisible(at: planning.now(), timeZone: .current, becameActive: !old.active)
+                } else if new.active && !old.active {
+                    planning.refreshLocalDay(at: planning.now(), timeZone: .current, becameActive: true)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+                guard scenePhase == .active else { return }
+                planning.refreshLocalDay(at: planning.now(), timeZone: .current)
+            }
+            .task(id: planning.pageRequest) {
+                guard scenePhase == .active else { return }
+                planning.runsBackgroundLoads = true
+                await planning.reload()
+            }
     }
 }
