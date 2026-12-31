@@ -79,6 +79,12 @@ struct WakeRun: Identifiable, Codable, Equatable {
     var plans: [WakePlan] { state.plans }
     private var unreadable = false
 
+    /// Only a readable store can distinguish an empty schedule from a failed load.
+    func plansForBackup() throws -> [WakePlan] {
+        guard !unreadable else { throw CocoaError(.fileReadCorruptFile) }
+        return state.plans
+    }
+
     init(file: URL = URL.applicationSupportDirectory.appending(path: "wake-plans.json"),
          system: any WakeScheduling = SystemWakeScheduler(), output: any WakeAudioOutput = AlarmAudioOutput(),
          clock: @escaping () -> Date = { .now }) {

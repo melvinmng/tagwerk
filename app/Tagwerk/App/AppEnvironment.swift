@@ -385,7 +385,7 @@ final class AppEnvironment {
                                     decisionsChanged: { decisionLock.externalChange() },
                                     books: books, focusProfiles: focusProfiles,
                                     requireSleepHistory: { try sleepSession.requireCompleteHistory() },
-                                    wakePlansProvider: { WakeStore.shared.plans },
+                                    wakePlansProvider: { try WakeStore.shared.plansForBackup() },
                                     wakePlansRestorer: { try WakeStore.shared.restorePlans($0) },
                                     afterRestore: { [noteStore, recall] in
             recall.noteExternalChange()

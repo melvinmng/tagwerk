@@ -101,7 +101,9 @@ final class BackupService {
         case recordsUnavailable
         case attachmentUnavailable
         case safetyCopyFailed
+        case restoreNotStarted
         case restoreFailed
+        case wakePlansUnavailable
         case wakePlansRestoreFailed
         case readingLibraryUnavailable
         case sleepHistoryUnavailable
@@ -147,7 +149,7 @@ final class BackupService {
     @ObservationIgnored private let books: BookLibrary?
     @ObservationIgnored private let focusProfiles: FocusProfileStore
     @ObservationIgnored private let requireSleepHistory: @MainActor () throws -> Void
-    @ObservationIgnored private let wakePlansProvider: @MainActor () -> [WakePlan]
+    @ObservationIgnored private let wakePlansProvider: @MainActor () throws -> [WakePlan]
     @ObservationIgnored private let wakePlansRestorer: @MainActor ([WakePlan]) throws -> Void
     @ObservationIgnored private var cachedFolderBookmark: Data?
     @ObservationIgnored private var cachedFolderName: String?
@@ -162,7 +164,7 @@ final class BackupService {
          books: BookLibrary? = nil, recordSource: (any BackupRecordSource)? = nil,
          focusProfiles: FocusProfileStore = FocusProfileStore(),
          requireSleepHistory: @escaping @MainActor () throws -> Void = {},
-         wakePlansProvider: @escaping @MainActor () -> [WakePlan] = { [] },
+         wakePlansProvider: @escaping @MainActor () throws -> [WakePlan] = { [] },
          wakePlansRestorer: @escaping @MainActor ([WakePlan]) throws -> Void = { _ in },
          afterRestore: @escaping @MainActor () -> Void = {}) {
         self.decisionsChanged = decisionsChanged
@@ -274,10 +276,13 @@ final class BackupService {
 
     private func collectBackup(includePrivate: Bool?, encrypted: Bool, includeFinance: Bool) throws -> Envelope {
         let includePrivate = includePrivate ?? settings.backupIncludesPrivateNotes
+        let wakePlans: [WakePlan]
+        do { wakePlans = try wakePlansProvider() }
+        catch { throw BackupError.wakePlansUnavailable }
         var entities: BackupEntities
         do {
             entities = try BackupEntities(collecting: recordSource, settings: settings, includePrivate: includePrivate,
-                                          includeFinance: encrypted && includeFinance, attachments: attachments, wakePlans: wakePlansProvider())
+                                          includeFinance: encrypted && includeFinance, attachments: attachments, wakePlans: wakePlans)
         } catch let error as BackupError { throw error }
         catch { throw BackupError.recordsUnavailable }
         var readingLibrary: ReadingLibraryBackup?
@@ -472,9 +477,11 @@ final class BackupService {
     func restore(_ inspection: Inspection, recoveringFrom safetyCopy: Data? = nil) throws {
         let current = try collectBackup(includePrivate: true, encrypted: settings.backupEncryptionEnabled, includeFinance: true)
         if let safetyCopy {
+            var comparable = current.entities
+            comparable.playbooks = try comparable.playbooks?.map { try $0.canonicalized() }
             guard let copy = try? inspectFile(safetyCopy),
                   copy.header.includesPrivateNotes, copy.header.includesFinance == current.includesFinance,
-                  copy.entities == current.entities, copy.readingLibrary == current.readingLibrary else {
+                  copy.entities == comparable, copy.readingLibrary == current.readingLibrary else {
                 throw BackupError.safetyCopyFailed
             }
         }
@@ -493,7 +500,7 @@ final class BackupService {
             try Self.validateDecisions(archive)
             guard archive.records.isEmpty || canProtectNotes() else { throw BackupError.decisionProtectionRequired }
             do { currentDecisions = try DecisionStorage(context: context, settings: settings) }
-            catch { throw BackupError.restoreFailed }
+            catch { throw BackupError.recordsUnavailable }
         } else {
             currentDecisions = nil
         }
@@ -560,10 +567,16 @@ final class BackupService {
         } else {
             previousSleep = nil
         }
+        // A rollback of staged replacements must not discard pending edits from the shared context.
+        if context.hasChanges {
+            do { try context.save() }
+            catch { throw BackupError.restoreNotStarted }
+        }
+        var savedDeletions = false
         do {
             try inspection.entities.restore(into: context, settings: settings, replacePrivate: inspection.header.includesPrivateNotes,
                                             replaceFinance: inspection.header.includesFinance == true, attachments: attachments,
-                                            pendingReadingIDs: pendingReadingIDs)
+                                            pendingReadingIDs: pendingReadingIDs, didSaveDeletions: { savedDeletions = true })
             // Locked notes on a device without the protection would be open until the switch is found: the safe state is on.
             if inspection.entities.notes.contains(where: { $0.isLocked == true }), canProtectNotes() {
                 settings.noteLockEnabled = true
@@ -611,6 +624,8 @@ final class BackupService {
         } catch {
             logger.error("Restore failed: \(error.localizedDescription, privacy: .public)")
             context.rollback()
+            // Replaying the copy would delete intact rows and require rewriting their attachment files.
+            guard savedDeletions else { throw BackupError.restoreNotStarted }
             var recoveryError: Error?
             if let undoDecisions {
                 do { try undoDecisions.recover(in: context, settings: settings) }
@@ -929,6 +944,10 @@ final class BackupService {
             String(localized: "Ein Notizanhang lässt sich nicht vollständig lesen. Prüfe die Anhänge in den Notizen. Es wurde nichts ersetzt.")
         case .safetyCopyFailed:
             String(localized: "Die Sicherheitskopie konnte nicht erstellt oder geprüft werden. Es wurde nichts ersetzt.")
+        case .restoreNotStarted:
+            String(localized: "Die Wiederherstellung konnte nicht gestartet werden. Es wurde nichts ersetzt.")
+        case .wakePlansUnavailable:
+            String(localized: "Die Wecker konnten nicht gelesen werden. Es wurde nichts ersetzt.")
         case .readingLibraryUnavailable:
             String(localized: "Die Buchbibliothek ist nicht bereit. Prüfe den Abgleich und offene Konflikte unter Bücher. Es wurde nichts ersetzt.")
         case .focusProfilesUnavailable: String(localized: "Die Fokusprofile konnten nicht geladen werden.")

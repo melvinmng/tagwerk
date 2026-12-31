@@ -44,10 +44,19 @@ struct PlaybookBackup: BackupEntity {
         guard archive.version == 1 else { throw PlaybookTemplate.Failure.invalidTemplate }
         var fields = archive.template
         try fields.validate()
+        try self.init(validated: fields)
+    }
+
+    private init(validated fields: Fields) throws {
         id = fields.id
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         payload = try encoder.encode(fields)
+    }
+
+    /// Match the decoded archive without changing the original bytes kept for recovery.
+    func canonicalized() throws -> Self {
+        try Self(validated: fields())
     }
 
     func encode(to encoder: Encoder) throws {
