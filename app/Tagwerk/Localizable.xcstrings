@@ -12753,6 +12753,16 @@
         }
       }
     },
+    "Bei aktiviertem iCloud-Abgleich werden auch gesperrte Entscheidungen und Prüfungen privat synchronisiert. Lokale Sicherungen enthalten sie nur mit Backup-Passwort.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When iCloud sync is on, decisions and reviews sync privately, including locked ones. Local backups include them only if you set a backup password."
+          }
+        }
+      }
+    },
     "Bei aktivierter Option hält Tagwerk während des Fokus Mitteilungen zu Aufgaben und Deadline-Terminen zurück. Sie kommen, sobald der Fokus endet. Meldet iOS das Ende nicht, kommen sie spätestens nach 4 Stunden. Fällt dieser Zeitpunkt in die Ruhezeit, kommen sie an deren Ende. Nichts entfällt.": {
       "localizations": {
         "en": {
@@ -44409,16 +44419,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Changed only on this day"
-          }
-        }
-      }
-    },
-    "Nur auf diesem Gerät. Die Karten sind noch nicht in der Tagwerk-Sicherung enthalten.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only on this device. Tagwerk backups do not yet include these cards."
           }
         }
       }

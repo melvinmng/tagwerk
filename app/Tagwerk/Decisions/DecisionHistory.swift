@@ -31,7 +31,8 @@ struct DecisionHistory: View {
                 .accessibilityIdentifier("decision.create")
                 protection
             } footer: {
-                Text("Nur auf diesem Gerät. Die Karten sind noch nicht in der Tagwerk-Sicherung enthalten.")
+                Text("Bei aktiviertem iCloud-Abgleich werden auch gesperrte Entscheidungen und Prüfungen privat synchronisiert. Lokale Sicherungen enthalten sie nur mit Backup-Passwort.")
+                    .accessibilityIdentifier("decision.storage")
             }
             if failed {
                 Section {

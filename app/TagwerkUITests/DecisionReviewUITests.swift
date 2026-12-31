@@ -141,6 +141,14 @@ final class DecisionReviewUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "Decision backup AX5", for: [.textClipped, .elementDetection])
     }
 
+    func testEnglishStorageDisclosureDescribesBothDestinations() {
+        openModule()
+        let disclosure = app.staticTexts["decision.storage"].firstMatch
+        dragUntilClearOfBars(disclosure, towardsTopWhileAbsent: false, what: "Storage disclosure")
+        XCTAssertTrue(disclosure.label.contains("iCloud sync"))
+        XCTAssertTrue(disclosure.label.contains("backup password"))
+    }
+
     func testEnglishEntryAndEditorAtAX5() throws {
         openModule()
         let create = app.buttons["decision.create"].firstMatch

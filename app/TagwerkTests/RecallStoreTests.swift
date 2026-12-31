@@ -129,7 +129,9 @@ struct RecallStoreTests {
         settings.noteLockEnabled = true
         settings.noteLockPrivateFolders = true
         let lock = NoteLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
-        let sources = RecallSources(notes: notes, lock: lock, books: BookLibrary(folder: folder))
+        settings.recallModuleEnabled = true
+        settings.notesModuleEnabled = true
+        let sources = RecallSources(notes: notes, lock: lock, books: BookLibrary(folder: folder), settings: settings)
         let store = RecallStore(context: context, sources: sources)
         let parent = NoteFolderRecord(name: "Parent")
         let leaf = NoteFolderRecord(name: "Leaf", parentID: parent.id)
