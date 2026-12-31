@@ -100,12 +100,79 @@ struct BarcodeScanModelTests {
         #expect(camera.requests == 0)
     }
 
+    // MARK: Camera recovery
+
+    @Test func startFailure_allowsManualLookupAndIgnoresLateCameraEvents() async {
+        let model = await started(make())
+        let session = model.scanSession
+        model.scannerFailed(.startFailed, session: session)
+        #expect(model.phase == .scannerFailed(.startFailed))
+        #expect(!model.phase.hasRecognizedCode)
+        await model.handleScanned(Self.knownCode, session: session)
+        #expect(lookup.barcodes.isEmpty)
+
+        model.showManualEntry()
+        model.manualText = Self.knownCode
+        model.scannerFailed(.interrupted, session: session)
+        await model.handleScanned(Self.ownCode, session: session)
+        #expect(model.phase == .manualEntry)
+        #expect(!model.phase.hasRecognizedCode)
+        await model.submitManual()
+        await model.handleScanned(Self.knownCode, session: session)
+        #expect(model.phase == .notFound(Self.knownCode))
+        #expect(lookup.barcodes == [Self.knownCode])
+    }
+
+    @Test func interruptedScan_retryAcceptsOnlyTheNewSession() async {
+        let model = await started(make())
+        let previous = model.scanSession
+        model.scannerFailed(.interrupted, session: previous)
+        #expect(model.phase == .scannerFailed(.interrupted))
+        model.rescan()
+        let current = model.scanSession
+        #expect(current != previous)
+        await model.handleScanned(Self.knownCode, session: previous)
+        model.scannerFailed(.startFailed, session: previous)
+        #expect(model.phase == .scanning)
+        #expect(lookup.barcodes.isEmpty)
+
+        await model.handleScanned(Self.knownCode, session: current)
+        model.scannerFailed(.interrupted, session: current)
+        await model.handleScanned(Self.knownCode, session: current)
+        #expect(model.phase == .notFound(Self.knownCode))
+        #expect(model.phase.hasRecognizedCode)
+        #expect(lookup.barcodes == [Self.knownCode])
+    }
+
+    @Test func interruptedScan_revokedPermissionOffersManualEntryWithoutSending() async {
+        let camera = FakeCamera(status: .authorized)
+        let model = await started(make(consent: false, camera: camera))
+        camera.status = .denied
+        model.scannerFailed(.interrupted, session: model.scanSession)
+        #expect(model.phase == .cameraDenied)
+        model.showManualEntry()
+        model.manualText = Self.knownCode
+        await model.submitManual()
+        #expect(model.phase == .needsConsent(Self.knownCode))
+        #expect(lookup.barcodes.isEmpty)
+    }
+
+    @Test func cancelledLookup_previousSessionCannotRestartTheLookup() async {
+        lookup.error = CancellationError()
+        let model = await started(make())
+        let previous = model.scanSession
+        await model.handleScanned(Self.knownCode, session: previous)
+        #expect(model.phase == .scanning)
+        await model.handleScanned(Self.knownCode, session: previous)
+        #expect(lookup.barcodes == [Self.knownCode])
+    }
+
     // MARK: Local lookup first
 
     @Test func scan_ownFood_opensAmountWithoutRequest() async {
         // Neither consent nor a connection is needed for a food that is already stored.
         let model = await started(make(consent: false, online: false))
-        await model.handleScanned(Self.ownCode)
+        await model.handleScanned(Self.ownCode, session: model.scanSession)
         #expect(model.phase == .ownFood(ownFood))
         #expect(lookup.barcodes.isEmpty)
     }
@@ -114,7 +181,7 @@ struct BarcodeScanModelTests {
 
     @Test func scan_withoutConsent_sendsNothingAndAsksConsent() async {
         let model = await started(make(consent: false))
-        await model.handleScanned(Self.knownCode)
+        await model.handleScanned(Self.knownCode, session: model.scanSession)
         #expect(model.phase == .needsConsent(Self.knownCode))
         #expect(lookup.barcodes.isEmpty)
     }
@@ -122,7 +189,7 @@ struct BarcodeScanModelTests {
     @Test func scan_consentGiven_runsLookupOnce() async {
         lookup.answer = product
         let model = await started(make(consent: false))
-        await model.handleScanned(Self.knownCode)
+        await model.handleScanned(Self.knownCode, session: model.scanSession)
         await model.consentGiven()
         #expect(model.phase == .found(product))
         #expect(lookup.barcodes == [Self.knownCode])
@@ -130,7 +197,7 @@ struct BarcodeScanModelTests {
 
     @Test func scan_consentDeclined_sendsNothing_andOffersToCreateTheFood() async {
         let model = await started(make(consent: false))
-        await model.handleScanned(Self.knownCode)
+        await model.handleScanned(Self.knownCode, session: model.scanSession)
         model.consentDeclined()
         #expect(model.phase == .notInOwnFoods(Self.knownCode))
         #expect(lookup.barcodes.isEmpty)
@@ -139,7 +206,7 @@ struct BarcodeScanModelTests {
     @Test func scan_withConsent_foundProduct_showsThePreview() async {
         lookup.answer = product
         let model = await started(make())
-        await model.handleScanned(Self.knownCode)
+        await model.handleScanned(Self.knownCode, session: model.scanSession)
         #expect(model.phase == .found(product))
         #expect(lookup.barcodes == [Self.knownCode])
     }
@@ -147,18 +214,18 @@ struct BarcodeScanModelTests {
     @Test func scan_unknownProduct_offersLabelPhotoOnlyWhenSignedIn() async {
         lookup.answer = nil
         let signedOut = await started(make(signedIn: false))
-        await signedOut.handleScanned(Self.knownCode)
+        await signedOut.handleScanned(Self.knownCode, session: signedOut.scanSession)
         #expect(signedOut.phase == .notFound(Self.knownCode))
         #expect(!signedOut.offersLabelPhoto)
 
         let signedIn = await started(make(signedIn: true))
-        await signedIn.handleScanned(Self.knownCode)
+        await signedIn.handleScanned(Self.knownCode, session: signedIn.scanSession)
         #expect(signedIn.offersLabelPhoto)
     }
 
     @Test func scan_offline_sendsNothing() async {
         let model = await started(make(online: false))
-        await model.handleScanned(Self.knownCode)
+        await model.handleScanned(Self.knownCode, session: model.scanSession)
         #expect(model.phase == .failed(code: Self.knownCode, message: ProductLookupError.offline.message))
         #expect(lookup.barcodes.isEmpty)
     }
@@ -166,21 +233,21 @@ struct BarcodeScanModelTests {
     @Test func scan_rateLimited_showsWaitText() async {
         lookup.error = ProductLookupError.rateLimited(wait: 18)
         let model = await started(make())
-        await model.handleScanned(Self.knownCode)
+        await model.handleScanned(Self.knownCode, session: model.scanSession)
         #expect(model.phase == .failed(code: Self.knownCode, message: ProductLookupError.rateLimited(wait: 18).message))
     }
 
     @Test func scan_unexpectedError_showsTheGenericText() async {
         lookup.error = URLError(.timedOut)
         let model = await started(make())
-        await model.handleScanned(Self.knownCode)
+        await model.handleScanned(Self.knownCode, session: model.scanSession)
         #expect(model.phase == .failed(code: Self.knownCode, message: ProductLookupError.failed.message))
     }
 
     @Test func retry_afterAFailure_asksAgainForTheSameCode() async {
         lookup.error = ProductLookupError.serverBusy
         let model = await started(make())
-        await model.handleScanned(Self.knownCode)
+        await model.handleScanned(Self.knownCode, session: model.scanSession)
         lookup.error = nil
         lookup.answer = product
         await model.retry()
@@ -192,7 +259,7 @@ struct BarcodeScanModelTests {
 
     @Test func scan_invalidCode_sendsNothing_andKeepsScanning() async {
         let model = await started(make())
-        await model.handleScanned("4008400404128")
+        await model.handleScanned("4008400404128", session: model.scanSession)
         #expect(model.phase == .scanning, "a misread is ignored, the camera goes on")
         #expect(lookup.barcodes.isEmpty)
     }
@@ -214,13 +281,13 @@ struct BarcodeScanModelTests {
     @Test func scan_secondCodeIgnoredUntilRescan() async {
         lookup.answer = product
         let model = await started(make())
-        await model.handleScanned(Self.knownCode)
-        await model.handleScanned(Self.ownCode)
+        await model.handleScanned(Self.knownCode, session: model.scanSession)
+        await model.handleScanned(Self.ownCode, session: model.scanSession)
         #expect(model.phase == .found(product), "a second code does not replace the first")
         #expect(lookup.barcodes == [Self.knownCode])
         model.rescan()
         #expect(model.phase == .scanning)
-        await model.handleScanned(Self.ownCode)
+        await model.handleScanned(Self.ownCode, session: model.scanSession)
         #expect(model.phase == .ownFood(ownFood))
     }
 
