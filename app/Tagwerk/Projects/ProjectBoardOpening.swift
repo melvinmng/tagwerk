@@ -41,3 +41,40 @@ enum ProjectBoardOpening {
         }
     }
 }
+
+/// One pending editor request per project screen, including the time spent loading containers.
+struct ProjectTaskOpening {
+    enum Request: Equatable {
+        case loaded(TaskItem)
+        case fetch(TaskID, fallback: URL?)
+
+        @MainActor
+        func resolve(read: @MainActor (TaskID) async throws -> TaskItem?) async -> Outcome {
+            switch self {
+            case .loaded(let item):
+                return .edit(item)
+            case .fetch(let id, let fallback):
+                if let item = try? await read(id) { return .edit(item) }
+                if let fallback { return .link(fallback) }
+                return .failed(id)
+            }
+        }
+    }
+
+    enum Outcome: Equatable {
+        case edit(TaskItem)
+        case link(URL)
+        case failed(TaskID)
+    }
+
+    private(set) var pending: Request?
+
+    mutating func begin(_ request: Request) {
+        guard pending == nil else { return }
+        pending = request
+    }
+
+    mutating func finish() {
+        pending = nil
+    }
+}
