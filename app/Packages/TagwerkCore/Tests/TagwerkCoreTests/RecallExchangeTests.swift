@@ -161,3 +161,98 @@ struct RecallExchangeTests {
         }
     }
 }
+
+extension RecallExchangeTests {
+    @Test func csvStopsAtTheFirstInvalidRecord() throws {
+        let header = "tagwerk-recall-v1,id,deckID,nameOrFront,back,source,reviews\r\n"
+        let deck = "deck,\(UUID()),,\"A\r\nB\",,,\r\n"
+        // A later UTF-8 or quote error must never mask an earlier failure.
+        let tail = Data(String(repeating: deck, count: 20_000).utf8) + Data([0xFF, 34])
+        let cases: [(String, RecallExchangeError)] = [
+            ("bad,header\n", .invalidHeader),
+            (String(header.dropLast(2)) + ",", .invalidHeader),
+            (header + "card,x\n", .invalidRecord(1)),
+            (header + deck + "a,b,c,d,e,f,g,", .invalidRecord(2)),
+            (header + deck + "deck,invalid,,Title,,,\n", .invalidIdentifier)
+        ]
+        for (prefix, error) in cases {
+            #expect(throws: error) {
+                try RecallExchange.decode(Data(prefix.utf8) + tail, as: .csv)
+            }
+        }
+        #expect(throws: RecallExchangeError.invalidUTF8) {
+            try RecallExchange.decode(Data(header.utf8) + Data([0xFF]), as: .csv)
+        }
+    }
+
+    @Test(arguments: RecallExchange.Format.allCases)
+    func archiveRequiresExactIntegerFields(format: RecallExchange.Format) throws {
+        let library = try sample()
+        let text = String(decoding: try RecallExchange.encode(library, as: format), as: UTF8.self)
+        let quote = format == .csv ? "\"\"" : "\""
+        func replacing(_ key: String, _ original: Int, with new: String) -> Data {
+            let field = quote + key + quote + ":"
+            let edited = text.replacingOccurrences(of: field + String(original), with: field + new)
+            #expect(edited != text)
+            return Data(edited.utf8)
+        }
+        let tinyFraction = "17." + String(repeating: "0", count: 500) + "1"
+        for (key, original, invalid) in [("page", 17, "0.99999999999999999"), ("page", 17, tinyFraction),
+                                         ("day", 28, "28.9999999999999999"), ("month", 2, "2.0000000000000001"),
+                                         ("year", 2028, "20279999999999999999e-16")] {
+            #expect(throws: RecallExchangeError.invalidJSON) {
+                try RecallExchange.decode(replacing(key, original, with: invalid), as: format)
+            }
+        }
+        for exact in ["17.00", "1.700e+1", "1700E-2", "0.017e3", "17" + String(repeating: "0", count: 500) + "e-500"] {
+            #expect(try RecallExchange.decode(replacing("page", 17, with: exact), as: format) == library)
+        }
+    }
+
+    @Test func versionCannotRoundToOne() throws {
+        for number in ["1.0000000000000001", "1.00000000000000000000000000000000000000000000001",
+                       "0.99999999999999999999", "10000000000000001e-16", "1e\(Int.max)", "1e\(Int.min)",
+                       "01.0", "1.e0", "1.0e", "1.0e++0", "1.0.0"] {
+            let json = #"{"version":\#(number),"decks":[],"cards":[]}"#
+            #expect(throws: (any Error).self) { try RecallExchange.decode(Data(json.utf8), as: .json) }
+        }
+        let valid = #"{"version":10e-1,"decks":[],"cards":[]}"#
+        #expect(try RecallExchange.decode(Data(valid.utf8), as: .json) == RecallLibrary())
+    }
+
+    @Test(arguments: RecallStudyText.allCases)
+    func commentPrefixUsesFirstByte(format: RecallStudyText) throws {
+        let separator = format == .anki ? "\t" : " >> "
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Numbers")
+        try library.addCard(deckID: deck, front: "A #️⃣", back: "#️⃣ Number")
+        let valid = try format.exportSides(from: library, deckID: deck)
+        #expect(try format.importSides(valid, deckName: "Copy").cards.first?.back == "#️⃣ Number")
+        let card = try library.addCard(deckID: deck, front: "#️⃣ Number", back: "One")
+        #expect(throws: RecallExchangeError.unrepresentableCard(card)) {
+            try format.exportSides(from: library, deckID: deck)
+        }
+        #expect(throws: RecallExchangeError.invalidRecord(2)) {
+            try format.importSides(valid + Data("#️⃣ Number\(separator)One\n".utf8), deckName: "Copy")
+        }
+    }
+
+    @Test(arguments: RecallExchange.Format.allCases)
+    func largeArchivesPreserveRowsNumbersAndQuotedText(format: RecallExchange.Format) throws {
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Numbers")
+        let source = try RecallSource(kind: .book, id: UUID(), page: Int.max)
+        let text = String(repeating: "1.0000000000000001, \"day\":28.9999999999999999\r\n", count: 2_500)
+        let card = try library.addCard(deckID: deck, front: text, back: "A", source: source)
+        for _ in 0..<1_001 {
+            try library.review(cardID: card, event: RecallReview(day: day, rating: .again))
+        }
+        for index in 0..<10_001 {
+            try library.addCard(deckID: deck, front: "Q \(index)", back: "A")
+        }
+        let data = try RecallExchange.encode(library, as: format)
+        let restored = try RecallExchange.decode(data, as: format)
+        #expect(restored == library)
+        #expect(try RecallExchange.encode(restored, as: format) == data)
+    }
+}

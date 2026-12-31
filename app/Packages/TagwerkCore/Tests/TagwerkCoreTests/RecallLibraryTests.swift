@@ -89,3 +89,19 @@ struct RecallLibraryTests {
         #expect(library.dueCards(on: day).count == 10_010)
     }
 }
+
+extension RecallLibraryTests {
+    @Test func standaloneSourceAndReviewRejectRoundedFractions() throws {
+        let id = UUID()
+        let source = #"{"kind":"book","id":"\#(id)","page":0.99999999999999999}"#
+        let review = """
+        {"id":"\(id)","day":{"year":2028,"month":2,"day":28.9999999999999999},"rating":"easy"}
+        """
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(RecallSource.self, from: Data(source.utf8))
+        }
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(RecallReview.self, from: Data(review.utf8))
+        }
+    }
+}

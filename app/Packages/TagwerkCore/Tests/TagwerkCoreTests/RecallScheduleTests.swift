@@ -148,3 +148,33 @@ struct RecallScheduleTests {
         }
     }
 }
+
+extension RecallScheduleTests {
+    @Test func scheduleRejectsFractionalNumbersThatRoundToValidValues() throws {
+        let schedule = try RecallSchedule.review(.easy, on: start)
+        let data = try JSONEncoder().encode(schedule)
+        let json = String(decoding: data, as: UTF8.self)
+        let cases = [
+            ("version", 1, "1.0000000000000001"),
+            ("repetitions", 1, "0.99999999999999999"),
+            ("intervalDays", 1, "1.0000000000000001"),
+            ("easeHundredths", 260, "259.9999999999999999"),
+            ("day", 28, "28.9999999999999999"),
+            ("month", 2, "2.0000000000000001"),
+            ("year", 2028, "2028.00000000000001")
+        ]
+        for (field, original, invalid) in cases {
+            let key = "\"\(field)\":"
+            let changed = json.replacingOccurrences(of: key + String(original), with: key + invalid)
+            let input = Data(changed.utf8)
+            #expect(throws: DecodingError.self) { try JSONDecoder().decode(RecallSchedule.self, from: input) }
+            #expect(throws: RecallExchangeError.invalidJSON) { try RecallSchedule.decodeJSON(input) }
+        }
+        let tinyFraction = "1." + String(repeating: "0", count: 500) + "1"
+        let invalid = json.replacingOccurrences(of: "\"repetitions\":1", with: "\"repetitions\":\(tinyFraction)")
+        #expect(throws: RecallExchangeError.invalidJSON) { try RecallSchedule.decodeJSON(Data(invalid.utf8)) }
+        #expect(try RecallSchedule.decodeJSON(data) == schedule)
+        let plist = try PropertyListEncoder().encode(schedule)
+        #expect(try PropertyListDecoder().decode(RecallSchedule.self, from: plist) == schedule)
+    }
+}

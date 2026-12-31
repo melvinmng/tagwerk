@@ -163,20 +163,26 @@ public struct RecallSchedule: Codable, Equatable, Sendable {
         case version, lastReviewDay, repetitions, intervalDays, easeHundredths
     }
 
+    /// Use for standalone JSON to validate numbers beyond Decimal precision.
+    public static func decodeJSON(_ data: Data) throws -> Self {
+        let input = try RecallJSON(Data(RecallExchange.utf8(data).utf8))
+        return try JSONDecoder().decode(Self.self, from: input.data)
+    }
+
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        guard try values.decode(Int.self, forKey: .version) == 1 else {
+        guard try values.decode(RecallInteger.self, forKey: .version).value == 1 else {
             throw DecodingError.dataCorruptedError(forKey: .version, in: values,
                                                    debugDescription: "Unsupported recall schedule version.")
         }
-        let count = try values.decode(Int.self, forKey: .repetitions)
-        let interval = try values.decode(Int.self, forKey: .intervalDays)
-        let ease = try values.decode(Int.self, forKey: .easeHundredths)
+        let count = try values.decode(RecallInteger.self, forKey: .repetitions).value
+        let interval = try values.decode(RecallInteger.self, forKey: .intervalDays).value
+        let ease = try values.decode(RecallInteger.self, forKey: .easeHundredths).value
         guard Self.isReachable(count: count, interval: interval, ease: ease) else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
                                                     debugDescription: "Invalid recall schedule values."))
         }
-        let day = try values.decode(PlanDay.self, forKey: .lastReviewDay)
+        let day = try values.decode(RecallDay.self, forKey: .lastReviewDay).value
         do {
             try self.init(day: day, repetitions: count, interval: interval, ease: ease)
         } catch {
