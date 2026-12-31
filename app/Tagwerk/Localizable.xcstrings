@@ -15906,6 +15906,16 @@
         }
       }
     },
+    "Der Scan wurde unterbrochen. Die Kamera ist nicht mehr verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanning stopped because the camera is no longer available."
+          }
+        }
+      }
+    },
     "Der Schalter pausiert die Sperre. Deine Auswahl bleibt nur auf diesem Gerät, bis du sie zurücksetzt. In Pausen und nach Fokusende gibt Tagwerk die Apps frei.": {
       "localizations": {
         "en": {
@@ -15993,6 +16003,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The status applies per project, regardless of “Change in”."
+          }
+        }
+      }
+    },
+    "Der Strichcode-Scanner konnte nicht gestartet werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The barcode scanner couldn’t start."
           }
         }
       }
