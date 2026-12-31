@@ -9,6 +9,57 @@ struct FoodEditDraftTests {
         energyUnknown: false
     )
 
+    @Test func untouchedSeedsAndDisclosureChangesAllowImmediateDismissal() {
+        let product = FoodValue(name: "Riegel", reference: .perPiece(grams: 33.333), kcal: 128.45,
+                                protein: 5.51, nutrients: NutrientValues(salt: 0.05), origin: .openFoodFacts)
+        let seeds: [FoodEditDraft.Fields] = [
+            .init(food: nil), .init(food: nil, suggestedName: "Haferdrink"),
+            .init(food: product), .init(food: product, energyUnknown: true), .init(food: reading.food)
+        ]
+        for seed in seeds {
+            var draft = FoodEditDraft(fields: seed)
+            #expect(!draft.hasChanges)
+            draft.showsFurtherNutrients.toggle()
+            #expect(!draft.hasChanges)
+        }
+    }
+
+    @Test func eachFieldProtectsTheDraftUntilRestored() {
+        let seed = FoodEditDraft.Fields(food: FoodValue(name: "Riegel", reference: .perPiece(grams: 25), kcal: 120))
+        let edits: [(inout FoodEditDraft.Fields) -> Void] = [
+            { $0.name = "" }, { $0.referenceKind = .per100ml }, { $0.pieceGrams = 25.5 },
+            { $0.kcal = nil }, { $0.protein = 0 }, { $0.carbs = 3 }, { $0.fat = 1 },
+            { $0.nutrients[.fiber] = 0 }, { $0.nutrients[.sugar] = 2 },
+            { $0.nutrients[.saturatedFat] = 1 }, { $0.nutrients[.salt] = 0.15 }
+        ]
+        var draft = FoodEditDraft(fields: seed)
+        for edit in edits {
+            edit(&draft.fields)
+            #expect(draft.hasChanges)
+            draft.fields = seed
+            #expect(!draft.hasChanges)
+        }
+    }
+
+    @Test func onlyAppliedLabelsProtectAnOtherwiseUnchangedDraft() {
+        let seed = FoodEditDraft.Fields(food: reading.food)
+        var draft = FoodEditDraft(fields: seed)
+        let first = draft.beginScan()
+        #expect(!draft.hasChanges)
+        draft.fields.name = ""
+        draft.fields.name = seed.name
+        draft.receive(reading, for: first)
+        #expect(draft.pendingReading != nil)
+        #expect(!draft.hasChanges)
+        draft.cancelScan()
+        #expect(!draft.hasChanges)
+
+        let second = draft.beginScan()
+        draft.receive(reading, for: second)
+        #expect(draft.fields == seed)
+        #expect(draft.hasChanges)
+    }
+
     @Test func unchangedFieldsTakeTheReadingImmediately() {
         var draft = FoodEditDraft(fields: .init(food: nil))
         draft.fields.kcal = 70
@@ -86,6 +137,7 @@ struct FoodEditDraftTests {
         #expect(draft.pendingReading == nil)
         #expect(draft.fieldRevision == 1)
         #expect(draft.readFromLabel)
+        #expect(draft.hasChanges)
     }
 
     @Test func decliningAnotherScanKeepsThePreviousLabelAndNewEdits() {

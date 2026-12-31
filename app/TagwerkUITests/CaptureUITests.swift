@@ -805,6 +805,14 @@ final class CaptureUITests: UITestCase {
         eventually("The meal was not saved: the budget did not change from \(before)") { budgetLine.label != before }
     }
 
+    private func cancelEditedFood(choosing action: String, file: StaticString = #filePath, line: UInt = #line) {
+        tapButton("Abbrechen", file: file, line: line)
+        let prompt = app.alerts["Änderungen verwerfen?"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout), "Missing discard confirmation", file: file, line: line)
+        prompt.buttons[action].tap()
+        waitUntilGone(prompt, file: file, line: line)
+    }
+
     func testFoodPickerSuggestsSearchNameWithoutSaving() {
         tab("Erfassen")
         onScreen(label: "Essen").tap()
@@ -831,14 +839,62 @@ final class CaptureUITests: UITestCase {
         let name = app.textFields[AccessibilityID.Food.nameField].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
         XCTAssertEqual(name.value as? String, "Haferdrink")
-        replaceText(of: name, with: "Haferdrink ungesüßt")
-        XCTAssertEqual(name.value as? String, "Haferdrink ungesüßt")
         tapButton("Abbrechen")
+        waitUntilGone(name)
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.alerts["Änderungen verwerfen?"].exists)
+
+        tapButton(AccessibilityID.Food.newButton)
+        replaceText(of: name, with: "Haferdrink ungesüßt")
+        app.navigationBars["Neues Lebensmittel"].swipeDown()
+        XCTAssertEqual(name.value as? String, "Haferdrink ungesüßt")
+        cancelEditedFood(choosing: "Weiterbearbeiten")
+        XCTAssertEqual(name.value as? String, "Haferdrink ungesüßt")
+        cancelEditedFood(choosing: "Verwerfen")
         waitUntilGone(name)
         XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
         XCTAssertEqual(search.value as? String, "Haferdrink")
         XCTAssertFalse(app.buttons.matching(identifier: AccessibilityID.Food.row)
             .matching(NSPredicate(format: "label CONTAINS 'Haferdrink'")).firstMatch.exists)
+    }
+
+    func testExistingFoodProtectsCalorieEditsAndKeepsDeleteConfirmation() {
+        tab("Erfassen")
+        onScreen(label: "Essen").tap()
+        selectSegment("Meine Lebensmittel")
+        tapButton(AccessibilityID.Food.newButton)
+        typeIn(AccessibilityID.Food.nameField, text: "Haferkleie")
+        typeIn("Kalorien", text: "340")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        tapButton(AccessibilityID.Food.saveButton)
+
+        let row = app.buttons.matching(identifier: AccessibilityID.Food.row)
+            .matching(NSPredicate(format: "label CONTAINS 'Haferkleie'")).firstMatch
+        let kcal = app.textFields["Kalorien"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        row.swipeLeft()
+        tapButton("Bearbeiten")
+        replaceText(of: kcal, with: "350")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        app.navigationBars["Lebensmittel"].swipeDown()
+        XCTAssertEqual(kcal.value as? String, "350")
+        cancelEditedFood(choosing: "Verwerfen")
+        waitUntilGone(kcal)
+
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        row.swipeLeft()
+        tapButton("Bearbeiten")
+        XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(kcal.value as? String, "340")
+        replaceText(of: kcal, with: "360")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        let delete = app.buttons["Lebensmittel löschen"].firstMatch
+        scrollTo(delete)
+        delete.tap()
+        tapButton("Löschen")
+        waitUntilGone(app.buttons[AccessibilityID.Food.saveButton].firstMatch)
+        XCTAssertTrue(app.buttons[AccessibilityID.Food.newButton].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(row.exists)
     }
 
     func testMealTextDoesNotSuggestFoodName() {
@@ -873,6 +929,7 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
         alert.buttons["OK"].tap()
         waitUntilGone(alert)
+        cancelEditedFood(choosing: "Weiterbearbeiten")
         XCTAssertEqual(nameField.value as? String, foodName)
         XCTAssertEqual(kcal.value as? String, "372")
 
