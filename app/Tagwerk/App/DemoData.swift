@@ -304,6 +304,14 @@ enum DemoData {
                   category: .saving, goalID: goal.id),
         ]
         for draft in drafts { store.addRecurring(draft) }
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestRecurringSearch") {
+            let anchor = dayKey(1, in: month.adding(months: -12))
+            store.addRecurring(.init(title: "Verein jährlich", amountCents: 12_000, intervalMonths: 12, anchorDayKey: anchor))
+            let paused = store.addRecurring(.init(title: "Verein pausiert", amountCents: 3_000, anchorDayKey: anchor))
+            store.setPaused(paused.id, true)
+            store.addRecurring(.init(title: "Verein beendet", amountCents: 4_000, anchorDayKey: anchor,
+                                     endDayKey: month.adding(months: -1).lastDay.key))
+        }
         if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFinanceTemplate") {
             store.addPlannedItem(FinancePlannedItemDraft(title: "Erstattung", direction: .income, amountCents: 2_475,
                                                         dayKey: dayKey(15, in: month.adding(months: 1)),
