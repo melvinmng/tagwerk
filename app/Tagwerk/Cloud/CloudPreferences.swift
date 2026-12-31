@@ -185,5 +185,7 @@ struct CloudPreferences {
             }
             if try field.read(settings) != value { try field.apply(settings, value) }
         }
+        // A later module activation cannot renew the local notification consent.
+        if !settings.decisionsModuleEnabled { settings.decisionReviewNotifications = false }
     }
 }

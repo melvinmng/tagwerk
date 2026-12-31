@@ -8,6 +8,7 @@ struct DecisionStorage {
     private let cards: [UUID: DecisionCard]
     private let enabled: Bool
     private let protected: Bool
+    private let reminders: Bool
 
     init(context: ModelContext, settings: AppSettings) throws {
         // DecisionStore commits in short-lived contexts. Read committed values without a stale identity map.
@@ -23,6 +24,7 @@ struct DecisionStorage {
         cards = values
         enabled = settings.decisionsModuleEnabled
         protected = settings.decisionLockEnabled
+        reminders = settings.decisionReviewNotifications
     }
 
     var archive: DecisionArchive {
@@ -40,6 +42,7 @@ struct DecisionStorage {
         try stage(Array(cards.values), in: context)
         settings.decisionsModuleEnabled = enabled
         settings.decisionLockEnabled = protected
+        settings.decisionReviewNotifications = reminders
         try context.save()
     }
 

@@ -87,6 +87,35 @@ struct DecisionBackupTests {
         #expect(try DecisionStorage(context: container.mainContext, settings: settings).archive.validatedCards() == [original])
     }
 
+    @Test func restoreFeedbackPreservesFailuresRegardlessOfCopyProtection() {
+        typealias Result = BackupSettingsView.RestoreResult
+        for excluded in [true, false] {
+            for error in [BackupService.BackupError.wakePlansRestoreFailed, .recoveryFailed, .restoreFailed] {
+                let text = BackupService.message(for: error)
+                #expect(Result.failed(text).message(decisionsExcludedFromCopy: excluded) == text)
+            }
+            #expect(Result.stopped("Stopped").message(decisionsExcludedFromCopy: excluded) == "Stopped")
+        }
+        #expect(Result.restored.message(decisionsExcludedFromCopy: true) != Result.restored.message(decisionsExcludedFromCopy: false))
+    }
+
+    @Test func disabledArchiveClearsOnlyCommittedReminderConsent() throws {
+        try service.enableEncryption(with: material)
+        var incoming = try service.inspectFile(service.makeBackupFile().data)
+        incoming.entities.wakePlans = [WakePlan(time: 420, date: Date(timeIntervalSince1970: 1_800_000_000))]
+        settings.decisionsModuleEnabled = true
+        settings.decisionReviewNotifications = true
+        try container.mainContext.save()
+        let failing = BackupService(context: container.mainContext, settings: settings, keyStore: .inMemory(),
+                                    wakePlansRestorer: { _ in throw CocoaError(.fileWriteUnknown) })
+        #expect(throws: BackupService.BackupError.wakePlansRestoreFailed) { try failing.restore(incoming) }
+        #expect(settings.decisionsModuleEnabled && settings.decisionReviewNotifications)
+        try service.restore(incoming)
+        #expect(!settings.decisionsModuleEnabled && !settings.decisionReviewNotifications)
+        settings.decisionsModuleEnabled = true
+        #expect(!settings.decisionReviewNotifications)
+    }
+
     @Test func lateFailureRestoresLocalLinksSwitchAndProtectionEvenWithPlainSafetyCopy() throws {
         try service.enableEncryption(with: material)
         let empty = try service.inspectFile(service.makeBackupFile().data)

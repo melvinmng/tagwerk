@@ -11,6 +11,28 @@ struct DecisionCloudTests {
         return store
     }
 
+    @Test func syncedOptOutDoesNotRenewLocalRemindersOnReactivation() async throws {
+        let db = CloudSyncTests.Database()
+        let first = try CloudSyncTests.Device(db)
+        let second = try CloudSyncTests.Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        first.settings.decisionsModuleEnabled = true
+        await first.sync.sync()
+        await second.sync.sync()
+        #expect(second.settings.decisionsModuleEnabled)
+        second.settings.decisionReviewNotifications = true
+        try second.context.save()
+        for enabled in [false, true] {
+            first.settings.decisionsModuleEnabled = enabled
+            try first.context.save()
+            await first.sync.sync()
+            await second.sync.sync()
+            #expect(first.sync.failure == nil && second.sync.failure == nil)
+            #expect(second.settings.decisionsModuleEnabled == enabled)
+            #expect(!second.settings.decisionReviewNotifications)
+        }
+    }
+
     @Test func lockedSyncUsesTheSharedSnapshotAndInvalidatesShortContextWritesImmediately() async throws {
         let db = CloudSyncTests.Database()
         let first = try CloudSyncTests.Device(db)

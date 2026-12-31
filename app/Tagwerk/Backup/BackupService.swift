@@ -585,6 +585,7 @@ final class BackupService {
                 do {
                     try currentDecisions.replace(with: archive.records, in: context)
                     settings.decisionsModuleEnabled = archive.decisionsModuleEnabled
+                    if !archive.decisionsModuleEnabled { settings.decisionReviewNotifications = false }
                     if !archive.records.isEmpty { settings.decisionLockEnabled = true }
                     try context.save()
                 } catch { throw BackupError.restoreFailed }

@@ -312,6 +312,17 @@ struct BackupSettingsView: View {
         case stopped(String)
         case failed(String)
         case restored
+
+        func message(decisionsExcludedFromCopy: Bool) -> String {
+            switch self {
+            case .failed(let message), .stopped(let message):
+                return message
+            case .restored:
+                return decisionsExcludedFromCopy
+                    ? String(localized: "Wiederhergestellt. Die unverschlüsselte Sicherheitskopie enthält keine bisherigen Entscheidungen oder Prüfungen.")
+                    : String(localized: "Wiederhergestellt. Eine Kopie des vorherigen Stands steht unter „Sicherheitskopien“ in der Datensicherung.")
+            }
+        }
     }
 
     /// Keep the copy and replacement together. Only a replacement attempt needs a reload.
@@ -336,20 +347,16 @@ struct BackupSettingsView: View {
     /// Present the result after the comparison sheet has closed, so VoiceOver can focus the alert.
     private func restore(_ inspection: BackupService.Inspection, service: BackupService) {
         AppTelemetry.client.record(.backupRestore)
+        let decisionsExcludedFromCopy = inspection.entities.decisions != nil && !environment.settings.backupEncryptionEnabled
         let result = Self.performRestore(inspection, service: service)
         if case .stopped(let message) = result {
             alertText = message
             return
         }
-        let decisionsExcludedFromCopy = inspection.entities.decisions != nil && !environment.settings.backupEncryptionEnabled
         Task {
             await environment.reloadAfterRestore()
             refreshFolderSummary(service)
-            if case .failed(let message) = result {
-                alertText = decisionsExcludedFromCopy
-                    ? String(localized: "Wiederhergestellt. Die unverschlüsselte Sicherheitskopie enthält keine bisherigen Entscheidungen oder Prüfungen.")
-                    : String(localized: "Wiederhergestellt. Eine Kopie des vorherigen Stands steht unter „Sicherheitskopien“ in der Datensicherung.")
-            }
+            alertText = result.message(decisionsExcludedFromCopy: decisionsExcludedFromCopy)
         }
     }
 
