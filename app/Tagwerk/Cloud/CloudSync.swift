@@ -24,6 +24,7 @@ final class CloudSync {
     @ObservationIgnored private let refresh: () async -> Void
     @ObservationIgnored private var scheduled: Task<Void, Never>?
     @ObservationIgnored nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
+    @ObservationIgnored nonisolated(unsafe) private var batchObserver: (any NSObjectProtocol)?
     @ObservationIgnored nonisolated(unsafe) private var playbookObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var requested = false
     @ObservationIgnored private var resetHistory = false
@@ -62,6 +63,14 @@ final class CloudSync {
             guard let self else { return }
             self.local.markDirty(entityNames: [ExperimentBackup.modelName])
             if self.enabled { self.schedule() }
+        }
+        batchObserver = NotificationCenter.default.addObserver(forName: TaskBatchAppWriter.didCommit,
+                                                                object: context.container.mainContext, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.didSave([LocalTaskBackup.modelName, TaskLoadBackup.modelName, TaskActivityBackup.modelName,
+                               WaitingMarkBackup.modelName, NoteBackup.modelName, FriendBackup.modelName,
+                               FriendContactBackup.modelName])
+            }
         }
         playbookObserver = NotificationCenter.default.addObserver(forName: PlaybookStore.didCommit, object: context,
                                                                    queue: nil) { [weak self] _ in
@@ -114,6 +123,7 @@ final class CloudSync {
 
     deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let batchObserver { NotificationCenter.default.removeObserver(batchObserver) }
         if let playbookObserver { NotificationCenter.default.removeObserver(playbookObserver) }
     }
 

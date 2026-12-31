@@ -28,6 +28,18 @@ struct MeetingMatcherTests {
         #expect(MeetingMatcher.linkedTask(title: "#12", tasks: [first, second], manual: nil) == nil)
     }
 
+    @Test func qualifiedIssueNumbersNeverMatchAnotherRepository() {
+        var alpha = task("alpha", .github)
+        alpha.url = URL(string: "https://example.invalid/alpha/app/issues/12")
+        var beta = task("beta", .github)
+        beta.url = URL(string: "https://example.invalid/beta/server/issues/12")
+        #expect(MeetingMatcher.linkedTask(title: "beta/server#12", tasks: [alpha], manual: nil) == nil)
+        #expect(MeetingMatcher.linkedTask(title: "Review BETA/server#12", tasks: [alpha, beta], manual: nil) == beta.id)
+        #expect(MeetingMatcher.linkedTask(title: "alpha/app#12 beta/server#12", tasks: [alpha], manual: nil) == nil)
+        #expect(MeetingMatcher.linkedTask(title: "Review #12", tasks: [alpha, beta], manual: nil) == nil)
+        #expect(MeetingMatcher.linkedTask(title: "beta/server#12", tasks: [alpha], manual: alpha.id) == alpha.id)
+    }
+
     @Test func onlyUniqueFullNamesMatch() {
         let person = FriendName(id: UUID(), givenName: "Jo", familyName: "Köhler")
         let same = FriendName(id: UUID(), givenName: "Jo", familyName: "Köhler")

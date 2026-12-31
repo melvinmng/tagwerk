@@ -24,8 +24,8 @@ struct MeetingFollowUpTests {
     private let external = ConfirmedTaskBatch.Step(id: UUID(), target: .reminders(listID: "work"), title: "Call",
                                                    notes: "Approved", sourceAccountID: "original")
 
-    private func fixture() async throws -> MeetingFollowUpModel {
-        let container = try ModelContainerFactory.make(inMemory: true)
+    private func fixture(in existing: ModelContainer? = nil) async throws -> MeetingFollowUpModel {
+        let container = try existing ?? ModelContainerFactory.make(inMemory: true)
         let environment = try AppEnvironment(modelContainer: container, notificationCenter: FakeNotificationCenter(),
                                              health: FakeHealthStore(), snapshotWriter: WidgetSnapshotWriter(directory: nil, reload: {}),
                                              reminderStore: reminders)
@@ -84,6 +84,34 @@ struct MeetingFollowUpTests {
             #expect(try context.fetch(FetchDescriptor<MeetingFollowUpRecord>()).map(\.runID) == [run])
             #expect(try context.fetch(FetchDescriptor<NoteRecord>()).map(\.isLocked) == [true])
         }
+    }
+
+    @Test(arguments: [false, true])
+    func meetingCommitInvalidatesThePrivateSnapshotBeforeTheNextSync(withTask: Bool) async throws {
+        let database = CloudSyncTests.Database()
+        let device = try CloudSyncTests.Device(database)
+        defer { device.sync.setEnabled(false); device.cleanUp() }
+        let model = try await fixture(in: device.container)
+        device.context.insert(LocalTask(title: "Baseline"))
+        try device.context.save()
+        device.sync.observe(device.context)
+        await device.sync.sync()
+        let baseline = try #require(database.snapshot)
+        model.plan.local.decisions = "Option B"
+        if withTask { model.plan.steps = [local] }
+        let start = try #require(model.confirm())
+        await start.value
+        let receipt = try #require(try model.store.receipt())
+        let noteID = try #require(receipt.noteID)
+        #expect(device.store.hasPendingLocalChanges)
+        await device.sync.sync()
+        #expect(device.sync.failure == nil)
+        let result = try #require(database.snapshot)
+        #expect(result.rows["NoteRecord/" + noteID.uuidString] != nil)
+        #expect(!result.rows.keys.contains { $0.hasPrefix("MeetingFollowUpRecord/") })
+        let tasks = result.rows.keys.filter { $0.hasPrefix("LocalTask/") }
+        let previous = baseline.rows.keys.filter { $0.hasPrefix("LocalTask/") }
+        #expect(tasks.count == previous.count + (withTask ? 1 : 0))
     }
 
     @Test func noteOnlyIsAtomicAcrossWindowsAndDoesNotNeedAKeychainOrProvider() async throws {

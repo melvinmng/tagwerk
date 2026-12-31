@@ -121,7 +121,10 @@ struct MeetingFollowUpStore {
             }
         }
         try context.save()
-        if !hasLocalTasks { publish(plan.local) }
+        if !hasLocalTasks {
+            TaskBatchAppWriter.publishCommit(in: context.container)
+            publish(plan.local)
+        }
         return record
     }
 

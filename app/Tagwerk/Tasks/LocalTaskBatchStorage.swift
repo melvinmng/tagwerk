@@ -74,6 +74,7 @@ struct LocalTaskBatchStorage: TaskBatchLocalStorage {
             context.rollback()
             throw error
         }
+        TaskBatchAppWriter.publishCommit(in: container)
         model.didUndoLocalBatch(ids)
     }
 

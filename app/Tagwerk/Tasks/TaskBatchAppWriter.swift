@@ -99,6 +99,13 @@ extension AppEnvironment {
 
 @MainActor
 struct TaskBatchAppWriter: TaskBatchWriter {
+    // Writers use short-lived contexts. Publish after the commit and before yielding the main actor.
+    static let didCommit = Notification.Name("Tagwerk.TaskBatch.didCommit")
+
+    static func publishCommit(in container: ModelContainer) {
+        NotificationCenter.default.post(name: didCommit, object: container.mainContext)
+    }
+
     typealias StageLocal = @MainActor (ModelContext, [UUID: TaskID]) throws -> Void
 
     let model: TaskListModel
@@ -194,6 +201,7 @@ struct TaskBatchAppWriter: TaskBatchWriter {
             context.rollback()
             throw error
         }
+        Self.publishCommit(in: container)
         model.didCreateLocalBatch(items)
         return items
     }
@@ -250,6 +258,7 @@ struct TaskBatchAppWriter: TaskBatchWriter {
         guard !context.hasChanges, let saved = TaskLoadStore(context: ModelContext(container)).stored(for: id) else {
             return false
         }
+        Self.publishCommit(in: container)
         return saved.source == .manual && saved.level == level
     }
 }
