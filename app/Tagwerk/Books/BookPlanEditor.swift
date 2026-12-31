@@ -11,6 +11,7 @@ struct BookPlanEditor: View {
     @State private var draft: BookPlanDraft
     @State private var confirmsDiscard = false
     @State private var error: String?
+    @State private var failure: BookLibrary.UpdateFailure?
     let copy: URL?
     let shift: Bool
 
@@ -144,7 +145,12 @@ struct BookPlanEditor: View {
             } header: {
                 Text(book.title).foregroundStyle(.secondaryText)
             }
-            if days.isEmpty {
+            if let failure {
+                BookUpdateFeedback(failure: failure, id: original.id, reload: reload)
+            }
+            if read >= book.last {
+                Text("Buch beendet")
+            } else if days.isEmpty {
                 Text("Wähle mehr Zeit. Jeder Lesetag umfasst mindestens eine Seite und höchstens ein Kapitel.")
             } else {
                 Section {
@@ -152,11 +158,12 @@ struct BookPlanEditor: View {
                         .formatted(date: .abbreviated, time: .omitted))
                     if copy != nil && environment.books.active != nil { Text("Der bisherige Plan wird pausiert.") }
                     Button { save() } label: {
-                        if shift { Text("Plan verschieben") }
+                        if case .write = failure { Text("Erneut versuchen") }
+                        else if shift { Text("Plan verschieben") }
                         else if copy != nil { Text("Leseplan starten") }
                         else { Text("Offene Seiten neu verteilen") }
                     }
-                    .disabled(start < minimum)
+                    .disabled(start < minimum || failure == .changed)
                 }
                 Section {
                     ForEach(days.indices, id: \.self) { index in
@@ -174,6 +181,11 @@ struct BookPlanEditor: View {
         }
     }
 
+    private func reload(_ latest: ReadingBook) {
+        draft = BookPlanDraft(book: latest, day: environment.routines.eveningDay, calendar: calendar)
+        failure = nil
+    }
+
     private func save() {
         let cap = budget
         guard cap > 0 else { return }
@@ -185,12 +197,17 @@ struct BookPlanEditor: View {
             do { try environment.books.install(item, copy: copy) }
             catch { self.error = error.localizedDescription; return }
         } else {
-            environment.books.update(original) { item in
-                item.change {
-                    $0.next = first
-                    $0.budget = cap
-                    $0.minutesPerPage = book.position.minutesPerPage
+            do {
+                try environment.books.saveUpdate(original) { item in
+                    item.change {
+                        $0.next = first
+                        $0.budget = cap
+                        $0.minutesPerPage = book.position.minutesPerPage
+                    }
                 }
+            } catch {
+                failure = error
+                return
             }
         }
         dismiss()

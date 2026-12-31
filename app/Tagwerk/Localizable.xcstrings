@@ -19257,6 +19257,16 @@
         }
       }
     },
+    "Dieses Buch ist nicht mehr in der Bibliothek.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This book is no longer in the library."
+          }
+        }
+      }
+    },
     "Dieses Feld lässt sich bei diesem Vorgang in Jira nicht ändern.": {
       "localizations": {
         "en": {

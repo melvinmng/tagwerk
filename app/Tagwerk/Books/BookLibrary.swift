@@ -102,10 +102,28 @@ final class BookLibrary {
 
     func update(_ expected: ReadingBook, activate: Bool? = nil, delete: Bool = false,
                 change: (inout ReadingBook) -> Void = { _ in }) {
-        guard state.books[expected.id] == expected else {
-            error = String(localized: "Der Lesestand hat sich geändert. Prüfe den Abschnitt erneut.")
-            return
+        do {
+            try saveUpdate(expected, activate: activate, delete: delete, change: change)
+        } catch {
+            self.error = error.message
         }
+    }
+
+    enum UpdateFailure: Error, Equatable {
+        case changed
+        case write(String)
+
+        var message: String {
+            switch self {
+            case .changed: String(localized: "Der Lesestand hat sich geändert. Prüfe den Abschnitt erneut.")
+            case .write(let detail): detail
+            }
+        }
+    }
+
+    func saveUpdate(_ expected: ReadingBook, activate: Bool? = nil, delete: Bool = false,
+                    change: (inout ReadingBook) -> Void) throws(UpdateFailure) {
+        guard state.books[expected.id] == expected else { throw .changed }
         var next = state
         var item = expected
         change(&item)
@@ -113,7 +131,8 @@ final class BookLibrary {
         if delete || activate == false {
             if next.active == item.id { next.active = nil }
         } else if activate == true { next.active = item.id }
-        do { try persist(next); requestSync() } catch { self.error = error.localizedDescription }
+        do { try persist(next) } catch { throw .write(error.localizedDescription) }
+        requestSync()
     }
 
     private func rows(_ value: State) throws -> CloudRows {
