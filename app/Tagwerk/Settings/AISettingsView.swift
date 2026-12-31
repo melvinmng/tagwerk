@@ -128,10 +128,12 @@ struct AISettingsView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text(ai.appleModelAvailability.detailText)
+                    .foregroundStyle(.secondaryText)
                 Text("Mit diesem Schalter kannst du Brain Dumps gliedern, Mails zusammenfassen und die Tagesübersicht erklären lassen. Wähle dafür die lokale Aktion. Sie sendet nichts an ChatGPT, auch bei Fehlern.")
+                    .foregroundStyle(.secondaryText)
                 Text("Andere unterstützte Texthilfen können bei fehlender Verbindung auf das Apple-Modell ausweichen. Fotos, Weblinks und ChatGPT-Planung benötigen eine eigene Freigabe.")
+                    .foregroundStyle(.secondaryText)
             }
-            .foregroundStyle(.secondaryText)
         }
     }
 
