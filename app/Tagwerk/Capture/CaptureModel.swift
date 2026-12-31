@@ -560,9 +560,14 @@ final class CaptureModel {
         await addWater(drink.milliliters)
     }
 
-    func updateDrink(_ drink: DrinkValue) async {
-        store.updateDrink(drink)
-        await changed()
+    func updateDrink(_ drink: DrinkValue, original: DrinkValue) async -> IntakeStore.DrinkEditResult {
+        let result = store.updateDrink(drink, original: original)
+        switch result {
+        case .saved: await changed()
+        case .conflict: refreshLocal()
+        case .unchanged, .failed: break
+        }
+        return result
     }
 
     @discardableResult

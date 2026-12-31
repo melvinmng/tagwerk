@@ -111,9 +111,8 @@ struct CaptureView: View {
                         MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, copyForToday: meal)
                     case .drinks: DrinkSheet(model: model)
                     case .drink(let drink):
-                        DrinkEditSheet(drink: drink, calendar: model.calendar, now: model.currentDate) { updated in
-                            Task { await model.updateDrink(updated) }
-                        }
+                        DrinkEditSheet(drink: drink, calendar: model.calendar, now: model.currentDate,
+                                       onSave: model.updateDrink)
                     case .newWorkout(let activity, let minutes):
                         WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes, locale: locale)
                     case .workout(let workout): WorkoutSheet(model: model, existing: workout, locale: locale)

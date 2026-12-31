@@ -5856,5 +5856,7 @@
   "Der Scan wurde unterbrochen. Die Kamera ist nicht mehr verfügbar.": "Scanning stopped because the camera is no longer available.",
   "Der Strichcode-Scanner konnte nicht gestartet werden.": "The barcode scanner couldn’t start.",
   "Schritte konnten nicht aus Health geladen werden.": "Couldn’t load steps from Health.",
-  "Trainings aus anderen Apps konnten nicht aus Health geladen werden.": "Couldn’t load other apps’ workouts from Health."
+  "Trainings aus anderen Apps konnten nicht aus Health geladen werden.": "Couldn’t load other apps’ workouts from Health.",
+  "Das Getränk wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Getränk erneut, falls es noch vorhanden ist.": "The drink was changed or deleted while you were editing it. Your draft stays open. Reopen the drink if it still exists.",
+  "Getränk nicht gesichert": "Drink not saved"
 }

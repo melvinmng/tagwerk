@@ -14290,6 +14290,16 @@
         }
       }
     },
+    "Das Getränk wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Getränk erneut, falls es noch vorhanden ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The drink was changed or deleted while you were editing it. Your draft stays open. Reopen the drink if it still exists."
+          }
+        }
+      }
+    },
     "Das Gewicht schwankt von Tag zu Tag. Der Mittelwert zeigt den Verlauf.": {
       "localizations": {
         "en": {
@@ -26540,6 +26550,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Met"
+          }
+        }
+      }
+    },
+    "Getränk nicht gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drink not saved"
           }
         }
       }

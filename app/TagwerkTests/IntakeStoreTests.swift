@@ -152,6 +152,26 @@ struct IntakeStoreTests {
         #expect(store.latestWorkout() == run)
     }
 
+    @Test(arguments: [false, true])
+    func drinkChangedOrDeletedInAnotherContextRejectsEdit(deleted: Bool) {
+        let original = DrinkValue(id: UUID(), date: noon, milliliters: 250)
+        store.addDrink(original)
+        let writer = IntakeStore(context: ModelContext(container))
+        var newer = original
+        newer.date = noon.addingTimeInterval(60)
+        if deleted {
+            writer.delete(original.id, healthNotBefore: .distantPast)
+        } else {
+            #expect(writer.updateDrink(newer, original: original) == .saved)
+        }
+        var draft = original
+        draft.milliliters = 500
+        #expect(store.updateDrink(draft, original: original) == .conflict)
+        let reader = IntakeStore(context: ModelContext(container))
+        #expect(reader.drinks(on: today, calendar: calendar) == (deleted ? [] : [newer]))
+        #expect(reader.unsyncedEntries().map(\.version) == (deleted ? [] : [2]))
+    }
+
     @Test func drinksInInterval_returnsOnlyDrinksInside() {
         let inside = DrinkValue(id: UUID(), date: noon, milliliters: 250)
         let before = DrinkValue(id: UUID(), date: today.adding(days: -1, calendar: calendar).startDate(in: calendar).addingTimeInterval(-60), milliliters: 300)
@@ -286,14 +306,29 @@ struct HealthMirrorTests {
         #expect(undetermined.authorizationRequests == 0)
     }
 
-    @Test func update_sendsHigherVersion() async {
-        var entry = drink()
-        store.addDrink(entry)
+    @Test func drinkEditPreservesHealthStateUntilRetrySucceeds() async {
+        let original = drink()
+        store.addDrink(original)
         await mirror().sync()
-        entry.milliliters = 500
-        store.updateDrink(entry)
+        #expect(store.updateDrink(original, original: original) == .unchanged)
+        #expect(store.updateDrink(drink(500), original: original) == .conflict)
+        var draft = original
+        draft.milliliters = 500
+        draft.date = current.addingTimeInterval(-60)
+        let result = store.updateDrink(draft, original: original) { _ in
+            throw CocoaError(.fileWriteUnknown)
+        }
+        #expect(result == .failed)
+        #expect(store.healthSynced(original.id))
+        #expect(store.drinks(in: DateInterval(start: draft.date, duration: 120)) == [original])
+        await mirror().sync()
+        #expect(health.drinks.map(\.version) == [1])
+
+        #expect(store.updateDrink(draft, original: original) == .saved)
         await mirror().sync()
         #expect(health.drinks.map(\.version) == [1, 2])
+        #expect(health.drinks.last?.id == original.id)
+        #expect(health.drinks.last?.date == draft.date)
         #expect(health.drinks.last?.milliliters == 500)
     }
 

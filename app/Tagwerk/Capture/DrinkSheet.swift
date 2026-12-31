@@ -65,9 +65,8 @@ struct DrinkSheet: View {
             }
             .onAppear { time = model.entryDate }
             .sheet(item: $editing) { drink in
-                DrinkEditSheet(drink: drink, calendar: model.calendar, now: model.currentDate) { updated in
-                    Task { await model.updateDrink(updated) }
-                }
+                DrinkEditSheet(drink: drink, calendar: model.calendar, now: model.currentDate,
+                               onSave: model.updateDrink)
             }
         }
         // The tab's undo capsule is hidden behind this sheet.
@@ -178,12 +177,18 @@ struct DrinkBalance {
 
 struct DrinkEditSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var original: DrinkValue
     @State private var draft: DrinkValue
+    @State private var saving = false
+    @State private var showsConflict = false
+    @State private var showsFailure = false
     private let calendar: Calendar
     private let latest: Date
-    private let onSave: (DrinkValue) -> Void
+    private let onSave: @MainActor (DrinkValue, DrinkValue) async -> IntakeStore.DrinkEditResult
 
-    init(drink: DrinkValue, calendar: Calendar, now: Date, onSave: @escaping (DrinkValue) -> Void) {
+    init(drink: DrinkValue, calendar: Calendar, now: Date,
+         onSave: @escaping @MainActor (DrinkValue, DrinkValue) async -> IntakeStore.DrinkEditResult) {
+        _original = State(initialValue: drink)
         _draft = State(initialValue: drink)
         self.calendar = calendar
         self.onSave = onSave
@@ -210,10 +215,33 @@ struct DrinkEditSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
-                        onSave(draft)
-                        dismiss()
+                        guard !saving else { return }
+                        saving = true
+                        Task {
+                            switch await onSave(draft, original) {
+                            case .saved, .unchanged: dismiss()
+                            case .conflict:
+                                saving = false
+                                showsConflict = true
+                            case .failed:
+                                saving = false
+                                showsFailure = true
+                            }
+                        }
                     }
                 }
+            }
+            .disabled(saving)
+            .interactiveDismissDisabled(saving)
+            .alert("Getränk nicht gesichert", isPresented: $showsConflict) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Das Getränk wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Getränk erneut, falls es noch vorhanden ist.")
+            }
+            .alert("Getränk nicht gesichert", isPresented: $showsFailure) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Speichern fehlgeschlagen. Bitte erneut versuchen.")
             }
         }
         .formSheetPresentation()
