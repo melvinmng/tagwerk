@@ -20,11 +20,12 @@ actor DemoPersonalInbox: GitHubKit.HTTPTransport {
     }
 
     private var reason: String?
+    private var people = ["alex"]
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
         else { throw URLError(.badURL) }
-        let input = try request.httpBody.map { try JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? nil
+        let input = try request.httpBody.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         let output: Any
         if url.path == "/graphql", let query = input?["query"] as? String {
             let node: [String: Any] = [
@@ -32,7 +33,7 @@ actor DemoPersonalInbox: GitHubKit.HTTPTransport {
                 "state": reason == nil ? "OPEN" : "CLOSED", "stateReason": reason ?? "REOPENED",
                 "viewerCanClose": reason == nil, "viewerCanReopen": reason != nil, "viewerCanAssign": true,
                 "updatedAt": "2026-01-01T10:00:00Z", "url": "https://github.com/example/sample/issues/701",
-                "repository": ["nameWithOwner": "example/sample"], "assignees": ["nodes": [["login": "alex"]]],
+                "repository": ["nameWithOwner": "example/sample"], "assignees": ["nodes": people.map { ["login": $0] }],
                 "labels": ["nodes": []], "projectItems": ["nodes": []]
             ]
             let viewer: [String: Any] = ["id": "U_1", "login": "alex", "projectsV2": ["nodes": []]]
@@ -52,6 +53,10 @@ actor DemoPersonalInbox: GitHubKit.HTTPTransport {
                 reason = patch["state_reason"]?.uppercased()
             default: throw URLError(.badServerResponse)
             }
+            output = [String: String]()
+        } else if url.path == "/repos/example/sample/issues/701/assignees", request.httpMethod == "POST",
+                  let added = input?["assignees"] as? [String], added == ["sam"] {
+            people.append(contentsOf: added)
             output = [String: String]()
         } else if url.path.hasSuffix("/assignees"), request.httpMethod == "GET" {
             output = [["login": "alex"], ["login": "sam"]]

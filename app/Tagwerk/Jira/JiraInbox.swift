@@ -134,7 +134,10 @@ final class JiraInbox {
             guard revision == request else { return }
             if error is CancellationError || Task.isCancelled { reset(); return }
             let reason = error as? JiraFailure ?? .network
-            if reason != .network { reset() }
+            if reason != .network {
+                reset()
+                filter = requested
+            }
             failure = reason
         }
     }

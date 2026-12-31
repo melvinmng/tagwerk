@@ -17,6 +17,7 @@ struct JiraInboxView: View {
     @State private var workflow = false
     @State private var claiming = false
     @State private var claimFailure: String?
+    @State private var actionFailure: String?
     private var inbox: JiraInbox { source.inbox }
     private var offline: Bool { source.offlineSince != nil || inbox.isOffline }
 
@@ -48,6 +49,9 @@ struct JiraInboxView: View {
                 ProgressView()
             } else if case .failed(let reason) = environment.taskList.sourceStates[.jira] {
                 Text(verbatim: reason)
+                retry
+            } else if environment.taskList.sourceStates[.jira] == .noAccess {
+                Text(verbatim: JiraFailure.access.message)
                 retry
             } else if source.selection?.isEmpty == true {
                 Text("Keine Jira-Quellen ausgewählt. Ändere die Auswahl in den Einstellungen.")
@@ -105,7 +109,7 @@ struct JiraInboxView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $issue) { id in
             if let row = inbox.rows.first(where: { $0.id == id }) {
-                JiraInboxDetail(source: source, row: row, offline: offline, workflow: workflow) {
+                JiraInboxDetail(source: source, row: row, offline: offline, workflow: workflow, failure: $actionFailure) {
                     issue = nil
                     await environment.taskList.reload(only: [.jira])
                     await reload()
@@ -115,7 +119,8 @@ struct JiraInboxView: View {
                 ContentUnavailableView {
                     Label("Vorgang nicht mehr verfügbar", systemImage: "arrow.clockwise")
                 } description: {
-                    Text("Prüfe die aktuelle Zuweisung in Jira.")
+                    if let actionFailure { Text(verbatim: actionFailure) }
+                    else { Text("Prüfe die aktuelle Zuweisung in Jira.") }
                 } actions: {
                     Button("Posteingang aktualisieren") { issue = nil; Task { await reload() } }
                 }
@@ -125,6 +130,7 @@ struct JiraInboxView: View {
             if let filter, !scopes.contains(where: { $0.id == filter }) { self.filter = nil; return }
             await reload()
         }
+        .onChange(of: issue) { _, _ in actionFailure = nil }
         .refreshable { await refreshSources() }
         .alert("Zuweisung fehlgeschlagen", isPresented: Binding(get: { claimFailure != nil },
                set: { if !$0 { claimFailure = nil } })) {
@@ -176,12 +182,12 @@ private struct JiraInboxDetail: View {
     @State private var transitions: [JiraTransition] = []
     @State private var selected: String?
     @State private var inputs: [String: String] = [:]
+    @Binding var failure: String?
     let finish: @MainActor () async -> Void
     @State private var person: JiraChoice?
     @State private var canAssign = false
     @State private var checking = false
     @State private var saving = false
-    @State private var failure: String?
 
     var body: some View {
         Form {

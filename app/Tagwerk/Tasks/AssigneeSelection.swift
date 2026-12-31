@@ -159,9 +159,9 @@ enum AssigneeLoad: Equatable {
     case loaded(repository: String, logins: [String])
     case failed(repository: String)
 
-    func offersSearch(candidateCount: Int) -> Bool {
+    func offersSearch(candidateCount: Int, requested: Bool = false) -> Bool {
         guard case .loaded = self else { return false }
-        return candidateCount > AssigneeRules.maximum
+        return requested || candidateCount > AssigneeRules.maximum
     }
 
     /// Adopts a result only when it belongs to the repository that is still selected; a late answer
@@ -217,7 +217,7 @@ struct AssigneeSelectionRow: View {
         let row = FormChoiceLabel(title: String(localized: "Zugewiesen"),
                                   value: showsDefaultMe ? String(localized: "Ich") : AssigneeSelection.value(selected: selected, me: me))
         Group {
-            if openOnLoad || load.offersSearch(candidateCount: candidates.count) {
+            if load.offersSearch(candidateCount: candidates.count, requested: openOnLoad) {
                 Button { isPickerShown = true } label: { row }
                     .buttonStyle(.plain)
                     .accessibilityHint("Öffnet die Mehrfachauswahl mit Suche")

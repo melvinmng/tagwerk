@@ -47,6 +47,24 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         XCTAssertTrue(app.switches["Fälligkeit"].firstMatch.exists)
     }
 
+    func testPersonalMenuAddsAnotherAssigneeAndReadsBackTheResult() {
+        openInbox("github.personalInbox")
+        pressRow("github.personalInbox.edit")
+        onScreen(label: "Zuweisen").tap()
+        XCTAssertTrue(app.navigationBars["Zugewiesen"].waitForExistence(timeout: Self.timeout))
+        onScreen(label: "sam").tap()
+        tapButton("Fertig")
+        waitUntilGone(app.navigationBars["Zugewiesen"].firstMatch)
+        tapButton("Sichern")
+        waitUntilGone(app.navigationBars["Aufgabe"].firstMatch)
+        app.buttons["github.personalInbox.edit"].firstMatch.tap()
+        let assigned = app.buttons["Zugewiesen"].firstMatch
+        eventually("GitHub must return both people after saving") {
+            guard assigned.exists, let value = assigned.value as? String else { return false }
+            return value.contains("sam") && value.contains("Ich")
+        }
+    }
+
     func testPersonalDetailCloseWithReasonAndReopen() {
         openInbox("github.personalInbox")
         let row = app.buttons["github.personalInbox.edit"].firstMatch

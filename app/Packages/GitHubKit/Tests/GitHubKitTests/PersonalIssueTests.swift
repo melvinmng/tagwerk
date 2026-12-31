@@ -171,7 +171,7 @@ extension GitHubTaskProviderReadTests {
         let edit = TaskEdit.diff(from: issue, to: draft)
         let path = "/repos/octo/r/issues/7"
         let closed = node(state: "CLOSED").replacingOccurrences(of: #""state":"CLOSED""#,
-            with: #""state":"CLOSED","stateReason":"\#(reason.rawValue)","viewerCanReopen":true"#)
+            with: #""state":"CLOSED","stateReason":"\#(reason.rawValue)""#)
         detail(node())
         transport.enqueueJSON(path, "{}")
         detail(closed)
@@ -200,7 +200,7 @@ extension GitHubTaskProviderReadTests {
         var edit = TaskEdit()
         edit.isCompleted = .set(true)
         edit.gitHubCloseReason = .notPlanned
-        detail(node().replacingOccurrences(of: #""state":"OPEN""#, with: #""state":"OPEN","viewerCanClose":false"#))
+        detail(node().replacingOccurrences(of: #""viewerCanClose":true"#, with: #""viewerCanClose":false"#))
         await #expect(throws: TaskWriteError.accessDenied) {
             try await source.apply(edit, to: issue.id, expectedVersion: issue.version)
         }

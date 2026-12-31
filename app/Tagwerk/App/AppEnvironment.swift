@@ -362,12 +362,6 @@ final class AppEnvironment {
         #endif
         self.jira = jira
         var taskProviders: [any TaskProvider] = [reminders, LocalTaskProvider(context: context)]
-        if !UITestMode.isActive, let source = jira.restore() { taskProviders.append(source) }
-        #if DEBUG && targetEnvironment(simulator)
-        if UITestMode.isJiraTasksRequested {
-            taskProviders.append(jira.installDemo())
-        }
-        #endif
         #if DEBUG && targetEnvironment(simulator)
         let personalDemo = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPersonalInbox")
             ? DemoPersonalInbox.provider(cache: SwiftDataGitHubCache(context: context),
@@ -375,6 +369,12 @@ final class AppEnvironment {
         if let personalDemo { taskProviders.append(personalDemo) }
         #else
         let personalDemo: GitHubTaskProvider? = nil
+        #endif
+        if !UITestMode.isActive, let source = jira.restore() { taskProviders.append(source) }
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestMode.isJiraTasksRequested {
+            taskProviders.append(jira.installDemo())
+        }
         #endif
         if let demoGitHubIssues { taskProviders.append(DemoGitHubTaskProvider(issues: demoGitHubIssues)) }
         let taskList = TaskListModel(providers: taskProviders, now: { UITestMode.now() })

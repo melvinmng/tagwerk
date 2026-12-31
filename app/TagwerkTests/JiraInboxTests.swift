@@ -86,6 +86,18 @@ struct JiraInboxTests {
         #expect(source.inbox.failure == expected)
     }
 
+    @Test func deniedManualScopeRetainsItsErrorAndDoesNotFallBackToAllProjects() async throws {
+        let source = DemoJira.provider(transport: network)
+        _ = try await source.openTasks()
+        let scope = try #require(source.catalog.scopes.first { $0.kind == .filter })
+        try await network.respond("/search/jql", method: "POST", status: 403)
+        await source.inbox.load(source, filter: scope.id)
+        #expect(source.inbox.failure == .access)
+        #expect(source.inbox.filter == scope.id)
+        #expect(source.inbox.rows.isEmpty && source.inbox.fetchedAt == nil)
+        #expect(await network.recorded().last?.body["jql"].text?.contains("filter = 10") == true)
+    }
+
     @Test(arguments: [true, false])
     func inboxWorkflowRechecksRightsBeforePosting(allowed: Bool) async throws {
         let source = DemoJira.provider(transport: network)

@@ -7,6 +7,7 @@ struct GitHubPersonalInboxView: View {
     @State private var planning: GitHubInboxIssue?
     @State private var editing: GitHubInboxEdit?
     @State private var justClosed: TaskItem?
+    @State private var assignmentWarning: String?
     @State private var plannedOnly = false
     @State private var query = ""
 
@@ -48,6 +49,10 @@ struct GitHubPersonalInboxView: View {
         .navigationBarTitleDisplayMode(.inline)
         .adaptiveListSearch(text: $query, prompt: Text("Titel, Repository oder #Nummer"))
         .refreshable { await list.reload(only: [.github]) }
+        .alert("Zuweisung fehlgeschlagen", isPresented: Binding(get: { assignmentWarning != nil },
+               set: { if !$0 { assignmentWarning = nil } })) {
+            Button("OK") {}
+        } message: { Text(verbatim: assignmentWarning ?? "") }
         .sheet(item: $planning) { issue in
             PersonalDatesSheet(issue: issue, session: source.account)
         }
@@ -59,6 +64,11 @@ struct GitHubPersonalInboxView: View {
                            inboxIntent: request.intent) { saved, requested in
                 if list.items.contains(where: { $0.id == saved.id }) || (item.isCompleted && source.cachedTasks.contains(where: { $0.id == saved.id })) {
                     list.didSave(saved, requestedAssignees: requested, wasCompleted: item.isCompleted)
+                } else {
+                    let missing = AssigneeRules.missing(requested: requested, actual: saved.assignees)
+                    if !missing.isEmpty {
+                        assignmentWarning = TaskListModel.unassignedMessage(number: saved.issueNumber, created: false, missing: missing)
+                    }
                 }
                 justClosed = saved.isCompleted ? saved : nil
             }

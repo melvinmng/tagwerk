@@ -310,9 +310,9 @@ enum ProjectsQuery {
                 placements: placements, parent: parent?.parent, blockerLogins: blockerLogins, openBlockerReferences: openBlockerReferences
             )
             record.stateReason = stateReason
-            record.viewerCanClose = viewerCanClose
-            record.viewerCanReopen = viewerCanReopen
-            record.viewerCanAssign = viewerCanAssign
+            record.viewerCanClose = viewerCanClose ?? false
+            record.viewerCanReopen = viewerCanReopen ?? false
+            record.viewerCanAssign = viewerCanAssign ?? false
             return record
         }
     }

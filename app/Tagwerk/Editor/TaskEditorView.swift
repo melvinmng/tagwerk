@@ -668,7 +668,11 @@ struct TaskEditorView: View {
                         model.draft.isCompleted = reason != nil
                     }
                 )) {
-                    Text(model.original.isCompleted ? "Wieder öffnen" : "Offen").tag(GitHubCloseReason?.none)
+                    if model.original.isCompleted {
+                        Text("Wieder öffnen").tag(GitHubCloseReason?.none)
+                    } else {
+                        Text("Offen").tag(GitHubCloseReason?.none)
+                    }
                     if model.original.isCompleted {
                         Text(closedTitle).tag(Optional(model.original.gitHubCloseReason ?? .completed))
                     } else {

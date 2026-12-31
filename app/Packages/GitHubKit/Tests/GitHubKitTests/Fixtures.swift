@@ -19,7 +19,7 @@ enum Fixtures {
 
     static func issueContent(id: String, number: Int, state: String = "OPEN", assignee: String = "octo") -> String {
         """
-        {"__typename":"Issue","id":"\(id)","number":\(number),"title":"Issue \(number)","body":"Beschreibung",
+        {"__typename":"Issue","viewerCanClose":true,"viewerCanReopen":true,"viewerCanAssign":true,"id":"\(id)","number":\(number),"title":"Issue \(number)","body":"Beschreibung",
          "state":"\(state)","updatedAt":"2026-11-17T10:00:00Z","url":"https://github.com/beispiel/app/issues/\(number)",
          "repository":{"nameWithOwner":"beispiel/app"},"assignees":{"nodes":[{"login":"\(assignee)"}]},
          "labels":{"nodes":[{"name":"bug"}]}}
@@ -75,7 +75,7 @@ enum Fixtures {
     }
 
     static let issueNode = """
-    {"data":{"node":{"__typename":"Issue","id":"I_1","number":1,"title":"Issue 1","body":"Beschreibung","state":"OPEN",
+    {"data":{"node":{"__typename":"Issue","viewerCanClose":true,"viewerCanReopen":true,"viewerCanAssign":true,"id":"I_1","number":1,"title":"Issue 1","body":"Beschreibung","state":"OPEN",
       "updatedAt":"2026-11-17T13:00:00Z","url":"https://github.com/beispiel/app/issues/1",
       "repository":{"nameWithOwner":"beispiel/app"},"assignees":{"nodes":[{"login":"octo"}]},"labels":{"nodes":[{"name":"bug"}]},
       "projectItems":{"nodes":[
@@ -106,7 +106,7 @@ extension Fixtures {
                                  project2Writable: Bool = true) -> String {
         let assigneeNodes = assignees.map { #"{"login":"\#($0)"}"# }.joined(separator: ",")
         return """
-        {"__typename":"Issue","id":"I_\(number)","number":\(number),"title":"\(title)","body":"Beschreibung","state":"\(state)",
+        {"__typename":"Issue","viewerCanClose":true,"viewerCanReopen":true,"viewerCanAssign":true,"id":"I_\(number)","number":\(number),"title":"\(title)","body":"Beschreibung","state":"\(state)",
           "updatedAt":"\(updatedAt)","url":"https://github.com/beispiel/app/issues/\(number)",
           "repository":{"nameWithOwner":"beispiel/app"},"assignees":{"nodes":[\(assigneeNodes)]},"labels":{"nodes":[{"name":"bug"}]},
           "projectItems":{"nodes":[
@@ -135,7 +135,7 @@ extension Fixtures {
     static func searchNode(id: String, number: Int, state: String = "OPEN", assignees: [String] = [], items: [String] = []) -> String {
         let people = assignees.map { #"{"login":"\#($0)"}"# }.joined(separator: ",")
         return """
-        {"__typename":"Issue","id":"\(id)","number":\(number),"title":"Issue \(number)","body":"",
+        {"__typename":"Issue","viewerCanClose":true,"viewerCanReopen":true,"viewerCanAssign":true,"id":"\(id)","number":\(number),"title":"Issue \(number)","body":"",
          "state":"\(state)","updatedAt":"2026-11-17T10:00:00Z","url":"https://github.com/octo/r/issues/\(number)",
          "repository":{"nameWithOwner":"octo/r"},"assignees":{"nodes":[\(people)]},"labels":{"nodes":[]},
          "projectItems":{"nodes":[\(items.joined(separator: ","))]}}
@@ -203,7 +203,7 @@ extension Fixtures {
             """
         }
         return """
-        {"data":{"node":{"__typename":"Issue","id":"I_1","number":1,"title":"Issue 1","body":"Beschreibung","state":"\(state)",
+        {"data":{"node":{"__typename":"Issue","viewerCanClose":true,"viewerCanReopen":true,"viewerCanAssign":true,"id":"I_1","number":1,"title":"Issue 1","body":"Beschreibung","state":"\(state)",
           "updatedAt":"\(updatedAt)","url":"https://github.com/beispiel/app/issues/1",
           "repository":{"nameWithOwner":"beispiel/app"},"assignees":{"nodes":[\(people)]},"labels":{"nodes":[]},
           "projectItems":{"nodes":[\(items.joined(separator: ","))]}}}}
