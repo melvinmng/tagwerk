@@ -30,6 +30,11 @@ enum RestoreComparison {
         if device.finance > 0 || (fileHoldsFinance && file.finance > 0) {
             rows.append(Row(title: String(localized: "Finanzen"), device: device.finance, file: fileHoldsFinance ? file.finance : nil))
         }
+        if device.decks > 0 || file.decks > 0 {
+            let recall = inspection.entities.recall
+            rows.append(Row(title: String(localized: "Lernstapel"), device: device.decks, file: recall?.decks.count))
+            rows.append(Row(title: String(localized: "Lernkarten"), device: device.cards, file: recall?.cards.count))
+        }
         rows.append(Row(title: String(localized: "Tagebuch, Bible Study"), device: device.privateNotes,
                         file: inspection.header.includesPrivateNotes ? file.privateNotes : nil))
         return rows
@@ -88,6 +93,10 @@ struct RestoreComparisonSheet: View {
                                 comparisonCount(row, fileCount: count)
                             }
                         }
+                    }
+                    if !encryptionEnabled, device.decks > 0, inspection.entities.recall != nil {
+                        Text("Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.")
+                            .foregroundStyle(.orangeText)
                     }
                     if let library = inspection.readingLibrary, !library.books.isEmpty {
                         LabeledContent("Lesepläne in der Sicherung", value: library.books.count.formatted())

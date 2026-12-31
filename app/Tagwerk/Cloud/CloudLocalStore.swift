@@ -185,6 +185,8 @@ final class CloudLocalStore {
         register(WeekReflectionBackup.self) { $0.weekKey }
         register(TaskActivityBackup.self) { $0.id.uuidString }
         register(TaskLoadBackup.self) { $0.taskKey }
+        register(RecallDeckBackup.self) { $0.id.uuidString }
+        register(RecallCardBackup.self) { $0.id.uuidString }
     }
 
     private func register<Value: BackupEntity>(_ type: Value.Type, include: @escaping (Value) -> Bool = { _ in true },
@@ -290,6 +292,7 @@ final class CloudLocalStore {
 
     func apply(_ merged: CloudRows, downloads: [String: URL]) throws {
         guard rows != merged else { return }
+        _ = try RecallCloud.library(in: merged)
         let groups = Dictionary(grouping: merged.keys) { String($0.prefix { $0 != "/" }) }
         guard Set(groups.keys).subtracting(["settings", "NoteAttachmentRecord", "protection"]).isSubset(of: adapters.keys) else {
             throw CloudFailure.newerVersion

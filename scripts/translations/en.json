@@ -5921,5 +5921,10 @@
   "Auf diesem Gerät verdichten": "Shorten on this device",
   "Abschnitte vorschlagen": "Suggest sections",
   "Das lokale Apple-Modell erhält nur die Vorschau. Prüfe die kürzere Auswahl vor der Übernahme.": "The on-device Apple model receives only the preview. Review the shorter selection before accepting it.",
-  "Keine kürzere Auswahl verfügbar.": "No shorter selection available."
+  "Keine kürzere Auswahl verfügbar.": "No shorter selection available.",
+  "Lernstapel": "Study decks",
+  "Lernkarten": "Flashcards",
+  "Eigene Lernstapel und Lernkarten mit Bewertungsverlauf": "Personal study decks and flashcards with review history",
+  "Eigene Lernstapel, Lernkarten und Bewertungen sind nur mit Backup-Passwort gesichert.": "Personal study decks, flashcards and reviews are backed up only when you set a backup password.",
+  "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.": "Without a backup password, the safety copy omits your existing study decks and flashcards."
 }

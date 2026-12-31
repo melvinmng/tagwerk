@@ -17,7 +17,9 @@ struct CloudSnapshot: Codable, Equatable {
 
     static func decode(_ data: Data) throws -> Self {
         let snapshot = try PropertyListDecoder().decode(Self.self, from: data)
-        guard snapshot.version == 1 else { throw CloudFailure.newerVersion }
+        guard snapshot.version == 1 || (snapshot.version == 2 && snapshot.rows.keys.contains(where: {
+            $0.hasPrefix(RecallDeckBackup.modelName + "/")
+        })) else { throw CloudFailure.newerVersion }
         guard !snapshot.rows.isEmpty, Set(snapshot.files.keys) == Set(snapshot.rows.keys.filter(isFile)),
               Set(snapshot.files.values).count == snapshot.files.count else { throw CloudFailure.invalidData }
         return snapshot
@@ -72,15 +74,15 @@ enum CloudMerge {
     case needsReview(CloudConflictReview)
 
     static func merge(local: CloudRows, remote: CloudRows, baseline: CloudRows?, defaults: CloudRows,
-                      resolution: CloudResolution? = nil) -> CloudMerge {
+                      resolution: CloudResolution? = nil, linkedConflicts: Set<String> = []) -> CloudMerge {
         let base = baseline ?? defaults.mapValues(CloudSnapshot.digest)
         var merged = remote
         var conflicts: [String: CloudConflictReview.Versions] = [:]
         for key in Set(local.keys).union(remote.keys) where local[key] != remote[key] {
             let here = local[key].map(CloudSnapshot.digest)
             let there = remote[key].map(CloudSnapshot.digest)
-            if here == base[key] { continue }
-            if there == base[key] {
+            if !linkedConflicts.contains(key), here == base[key] { continue }
+            if !linkedConflicts.contains(key), there == base[key] {
                 merged[key] = local[key]
             } else {
                 conflicts[key] = .init(local: here, remote: there)
@@ -122,6 +124,8 @@ enum CloudConflictDescriber {
         switch prefix {
         case "LocalTask", "LocalOccurrenceCompletion": String(localized: "Aufgabe")
         case "NoteRecord": String(localized: "Notiz")
+        case RecallDeckBackup.modelName: String(localized: "Lernstapel")
+        case RecallCardBackup.modelName: String(localized: "Lernkarten")
         case "NoteFolderRecord": String(localized: "Notizordner")
         case "NoteAttachmentRecord": String(localized: "Anhang")
         case "HabitRecord", "HabitCheckRecord": String(localized: "Gewohnheit")
@@ -156,7 +160,7 @@ enum CloudConflictDescriber {
             return String(localized: "Gesperrte Notiz")
         }
         if prefix.hasPrefix("Finance") { return String(localized: "Finanzeintrag") }
-        if prefix.hasPrefix("Note") {
+        if prefix.hasPrefix("Note") || prefix.hasPrefix("Recall") {
             return categoryName(for: prefix)
         }
         if let label = firstString(in: [localData, remoteData], keys: ["title", "name", "filename", "book", "person", "dayKey", "weekKey"]) {

@@ -20173,6 +20173,26 @@
         }
       }
     },
+    "Eigene Lernstapel und Lernkarten mit Bewertungsverlauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal study decks and flashcards with review history"
+          }
+        }
+      }
+    },
+    "Eigene Lernstapel, Lernkarten und Bewertungen sind nur mit Backup-Passwort gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal study decks, flashcards and reviews are backed up only when you set a backup password."
+          }
+        }
+      }
+    },
     "Eigene Regel aus Erinnerungen": {
       "localizations": {
         "en": {
@@ -34326,6 +34346,26 @@
         }
       }
     },
+    "Lernkarten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flashcards"
+          }
+        }
+      }
+    },
+    "Lernstapel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study decks"
+          }
+        }
+      }
+    },
     "Lernzeit": {
       "localizations": {
         "en": {
@@ -40873,6 +40913,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Without a rating, the planner counts the task neither as demanding nor as relief."
+          }
+        }
+      }
+    },
+    "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a backup password, the safety copy omits your existing study decks and flashcards."
           }
         }
       }

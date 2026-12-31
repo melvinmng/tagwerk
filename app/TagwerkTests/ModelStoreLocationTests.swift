@@ -12,7 +12,8 @@ import Testing
 private enum Legacy3a02f96aStore {
     static func modelTypes(includingPersonalPlans: Bool) -> [any PersistentModel.Type] {
         [AppSettings.self] + ModelContainerFactory.modelTypes.filter {
-            $0 != Tagwerk.AppSettings.self && (includingPersonalPlans || $0 != PersonalIssuePlanRecord.self)
+            $0 != Tagwerk.AppSettings.self && $0 != RecallDeckRecord.self && $0 != RecallCardRecord.self
+                && (includingPersonalPlans || $0 != PersonalIssuePlanRecord.self)
         }
     }
 

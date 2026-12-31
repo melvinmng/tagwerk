@@ -53,19 +53,23 @@ final class CloudSync {
         local.enableChangeTracking()
         observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { [weak self] notification in
             let entityNames = Self.changedEntityNames(in: notification)
-            Task { @MainActor in
-                guard let self else { return }
-                let shouldSync: Bool
-                if let entityNames {
-                    shouldSync = self.local.markDirty(entityNames: entityNames)
-                } else {
-                    self.local.markAllDirty()
-                    shouldSync = true
-                }
-                guard self.enabled, shouldSync else { return }
-                self.schedule()
+            // A save between a download and the final read must invalidate the cache before
+            // another main-actor task can resume and overwrite that edit.
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self?.didSave(entityNames) }
+            } else {
+                Task { @MainActor in self?.didSave(entityNames) }
             }
         }
+    }
+
+    private func didSave(_ entityNames: Set<String>?) {
+        if let entityNames {
+            guard local.markDirty(entityNames: entityNames) else { return }
+        } else {
+            local.markAllDirty()
+        }
+        if enabled { schedule() }
     }
 
     private nonisolated static func changedEntityNames(in notification: Notification) -> Set<String>? {
@@ -183,8 +187,9 @@ final class CloudSync {
             let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
+            let linked = try RecallCloud.linkedConflicts(local: here, remote: remote.rows, baseline: state?.hashes)
             switch CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes,
-                                    defaults: initial, resolution: resolution) {
+                                    defaults: initial, resolution: resolution, linkedConflicts: linked) {
             case .merged(let rows):
                 merged = rows
             case .needsReview(let current):
@@ -198,9 +203,11 @@ final class CloudSync {
             merged = original
         }
 
+        let recall = try RecallCloud.library(in: merged)
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
-        var snapshot = CloudSnapshot(rows: merged)
+        // An older installation with a newer checkpoint could otherwise mistake unsupported rows for local deletions.
+        var snapshot = CloudSnapshot(version: recall.decks.isEmpty ? 1 : 2, rows: merged)
         var uploads: [UUID: URL] = [:]
         var downloads: [String: URL] = [:]
         for (key, value) in merged where CloudSnapshot.isFile(key) {

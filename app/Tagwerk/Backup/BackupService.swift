@@ -55,7 +55,8 @@ final class BackupService {
                                                   privateFolderIDs: privateFolders)
             }.count
             return Counts(tasks: tasks, notes: notes - privateNotes, habits: habits, meals: meals, friends: friends, privateNotes: privateNotes,
-                          finance: financeCount)
+                          finance: financeCount, decks: entities.recall?.decks.count ?? 0,
+                          cards: entities.recall?.cards.count ?? 0)
         }
     }
 
@@ -71,6 +72,8 @@ final class BackupService {
         var privateNotes: Int
         /// Accounts, recurring items and planned items of the finance area; a plain file holds none.
         var finance = 0
+        var decks = 0
+        var cards = 0
     }
 
     enum BackupError: Error, Equatable {
@@ -164,7 +167,9 @@ final class BackupService {
                       habits: (try? context.fetchCount(FetchDescriptor<HabitRecord>())) ?? 0,
                       meals: (try? context.fetchCount(FetchDescriptor<MealRecord>())) ?? 0,
                       friends: (try? context.fetchCount(FetchDescriptor<FriendRecord>())) ?? 0, privateNotes: privateNotes,
-                      finance: financeCounts().items)
+                      finance: financeCounts().items,
+                      decks: (try? context.fetchCount(FetchDescriptor<RecallDeckRecord>())) ?? 0,
+                      cards: (try? context.fetchCount(FetchDescriptor<RecallCardRecord>())) ?? 0)
     }
 
     /// Accounts and items of the finance area on this device, and whether any finance record exists at all.
@@ -229,7 +234,7 @@ final class BackupService {
     func makeBackupFile(includePrivate: Bool? = nil) throws -> (data: Data, fileName: String) {
         let key = try writingKey()
         let plain = try makeBackupData(includePrivate: includePrivate, includeFinance: includesFinance(key: key),
-                                       readingLibrary: key == nil ? nil : try books?.backupMetadata())
+                                       readingLibrary: key == nil ? nil : try books?.backupMetadata(), includeRecall: key != nil)
         guard let key else { return (plain, BackupRules.fileName(for: now(), calendar: calendar)) }
         return (try BackupCrypto.encrypt(plain, with: key), BackupRules.fileName(for: now(), calendar: calendar, encrypted: true))
     }
@@ -240,14 +245,19 @@ final class BackupService {
         try makeBackupData(includePrivate: includePrivate, includeFinance: includeFinance, readingLibrary: nil)
     }
 
-    private func makeBackupData(includePrivate: Bool?, includeFinance: Bool, readingLibrary: ReadingLibraryBackup?) throws -> Data {
+    private func makeBackupData(includePrivate: Bool?, includeFinance: Bool, readingLibrary: ReadingLibraryBackup?,
+                                includeRecall: Bool = false) throws -> Data {
         let includePrivate = includePrivate ?? settings.backupIncludesPrivateNotes
-        let envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
+        var envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
                                 createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
                                 includesFinance: includeFinance,
                                 entities: BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate,
                                                          includeFinance: includeFinance, attachments: attachments,
                                                          wakePlans: wakePlansProvider()), readingLibrary: readingLibrary)
+        if includeRecall {
+            do { envelope.entities.recall = try RecallStorage(context).archive }
+            catch { throw BackupError.writeFailed }
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(envelope)
@@ -270,6 +280,10 @@ final class BackupService {
         case .readable: break
         }
         guard let envelope = try? decoder.decode(Envelope.self, from: data) else { throw BackupError.damaged }
+        if let archive = envelope.entities.recall {
+            guard encrypted else { throw BackupError.damaged }
+            try Self.validateRecall(archive)
+        }
         if let library = envelope.readingLibrary {
             guard encrypted else { throw BackupError.damaged }
             do { try library.validate() }
@@ -277,6 +291,13 @@ final class BackupService {
             catch { throw BackupError.damaged }
         }
         return Inspection(header: header, entities: envelope.entities, readingLibrary: envelope.readingLibrary)
+    }
+
+    private static func validateRecall(_ archive: RecallArchive) throws {
+        do { _ = try archive.library() }
+        catch RecallArchive.Failure.unsupportedVersion(let version) where version > 1 {
+            throw BackupError.newerVersion(version)
+        } catch { throw BackupError.damaged }
     }
 
     /// Like `inspect`, for a file that may be encrypted. An encrypted file opens with the key of this device when its salt matches,
@@ -333,6 +354,16 @@ final class BackupService {
             guard let books else { throw BackupError.restoreFailed }
             try books.checkRestore(metadata)
         }
+        // The safety copy may be plaintext. Keep a separate in-memory undo until alarm replacement succeeds.
+        let currentRecall: RecallStorage?
+        if let archive = inspection.entities.recall {
+            try Self.validateRecall(archive)
+            do { currentRecall = try RecallStorage(context) }
+            catch { throw BackupError.restoreFailed }
+        } else {
+            currentRecall = nil
+        }
+        var undoRecall: RecallArchive?
         var undoBooks: (@MainActor () throws -> Void)?
         do {
             try inspection.entities.restore(into: context, settings: settings, replacePrivate: inspection.header.includesPrivateNotes,
@@ -349,6 +380,11 @@ final class BackupService {
             if let metadata = inspection.readingLibrary {
                 undoBooks = try books?.restoreMetadata(metadata)
             }
+            if let currentRecall, let archive = inspection.entities.recall {
+                do { try currentRecall.save(archive) }
+                catch { throw BackupError.restoreFailed }
+                undoRecall = currentRecall.archive
+            }
             // Commit alarms last. On failure their previous state is still live, so recovery
             // must only roll back the database and attachments, never replace the tickets again.
             if let plans = inspection.entities.wakePlans {
@@ -364,6 +400,10 @@ final class BackupService {
             logger.error("Restore failed: \(error.localizedDescription, privacy: .public)")
             context.rollback()
             var recoveryError: Error?
+            if let undoRecall {
+                do { try RecallStorage(context).save(undoRecall) }
+                catch { recoveryError = error }
+            }
             do { try undoBooks?() }
             catch { recoveryError = error }
             if let safetyCopy {
@@ -392,7 +432,7 @@ final class BackupService {
         let key = try writingKey()
         let includeFinance = key != nil && (settings.financeEnabled || financeCounts().hasData)
         let data = try makeBackupData(includePrivate: true, includeFinance: includeFinance,
-                                      readingLibrary: key == nil ? nil : try books?.backupMetadata())
+                                      readingLibrary: key == nil ? nil : try books?.backupMetadata(), includeRecall: key != nil)
         return try key.map { try BackupCrypto.encrypt(data, with: $0) } ?? data
     }
 

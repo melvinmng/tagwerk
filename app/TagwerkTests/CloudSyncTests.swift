@@ -11,7 +11,7 @@ import TagwerkCore
 @MainActor
 struct CloudSyncTests {
     @MainActor
-    private final class Database: CloudDatabase {
+    final class Database: CloudDatabase {
         var owner = "first"
         var snapshot: CloudSnapshot?
         var files: [UUID: Data] = [:]
@@ -62,7 +62,7 @@ struct CloudSyncTests {
     }
 
     @MainActor
-    private final class Device {
+    final class Device {
         let container: ModelContainer
         let settings: AppSettings
         let store: CloudLocalStore

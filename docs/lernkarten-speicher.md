@@ -1,0 +1,58 @@
+# Eigene Lernkarten im App-Speicher
+
+## Einstieg für die Oberfläche
+
+Die App stellt `environment.recall` als `@MainActor @Observable RecallStore` bereit. Alle Aufrufe laufen synchron auf dem gemeinsamen Hauptkontext. Die Sammlung enthält ausschließlich eigene Karten. Mitgelieferte Ratschläge, Tagesstart und Widgets bleiben getrennt.
+
+```swift
+var revision: Int { get }
+func library() throws -> RecallLibrary
+func dueCards(on day: PlanDay, deckID: UUID? = nil) throws -> [RecallCard]
+func target(for source: RecallSource) throws -> RecallTarget?
+
+func createDeck(name: String) throws -> UUID
+func renameDeck(_ expected: RecallDeck, name: String) throws
+func deleteDeck(_ expected: RecallDeck, cards: [RecallCard]) throws
+
+func createCard(deckID: UUID, front: String, back: String, source: RecallSource? = nil) throws -> UUID
+func editCard(_ expected: RecallCard, deckID: UUID, front: String, back: String, source: RecallSource?) throws
+func deleteCard(_ expected: RecallCard) throws
+func review(_ expected: RecallCard, event: RecallReview) throws -> RecallSchedule
+
+func importArchive(_ data: Data, as format: RecallExchange.Format) throws
+func exportArchive(as format: RecallExchange.Format) throws -> Data
+func importSides(_ data: Data, as format: RecallStudyText, deckName: String) throws -> UUID
+func exportSides(deckID: UUID, as format: RecallStudyText) throws -> Data
+```
+
+- `library()` liefert einen Wert mit `decks`, `cards` und `card(id:)`. Direkt aus der beobachteten Ansicht lesen. Eigene Schreibvorgänge, eine Wiederherstellung und eingespielte Cloud-Daten erhöhen `revision`. Die Quellenprüfung beobachtet zusätzlich Notizen, Sperrsitzung und Buchbestand. Bei geschlossener Sperre offene Ansichten und Entwürfe mit geschützten Inhalten verwerfen. Ein früherer Rückgabewert lässt sich nachträglich nicht entziehen.
+- Für den lokalen Tag `PlanDay(date: now, calendar: calendar)` mit gregorianischem Kalender in der gewünschten Zeitzone übergeben. Ungesehene und bis einschließlich dieses Tages fällige Karten erscheinen in Einfügereihenfolge. Ohne Stapel-ID gilt die Auswahl für alle sichtbaren Karten.
+- Bei Bearbeitung und Löschung den angezeigten Ausgangswert übergeben. Für die Stapellöschung zusätzlich alle zu diesem Zeitpunkt angezeigten Karten des Stapels in der Reihenfolge von `library.cards.filter { $0.deckID == deck.id }` übergeben. Die Löschung umfasst auch deren Verlauf. Verschieben mit `editCard` behält Identität und Verlauf. `source: nil` entfernt den Verweis.
+- Pro bewusster Bewertung einmal `RecallReview(day: day, rating: .easy)` erzeugen. Weitere Werte sind `.again` und `.hard`. Einen erneuten Zustellversuch mit derselben Ereignis-ID ausführen. Ein Doppeltipp mit demselben Ausgangswert scheitert an `RecallStore.Failure.changed`, eine bereits verwendete ID bei aktuellem Kartenstand an `RecallLibraryError.duplicateReview`. Nach erneutem Laden erlaubt ein neues Ereignis bewusstes Üben am selben Tag.
+- Bei `.changed` den Stand neu lesen und vor einem erneuten Schreibversuch bestätigen lassen. Bei `.sourceUnavailable` Zugriff erneut prüfen. Validierungsfehler aus `RecallLibraryError`, `RecallSchedule.ScheduleError` und `RecallExchangeError` bleiben unterscheidbar. Bei Speicher- oder Lesefehlern keinen leeren Ersatzbestand anlegen. Fehlermeldungen ohne Eingabetexte oder Quellinhalte ausgeben.
+- Vollständige [Austauschdateien](lernkarten-austausch.md) in `.json`, `.csv` und `.markdown` werden nach Prüfung als Ganzes angehängt. Eine ID-Kollision bricht den gesamten Import ab. Die Profile `.anki` und `.remNote` erzeugen jeweils einen neuen Stapel ohne Verlauf. Alle Exporte dieser API sind Klartext und brauchen eine ausdrückliche Freigabe. Ein unzulässiger Verweis bricht den betroffenen Export vollständig ab.
+
+## Quellen
+
+`try RecallSource(kind: .note, id: note.id)` und `try book.recallSource(page: 17)` erzeugen Verweise. Bei Büchern ist die Seite optional und zählt ab 1. `ReadingBook.recallID` verwendet die ersten 16 Bytes von SHA-256 über die UTF-8-Darstellung der bestehenden PDF-Hash-ID. Eine Umbenennung und erneutes Einlesen derselben PDF ändern diese Zuordnung nicht.
+
+Vor dem Öffnen `try environment.recall.target(for: source)` aufrufen. Das Ergebnis ist `.note(UUID)`, `.book(id: String, page: Int?)` oder `nil`. Die bestehende Sperrprüfung der Zielansicht bleibt erforderlich. Die Auflösung liest keine Notiztexte oder PDF-Seitentexte in die Karte ein. Sie prüft Papierkorb, Ordner, aktuelle Sperrsitzung und bei Büchern eindeutige Metadaten, lokale Verfügbarkeit, PDF-Schutz, Kopiererlaubnis und Seitenzahl. Markierte und private Notizen sind auch bei offener Sitzung vom Klartextexport ausgeschlossen.
+
+Import, Abgleich und verschlüsselte Sicherung erhalten Verweise unabhängig vom lokalen Quellenbestand. Solange eine Quelle fehlt oder gesperrt ist, blendet der Store die Karte auch bei Fälligkeit aus und verhindert das Löschen des gesamten Stapels über eine unvollständige Ansicht. Nach dem Entsperren, Wiederherstellen der Notiz oder erneuten Laden derselben PDF wird der Verweis wieder geprüft. Bei dauerhaft verlorener Quelle bleibt die Karte im geschützten Bestand.
+
+## Migration und Wiederherstellung
+
+Der vorherige SwiftData-Bestand enthält keine eigenen Lernkarten. `TagwerkSchemaV1` erhält über die automatische leichtgewichtige Migration zwei neue Tabellen mit Standardwerten und ohne Beziehungen oder eindeutige Datenbankattribute. Bestehende Tabellen, Speicherort und CloudKit-Konfiguration des lokalen Containers bleiben gleich. Das erste Öffnen liefert eine leere Sammlung. Erneutes Öffnen erzeugt keine Startdaten.
+
+- `RecallDeckRecord` enthält UUID, Formatversion 1, Position und Namen.
+- `RecallCardRecord` enthält UUID, Formatversion 1, Position, Stapel-UUID und die JSON-Daten der Seiten, des optionalen Verweises und der geordneten Bewertungen. Der Lernstand wird nach den Regeln von Version 1 rekonstruiert. Gleichzeitige Einfügungen mit gleicher Position werden nach UUID geordnet.
+- Die Dateisicherung behält ihre äußere Schemaversion. Nur verschlüsselte manuelle und automatische Sicherungen sowie verschlüsselte Sicherheitskopien enthalten `entities.recall` mit `version: 1`, `decks` und `cards`. Unverschlüsselte Dateien mit diesem Feld werden abgewiesen. Fehlendes Feld erhält den lokalen Bestand, zwei explizit leere Listen löschen ihn. Der Vergleich zeigt getrennte Anzahlen. Bei ausgeschalteter Verschlüsselung weist er vor einer Ersetzung auf die Lücke in der Sicherheitskopie hin.
+- Inspektion und Wiederherstellung prüfen vor der Ersetzung Versionen, Identitäten, Stapelzuordnung, Inhalte und Ereignisfolgen. Ein späterer Fehler beim Einspielen der Wecker stellt den vorherigen Kartenstand aus dem Arbeitsspeicher wieder her. Eine unverschlüsselte Sicherheitskopie ermöglicht nach erfolgreicher Ersetzung keine spätere Rückkehr zum alten Lernstand.
+
+## Privater Abgleich
+
+Die App nutzt den bestehenden privaten CloudKit-Datenbestand mit den Schlüsseln `RecallDeckRecord/<UUID>` und `RecallCardRecord/<UUID>`. Der Hauptsnapshot verwendet Version 2, sobald er Lernstapel enthält. Ältere Clients halten den Abgleich dann bis zur Aktualisierung an. Ohne Lernstapel bleibt Version 1 nutzbar. Die getrennte Buchdatei und ihr Versionsfeld bleiben unverändert.
+
+Der Abgleich prüft beide Seiten und den zusammengeführten Bestand vor der Veröffentlichung. Änderungen verschiedener Karten können getrennt übernommen werden. Abweichende Versionen derselben Karte einschließlich ihrer Bewertungen erfordern eine Entscheidung. Löschung gegen Änderung eines Stapels umfasst die zugehörigen Karten. Dieselbe Ereignis-ID auf verschiedenen Karten erfordert eine gemeinsame Entscheidung. Ändert sich einer der geprüften Werte, verfällt die alte Auswahl. Die Konfliktanzeige enthält nur Gattungsbezeichnungen und Änderungsarten. Inhalte werden weder als Titel übernommen noch an Telemetrie übergeben.
+
+Die vollständige Sammlung und alle Bewertungen müssen in den Arbeitsspeicher passen. Die synthetischen Testgruppen heißen `RecallStoreTests`, `RecallBackupTests` und `RecallCloudTests`. Die Prüfung der tatsächlichen SwiftData-Migration, PDF-Berechtigungen, Dateiverschlüsselung und des Abgleichs auf Apple-Geräten bleibt Teil der iOS-Abnahme.

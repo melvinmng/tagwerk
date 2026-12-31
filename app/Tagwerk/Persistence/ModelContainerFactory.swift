@@ -45,6 +45,7 @@ enum ModelContainerFactory {
     /// Every model of the app.
     static var modelTypes: [any PersistentModel.Type] {
         baseModelTypes + financeModelTypes + [PersonalIssuePlanRecord.self, TaskLoadRecord.self, AppliedDayPlanRecord.self, ExperimentRecord.self, ExperimentDayRecord.self]
+            + [RecallDeckRecord.self, RecallCardRecord.self]
     }
 
     static let schema = Schema(versionedSchema: TagwerkSchemaV1.self)
