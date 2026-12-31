@@ -456,6 +456,44 @@ struct WeekReviewModelTests {
         #expect(model.reflection == WeekReflection())
     }
 
+    private final class FetchControl { var fails = false }
+
+    @Test func failedReflectionLookup_blocksNavigationUntilRetryAndProtectsStoredAnswers() async {
+        let control = FetchControl()
+        let routines = RoutineStore(context: container.mainContext, fetchReflection: { context, descriptor in
+            if control.fails { throw CocoaError(.fileReadUnknown) }
+            return try context.fetch(descriptor).first
+        })
+        let opened = Opened()
+        let habits = HabitsModel(store: HabitStore(context: container.mainContext), intake: store,
+                                 health: FakeHealthStore(), settings: settings, calendar: calendar)
+        let model = makePhase7(habits, routines: routines, opened: opened)
+        let week = model.weekStart.adding(days: -7, calendar: calendar)
+        routines.saveReflection(WeekReflection(wentWell: "Stored"), weekStart: week, at: now)
+        control.fails = true
+        await model.goBack()
+        #expect(model.reflectionLoadFailed && !model.canEditReflection)
+        control.fails = false
+        model.retryReflection()
+        #expect(model.canEditReflection && model.reflection.wentWell == "Stored")
+        model.reflection.burdens = "Draft"
+        control.fails = true
+        await model.goBack()
+        await model.goForward()
+        await model.go(toWeekOf: model.today)
+        #expect(!model.planNextWeek())
+        await model.reload()
+        #expect(model.weekStart == week && opened.days.isEmpty)
+        #expect(model.reflectionSaveFailed && model.hasUnsavedReflection)
+        #expect(model.reflection.burdens == "Draft" && routines.revision == 1)
+        control.fails = false
+        model.retryReflection()
+        #expect(!model.reflectionSaveFailed && !model.hasUnsavedReflection)
+        #expect(routines.reflection(weekStart: week) == WeekReflection(wentWell: "Stored", burdens: "Draft"))
+        await model.goForward()
+        #expect(model.weekStart == model.currentWeekStart && routines.revision == 2)
+    }
+
     @Test func saveReflection_writesTheShownWeek() async {
         let now = self.now
         let habits = HabitsModel(store: HabitStore(context: container.mainContext, now: { now }), intake: store,

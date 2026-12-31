@@ -22,8 +22,7 @@ final class WeekPlanningModel {
     private(set) var step: WeekPlanningStep = .review
     private(set) var deadlineTasks: [TaskItem] = []
     private(set) var deadlineEvents: [DeadlineEvent] = []
-    /// The reflection of the reviewed week is in `weekReview`. Before that, nothing is saved: a model that was never
-    /// loaded holds an empty reflection and would overwrite the stored one of the week it starts on.
+    /// Subsequent appearances refresh the same week without triggering a navigation save.
     private(set) var isLoaded = false
 
     let calendar: Calendar
@@ -78,24 +77,19 @@ final class WeekPlanningModel {
 
     /// To the next step; the reflection is saved first. On the last step nothing happens.
     func next() {
-        saveReflection()
+        guard weekReview.saveReflection() else { return }
         guard let index = WeekPlanningRules.steps.firstIndex(of: step), index + 1 < WeekPlanningRules.steps.count else { return }
         step = WeekPlanningRules.steps[index + 1]
     }
 
     func back() {
-        saveReflection()
+        guard weekReview.saveReflection() else { return }
         guard let index = WeekPlanningRules.steps.firstIndex(of: step), index > 0 else { return }
         step = WeekPlanningRules.steps[index - 1]
     }
 
-    /// Saves the reflection of the reviewed week. Called when the sheet closes, with "Fertig" or by swiping it away.
-    func close() {
-        saveReflection()
-    }
-
-    private func saveReflection() {
-        guard isLoaded else { return }
+    @discardableResult
+    func close() -> Bool {
         weekReview.saveReflection()
     }
 
@@ -103,8 +97,12 @@ final class WeekPlanningModel {
 
     /// The numbers and the reflection of the reviewed week, and the deadlines of the planned week.
     func load() async {
-        await weekReview.go(toWeekOf: reviewedWeek)
-        isLoaded = true
+        if isLoaded {
+            await weekReview.reload()
+        } else {
+            await weekReview.go(toWeekOf: reviewedWeek)
+            isLoaded = true
+        }
         await reloadDeadlines()
     }
 
@@ -154,8 +152,8 @@ final class WeekPlanningModel {
     }
 
     /// Opens the calendar for the planned week.
-    func openPlanWeek() {
-        saveReflection()
+    @discardableResult
+    func openPlanWeek() -> Bool {
         weekReview.planNextWeek()
     }
 }

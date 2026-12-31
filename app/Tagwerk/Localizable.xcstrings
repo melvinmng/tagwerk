@@ -43283,6 +43283,26 @@
         }
       }
     },
+    "Reflexion konnte nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load your reflection."
+          }
+        }
+      }
+    },
+    "Reflexion konnte nicht gespeichert werden. Dein Entwurf ist noch hier.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save your reflection. Your draft is still here."
+          }
+        }
+      }
+    },
     "Reflexion und Glaube": {
       "localizations": {
         "en": {

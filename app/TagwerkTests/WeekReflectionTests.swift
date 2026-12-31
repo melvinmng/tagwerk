@@ -92,6 +92,24 @@ struct WeekReflectionTests {
         #expect(record.plannedAppointments && !record.plannedHabits)
     }
 
+    @Test func failedUpdate_restoresLegacyFlagsAndKeepsUnrelatedWrites() throws {
+        let record = legacyRecord(appointments: true, habits: false)
+        let previous = record.value
+        let date = record.updatedAt
+        let other = RoutineDayRecord(day: monday)
+        container.mainContext.insert(other)
+        let failing = RoutineStore(context: container.mainContext, commitReflection: { _ in throw CocoaError(.fileWriteUnknown) })
+        #expect(!failing.saveReflection(WeekReflection(burdens: "Draft"), weekStart: monday, at: date.addingTimeInterval(60)))
+        #expect(failing.revision == 0)
+        #expect(record.value == previous && record.updatedAt == date)
+        #expect(record.plannedAppointments && !record.plannedHabits)
+        try container.mainContext.save()
+        let verification = ModelContext(container)
+        let days = try verification.fetch(FetchDescriptor<RoutineDayRecord>())
+        #expect(days.contains { $0.dayKey == monday.dayKey })
+        #expect(RoutineStore(context: verification).reflection(weekStart: monday) == previous)
+    }
+
     @Test func schema_containsTheReflection() {
         #expect(ModelContainerFactory.schema.entities.map(\.name).contains("WeekReflectionRecord"))
     }
