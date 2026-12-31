@@ -158,3 +158,13 @@ extension JiraAPI {
                                 limit: 50, expand: false, requestedFields: fields, after: token)
     }
 }
+
+extension JiraInbox {
+    /// An assigned-task sync cannot confirm that there is no unassigned work.
+    /// Keep a manual check available without querying boards in the background.
+    func entry(at now: Date, lastSync: Date?, live: Bool) -> InboxEntry {
+        let current = fetchedAt.map { (lastSync ?? .distantPast) <= $0 } == true
+        let confirmed = live && current && count(at: now) != nil
+        return InboxEntry(count: filter == nil ? rows.count : 0, confirmed: confirmed)
+    }
+}

@@ -3,7 +3,7 @@ import SwiftUI
 import TagwerkCore
 
 @MainActor
-private protocol InboxDirectory: TaskProvider {
+protocol InboxDirectory: TaskProvider {
     var login: String? { get }
     func assignableUsers(in repository: String, maxAge: TimeInterval) async -> [String]?
 }
@@ -60,35 +60,23 @@ struct GitHubInbox {
     }
 }
 
-struct GitHubInboxEdit: Identifiable {
-    let item: TaskItem
-    var intent: Intent = .details
-    var id: TaskID { item.id }
-
-    enum Intent {
-        case details, people
-        case close(GitHubCloseReason)
-        case done(project: String, option: String)
-    }
-}
-
 /// Each status choice opens a draft. Only the editor's Save action writes to GitHub.
 struct GitHubInboxMenu: View {
     let issue: TaskItem
     let readOnly: Bool
-    let edit: (GitHubInboxEdit) -> Void
+    let edit: (InboxEdit) -> Void
     var claim: (() -> Void)?
     var assign: (() -> Void)?
     var plan: (() -> Void)?
 
     var body: some View {
-        Button("Issue öffnen", systemImage: "doc.text") { edit(GitHubInboxEdit(item: issue)) }
+        Button("Issue öffnen", systemImage: "doc.text") { edit(InboxEdit(item: issue)) }
         if !readOnly {
             if issue.editableFields.contains(.assignees) {
                 if let claim { Button("Mir zuweisen", systemImage: "person.badge.plus", action: claim) }
                 Button("Zuweisen", systemImage: "person.2") {
                     if let assign { assign() }
-                    else { edit(GitHubInboxEdit(item: issue, intent: .people)) }
+                    else { edit(InboxEdit(item: issue, intent: .people)) }
                 }
             }
             if let plan { Button("Persönlich planen", systemImage: "calendar.badge.plus", action: plan) }
@@ -96,16 +84,16 @@ struct GitHubInboxMenu: View {
                 if status.isWritable, !GitHubMapping.isDone(status.current),
                    let option = status.options.first(where: { GitHubMapping.isDone($0) }) {
                     Button("Erledigt in \(status.subContainerName)", systemImage: "checkmark") {
-                        edit(GitHubInboxEdit(item: issue, intent: .done(project: status.subContainerID, option: option)))
+                        edit(InboxEdit(item: issue, intent: .done(project: status.subContainerID, option: option)))
                     }
                 }
             }
             if issue.canToggleCompletion {
                 Button("Als erledigt schließen", systemImage: "checkmark.circle") {
-                    edit(GitHubInboxEdit(item: issue, intent: .close(.completed)))
+                    edit(InboxEdit(item: issue, intent: .close(.completed)))
                 }
                 Button("Als nicht geplant schließen", systemImage: "minus.circle") {
-                    edit(GitHubInboxEdit(item: issue, intent: .close(.notPlanned)))
+                    edit(InboxEdit(item: issue, intent: .close(.notPlanned)))
                 }
             }
         }
@@ -119,7 +107,7 @@ struct GitHubInboxView: View {
     @State private var project: TaskContainer?
     @State private var repository: String?
     @State private var selected: TaskItem?
-    @State private var editing: GitHubInboxEdit?
+    @State private var editing: InboxEdit?
     @State private var claiming = false
     @State private var failure: String?
     @State private var query = ""
@@ -164,7 +152,9 @@ struct GitHubInboxView: View {
                     ProgressView().frame(maxWidth: .infinity)
                 } else if case .failed(let reason) = list.sourceStates[.github] {
                     Text(verbatim: reason)
-                } else {
+                } else if list.sourceStates[.github] == .noAccess {
+                    Text("Kein Zugriff auf diese Quelle.")
+                } else if !offline && !list.pendingCompletions.contains(where: { $0.source == .github }) {
                     ContentUnavailableView {
                         Label {
                             if search.isEmpty { Text("Keine unzugewiesenen Issues") }
@@ -189,7 +179,7 @@ struct GitHubInboxView: View {
                     ForEach(group.issues) { issue in
                         InboxIssueRow(
                             issue: issue, offline: offline, assign: { selected = issue },
-                            open: { editing = GitHubInboxEdit(item: issue) },
+                            open: { editing = InboxEdit(item: issue) },
                             actionsMenu: GitHubInboxMenu(
                                 issue: issue, readOnly: offline || claiming || list.loadingSources.contains(.github),
                                 edit: { editing = $0 }, claim: { claim(issue) }, assign: { selected = issue }

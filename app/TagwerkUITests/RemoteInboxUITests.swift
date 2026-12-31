@@ -3,6 +3,13 @@ import XCTest
 /// Enter through Tasks. All writes stay in the simulator's in-memory services.
 final class RemoteInboxUITests: ProjectBoardUITestCase {
     override var extraLaunchArguments: [String] {
+        if name.contains("CombinedUndated") {
+            return ["-TagwerkUITestPersonalInbox", "-TagwerkUITestJiraTasks", "-TagwerkUITestJiraInbox"]
+        }
+        if name.contains("EnglishLarge") {
+            return ["-TagwerkUITestTextSize", "accessibility3", "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
+        }
+        if name.contains("ReminderUndated") { return [] }
         if name.contains("Personal") {
             return ["-TagwerkUITestPersonalInbox"] + (name.contains("Revoked") ? ["-TagwerkUITestRevokeClose"] : [])
         }
@@ -26,6 +33,156 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         scrollClearOfTabBar(row).press(forDuration: 1.0)
     }
 
+    private func returnToTasks() {
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.ProjectProgress.entryRow].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testCombinedUndatedShowsAllThreeSourcesOnce() {
+        openInbox("tasks.undated")
+        let prefix = "undated.jira:11111111-2222-3333-4444-555555555555:"
+        let reminder = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'undated.reminders:'")).firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(reminder.value as? String, "Erinnerungen")
+        for (id, source) in [("undated.github:I_701", "GitHub"), (prefix + "42", "Jira")] {
+            let rows = app.buttons.matching(identifier: id)
+            let row = rows.firstMatch
+            scrollTo(row)
+            XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+            XCTAssertEqual(rows.count, 1)
+            XCTAssertEqual(row.value as? String, source)
+        }
+        XCTAssertFalse(app.buttons[prefix + "81"].exists)
+    }
+
+    func testPersonalUndated() {
+        openInbox("tasks.undated")
+        let row = app.buttons["undated.github:I_701"].firstMatch
+        pressRow("undated.github:I_701")
+        XCTAssertTrue(onScreen(label: "Zuweisen").isEnabled)
+        XCTAssertTrue(onScreen(label: "Als nicht geplant schließen").isEnabled)
+        XCTAssertFalse(app.buttons["Löschen …"].exists)
+        onScreen(label: "Fälligkeit festlegen").tap()
+        let due = app.switches["Fälligkeit"].firstMatch
+        XCTAssertTrue(due.waitForExistence(timeout: Self.timeout))
+        setSwitchByDragging(due, to: true)
+        tapButton("In Aufgaben übernehmen")
+        waitUntilGone(app.navigationBars["Persönliche Planung"].firstMatch)
+        XCTAssertFalse(row.exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'undated.reminders:'")).firstMatch.exists)
+        returnToTasks()
+        XCTAssertTrue(app.buttons["github.personalInbox"].exists)
+        XCTAssertFalse(app.buttons["github.inbox"].exists)
+    }
+
+    func testPersonalUndatedCloseAndReopen() {
+        openInbox("tasks.undated")
+        pressRow("undated.github:I_701")
+        onScreen(label: "Als nicht geplant schließen").tap()
+        tapButton("Sichern")
+        let closed = app.buttons["Geschlossenes Issue öffnen"].firstMatch
+        XCTAssertTrue(closed.waitForExistence(timeout: Self.timeout))
+        let row = app.buttons["undated.github:I_701"].firstMatch
+        XCTAssertFalse(row.exists)
+        closed.tap()
+        let picker = app.descendants(matching: .any)["github.issue.state"].firstMatch
+        scrollTo(picker)
+        picker.tap()
+        onScreen(label: "Wieder öffnen").tap()
+        tapButton("Sichern")
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(closed.exists)
+    }
+
+    func testPersonalUndatedRevoked() {
+        openInbox("tasks.undated")
+        pressRow("undated.github:I_701")
+        onScreen(label: "Als nicht geplant schließen").tap()
+        tapButton("Sichern")
+        let denied = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Kein Zugriff auf diese Quelle."))
+        XCTAssertTrue(denied.firstMatch.waitForExistence(timeout: Self.timeout))
+        tapButton("Abbrechen")
+        XCTAssertTrue(app.buttons["undated.github:I_701"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testJiraUndated() {
+        openInbox("tasks.undated")
+        let prefix = "undated.jira:11111111-2222-3333-4444-555555555555:"
+        XCTAssertFalse(app.buttons[prefix + "81"].exists)
+        pressRow(prefix + "42")
+        XCTAssertTrue(onScreen(label: "Zuweisen").isEnabled)
+        XCTAssertTrue(onScreen(label: "Fertig").isEnabled)
+        XCTAssertTrue(onScreen(label: "In Jira öffnen").isEnabled)
+        XCTAssertFalse(app.buttons["Löschen …"].exists)
+        onScreen(label: "Fälligkeit festlegen").tap()
+        XCTAssertTrue(app.navigationBars["Aufgabe"].waitForExistence(timeout: Self.timeout))
+        let due = app.switches["Fällig"].firstMatch
+        scrollTo(due)
+        eventually("The editor should prepare a date after checking permissions") { due.value as? String == "1" }
+        tapButton("Sichern")
+        waitUntilGone(app.navigationBars["Aufgabe"].firstMatch)
+        XCTAssertFalse(app.buttons[prefix + "42"].exists)
+    }
+
+    func testReminderUndated() {
+        openInbox("tasks.undated")
+        let reminder = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'undated.reminders:' AND label CONTAINS 'Einkaufen'")).firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: Self.timeout))
+        reminder.press(forDuration: 1)
+        XCTAssertTrue(onScreen(label: "Erledigt").isEnabled)
+        XCTAssertTrue(onScreen(label: "Löschen …").isEnabled)
+        XCTAssertFalse(app.buttons["Zuweisen"].exists)
+        onScreen(label: "Fälligkeit festlegen").tap()
+        XCTAssertTrue(app.navigationBars["Aufgabe"].waitForExistence(timeout: Self.timeout))
+        tapButton("Sichern")
+        waitUntilGone(app.navigationBars["Aufgabe"].firstMatch)
+        XCTAssertFalse(reminder.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["undated.empty"].firstMatch.waitForExistence(timeout: Self.timeout))
+        returnToTasks()
+        XCTAssertFalse(app.buttons["tasks.undated"].exists)
+    }
+
+    func testReminderUndatedCompletionUndo() {
+        openInbox("tasks.undated")
+        let reminder = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'undated.reminders:'")).firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: Self.timeout))
+        reminder.press(forDuration: 1)
+        onScreen(label: "Erledigt").tap()
+        let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        undo.tap()
+        XCTAssertTrue(reminder.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testReminderUndatedEnglishLarge() {
+        tab("Tasks")
+        let entry = app.buttons["tasks.undated"].firstMatch
+        scrollTo(entry)
+        XCTAssertTrue(entry.label.contains("No due date"))
+        entry.tap()
+        let reminder = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'undated.reminders:'")).firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(reminder.value as? String, "Reminders")
+        XCTAssertGreaterThanOrEqual(reminder.frame.height, Self.minimumTapTarget)
+        reminder.press(forDuration: 1)
+        XCTAssertTrue(onScreen(label: "Set due date").isEnabled)
+        XCTAssertTrue(onScreen(label: "Done").isEnabled)
+        onScreen(label: "Delete …").tap()
+        tapButton("Cancel")
+        XCTAssertTrue(reminder.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testGitHubUndatedOffline() {
+        openInbox("tasks.undated")
+        let warning = app.descendants(matching: .any)["undated.warning.github"].firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["undated.github:t10"].exists)
+        pressRow("undated.github:t7")
+        XCTAssertTrue(onScreen(label: "Auf GitHub öffnen").isEnabled)
+        XCTAssertFalse(app.buttons["Als erledigt schließen"].exists)
+        XCTAssertFalse(app.buttons["Zuweisen"].exists)
+    }
+
     func testGitHubClaimViaLongPress() {
         openInbox("github.inbox")
         pressRow("github.inbox.issue.t10")
@@ -35,6 +192,9 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         onScreen(label: "Mir zuweisen").tap()
         XCTAssertTrue(app.descendants(matching: .any)["github.inbox.empty"].firstMatch.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["github.inbox.issue.t10"].exists)
+        returnToTasks()
+        XCTAssertFalse(app.buttons["github.inbox"].exists)
+        XCTAssertTrue(app.buttons["tasks.undated"].exists)
     }
 
     func testPersonalMenuOpensLocalPlanning() {
@@ -117,7 +277,7 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
     }
 
     func testJiraAutomaticEmptyAndManualBoard() {
-        openInbox("jira.inbox")
+        openInbox("jira.inbox.check")
         let empty = app.staticTexts["jira.inbox.empty"].firstMatch
         XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
         let picker = app.descendants(matching: .any)["jira.inbox.source"].firstMatch
@@ -132,7 +292,7 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
     }
 
     func testJiraLongPressOffersPermittedWorkflow() {
-        openInbox("jira.inbox")
+        openInbox("jira.inbox.check")
         pressRow("jira.inbox.issue.81")
         XCTAssertTrue(onScreen(label: "Mir zuweisen").isEnabled)
         XCTAssertTrue(onScreen(label: "Zuweisen").isEnabled)
@@ -149,10 +309,12 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
     }
 
     func testJiraLongPressClaim() {
-        openInbox("jira.inbox")
+        openInbox("jira.inbox.check")
         pressRow("jira.inbox.issue.81")
         onScreen(label: "Mir zuweisen").tap()
         XCTAssertTrue(app.staticTexts["jira.inbox.empty"].firstMatch.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["jira.inbox.issue.81"].exists)
+        returnToTasks()
+        XCTAssertFalse(app.buttons["jira.inbox"].exists)
     }
 }

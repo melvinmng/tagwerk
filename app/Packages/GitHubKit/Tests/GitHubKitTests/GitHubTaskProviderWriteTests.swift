@@ -287,13 +287,87 @@ struct GitHubTaskProviderWriteTests {
         #expect(bodies[3].contains("OPT2_ready"))
     }
 
-    @Test func reschedule_changesOnlyDueDate() async throws {
+    private func dateResponse(_ day: String?) -> String {
+        let field = day.map { #",{"date":"\#($0)","field":{"name":"Due date"}}"# } ?? ""
+        return Fixtures.issue()
+            .replacingOccurrences(of: #",{"date":"2026-11-20","field":{"name":"Due date"}}"#, with: "")
+            .replacingOccurrences(of: #""field":{"name":"Status"}}"#, with: #""field":{"name":"Status"}}"# + field)
+    }
+
+    @Test func dueFieldOutsideFirstPageStillPreventsUndatedClassification() async throws {
+        let provider = makeProvider()
+        let response = dateResponse(nil).replacingOccurrences(of: #""fieldValues":"#,
+            with: #""dueValue":{"date":"2027-01-19"},"fieldValues":"#)
+        transport.enqueueJSON("/graphql", response)
+        let item = try #require(try await provider.task(id: issueID))
+        #expect(item.due == DueDate(year: 2027, month: 1, day: 19))
+        #expect(transport.requests.first?.bodyString.contains("fieldValueByName") == true)
+    }
+
+    @Test func namedDateFieldBeyondMetadataPageCanBeWrittenAndCleared() async throws {
+        let field = #"{"id":"F2_due","name":"Due date","dataType":"DATE"}"#
+        func page(_ day: String?) -> String {
+            dateResponse(day).replacingOccurrences(of: field + ",", with: "")
+                .replacingOccurrences(of: #""title":"Studium","#, with: #""title":"Studium","dueField":"# + field + ",")
+        }
+        let provider = makeProvider(selection: ["PVT_2"])
+        transport.enqueueJSON("/graphql", page("2027-01-19"))
+        let item = try #require(try await provider.task(id: issueID))
+        transport.enqueueJSON("/graphql", page("2027-01-19"))
+        transport.enqueueJSON("/graphql", Fixtures.mutationOK)
+        transport.enqueueJSON("/graphql", page(nil))
+        let change = edit { $0.targetSubContainerIDs = ["PVT_2"]; $0.due = .set(nil) }
+        let cleared = try await provider.apply(change, to: issueID, expectedVersion: item.version)
+        #expect(cleared.due == nil)
+        #expect(writeBodies().contains { $0.contains("clearProjectV2ItemFieldValue") && $0.contains("F2_due") })
+    }
+
+    @Test func dateWriteRequiresConfirmationFromEveryTarget() async throws {
         let provider = makeProvider()
         let item = try await loadItem(provider)
         transport.enqueueJSON("/graphql", Fixtures.issue())
         transport.enqueueJSON("/graphql", Fixtures.mutationOK)
         transport.enqueueJSON("/graphql", Fixtures.mutationOK)
         transport.enqueueJSON("/graphql", Fixtures.issue())
+        let change = edit { $0.due = .set(DueDate(year: 2026, month: 11, day: 20)) }
+        await #expect(throws: TaskWriteError.unconfirmedDate) {
+            try await provider.apply(change, to: issueID, expectedVersion: item.version)
+        }
+    }
+
+    @Test func missingAccessOrWrongFieldTypeRejectsDateBeforeAnyWrite() async throws {
+        for response in [Fixtures.issue(project2Writable: false),
+                         Fixtures.issue().replacingOccurrences(of: "DATE", with: "TEXT")] {
+            let provider = makeProvider(selection: ["PVT_2"])
+            let item = try await loadItem(provider)
+            transport.enqueueJSON("/graphql", response)
+            let change = edit { $0.title = .set("New"); $0.due = .set(DueDate(year: 2027, month: 1, day: 1)) }
+            await #expect(throws: TaskWriteError.accessDenied) {
+                try await provider.apply(change, to: issueID, expectedVersion: item.version)
+            }
+        }
+        #expect(transport.requests.count == 4)
+    }
+
+    @Test func dateWriteOnlyTouchesSelectedProject() async throws {
+        let provider = makeProvider(selection: ["PVT_2"])
+        let item = try await loadItem(provider)
+        transport.enqueueJSON("/graphql", Fixtures.issue())
+        transport.enqueueJSON("/graphql", Fixtures.mutationOK)
+        transport.enqueueJSON("/graphql", dateResponse("2027-01-01"))
+        let change = edit { $0.due = .set(DueDate(year: 2027, month: 1, day: 1)) }
+        _ = try await provider.apply(change, to: issueID, expectedVersion: item.version)
+        let mutations = writeBodies().filter { $0.contains("updateProjectV2ItemFieldValue") }
+        #expect(mutations.count == 1 && mutations[0].contains("F2_due"))
+    }
+
+    @Test func reschedule_changesOnlyDueDate() async throws {
+        let provider = makeProvider()
+        let item = try await loadItem(provider)
+        transport.enqueueJSON("/graphql", Fixtures.issue())
+        transport.enqueueJSON("/graphql", Fixtures.mutationOK)
+        transport.enqueueJSON("/graphql", Fixtures.mutationOK)
+        transport.enqueueJSON("/graphql", dateResponse("2026-11-24"))
 
         _ = try await provider.apply(edit { $0.due = .set(DueDate(year: 2026, month: 11, day: 24, hour: 9, minute: 0)) },
                                      to: issueID, expectedVersion: item.version)
@@ -344,7 +418,7 @@ struct GitHubTaskProviderWriteTests {
         transport.enqueueJSON("/graphql", Fixtures.issue())
         transport.enqueueJSON("/graphql", Fixtures.clearOK)
         transport.enqueueJSON("/graphql", Fixtures.clearOK)
-        transport.enqueueJSON("/graphql", Fixtures.issue())
+        transport.enqueueJSON("/graphql", dateResponse(nil))
 
         _ = try await provider.apply(edit { $0.due = .set(nil) }, to: issueID, expectedVersion: item.version)
 

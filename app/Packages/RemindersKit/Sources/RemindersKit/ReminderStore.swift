@@ -13,6 +13,8 @@ public protocol ReminderStore: AnyObject {
     func calendars() -> [ListInfo]
     /// Incomplete reminders in the given lists; `nil` means all lists.
     func openReminders(in listIDs: Set<String>?) async -> [ReminderRecord]
+    /// Task lists must distinguish a failed EventKit fetch from a successful empty result.
+    func openTaskReminders(in listIDs: Set<String>?) async throws -> [ReminderRecord]
     /// Fresh state of one reminder (refreshed from the store), or `nil` if it no longer exists.
     func reminder(id: String) -> ReminderRecord?
     /// Writes the changed fields of `record`. The repetition is written only when `recurrence` is `.set`;
@@ -46,6 +48,10 @@ public protocol ReminderStore: AnyObject {
 }
 
 extension ReminderStore {
+    public func openTaskReminders(in listIDs: Set<String>?) async throws -> [ReminderRecord] {
+        await openReminders(in: listIDs)
+    }
+
     /// Stores without completed reminders (fakes) report none.
     public func completionDates(in interval: DateInterval, listIDs: Set<String>?) async -> [Date] { [] }
 

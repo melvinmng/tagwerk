@@ -6,9 +6,14 @@ import TagwerkCore
 @MainActor
 private final class PersonalStore: PersonalIssuePlanStore {
     var values: [String: [String: PersonalIssuePlan]] = [:]
-    func plans(viewerID: String) throws -> [String: PersonalIssuePlan] { values[viewerID] ?? [:] }
+    var unavailable = false
+    var ignoresWrites = false
+    func plans(viewerID: String) throws -> [String: PersonalIssuePlan] {
+        if unavailable { throw TaskWriteError.accessDenied }
+        return values[viewerID] ?? [:]
+    }
     func set(_ plan: PersonalIssuePlan?, viewerID: String, issueID: String) throws {
-        values[viewerID, default: [:]][issueID] = plan
+        if !ignoresWrites { values[viewerID, default: [:]][issueID] = plan }
     }
 }
 
@@ -51,6 +56,33 @@ extension GitHubTaskProviderReadTests {
         #expect(source.outsideProjects.filter(\.needsProject).map(\.id) == ["I_7"])
         #expect(source.outsideProjects.flatMap(\.projects).map(\.id) == ["PVT_1"])
         #expect(transport.requests.count == 3)
+    }
+
+    @Test func personalDateMustBeConfirmedAndAnUnreadablePlanIsNotUndated() async throws {
+        let store = PersonalStore()
+        let source = makeProvider(personalStore: store)
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        let issue = try #require(source.outsideProjects.first)
+        let due = PlanDay(year: 2027, month: 1, day: 1)
+        let plan = try #require(PersonalIssuePlan(start: nil, due: due))
+        store.ignoresWrites = true
+        #expect(throws: TaskWriteError.unconfirmedDate) {
+            try source.setPersonalPlan(plan, issue: issue, session: source.account)
+        }
+        #expect(source.outsideProjects.first?.item.due == nil)
+        store.ignoresWrites = false
+        _ = try source.setPersonalPlan(plan, issue: issue, session: source.account)
+        store.unavailable = true
+        enqueuePersonal([node(), node(8, items: [placement])])
+        let tasks = try await source.openTasks()
+        #expect(source.personalPlansUnavailable && source.outsideProjects.isEmpty)
+        #expect(tasks.map(\.id.rawValue) == ["I_8"])
+        store.unavailable = false
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        #expect(!source.personalPlansUnavailable)
+        #expect(source.outsideProjects.first?.item.due.map(PlanDay.init) == due)
     }
 
     @Test func personalWindowIsLocalReversibleAndScopedToVerifiedIdentity() async throws {

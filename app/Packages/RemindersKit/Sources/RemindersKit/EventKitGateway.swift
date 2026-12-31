@@ -77,7 +77,11 @@ public final class EventKitGateway: ReminderStore {
     // MARK: Reminders
 
     public func openReminders(in listIDs: Set<String>?) async -> [ReminderRecord] {
-        guard accessState == .fullAccess else { return [] }
+        (try? await openTaskReminders(in: listIDs)) ?? []
+    }
+
+    public func openTaskReminders(in listIDs: Set<String>?) async throws -> [ReminderRecord] {
+        guard accessState == .fullAccess else { throw TaskWriteError.accessDenied }
         var calendars: [EKCalendar]?
         if let listIDs {
             let selected = store.calendars(for: .reminder).filter { listIDs.contains($0.calendarIdentifier) }
@@ -86,12 +90,17 @@ public final class EventKitGateway: ReminderStore {
         }
         let calendar = self.calendar
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: calendars)
-        let result = await withCheckedContinuation { continuation in
+        let result: [ReminderRecord]? = await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
+                guard let reminders else { continuation.resume(returning: nil); return }
                 continuation.resume(returning: Self.records(reminders, calendar: calendar))
             }
         }
-        return accessState == .fullAccess ? result : []
+        guard accessState == .fullAccess else { throw TaskWriteError.accessDenied }
+        guard let result else {
+            throw TaskWriteError.failed(String(localized: "Erinnerungen konnten nicht geladen werden.", bundle: .module))
+        }
+        return result
     }
 
     public func completionDates(in interval: DateInterval, listIDs: Set<String>?) async -> [Date] {

@@ -15,6 +15,7 @@ final class FakeReminderStore: ReminderStore {
     private(set) var saveCount = 0
     /// When set, `save` throws this error without changing any record.
     var saveError: Error?
+    var ignoresSave = false
     /// The recurrence change passed with every save, in order.
     private(set) var recurrenceChanges: [FieldChange<Recurrence?>] = []
     /// The recurrence passed with every create, in order.
@@ -79,7 +80,7 @@ final class FakeReminderStore: ReminderStore {
         } else {
             stored.completedAt = nil
         }
-        records[record.id] = stored
+        if !ignoresSave { records[record.id] = stored }
         return stored
     }
 

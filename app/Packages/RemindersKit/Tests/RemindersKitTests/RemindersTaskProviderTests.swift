@@ -86,6 +86,39 @@ struct RemindersTaskProviderTests {
         #expect(items.first?.container.name == "Studium")
     }
 
+    @Test func revokedListWriteAccessPreventsDateAndDeletion() async throws {
+        let source = provider()
+        let id = TaskID(source: .reminders, rawValue: "a")
+        let current = try #require(try await source.task(id: id))
+        store.listInfos = [ListInfo(id: "studium", title: "Studium", colorHex: nil, kind: .calDAV, isWritable: false)]
+        var edit = TaskEdit()
+        edit.due = .set(DueDate(year: 2027, month: 1, day: 12))
+        await #expect(throws: TaskWriteError.accessDenied) {
+            try await source.apply(edit, to: id, expectedVersion: current.version)
+        }
+        await #expect(throws: TaskWriteError.accessDenied) { try await source.delete(id, expectedVersion: current.version) }
+        #expect(store.saveCount == 0 && store.records["a"] != nil)
+    }
+
+    @Test func datesRequireAnActualReminderReadbackAndCanBeRemoved() async throws {
+        let source = provider()
+        let id = TaskID(source: .reminders, rawValue: "a")
+        var edit = TaskEdit()
+        let due = DueDate(year: 2027, month: 1, day: 12)
+        edit.due = .set(due)
+        store.ignoresSave = true
+        await #expect(throws: TaskWriteError.unconfirmedDate) {
+            try await source.apply(edit, to: id, expectedVersion: nil)
+        }
+        #expect(store.records["a"]?.due == nil)
+        store.ignoresSave = false
+        let saved = try await source.apply(edit, to: id, expectedVersion: nil)
+        #expect(saved.due == due && store.records["a"]?.due == due)
+        edit.due = .set(nil)
+        let cleared = try await source.apply(edit, to: id, expectedVersion: saved.version)
+        #expect(cleared.due == nil && store.records["a"]?.due == nil)
+    }
+
     @Test func apply_matchingVersion_saves() async throws {
         let sut = provider()
         let item = try #require(try await sut.task(id: TaskID(source: .reminders, rawValue: "a")))

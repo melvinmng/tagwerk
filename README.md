@@ -146,6 +146,18 @@ Für die Geräteprüfung auf einem signierten iPhone zwei entbehrliche Apps ohne
 
 Unter **Aufgaben → Neue Aufgabe** setzt **Heute**, **Morgen** oder **Nächster Montag** die Fälligkeit mit einem Tipp. Am Montag meint **Nächster Montag** den Montag der folgenden Woche. Eine gewählte Uhrzeit bleibt bei lokalen Aufgaben und Apple Erinnerungen erhalten. Über **Datum** kannst du ein beliebiges Datum wählen. Schalte **Fällig** aus, um die Fälligkeit zu entfernen. Bei Jira erscheinen die Schaltflächen, wenn das gewählte Projekt und der Vorgangstyp eine Fälligkeit zulassen.
 
+## Posteingänge unter Aufgaben
+
+**Ohne Fälligkeitsdatum** zeigt offene Erinnerungen aus den für Aufgaben gewählten Listen sowie dir zugewiesene offene GitHub-Issues und Jira-Vorgänge ohne eigene Fälligkeit. Ein Startdatum, ein Wartevermerk oder die Frist der übergeordneten Aufgabe ändern daran nichts. Die Projektauswahl gilt auch hier. Ein Issue in mehreren ausgewählten Projekten erscheint einmal. Tagwerk berücksichtigt die früheste Fälligkeit dieser Projekte. Lokale Aufgaben und die Einkaufsliste bleiben außen vor.
+
+Bei Apple gilt die Listenauswahl. In geteilten Listen können auch fremde oder nicht zugewiesene Erinnerungen erscheinen. Apples öffentliche Schnittstellen [EKReminder](https://developer.apple.com/documentation/eventkit/ekreminder) und [EKCalendarItem](https://developer.apple.com/documentation/eventkit/ekcalendaritem) liefern keine verlässliche persönliche Zuweisung. Wer nur eigene Erinnerungen sehen möchte, wählt persönliche Listen aus.
+
+Tippe auf die Aufgabe, um sie zu bearbeiten. Halte sie gedrückt oder öffne **Aktionen → Fälligkeit festlegen**. Bei Erinnerungen wird das Datum in Apple Erinnerungen gespeichert, bei GitHub im Datumsfeld **Due date** der gewählten beschreibbaren Projekte und bei Jira im Feld **duedate** mit Bearbeitungs- und Planungsrecht. Ohne sichtbares Projekt öffnet sich die persönliche GitHub-Planung auf diesem Gerät. Andere Issue-Änderungen gehen weiterhin an GitHub. Nach bestätigtem Speichern verschwindet die Aufgabe aus der Ansicht. Entfernst du die Fälligkeit, erscheint sie nach der Aktualisierung wieder.
+
+Über **Aktionen** kannst du beschreibbare Erinnerungen erledigen und die Erledigung rückgängig machen oder die Erinnerung nach Bestätigung endgültig löschen. GitHub bietet je nach Recht Zuweisung, Projektstatus, Schließen mit Grund und erneutes Öffnen an. **Als nicht geplant schließen** erhält das Issue. Jira zeigt verfügbare Statusübergänge und prüft vor dem Speichern die Berechtigungen. Die eingebundenen Dienste prüfen keine Rechte zum endgültigen Löschen von Remote-Issues. Tagwerk bietet diese Aktion daher weder für GitHub noch für Jira an.
+
+Leere Posteingänge verschwinden nach erfolgreichem Laden aus **Aufgaben**. Bereits geöffnete Ansichten bleiben offen. Die Anzahl bezieht sich auf den vollständigen Posteingang vor einer Suche oder einem Anzeigefilter. Bei fehlender Verbindung kann der Stand unvollständig sein. **Unzugewiesene Jira-Vorgänge prüfen** öffnet die manuelle Abfrage, wenn der Gesamtstand noch unbekannt, gefiltert oder veraltet ist. Ziehe die Aufgabenliste nach unten, um auch einen zuvor leeren Jira-Posteingang erneut zu prüfen. Das Öffnen des Aufgaben-Tabs startet keine zusätzliche Abfrage unzugewiesener Jira-Vorgänge.
+
 ## Projektauswahl für GitHub und Jira
 
 Öffne **Einstellungen → Quellen und Zugriff** und wähle unter **Remote · GitHub** den Eintrag **Projekte** oder unter **Remote · Jira** den Eintrag **Projekte, Boards und Filter**.

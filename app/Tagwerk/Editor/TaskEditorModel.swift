@@ -46,8 +46,10 @@ final class TaskEditorModel {
     /// after the task itself, so an Apple reminder has its due date when the alarms are added.
     var reminders: TaskReminderModel?
 
+    private var pendingIntent: InboxEdit.Intent?
+
     init(item: TaskItem, provider: any TaskProvider, addComment: CommentAction? = nil, viewerLogin: String? = nil,
-         inboxIntent: GitHubInboxEdit.Intent = .details) {
+         inboxIntent: InboxEdit.Intent = .details) {
         self.draft = item
         self.original = item
         self.provider = provider
@@ -55,6 +57,13 @@ final class TaskEditorModel {
         self.addComment = addComment
         self.viewerLogin = viewerLogin
         self.targetProjects = Set(item.subContainers.map(\.id))
+        if item.id.source == .jira {
+            pendingIntent = inboxIntent
+            return
+        }
+        if case .dueDate = inboxIntent, isVisible(.due) {
+            setHasDue(true, today: PlanDay(date: .now, calendar: .tagwerk))
+        }
         guard item.id.source == .github else { return }
         switch inboxIntent {
         case .close(let reason) where item.canToggleCompletion && !item.isCompleted:
@@ -84,9 +93,28 @@ final class TaskEditorModel {
         do {
             guard let current = try await jira.task(id: original.id), !hasChanges, !isSaving,
                   !isPostingComment, conflict == nil, !Task.isCancelled else { return }
+            defer { pendingIntent = nil }
+            switch pendingIntent {
+            case .dueDate, .jiraTransition:
+                guard current.version == original.version, current.assignees == original.assignees,
+                      !current.isCompleted else { throw TaskWriteError.conflict(current: current) }
+            default: break
+            }
             original = current
             draft = current
             targetProjects = Set(current.subContainers.map(\.id))
+            switch pendingIntent {
+            case .dueDate:
+                guard isVisible(.due) else { throw TaskWriteError.accessDenied }
+                setHasDue(true, today: PlanDay(date: .now, calendar: .tagwerk))
+            case .jiraTransition(let id):
+                guard let record = jira.record(for: current.id), record.permissions?.contains("TRANSITION_ISSUES") == true,
+                      let action = record.transitions.first(where: { $0.id == id && $0.supportsEditor }) else {
+                    throw TaskWriteError.accessDenied
+                }
+                chooseJiraAction(action)
+            default: break
+            }
         } catch {
             if !Task.isCancelled { errorMessage = TaskListModel.message(for: error, from: original.id.source) }
         }

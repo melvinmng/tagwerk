@@ -11011,6 +11011,16 @@
         }
       }
     },
+    "Aus deinen ausgewählten Listen. Bei geteilten Listen kann Tagwerk nicht erkennen, wem eine Erinnerung zugewiesen ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From your selected lists. For shared lists, Tagwerk can’t tell who a reminder is assigned to."
+          }
+        }
+      }
+    },
     "Aus dem Eingang entfernen": {
       "localizations": {
         "en": {
@@ -24690,6 +24700,16 @@
         }
       }
     },
+    "Gedrückt halten für Aktionen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch and hold for actions"
+          }
+        }
+      }
+    },
     "Gefunden: %lld · zuletzt geprüft %@": {
       "localizations": {
         "en": {
@@ -30580,6 +30600,16 @@
         }
       }
     },
+    "Kein beschreibbares Fälligkeitsfeld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No editable due date field"
+          }
+        }
+      }
+    },
     "Kein freier Platz in den nächsten Tagen": {
       "localizations": {
         "en": {
@@ -30696,6 +30726,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tasks"
+          }
+        }
+      }
+    },
+    "Keine Aufgabenquelle verbunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No task source connected"
           }
         }
       }
@@ -31447,6 +31487,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No open tasks"
+          }
+        }
+      }
+    },
+    "Keine offenen Aufgaben ohne Fälligkeitsdatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No open tasks without a due date"
           }
         }
       }
@@ -39101,6 +39151,16 @@
         }
       }
     },
+    "Offline. Die Liste kann unvollständig sein und ist nur lesbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline. The list may be incomplete and is read-only."
+          }
+        }
+      }
+    },
     "Offline: Änderungen an GitHub sind gerade nicht möglich.": {
       "localizations": {
         "en": {
@@ -39257,6 +39317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Without a due date, the repeat is removed."
+          }
+        }
+      }
+    },
+    "Ohne Fälligkeitsdatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No due date"
           }
         }
       }
@@ -40315,6 +40385,16 @@
         }
       }
     },
+    "Persönliche GitHub-Daten konnten nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load your personal GitHub dates."
+          }
+        }
+      }
+    },
     "Persönliche Planung": {
       "localizations": {
         "en": {
@@ -40689,6 +40769,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Refresh inbox"
+          }
+        }
+      }
+    },
+    "Posteingänge werden aktualisiert …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refreshing inboxes…"
           }
         }
       }
@@ -48509,6 +48599,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unassigned issues remain visible in Tasks and in the GitHub inbox."
+          }
+        }
+      }
+    },
+    "Unzugewiesene Jira-Vorgänge prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for unassigned Jira issues"
           }
         }
       }
