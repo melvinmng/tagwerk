@@ -96,8 +96,12 @@ struct PersonalExperiment: Identifiable, Equatable {
     var end: PlanDay { schedule?.last?.day ?? days.last?.day ?? plan.start }
     var rated: Int { days.filter { $0.rating != nil }.count }
 
-    func isActive(on routineDay: PlanDay) -> Bool {
+    func isOpen(on routineDay: PlanDay) -> Bool {
         details.stoppedOn == nil && routineDay <= end
+    }
+
+    func isActive(on routineDay: PlanDay) -> Bool {
+        isOpen(on: routineDay) && firstDay <= routineDay
     }
 
     func entry(on day: PlanDay) -> ExperimentDay? {
@@ -173,24 +177,44 @@ final class ExperimentStore {
     @ObservationIgnored private var context: ModelContext
     @ObservationIgnored var didSave: (@MainActor () -> Void)?
     private let now: () -> Date
+    private let isEnabled: () -> Bool
     let calendar: Calendar
     private(set) var experiments: [PersonalExperiment] = []
     private(set) var loadFailed = false
     var today: PlanDay { RoutineSchedule.routineDay(at: now(), calendar: calendar) }
     var calendarDay: PlanDay { PlanDay(date: now(), calendar: calendar) }
-    var active: PersonalExperiment? { experiments.first { $0.isActive(on: today) } }
+    var active: PersonalExperiment? { planned(on: today) }
+
+    /// The review keeps future draws accessible without treating them as today's assignment.
+    var openExperiments: [PersonalExperiment] {
+        let day = today
+        return experiments.filter { $0.isOpen(on: day) }.sorted { $0.firstDay < $1.firstDay }
+    }
+
+    var history: [PersonalExperiment] {
+        let day = today
+        return experiments.filter { !$0.isOpen(on: day) }
+    }
+
+    /// All planning effects use the module's current setting. Disabling it preserves the draw.
+    func planned(on day: PlanDay) -> PersonalExperiment? {
+        guard isEnabled(), !loadFailed else { return nil }
+        return experiments.first { $0.isActive(on: day) }
+    }
 
     var focusSuggestion: ExperimentArm? {
         let day = today
-        guard !loadFailed, let experiment = experiments.first(where: { $0.isActive(on: day) }),
+        guard let experiment = planned(on: day),
               experiment.plan.kind == .focusLength, let entry = experiment.entry(on: day),
               entry.omission == nil else { return nil }
         return entry.arm
     }
 
-    init(container: ModelContainer, now: @escaping () -> Date, calendar: Calendar) {
+    init(container: ModelContainer, now: @escaping () -> Date, calendar: Calendar,
+         isEnabled: @escaping () -> Bool = { true }) {
         context = ModelContext(container)
         self.now = now
+        self.isEnabled = isEnabled
         self.calendar = calendar
         load()
     }
@@ -206,7 +230,7 @@ final class ExperimentStore {
         context.autosaveEnabled = false
         do {
             let records = try ExperimentRecords(in: context)
-            experiments = try ExperimentBackup.validated(records.values, calendar: calendar, today: today).sorted {
+            experiments = try ExperimentBackup.validated(records.values, calendar: calendar).sorted {
                 $0.details.createdAt > $1.details.createdAt
             }
             loadFailed = false
@@ -219,6 +243,7 @@ final class ExperimentStore {
     func experiment(_ id: UUID) -> PersonalExperiment? { experiments.first { $0.id == id } }
 
     func recordable(on day: PlanDay) -> (experiment: PersonalExperiment, entry: ExperimentDay)? {
+        guard isEnabled(), !loadFailed else { return nil }
         let current = today
         for experiment in experiments where experiment.canRecord(on: day, today: current) {
             if let entry = experiment.entry(on: day) {
@@ -229,7 +254,7 @@ final class ExperimentStore {
     }
 
     func buffer(on day: PlanDay) -> Range<Int>? {
-        guard day >= calendarDay, let experiment = active, experiment.plan.kind == .buffer else { return nil }
+        guard day >= calendarDay, let experiment = planned(on: day), experiment.plan.kind == .buffer else { return nil }
         return experiment.entry(on: day)?.buffer(startMinutes: experiment.plan.lectureEnd, calendar: calendar)
     }
 
@@ -243,7 +268,7 @@ final class ExperimentStore {
 
     @discardableResult
     func start(_ plan: ExperimentPlan, aFirst: () -> Bool = { Bool.random() }) throws -> UUID {
-        guard active == nil else { throw Failure.alreadyRunning }
+        guard openExperiments.isEmpty else { throw Failure.alreadyRunning }
         guard plan.isValid, plan.start >= earliestStart(for: plan),
               let draw = ExperimentDay.schedule(start: plan.start, weekdays: plan.weekdays, weeks: plan.weeks,
                                                 calendar: calendar, aFirst: aFirst) else { throw Failure.invalidPlan }
@@ -266,7 +291,7 @@ final class ExperimentStore {
     }
 
     func canToggleRelease(id: UUID, on day: PlanDay) -> Bool {
-        guard let experiment = active, experiment.id == id, experiment.plan.kind == .buffer,
+        guard let experiment = planned(on: day), experiment.id == id, experiment.plan.kind == .buffer,
               day >= calendarDay, var entry = experiment.entry(on: day) else { return false }
         if entry.released { entry.toggleRelease() }
         guard let window = entry.buffer(startMinutes: experiment.plan.lectureEnd, calendar: calendar) else { return false }
@@ -280,11 +305,12 @@ final class ExperimentStore {
     }
 
     func stop(_ id: UUID) throws {
-        guard active?.id == id else { throw Failure.unavailable }
         let timestamp = now()
+        let day = RoutineSchedule.routineDay(at: timestamp, calendar: calendar)
+        guard experiment(id)?.isOpen(on: day) == true else { throw Failure.unavailable }
         try editDetails(id) {
             $0.stoppedAt = timestamp
-            $0.stoppedOn = RoutineSchedule.routineDay(at: timestamp, calendar: calendar)
+            $0.stoppedOn = day
         }
     }
 

@@ -10564,16 +10564,6 @@
         }
       }
     },
-    "Auf zwei Geräten laufen unterschiedliche Experimente. Beende einen Versuch auf dem jeweiligen Gerät und starte den Abgleich erneut. Die Einträge bleiben erhalten.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Different experiments are running on two devices. End one of them on its device and sync again. Your entries will be kept."
-          }
-        }
-      }
-    },
     "Aufbewahrung": {
       "localizations": {
         "en": {
@@ -18586,6 +18576,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The times follow your bedtime. At most four items remind you; the others only appear in the list."
+          }
+        }
+      }
+    },
+    "Die Zeiträume zweier Experimente überschneiden sich. Prüfe beide Versuche vor dem nächsten Abgleich. Einen laufenden oder geplanten Versuch kannst du vorzeitig beenden. Deine Einträge bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two experiments overlap. Review both before syncing again. You can end a current or scheduled experiment early. Your entries will be kept."
           }
         }
       }

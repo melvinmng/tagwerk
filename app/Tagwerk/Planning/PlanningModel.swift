@@ -318,7 +318,8 @@ final class PlanningModel {
         self.deadlineMarks = deadlineMarks ?? DeadlineMarkStore(context: marks.modelContext)
         self.taskLoads = TaskLoadStore(context: marks.modelContext)
         self.appliedPlans = AppliedDayPlanStore(context: marks.modelContext)
-        self.experiments = ExperimentStore(container: marks.modelContext.container, now: now, calendar: calendar)
+        self.experiments = ExperimentStore(container: marks.modelContext.container, now: now, calendar: calendar,
+                                           isEnabled: { settings.experimentsModuleEnabled ?? true })
         self.suggestionStore = suggestions
         self.marks = marks
         self.taskList = taskList

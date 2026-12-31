@@ -224,7 +224,8 @@ struct RootView: View {
         .sheet(item: startRequest) { request in
             FocusStartSheet(request: request, base: environment.settings.focusTimerSettings,
                             lastMinutes: environment.settings.focusLastStartMinutes,
-                            suggestion: environment.planning.experiments.focusSuggestion)
+                            suggestion: environment.modules.isEnabled(.experiments)
+                                ? environment.planning.experiments.focusSuggestion : nil)
                 .modifier(UITestAppearance())
         }
         .sheet(isPresented: searchPresented, onDismiss: { environment.closeSearch() }) {

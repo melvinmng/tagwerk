@@ -7,11 +7,17 @@ import TagwerkCore
 /// Fixed civil dates and synthetic answers shared by the archive and private-cloud tests.
 @MainActor
 enum ExperimentSamples {
-    private final class Clock { var now = testNow() }
+    final class Clock { var now = testNow() }
     static let start = PlanDay(date: testNow(), calendar: testCalendar())
     static let second = start.adding(days: 7, calendar: testCalendar())
     static let next = second.adding(days: 1, calendar: testCalendar())
     static let question = "Synthetic private question"
+
+    static func focusPlan(start: PlanDay, calendar: Calendar) -> ExperimentPlan {
+        ExperimentPlan(kind: .focusLength, question: question, a: "Short", b: "Long",
+                       eligibility: "Study", metric: "Focus", low: "Low", high: "High",
+                       start: start, weeks: 2, weekdays: [start.weekday(in: calendar)])
+    }
 
     static func open(_ container: ModelContainer) -> ExperimentStore {
         ExperimentStore(container: container, now: { next.date(wallMinutes: 600, calendar: testCalendar()) },
@@ -129,6 +135,70 @@ struct ExperimentBackupTests {
         #expect(!RestoreComparison.warnsAboutExperiments(device: counts, inspection: empty, encryptionEnabled: true))
         try receiver.restore(empty)
         #expect(try ExperimentBackup.collect(in: destination.mainContext).isEmpty)
+    }
+
+    @Test func consecutiveExperimentsRestoreAcrossTheBerlinAndLosAngelesRoutineBoundary() throws {
+        let berlin = testCalendar()
+        var pacific = berlin
+        pacific.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let clock = ExperimentSamples.Clock()
+        let start = PlanDay(year: 2027, month: 1, day: 11)
+        let last = start.adding(days: 7, calendar: berlin)
+        let next = last.adding(days: 1, calendar: berlin)
+        clock.now = start.date(wallMinutes: 450, calendar: berlin)
+        let source = ExperimentStore(container: container, now: { clock.now }, calendar: berlin)
+        let plan = ExperimentSamples.focusPlan(start: start, calendar: berlin)
+        let earlier = try source.start(plan) { true }
+        try source.record(.rating(4), id: earlier, on: start)
+        clock.now = next.date(wallMinutes: 450, calendar: berlin)
+        let later = try source.start(ExperimentSamples.focusPlan(start: next, calendar: berlin)) { true }
+        #expect(source.today == next && source.active?.id == later && source.focusSuggestion == .a)
+        #expect(source.experiment(earlier)?.details.stoppedOn == nil)
+
+        let writer = try BackupService(context: container.mainContext, settings: AppSettings.current(in: container.mainContext),
+                                       calendar: berlin, now: { clock.now }, keyStore: .inMemory())
+        try writer.enableEncryption(with: material)
+        let file = try writer.makeBackupFile().data
+        let destination = try ModelContainerFactory.make(inMemory: true)
+        let context = destination.mainContext
+        let receiver = try BackupService(context: context, settings: AppSettings.current(in: context),
+                                         calendar: pacific, now: { clock.now }, keyStore: .inMemory())
+        let restored = ExperimentStore(container: destination, now: { clock.now }, calendar: pacific)
+        let inspection = try receiver.inspectFile(file, password: password)
+        try receiver.restore(inspection)
+        restored.reload()
+        #expect(!restored.loadFailed && restored.today == last)
+        #expect(restored.active?.id == earlier && restored.focusSuggestion == .b)
+        #expect(restored.openExperiments.map(\.id) == [earlier, later] && restored.history.isEmpty)
+        #expect(restored.planned(on: next)?.id == later)
+        #expect(restored.experiment(earlier)?.rated == 1)
+        #expect(try ExperimentBackup.collect(in: context) == inspection.entities.experiments)
+
+        clock.now = next.date(wallMinutes: 239, calendar: pacific)
+        #expect(restored.active?.id == earlier && restored.focusSuggestion == .b)
+        clock.now.addTimeInterval(60)
+        #expect(restored.active?.id == later && restored.focusSuggestion == .a)
+        #expect(restored.history.map(\.id) == [earlier])
+        #expect(try ExperimentBackup.collect(in: context) == inspection.entities.experiments)
+    }
+
+    @Test func actualOverlapIsRejectedEvenWhenBothPeriodsAreInThePast() throws {
+        let calendar = testCalendar()
+        let start = PlanDay(year: 2020, month: 1, day: 6)
+        func draw(start: PlanDay) throws -> ExperimentBackup {
+            let plan = ExperimentPlan(kind: .custom, question: ExperimentSamples.question, a: "A", b: "B",
+                                      eligibility: "Daily", metric: "Score", low: "Low", high: "High",
+                                      start: start, weeks: 2, weekdays: Set(1...7))
+            let days = try #require(ExperimentDay.schedule(start: start, weekdays: plan.weekdays,
+                                                          weeks: plan.weeks, calendar: calendar, aFirst: { true }))
+            let details = PersonalExperiment.Details(plan: plan, createdAt: start.startDate(in: calendar))
+            return ExperimentBackup(id: UUID(), details: details, days: Array(days))
+        }
+        let first = try draw(start: start)
+        let second = try draw(start: start.adding(days: 13, calendar: calendar))
+        #expect(throws: ExperimentBackup.Failure.overlappingPlans) {
+            try ExperimentBackup.validated([second, first], calendar: calendar)
+        }
     }
 
     @Test func untouchedSeedRestoresWithoutRowsAndFirstEditPersistsExactlyOnePair() throws {
