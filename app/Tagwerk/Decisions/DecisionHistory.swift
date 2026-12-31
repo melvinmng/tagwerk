@@ -1,0 +1,128 @@
+import Combine
+import SwiftUI
+import TagwerkCore
+
+struct DecisionHistory: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var cards: [DecisionCard] = []
+    @State private var failed = false
+    @State private var now = UITestMode.now()
+    let create: () -> Void
+    let open: (DecisionCard) -> Void
+    let setProtection: (Bool) -> Void
+
+    private var calendar: Calendar { environment.planning.calendar }
+    private var due: [DecisionCard] {
+        let today = PlanDay(date: now, calendar: calendar)
+        return cards.filter { $0.isDue(on: today) }
+            .sorted { $0.reviewDay < $1.reviewDay }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Button(action: create) {
+                    Label("Neue Entscheidung", systemImage: "plus")
+                        .frame(minHeight: 44, alignment: .leading)
+                }
+                .disabled(failed)
+                .accessibilityIdentifier("decision.create")
+                protection
+            } footer: {
+                Text("Nur auf diesem Gerät. Die Karten sind noch nicht in der Tagwerk-Sicherung enthalten.")
+            }
+            if failed {
+                Section {
+                    Text("Entscheidungen konnten nicht geladen werden.")
+                    Button("Erneut versuchen", action: reload)
+                }
+            } else {
+                if !due.isEmpty {
+                    Section("Fällige Wiedervorlagen") {
+                        ForEach(due) { card in row(card, due: true) }
+                    }
+                }
+                Section("Chronik") {
+                    if cards.isEmpty {
+                        Text("Noch keine Entscheidungen").foregroundStyle(.secondaryText)
+                    }
+                    ForEach(cards) { card in row(card, due: false) }
+                }
+                calibration
+            }
+        }
+        .onAppear(perform: reload)
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = UITestMode.now() }
+    }
+
+    private var protection: some View {
+        let lock = environment.decisionLock
+        return Toggle(isOn: Binding(get: { lock.enabled }, set: setProtection)) {
+            Text("Mit Gerätecode oder Biometrie schützen").fixedSize(horizontal: false, vertical: true)
+        }
+        .disabled(lock.checking)
+        .accessibilityIdentifier("decision.protection")
+    }
+
+    private func row(_ card: DecisionCard, due: Bool) -> some View {
+        Button { open(card) } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(verbatim: card.question).font(.headline).fixedSize(horizontal: false, vertical: true)
+                if !due {
+                    Text(card.createdAt, style: .date).font(.subheadline).foregroundStyle(.secondaryText)
+                }
+                if card.review != nil {
+                    Label("Geprüft", systemImage: "checkmark.circle")
+                } else {
+                    let date = card.reviewDay.startDate(in: calendar).formatted(date: .abbreviated, time: .omitted)
+                    Text("Wiedervorlage am \(date)")
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier(due ? "decision.due" : "decision.history")
+    }
+
+    private var calibration: some View {
+        let observations = cards.compactMap(\.observation)
+        let bins = DecisionCalibration.bins(for: observations)
+        return Section {
+            if bins.isEmpty {
+                Text("Ab \(DecisionCalibration.minimumReviews) abgeschlossenen Prüfungen siehst du hier deine Kalibrierung.")
+            } else {
+                ForEach(bins, id: \.range.lowerBound) { bin in
+                    VStack(alignment: .leading, spacing: 6) {
+                        let lower = (Double(bin.range.lowerBound) / 100).formatted(.percent)
+                        let upper = (Double(bin.range.upperBound) / 100).formatted(.percent)
+                        Text(verbatim: lower + "–" + upper).font(.headline)
+                        Text("Treffer: \(bin.hits) von \(bin.count)")
+                        let expected = (bin.meanConfidence / 100).formatted(.percent.precision(.fractionLength(0...1)))
+                        let observed = (bin.observedPercent / 100).formatted(.percent.precision(.fractionLength(0...1)))
+                        Text("Im Mittel erwartet: \(expected)")
+                        Text("Beobachtet: \(observed)")
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        } header: {
+            Text("Kalibrierung")
+        } footer: {
+            if !bins.isEmpty { Text("Bei wenigen Fällen pro Bereich schwanken die Anteile stark.") }
+        }
+    }
+
+    private func reload() {
+        now = UITestMode.now()
+        do {
+            cards = try environment.decisions.cards()
+            failed = false
+        } catch {
+            cards = []
+            failed = true
+        }
+    }
+}

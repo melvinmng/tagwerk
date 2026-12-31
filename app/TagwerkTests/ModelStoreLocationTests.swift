@@ -12,7 +12,7 @@ import Testing
 private enum Legacy3a02f96aStore {
     static func modelTypes(includingPersonalPlans: Bool) -> [any PersistentModel.Type] {
         [AppSettings.self] + ModelContainerFactory.modelTypes.filter {
-            $0 != Tagwerk.AppSettings.self && (includingPersonalPlans || $0 != PersonalIssuePlanRecord.self)
+            $0 != Tagwerk.AppSettings.self && $0 != DecisionRecord.self && (includingPersonalPlans || $0 != PersonalIssuePlanRecord.self)
         }
     }
 
@@ -285,7 +285,7 @@ struct ModelStoreLocationTests {
             "ZAPPLEMODELFALLBACKENABLED", "ZMODULESETUPVERSION", "ZREMOTEMODULEENABLED",
             "ZNOTESMODULEENABLED", "ZSHOPPINGMODULEENABLED", "ZCAPTUREMODULEENABLED",
             "ZALARMMODULEENABLED", "ZFRIENDSMODULEENABLED", "ZEXPERIMENTSMODULEENABLED",
-            "ZJOURNALMODULEENABLED", "ZBIBLESTUDYMODULEENABLED",
+            "ZJOURNALMODULEENABLED", "ZBIBLESTUDYMODULEENABLED", "ZDECISIONSMODULEENABLED", "ZDECISIONLOCKENABLED",
         ]
         for column in newColumns {
             #expect(!legacyColumns.contains(column))
@@ -294,6 +294,15 @@ struct ModelStoreLocationTests {
         // Release the upgraded contexts before removing the temporary directory.
         try autoreleasepool {
             try verifyUpgrade(at: storeURL, plan: plan, includingPersonalPlans: includingPersonalPlans)
+        }
+        try autoreleasepool {
+            let reopened = try ModelContainerFactory.make(url: storeURL)
+            let context = reopened.mainContext
+            let settings = try AppSettings.current(in: context)
+            #expect(!settings.decisionsModuleEnabled)
+            #expect(!settings.decisionLockEnabled)
+            #expect(try context.fetchCount(FetchDescriptor<DecisionRecord>()) == 0)
+            #expect(try context.fetchCount(FetchDescriptor<LocalTask>()) == 1)
         }
     }
 
@@ -337,6 +346,9 @@ struct ModelStoreLocationTests {
         #expect(RemoteSelection(active: settings.jiraSelections["site"].map(Set.init), remembered: nil).mode == .manual)
         #expect(settings.appleModelFallbackEnabled)
         #expect(settings.moduleSetupVersion == 0)
+        #expect(!settings.decisionsModuleEnabled)
+        #expect(!settings.decisionLockEnabled)
+        #expect(try context.fetchCount(FetchDescriptor<DecisionRecord>()) == 0)
 
         // Existing-install classification upgrades cleanly without forcing fresh onboarding.
         let modules = ModuleController(settings: settings, context: context)

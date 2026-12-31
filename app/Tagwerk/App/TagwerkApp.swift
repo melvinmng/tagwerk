@@ -192,6 +192,7 @@ struct TagwerkApp: App {
                     // Everything protected is closed again, before anything else runs.
                     environment.noteLock.appDidEnterBackground()
                     environment.financeLock.appDidEnterBackground()
+                    environment.decisionLock.lockNow()
                     environment.notes.attachments?.cleanupExports()
                     // Directly, not debounced: the app may be suspended before a delayed run starts.
                     // The snapshot reads the store directly, so it is written first, before any await.

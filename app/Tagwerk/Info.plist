@@ -65,7 +65,7 @@
 	<key>NSContactsUsageDescription</key>
 	<string>Tagwerk durchsucht freigegebene Kontakte lokal nach Namen und Organisation. Nur ausgewählte Personen werden übernommen.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Tagwerk entsperrt damit gesperrte Notizen, private Ordner und den Bereich Finanzen.</string>
+	<string>Tagwerk entsperrt damit gesperrte Notizen, private Ordner, Finanzen und Entscheidungen.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Tagwerk zeigt deine Trainings, Schritte, Aktivitätsenergie, dein Gewicht und deine Körperdaten aus Health im Tab „Erfassen“ und liest auf Wunsch Ernährungseinträge anderer Apps.</string>
 	<key>NSHealthUpdateUsageDescription</key>

@@ -96,6 +96,12 @@ struct TasksEntrySection: View {
                             } label: { entryLabel(symbol: "book.closed", title: "Journal", tint: .probeText) }
                         }
                         if environment.modules.isEnabled(.bibleStudy) { bibleStudyRow }
+                        if environment.modules.isEnabled(.decisions) {
+                            Button { environment.pluginPath.append(.decisions) } label: {
+                                entryLabel(symbol: AppModule.decisions.symbol, title: "Entscheidungen")
+                            }
+                            .accessibilityIdentifier("plugins.decisions")
+                        }
                         if environment.modules.isEnabled(.books) {
                             Button { environment.pluginPath.append(.books) } label: {
                                 entryLabel(symbol: "books.vertical", title: "Bücher")
@@ -183,6 +189,7 @@ struct TasksEntrySection: View {
 
     private var hasPersonalTiles: Bool {
         environment.modules.isEnabled(.friends)
+            || environment.modules.isEnabled(.decisions)
             || environment.modules.isEnabled(.books)
             || environment.modules.isEnabled(.journal)
             || (environment.modules.isEnabled(.bibleStudy) && environment.settings.bibleStudyOffer != .never)

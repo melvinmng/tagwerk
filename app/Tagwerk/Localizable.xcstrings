@@ -6679,6 +6679,16 @@
         }
       }
     },
+    "Ab %lld abgeschlossenen Prüfungen siehst du hier deine Kalibrierung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your calibration will appear here after %lld completed reviews."
+          }
+        }
+      }
+    },
     "Ab heute neu verteilen": {
       "localizations": {
         "en": {
@@ -9355,6 +9365,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assumptions"
+          }
+        }
+      }
+    },
+    "Annahmen und Prognose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assumptions and prediction"
           }
         }
       }
@@ -12183,6 +12203,16 @@
         }
       }
     },
+    "Bei wenigen Fällen pro Bereich schwanken die Anteile stark.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With few observations in a range, the percentages can vary widely."
+          }
+        }
+      }
+    },
     "Bei „%@“ wurden nicht alle Einträge geladen.": {
       "localizations": {
         "en": {
@@ -12500,6 +12530,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notifications, deadlines, exams"
+          }
+        }
+      }
+    },
+    "Beobachtet: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observed: %@"
           }
         }
       }
@@ -14077,6 +14117,16 @@
         }
       }
     },
+    "Chronik": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        }
+      }
+    },
     "Code erfassen": {
       "localizations": {
         "en": {
@@ -14366,6 +14416,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The end must be after the start."
+          }
+        }
+      }
+    },
+    "Das Ergebnis kann danach nicht mehr geändert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You cannot change the outcome after completing the review."
           }
         }
       }
@@ -15636,6 +15696,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your thoughts"
+          }
+        }
+      }
+    },
+    "Deine Wahl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your choice"
+          }
+        }
+      }
+    },
+    "Deine Wahl: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your choice: %@"
           }
         }
       }
@@ -17517,6 +17597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The camera is turned off for Tagwerk."
+          }
+        }
+      }
+    },
+    "Die Karte bleibt nach dem Speichern unverändert. Später ergänzt du das Ergebnis.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once saved, the card stays as it is. You can add the outcome later."
           }
         }
       }
@@ -19493,6 +19583,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This Jira project is unavailable."
+          }
+        }
+      }
+    },
+    "Dieses Modul ist deaktiviert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This module is turned off."
           }
         }
       }
@@ -21615,6 +21715,86 @@
         }
       }
     },
+    "Entscheidung endgültig löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permanently delete decision?"
+          }
+        }
+      }
+    },
+    "Entscheidung löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete decision"
+          }
+        }
+      }
+    },
+    "Entscheidung prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review decision"
+          }
+        }
+      }
+    },
+    "Entscheidung speichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save decision"
+          }
+        }
+      }
+    },
+    "Entscheidungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decisions"
+          }
+        }
+      }
+    },
+    "Entscheidungen festhalten und Prognosen später prüfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record decisions and review predictions later."
+          }
+        }
+      }
+    },
+    "Entscheidungen gesperrt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decisions locked"
+          }
+        }
+      }
+    },
+    "Entscheidungen konnten nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not load decisions."
+          }
+        }
+      }
+    },
     "Entsperre mit Face ID oder dem Gerätecode.": {
       "localizations": {
         "en": {
@@ -21721,6 +21901,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discard draft"
+          }
+        }
+      }
+    },
+    "Entwurf verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard draft?"
           }
         }
       }
@@ -23489,6 +23679,26 @@
         }
       }
     },
+    "Finanzrechnung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Financial calculation"
+          }
+        }
+      }
+    },
+    "Finanzrechnung: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Financial calculation: %@"
+          }
+        }
+      }
+    },
     "Finde alle helleren Felder.": {
       "extractionState": "stale",
       "localizations": {
@@ -24112,6 +24322,16 @@
         }
       }
     },
+    "Frage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question"
+          }
+        }
+      }
+    },
     "Frage im Tagesabschluss": {
       "localizations": {
         "en": {
@@ -24661,6 +24881,16 @@
         }
       }
     },
+    "Fällige Wiedervorlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviews due"
+          }
+        }
+      }
+    },
     "Fälligkeit": {
       "localizations": {
         "en": {
@@ -24880,6 +25110,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Complete all required fields. The two options must differ, as must the ends of the scale."
+          }
+        }
+      }
+    },
+    "Fülle alle Textfelder aus und wähle eine von mindestens zwei unterschiedlichen Optionen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fill in all text fields and choose from at least two distinct options."
           }
         }
       }
@@ -25341,6 +25581,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow at least %lld minutes per day to read one page."
+          }
+        }
+      }
+    },
+    "Für eine Verknüpfung Finanzen entsperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock Finance to link a calculation"
           }
         }
       }
@@ -26141,6 +26391,16 @@
         }
       }
     },
+    "Geprüft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviewed"
+          }
+        }
+      }
+    },
     "Geprüft und verworfen: %@. %@": {
       "localizations": {
         "de": {
@@ -26193,6 +26453,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Device not supported"
+          }
+        }
+      }
+    },
+    "Geräteprüfung fehlgeschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device authentication failed"
           }
         }
       }
@@ -28436,6 +28706,16 @@
         }
       }
     },
+    "Heute prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review today"
+          }
+        }
+      }
+    },
     "Heute schreiben": {
       "localizations": {
         "en": {
@@ -29019,6 +29299,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open in Calendar"
+          }
+        }
+      }
+    },
+    "Im Mittel erwartet: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average prediction: %@"
           }
         }
       }
@@ -30338,6 +30628,16 @@
         }
       }
     },
+    "Ist die Prognose eingetroffen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Did the prediction come true?"
+          }
+        }
+      }
+    },
     "JJJJ-MM-TT": {
       "localizations": {
         "en": {
@@ -31196,6 +31496,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calendar access is restricted on this device."
+          }
+        }
+      }
+    },
+    "Kalibrierung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calibration"
           }
         }
       }
@@ -32737,6 +33047,16 @@
         }
       }
     },
+    "Keine gespeicherten Rechnungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved calculations"
+          }
+        }
+      }
+    },
     "Keine gesperrten Notizen.": {
       "localizations": {
         "en": {
@@ -32763,6 +33083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No shorter selection available."
+          }
+        }
+      }
+    },
+    "Keine lokalen Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No local tasks"
           }
         }
       }
@@ -34584,6 +34914,16 @@
         }
       }
     },
+    "Letzte Option entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove last option"
+          }
+        }
+      }
+    },
     "Letzte Sendung anzeigen": {
       "localizations": {
         "en": {
@@ -35072,6 +35412,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Translate locally"
+          }
+        }
+      }
+    },
+    "Lokale Aufgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local task"
+          }
+        }
+      }
+    },
+    "Lokale Aufgabe: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local task: %@"
           }
         }
       }
@@ -36532,6 +36892,16 @@
         }
       }
     },
+    "Mit Gerätecode oder Biometrie schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect with device passcode or biometrics"
+          }
+        }
+      }
+    },
     "Mit Gerätecode schützen": {
       "localizations": {
         "en": {
@@ -37055,6 +37425,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading models …"
+          }
+        }
+      }
+    },
+    "Modul, Entscheidungen, Prognose, Wiedervorlage, Kalibrierung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Module, Decisions, Prediction, Review, Calibration"
           }
         }
       }
@@ -38093,6 +38473,16 @@
         }
       }
     },
+    "Neue Entscheidung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New decision"
+          }
+        }
+      }
+    },
     "Neue Fokusrunde starten": {
       "localizations": {
         "en": {
@@ -38786,6 +39176,16 @@
         }
       }
     },
+    "Nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable"
+          }
+        }
+      }
+    },
     "Nicht verfügbar, aber weiterhin ausgewählt · %lld": {
       "localizations": {
         "en": {
@@ -39229,6 +39629,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No entries yet"
+          }
+        }
+      }
+    },
+    "Noch keine Entscheidungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No decisions yet"
           }
         }
       }
@@ -40017,6 +40427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Changed only on this day"
+          }
+        }
+      }
+    },
+    "Nur auf diesem Gerät. Die Karten sind noch nicht in der Tagwerk-Sicherung enthalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only on this device. Tagwerk backups do not yet include these cards."
           }
         }
       }
@@ -41441,12 +41861,42 @@
         }
       }
     },
+    "Option %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Option %lld"
+          }
+        }
+      }
+    },
+    "Option hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add option"
+          }
+        }
+      }
+    },
     "Optional": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Optional"
+          }
+        }
+      }
+    },
+    "Optionen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options"
           }
         }
       }
@@ -42784,6 +43234,26 @@
         }
       }
     },
+    "Prognose eingetroffen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prediction came true"
+          }
+        }
+      }
+    },
+    "Prognose nicht eingetroffen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prediction did not come true"
+          }
+        }
+      }
+    },
     "Project": {
       "extractionState": "stale",
       "localizations": {
@@ -42862,6 +43332,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Project, board or filter"
+          }
+        }
+      }
+    },
+    "Projekt: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project: %@"
           }
         }
       }
@@ -43006,6 +43486,16 @@
         }
       }
     },
+    "Prüfdatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review date"
+          }
+        }
+      }
+    },
     "Prüfe Labelname, Farbe und Beschreibung auf GitHub.": {
       "localizations": {
         "en": {
@@ -43038,6 +43528,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check the start date and whether an experiment is already running. Your entries are still in the form."
+          }
+        }
+      }
+    },
+    "Prüfe deine Eingaben oder öffne die Karte erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your entries or reopen the card."
+          }
+        }
+      }
+    },
+    "Prüfe den Gerätecode und versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your device passcode and try again."
           }
         }
       }
@@ -43151,6 +43661,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check"
+          }
+        }
+      }
+    },
+    "Prüfung abschließen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete review"
           }
         }
       }
@@ -48569,6 +49089,16 @@
         }
       }
     },
+    "Tagwerk schützt damit deine Entscheidungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk uses this to protect your decisions."
+          }
+        }
+      }
+    },
     "Tagwerk sendet den Text dieser Notiz an ChatGPT. Du siehst die Übersetzung, bevor sich etwas ändert.": {
       "localizations": {
         "en": {
@@ -48756,6 +49286,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Actually had 30 minutes free"
+          }
+        }
+      }
+    },
+    "Tatsächliches Ergebnis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actual outcome"
           }
         }
       }
@@ -50030,6 +50570,16 @@
         }
       }
     },
+    "Treffer: %lld von %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hits: %lld out of %lld"
+          }
+        }
+      }
+    },
     "Treffer: Ø %@ je Monat": {
       "localizations": {
         "en": {
@@ -51022,6 +51572,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove link"
+          }
+        }
+      }
+    },
+    "Verknüpfungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links"
+          }
+        }
+      }
+    },
+    "Verknüpfungen (optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links (optional)"
+          }
+        }
+      }
+    },
+    "Verknüpfungen entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove links"
           }
         }
       }
@@ -52553,6 +53133,26 @@
         }
       }
     },
+    "Wahrscheinlichkeit der Prognose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probability of the prediction coming true"
+          }
+        }
+      }
+    },
+    "Wahrscheinlichkeit: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probability: %@"
+          }
+        }
+      }
+    },
     "Wandern": {
       "localizations": {
         "en": {
@@ -52793,6 +53393,16 @@
         }
       }
     },
+    "Was hast du gelernt?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What did you learn?"
+          }
+        }
+      }
+    },
     "Was hast du geträumt?": {
       "localizations": {
         "en": {
@@ -52809,6 +53419,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "What did you actually do?"
+          }
+        }
+      }
+    },
+    "Was ich gelernt habe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lessons learned"
+          }
+        }
+      }
+    },
+    "Was ist passiert?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What happened?"
           }
         }
       }
@@ -52921,6 +53551,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "What’s on today in Tagwerk?"
+          }
+        }
+      }
+    },
+    "Was wird bis zur Prüfung eintreten?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What will happen by the review date?"
           }
         }
       }
@@ -53534,6 +54174,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "What data is shared?"
+          }
+        }
+      }
+    },
+    "Welche Frage möchtest du klären?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What question do you want to resolve?"
           }
         }
       }
@@ -54226,6 +54876,26 @@
         }
       }
     },
+    "Wiedervorlage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        }
+      }
+    },
+    "Wiedervorlage am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review due on %@"
+          }
+        }
+      }
+    },
     "Wiedervorlagen": {
       "localizations": {
         "en": {
@@ -54743,6 +55413,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "What are you waiting for?"
+          }
+        }
+      }
+    },
+    "Wovon gehst du aus?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What are your assumptions?"
           }
         }
       }
@@ -60094,6 +60774,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "View change"
+          }
+        }
+      }
+    },
+    "Änderung nicht gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change not saved"
           }
         }
       }
