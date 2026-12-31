@@ -24,11 +24,24 @@ public struct StudyPlan: Codable, Equatable, Sendable {
         public let unitID: UUID
         public let activity: Activity
         public let minutes: Int
+
+        /// Interpret reserved time for a due unit. Callers must first resolve its study window.
+        public static func booked(goalID: UUID, unit: StudyUnit, today: PlanDay, minutes: Int) -> Allocation? {
+            guard minutes > 0 else { return nil }
+            if let schedule = unit.schedule {
+                guard schedule.dueDay <= today, unit.reviewMinutes > 0, minutes >= unit.reviewMinutes else { return nil }
+                return Allocation(goalID: goalID, unitID: unit.id, activity: .review, minutes: unit.reviewMinutes)
+            }
+            guard unit.preparedMinutes >= 0, unit.initialMinutes > unit.preparedMinutes else { return nil }
+            let remaining = unit.initialMinutes - unit.preparedMinutes
+            return Allocation(goalID: goalID, unitID: unit.id,
+                              activity: minutes >= remaining ? .firstRecall : .preparation, minutes: min(minutes, remaining))
+        }
     }
 
     public struct Day: Codable, Equatable, Sendable {
         public let day: PlanDay
-        public let capacityMinutes: Int
+        public fileprivate(set) var capacityMinutes: Int
         public fileprivate(set) var allocations: [Allocation] = []
         public fileprivate(set) var plannedMinutes = 0
         public var remainingMinutes: Int { capacityMinutes - plannedMinutes }
@@ -82,15 +95,19 @@ public struct StudyPlan: Codable, Equatable, Sendable {
 
     /// Supply DeadlineDayInput.netCapacity snapshots for the same observation time and Gregorian calendar.
     /// The resolver should use resolveEventReference against one consistent calendar read.
+    /// Booked minutes are today's pending study blocks already excluded from free time, by unit.
+    /// They fund only that unit and never change its actual preparation or answer history.
     public init(goals: [StudyGoal], today: PlanDay, capacities: [DeadlineCapacity], calendar: Calendar,
+                taskBudget: StudyTaskBudget? = nil, bookedToday: [UUID: Int] = [:],
                 resolveEvent: (EventReference) -> EventReferenceMatch = { _ in .unknown }) throws {
         guard calendar.identifier == .gregorian else { throw PlanningError.invalidCalendar }
         try Self.validate(today, in: calendar)
-        var budget = Budget()
+        var budget = Budget(bookedToday: bookedToday)
         for capacity in capacities.sorted(by: { $0.day < $1.day }) where capacity.day >= today {
             try Self.validate(capacity.day, in: calendar)
             guard budget.days.last?.day != capacity.day else { throw PlanningError.duplicateDay(capacity.day) }
-            budget.days.append(Day(day: capacity.day, capacityMinutes: capacity.freeMinutes))
+            let reserved = taskBudget?.reservedMinutes[capacity.day] ?? 0
+            budget.days.append(Day(day: capacity.day, capacityMinutes: max(0, capacity.freeMinutes - reserved)))
         }
 
         var windows: [Window] = []
@@ -126,6 +143,19 @@ public struct StudyPlan: Codable, Equatable, Sendable {
         days = budget.days
         weeks = try Self.weeklyLoads(days, calendar: calendar)
         shortfallMinutes = total
+    }
+
+    /// Trim calendar lookup margins and common buffer days before reserving competing tasks.
+    public static func lastStudyDay(for goals: [StudyGoal], today: PlanDay, calendar: Calendar,
+                                    resolveEvent: (EventReference) -> EventReferenceMatch) throws -> PlanDay? {
+        guard calendar.identifier == .gregorian else { throw PlanningError.invalidCalendar }
+        try validate(today, in: calendar)
+        return try goals.compactMap { goal -> PlanDay? in
+            guard goal.bufferDays >= 0 else { throw PlanningError.negativeBuffer(goal.id) }
+            guard let exam = goal.exam.day(calendar: calendar, resolve: resolveEvent) else { return nil }
+            try validate(exam, in: calendar)
+            return Window(goal: goal, exam: exam, today: today, calendar: calendar).last
+        }.max()
     }
 
     static func validate(_ day: PlanDay, in calendar: Calendar) throws {
@@ -266,6 +296,7 @@ extension StudyPlan {
     }
 
     private struct Budget {
+        let bookedToday: [UUID: Int]
         var days: [Day] = []
         // Windows arrive in increasing deadline order. Each snapshot enters the shared budget once.
         var end = 0
@@ -285,7 +316,7 @@ extension StudyPlan {
             }
             for unit in units {
                 let demand = try Demand(unit: unit, today: today, window: window)
-                let load = try allocate(demand, unit: unit, goalID: window.goal.id)
+                let load = try allocate(demand, unit: unit, goalID: window.goal.id, today: today)
                 deficit = try sum(deficit, load.shortfallMinutes)
                 loads.append(load)
             }
@@ -293,25 +324,44 @@ extension StudyPlan {
                             missingCapacityDays: window.dayCount - end, units: loads, shortfallMinutes: deficit)
         }
 
-        mutating func allocate(_ demand: Demand, unit: StudyUnit, goalID: UUID) throws -> UnitLoad {
+        /// These minutes already occupy the calendar. Adding them to both capacity and load
+        /// keeps them unavailable to every other unit and avoids crediting an actual answer.
+        mutating func reserveBooking(_ demand: Demand, unit: StudyUnit, goalID: UUID, today: PlanDay) throws -> Allocation? {
+            guard end > 0, days[0].day == today, demand.start == today, let booked = bookedToday[unit.id],
+                  let allocation = Allocation.booked(goalID: goalID, unit: unit, today: today, minutes: booked)
+            else { return nil }
+            days[0].capacityMinutes = try sum(days[0].capacityMinutes, allocation.minutes)
+            reserve(allocation, at: 0)
+            return allocation
+        }
+
+        mutating func allocate(_ demand: Demand, unit: StudyUnit, goalID: UUID, today: PlanDay) throws -> UnitLoad {
+            let booking = try reserveBooking(demand, unit: unit, goalID: goalID, today: today)
+            let fixedReview = booking?.activity == .review ? 1 : 0
+            let fixedInitial = fixedReview == 0 ? (booking?.minutes ?? 0) : 0
+            let begin = booking == nil ? 0 : 1
+            var remaining = demand.initial - fixedInitial
+            var earliest = demand.start
+            if booking != nil, remaining == 0, fixedReview < demand.gaps.count {
+                earliest = today.adding(days: demand.gaps[fixedReview], calendar: civil)
+            }
+
             // An earliest pass finds the longest feasible prefix. For previously rated material keep
             // these dates, so an overdue review is never postponed just to align it with the exam.
-            var remaining = demand.initial
-            var earliest = demand.start
             var reviews: [Int] = []
-            for index in 0..<end {
+            for index in begin..<end {
                 let day = days[index]
                 guard day.day >= earliest else { continue }
                 if remaining > 0 {
                     remaining -= min(remaining, day.remainingMinutes)
                     guard remaining == 0 else { continue }
                 } else {
-                    guard reviews.count < demand.gaps.count else { break }
+                    guard fixedReview + reviews.count < demand.gaps.count else { break }
                     guard day.remainingMinutes >= unit.reviewMinutes else { continue }
                     reviews.append(index)
                 }
-                guard reviews.count < demand.gaps.count else { break }
-                earliest = day.day.adding(days: demand.gaps[reviews.count], calendar: civil)
+                guard fixedReview + reviews.count < demand.gaps.count else { break }
+                earliest = day.day.adding(days: demand.gaps[fixedReview + reviews.count], calendar: civil)
             }
 
             // For unseen material reserve the feasible reviews backwards, then pack the initial work
@@ -324,9 +374,9 @@ extension StudyPlan {
                     let latest = days[cursor].day.adding(days: -demand.gaps[step], calendar: civil)
                     while cursor > 0, days[cursor - 1].day > latest { cursor -= 1 }
                 }
-                var minutes = demand.initial - remaining
+                var minutes = demand.initial - fixedInitial - remaining
                 var completes = remaining == 0
-                while cursor > 0, minutes > 0 {
+                while cursor > begin, minutes > 0 {
                     cursor -= 1
                     let part = min(minutes, days[cursor].remainingMinutes)
                     guard part > 0 else { continue }
@@ -340,12 +390,12 @@ extension StudyPlan {
                 reserve(Allocation(goalID: goalID, unitID: unit.id, activity: .review, minutes: unit.reviewMinutes),
                         at: index)
             }
-            let missing = demand.gaps.count - reviews.count
+            let missing = demand.gaps.count - fixedReview - reviews.count
             let (minutes, overflow) = missing.multipliedReportingOverflow(by: unit.reviewMinutes)
             guard !overflow else { throw PlanningError.minuteOverflow }
             return UnitLoad(unitID: unit.id, nextDueDay: unit.schedule?.dueDay, initialMinutes: demand.initial,
                             plannedInitialMinutes: demand.initial - remaining, requiredReviews: demand.gaps.count,
-                            plannedReviews: reviews.count, shortfallMinutes: try sum(remaining, minutes))
+                            plannedReviews: fixedReview + reviews.count, shortfallMinutes: try sum(remaining, minutes))
         }
 
         mutating func reserve(_ allocation: Allocation, at index: Int) {

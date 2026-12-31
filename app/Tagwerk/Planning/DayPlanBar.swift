@@ -180,7 +180,7 @@ struct DayPlanBar: View {
                 .accessibilityIdentifier(AccessibilityID.DayPlanner.outdated)
         }
         if environment.settings.aiLoadRatingEnabled {
-            TaskLoadEstimateButton(taskKeys: Set(batch.taskKeys))
+            TaskLoadEstimateButton(taskKeys: Set(batch.taskKeys.filter { !StudyBlockLink.matches($0) }))
         }
         if let outcome = dayPlanner.lastApply, !outcome.failed.isEmpty {
             failureLines(outcome)
@@ -227,7 +227,7 @@ struct DayPlanBar: View {
 
     private func leftOutText(_ batch: SuggestionBatch) -> String {
         let entries = batch.unscheduled
-        if entries.contains(where: { $0.taskKey == MovementRule.key(for: plan.day) }) {
+        if entries.contains(where: { $0.taskKey == MovementRule.key(for: plan.day) || StudyBlockLink.matches($0.taskKey) }) {
             return String(localized: "Nicht eingeplant: \(entries.map(\.title).joined(separator: ", "))")
         }
         return DayPlanText.leftOutSummary(entries, planning: environment.planning, on: plan.day)
@@ -343,12 +343,13 @@ struct DayPlanLeftOutSheet: View {
                 Section {
                     ForEach(entries, id: \.taskKey) { entry in
                         VStack(alignment: .leading, spacing: 6) {
-                            if entry.taskKey == MovementRule.key(for: day) {
+                            if entry.taskKey == MovementRule.key(for: day) || StudyBlockLink.matches(entry.taskKey) {
                                 UnscheduledRow(entry: entry)
                             } else {
                                 UnscheduledRow(entry: entry, day: day) { editing = $0 }
                             }
-                            if entry.taskKey != MovementRule.key(for: day), entry.code != UnscheduledCode.rejectedByUser {
+                            if entry.taskKey != MovementRule.key(for: day), !StudyBlockLink.matches(entry.taskKey),
+                               entry.code != UnscheduledCode.rejectedByUser {
                                 let calendar = environment.planning.calendar
                                 let target = day.adding(days: 1, calendar: calendar)
                                 let label = day == environment.planning.today ? String(localized: "Auf morgen legen")

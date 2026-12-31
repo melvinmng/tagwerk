@@ -809,6 +809,10 @@ final class AppEnvironment {
                     if self.routines.sheet == .recallStudy { self.routines.closeSheet() }
                     self.pluginPath.removeAll { $0 == .recall }
                 }
+                if module == .studyGoals && !enabled {
+                    self.pluginPath.removeAll { $0 == .studyGoals }
+                    if self.dayPlanner.withdrawStudy() { Task { await self.planning.reload() } }
+                }
                 if module == .decisions && !enabled {
                     self.decisionLock.lockNow()
                     self.pluginPath.removeAll { $0 == .decisions }
@@ -1325,6 +1329,7 @@ final class AppEnvironment {
     func reloadAfterRestore() async {
         // Invalidate derived data before any of the asynchronous reloads can yield to a view.
         if !modules.isEnabled(.alarm) { sleepSession.healthSync.disableAll() }
+        dayPlanner.withdrawStudy()
         sleepSession.reloadHistory()
         planning.experiments.reload()
         friendsStore.noteExternalChange()

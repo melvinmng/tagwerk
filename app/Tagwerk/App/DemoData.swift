@@ -155,7 +155,15 @@ enum DemoData {
                 }
             }
             await environment.taskList.reload()
-            if UITestMode.isPlannerDayRequested { await seedPlannerDay(environment) }
+            if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestStudySchedule") {
+                let planning = environment.planning
+                let exam = planning.today.adding(days: 2, calendar: planning.calendar)
+                let unit = StudyUnit(title: "Island", prompt: "Private question", initialMinutes: 30, reviewMinutes: 5)
+                let store = StudyGoalStore(context: environment.modelContainer.mainContext, settings: settings)
+                try store.save(StudyGoal(title: "Atlas", exam: .manual(exam), bufferDays: 1, units: [unit]), replacing: nil)
+            } else if UITestMode.isPlannerDayRequested {
+                await seedPlannerDay(environment)
+            }
             planSamples(environment)
             if case .layout(let page) = UITestMode.screen, page == .planResult || page == .planDiscussion {
                 UITestLayoutSheet.seedSuggestions(environment.planning, withUnscheduled: page == .planResult)

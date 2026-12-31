@@ -11241,6 +11241,16 @@
         }
       }
     },
+    "Aufgaben ohne Schätzung: %lld. Ihr Aufwand ist nicht abgezogen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks without estimates: %lld. Their time hasn’t been deducted."
+          }
+        }
+      }
+    },
     "Aufgaben ohne Uhrzeit": {
       "extractionState": "stale",
       "localizations": {
@@ -11776,6 +11786,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Import from Notion"
+          }
+        }
+      }
+    },
+    "Aus Tagesplanung entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from day planner"
           }
         }
       }
@@ -13325,6 +13345,16 @@
         }
       }
     },
+    "Bereits im Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already in the calendar"
+          }
+        }
+      }
+    },
     "Bereits verknüpft": {
       "localizations": {
         "en": {
@@ -14194,6 +14224,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Please compare with the package: The values come from an open database and can be missing or wrong."
+          }
+        }
+      }
+    },
+    "Bitte prüfe den Lernplan erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please review your study plan again."
           }
         }
       }
@@ -17144,6 +17184,16 @@
         }
       }
     },
+    "Der Kalenderzeitraum umfasst vier Jahre. Spätere Fristen fehlen in der Berechnung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar covers four years. Later deadlines are excluded from the calculation."
+          }
+        }
+      }
+    },
     "Der Kalorienwert ist zu groß. Gib einen kleineren Wert ein oder lass das Feld leer.": {
       "localizations": {
         "en": {
@@ -18475,6 +18525,16 @@
         }
       }
     },
+    "Die Auswahl gilt heute in dieser Sitzung. Tippe unter „Planen“ auf „Tag planen“. Erst nach Bestätigung steht „Lernzeit“ im Kalender. Lerninhalte bleiben privat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your selection applies to today in this session. Tap “Plan day” under “Plan”. Only after you confirm will “Study time” appear in your calendar. Study content stays private."
+          }
+        }
+      }
+    },
     "Die Auswahl gilt jeweils für das ganze Fokusprofil. Bei geänderten Profilen musst du erlaubte Apps auf diesem Gerät neu wählen.": {
       "localizations": {
         "en": {
@@ -19536,12 +19596,12 @@
         }
       }
     },
-    "Die Schätzung nimmt schwierige Abrufe an. Freie Zeit ist noch nicht berücksichtigt.": {
+    "Die Schätzung nimmt schwierige Abrufe an. Nach Terminen und Wiederholungen wird Zeit für zugeordnete oder fällige Aufgaben abgezogen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The estimate assumes you recall with difficulty. It doesn’t account for your available time yet."
+            "value": "The estimate assumes difficult recall. Time for assigned or due tasks is deducted after events and recurring tasks."
           }
         }
       }
@@ -24525,6 +24585,16 @@
         }
       }
     },
+    "Erneuter Abruf: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review: %lld min"
+          }
+        }
+      }
+    },
     "Ernährung": {
       "localizations": {
         "en": {
@@ -24797,6 +24867,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Initial study time in minutes"
+          }
+        }
+      }
+    },
+    "Erstes Lernen mit Abruf: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Initial study with recall: %lld min"
+          }
+        }
+      }
+    },
+    "Erstes Lernen: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Initial study: %lld min"
           }
         }
       }
@@ -25417,6 +25507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Missing attachments"
+          }
+        }
+      }
+    },
+    "Fehlende Lernzeit: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study time shortfall: %lld min"
           }
         }
       }
@@ -27566,6 +27666,16 @@
         }
       }
     },
+    "Für Tagesplanung auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select for day planner"
+          }
+        }
+      }
+    },
     "Für Titel, Suchtreffer und Texte ist zusätzlich „Notizen mit ChatGPT“ nötig. Anhänge, gelöschte Notizen, Tagebuch mit Gott, Bible Study und Dream Log werden nicht geteilt. Öffne geschützte Notizen zuerst in Notizen. Jeder Abruf erfordert eine neue Geräteprüfung. Ab diesem Abruf wird das Gespräch nicht weiter gespeichert. Sonst können Antworten im Verlauf Inhalte zitieren.": {
       "localizations": {
         "en": {
@@ -29161,16 +29271,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimated effort in hours"
-          }
-        }
-      }
-    },
-    "Geschätzter Lernbedarf: %lld Min.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estimated study time: %lld min"
           }
         }
       }
@@ -31238,6 +31338,16 @@
         }
       }
     },
+    "Heute lernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study today"
+          }
+        }
+      }
+    },
     "Heute melden bei": {
       "localizations": {
         "en": {
@@ -31344,6 +31454,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Today, %@"
+          }
+        }
+      }
+    },
+    "Heute: %lld von %lld Min. zum Lernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today: %lld of %lld min available for study"
           }
         }
       }
@@ -34268,6 +34388,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No calendar access"
+          }
+        }
+      }
+    },
+    "Kalenderzugriff fehlt. Die freie Zeit ist unvollständig. Die Übergabe bleibt gesperrt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar access is missing. Available time may be inaccurate. You can’t send units to the day planner."
           }
         }
       }
@@ -37998,6 +38128,26 @@
         }
       }
     },
+    "Lernplan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study plan"
+          }
+        }
+      }
+    },
+    "Lernplan wird berechnet …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculating study plan…"
+          }
+        }
+      }
+    },
     "Lernstapel": {
       "localizations": {
         "en": {
@@ -38014,6 +38164,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Study time"
+          }
+        }
+      }
+    },
+    "Lernzeit: %lld von %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study time: %lld of %lld min"
           }
         }
       }
@@ -48347,6 +48507,16 @@
         }
       }
     },
+    "Prüfungstermin nicht bestätigt. Dieses Ziel fehlt in der Berechnung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam date unconfirmed. This goal is excluded from the calculation."
+          }
+        }
+      }
+    },
     "Puffer": {
       "localizations": {
         "en": {
@@ -53864,6 +54034,16 @@
         }
       }
     },
+    "Tages- und Wochenlast": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily and weekly workload"
+          }
+        }
+      }
+    },
     "Tagesabschluss": {
       "localizations": {
         "en": {
@@ -56422,6 +56602,16 @@
         }
       }
     },
+    "Ungedeckter Aufgabenaufwand: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unallocated task time: %lld min"
+          }
+        }
+      }
+    },
     "Ungeplant": {
       "localizations": {
         "en": {
@@ -58124,6 +58314,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preparation · %@ planned"
+          }
+        }
+      }
+    },
+    "Vorbereitung: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparation: %lld min"
           }
         }
       }
@@ -60734,6 +60934,16 @@
         }
       }
     },
+    "Wiederholungen: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviews: %lld min"
+          }
+        }
+      }
+    },
     "Wiederkehrend": {
       "localizations": {
         "en": {
@@ -62335,6 +62545,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan goals with ChatGPT"
+          }
+        }
+      }
+    },
+    "Ziele ohne bestätigte Frist: %lld. Ihr Bedarf ist noch offen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goals without a confirmed deadline: %lld. Their study time is still unknown."
           }
         }
       }
@@ -67609,6 +67829,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parent issue"
+          }
+        }
+      }
+    },
+    "Überhang bei wiederkehrenden Aufgaben: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring tasks over capacity: %lld min"
           }
         }
       }

@@ -218,3 +218,6 @@ RecallUITests 250
 
 # Initial estimate for learning focus and review at accessibility sizes.
 StudyFocusUITests 170
+
+# Initial estimate for study schedule scenarios.
+StudyScheduleUITests 180

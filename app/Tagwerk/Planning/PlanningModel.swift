@@ -194,6 +194,7 @@ final class PlanningModel {
     var pendingBlockDecision: PendingBlockDecision?
     var lastError: String?
 
+    let studyCandidates = StudyDayCandidates()
     let taskList: TaskListModel
     let calendarStore: CalendarStore
     let reminderStore: ReminderStore

@@ -637,13 +637,13 @@ struct SuggestionMoveSection: View {
 
     var body: some View {
         Section {
-            if !suggestion.isMovement {
+            if !suggestion.isMovement && !suggestion.isStudyBlock {
                 DatePicker("Tag", selection: dayBinding, in: environment.planning.today.startDate(in: calendar)..., displayedComponents: .date)
             }
             if suggestion.kind == .block, let start = suggestion.startMinutes, let minutes = suggestion.minutes {
                 DatePicker("Beginn", selection: startBinding(start), displayedComponents: .hourAndMinute)
                 // Moving the suggestion plans again, so the typed value is applied when the field closes.
-                if !suggestion.isMovement {
+                if !suggestion.isMovement && !suggestion.isStudyBlock {
                     ValueStepper("Dauer", value: durationBinding(minutes), in: 15...(6 * 60), step: 15, kind: .durationMinutes,
                                  unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
                 }
@@ -667,7 +667,7 @@ struct SuggestionMoveSection: View {
         } header: {
             Text("Von Hand ändern").foregroundStyle(.secondaryText)
         } footer: {
-            if !suggestion.isMovement && (suggestion.kind == .block || suggestion.kind == .move) {
+            if !suggestion.isMovement && !suggestion.isStudyBlock && (suggestion.kind == .block || suggestion.kind == .move) {
                 WrappingTextLabel.footnote("Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst.")
             } else {
                 WrappingTextLabel.footnote("Es bleibt ein Vorschlag, bis du ihn übernimmst.")

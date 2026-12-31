@@ -30,6 +30,10 @@ struct DeadlineCapacitySnapshot {
     let workedMinutes: [TaskID: Int]
     let expectedMinutes: [String: Int]
 
+    /// Occurrences from the same calendar read, before projection to date-only deadlines.
+    var deadlineOccurrences: [CalendarEvent] = []
+    var studyBlocks: [CalendarEvent] = []
+
     var today: PlanDay { PlanDay(date: asOf, calendar: calendar) }
 
     /// The estimate still needing a slot within this read. Untimed assignments are never a credit.
@@ -70,7 +74,7 @@ struct DeadlineCapacityService {
     /// A project may supply its own estimates and items outside the personal task selection.
     /// Keep calendar links and recurring reservations global even for a project-only balance.
     func snapshot(in range: ClosedRange<PlanDay>, asOf observation: Date? = nil,
-                  forecastTasks: [TaskItem]? = nil) async throws -> DeadlineCapacitySnapshot {
+                  forecastTasks: [TaskItem]? = nil, includeStudyEvents: Bool = false) async throws -> DeadlineCapacitySnapshot {
         let reminders = await planning.planningReminders().filter { !$0.isCompleted }
         let now = observation ?? planning.now()
         let calendar = planning.calendar
@@ -136,33 +140,48 @@ struct DeadlineCapacityService {
                               completedOccurrenceIDs: Set(plan.recurring.filter(\.isDone).map(\.taskID))))
         }
         let allDays = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
-        return DeadlineCapacitySnapshot(calendar: calendar, asOf: now, hasCalendarAccess: planning.calendarStore.calendarAccessState == .fullAccess,
+        let access = planning.calendarStore.calendarAccessState == .fullAccess
+        var exams: [CalendarEvent] = []
+        var study: [CalendarEvent] = []
+        if includeStudyEvents, access, planning.settings.studyGoalsModuleEnabled {
+            var seen = Set<String>()
+            for plan in state.plans {
+                for event in plan.events where !event.isCancelled && seen.insert(event.id).inserted {
+                    if StudyBlock.key(of: event) != nil { study.append(event) }
+                    else if state.deadlineEventIDs.contains(event.id) { exams.append(event) }
+                }
+            }
+        }
+        return DeadlineCapacitySnapshot(calendar: calendar, asOf: now, hasCalendarAccess: access,
                                         days: days, tasks: selected, assignments: planning.planStore.assignments(in: allDays),
                                         recurrenceRules: rules, events: events, anchors: anchors,
                                         eventLinks: state.eventLinks, workedMinutes: worked,
-                                        expectedMinutes: planning.settings.effortHistoryInPlanning ? expectations(selected, now) : [:])
+                                        expectedMinutes: planning.settings.effortHistoryInPlanning ? expectations(selected, now) : [:],
+                                        deadlineOccurrences: exams, studyBlocks: study)
     }
 
     /// Keep each calendar query within one year while preserving every day of long project horizons.
     /// Recurrence sessions and cumulative credits run across the joined plans, including year boundaries.
     private func calendarRead(in range: ClosedRange<PlanDay>, series: [RecurringSeries], openTasks: [TaskItem],
                               withDeadlines: Bool = true) throws
-        -> (plans: [DayPlan], eventLinks: [String: TaskID]) {
+        -> (plans: [DayPlan], eventLinks: [String: TaskID], deadlineEventIDs: Set<String>) {
         var plans: [DayPlan] = []
         var links: [String: TaskID] = [:]
+        var deadlineIDs = Set<String>()
         var start = range.lowerBound
         while start <= range.upperBound {
             try Task.checkCancellation()
             let end = min(range.upperBound, PlanDay(year: start.year, month: 12, day: 31))
             let state = planning.resolvedDayPlans(in: start...end, series: series, withDeadlines: withDeadlines, openTasks: openTasks)
             plans += state.plans
+            deadlineIDs.formUnion(state.deadlineEventIDs)
             for key in state.deadlineEventIDs {
                 if let id = state.links[key] { links[key] = id }
             }
             if end == range.upperBound { break }
             start = end.adding(days: 1, calendar: planning.calendar)
         }
-        return (plans, links)
+        return (plans, links, deadlineIDs)
     }
 
     /// The task list supplies visibility and the local estimate. Only a live record in the same
