@@ -138,6 +138,7 @@
   "Der Vorschlag liegt nach der zugehörigen Deadline.": "The suggestion is after the related deadline.",
   "Die Antwort passt nicht zum Zeitraum.": "The response doesn’t match the period.",
   "Die Aufgabe ist an diesem Tag nicht eingeplant.": "The task isn’t scheduled on this day.",
+  "Die Aufgabe ist schon für diesen Tag geplant. Wähle ein anderes Datum.": "This task is already scheduled for that day. Choose another date.",
   "Die Aufgabe ist schon einem Tag zugeordnet.": "The task is already assigned to a day.",
   "Die Aufgabe wurde doppelt vorgeschlagen.": "The task was suggested twice.",
   "Die Dauer ist ungültig.": "The duration is invalid.",
@@ -4032,6 +4033,7 @@
   "unbekannt": "unknown",
   "Fahrzeit unbekannt: ohne Fahrzeit gerechnet.": "Travel time unknown: calculated without travel time.",
   "von dir eingetragen · %@ los, %@ zurück": "entered by you · leave %@, back %@",
+  "Ohne Erinnerung wiederhergestellt – alle vier Plätze sind belegt": "Restored without a reminder – all four slots are taken",
   "Ohne Fahrzeit gerechnet.": "Calculated without travel time.",
   "„%@“ (%@) ist gefährdet. %@": "“%@” (%@) is at risk. %@",
   "Der Zeitblock „%@“ überschneidet sich %@. Er wird nicht verschoben.": "The time block “%@” overlaps by %@. It is not moved.",
@@ -5740,6 +5742,5 @@
   "Erneut löschen": "Try deleting again",
   "Kopie vom %@ erneut löschen": "Try deleting the copy from %@ again",
   "Aktuelle Konflikte prüfen": "Review current conflicts",
-  "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": "The conflicts have changed. Review the updated list.",
-  "Ohne Erinnerung wiederhergestellt – alle vier Plätze sind belegt": "Restored without a reminder – all four slots are taken"
+  "Die Konflikte haben sich geändert. Prüfe die aktuelle Liste erneut.": "The conflicts have changed. Review the updated list."
 }
