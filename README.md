@@ -266,6 +266,7 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 
 - **Plugins → Einkaufsliste** – Wähle **Mehr → Offene Artikel teilen …**. Prüfe in der Vorschau die offenen Artikel mit Kategorien und Mengen in Listenreihenfolge. Erledigte Artikel, mehrzeilige Notizen und unklare Mengenangaben lässt Tagwerk aus. Über **Teilen** wählst du anschließend in iOS den Empfänger aus.
 - **Plugins → Notizen** – Halte eine normale Notiz oder ein Rezept gedrückt und wähle **Duplizieren**. Die Kopie öffnet sich im selben Ordner und hat eigene Anhänge. Gesperrte Notizen und Inhalte privater Ordner sind ausgeschlossen. Fehlt ein Anhang, legt Tagwerk keine unvollständige Kopie an.
+- **Einstellungen → Notizen → Aus Notion importieren** – Wähle **Tagebuch mit Gott** oder **Bible Study** und den entpackten Notion-Export „Markdown & CSV“. Vorschau und Ergebnis zeigen getrennt, wie viele Markdown- und CSV-Dateien zu groß (über 2.000.000 Byte), unlesbar oder ungültig in UTF-8 kodiert sind. Andere Dateitypen zählen dabei nicht mit. Die übrigen passenden Seiten kannst du importieren. Ist keine Datei lesbar, prüfe die genannten Ursachen und wähle den Ordner erneut.
 - **Plugins → Freunde** – Gib einen Namen in die Suche ein. Die Treffer bleiben nach Ampelfarbe gruppiert. Du findest auch pausierte Personen und alle unter **Jetzt melden** eingeklappten Einträge.
 
 ## Finanzen
