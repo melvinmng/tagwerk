@@ -35,6 +35,7 @@ public struct StudyTaskBudget: Equatable, Sendable {
             ($0.target, $0.cutoff ?? .max, $0.id.key) < ($1.target, $1.cutoff ?? .max, $1.id.key)
         }
         for item in ordered where item.target <= last && seen.insert(item.id).inserted {
+            try Task.checkCancellation()
             guard var remaining = item.remainingMinutes else {
                 missingEstimateCount += 1
                 continue

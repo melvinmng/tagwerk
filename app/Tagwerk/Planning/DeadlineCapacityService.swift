@@ -75,7 +75,9 @@ struct DeadlineCapacityService {
     /// Keep calendar links and recurring reservations global even for a project-only balance.
     func snapshot(in range: ClosedRange<PlanDay>, asOf observation: Date? = nil,
                   forecastTasks: [TaskItem]? = nil, includeStudyEvents: Bool = false) async throws -> DeadlineCapacitySnapshot {
+        try Task.checkCancellation()
         let reminders = await planning.planningReminders().filter { !$0.isCompleted }
+        try Task.checkCancellation()
         let now = observation ?? planning.now()
         let calendar = planning.calendar
         let today = PlanDay(date: now, calendar: calendar)
@@ -88,7 +90,7 @@ struct DeadlineCapacityService {
         }
         let series = planning.recurringSeries(open: open, reminders: reminders)
         let rules = planning.recurrenceRules(for: series)
-        let state = try calendarRead(in: range, series: series, openTasks: open)
+        let state = try await calendarRead(in: range, series: series, openTasks: open, yieldBetweenYears: includeStudyEvents)
         let events = state.plans.flatMap(\.deadlines).filter(\.isEvent)
         let anchors = planning.deadlineAnchors(for: events) { state.eventLinks[$0] }
         let ordinaryStart = today.adding(days: -60, calendar: calendar)
@@ -105,14 +107,18 @@ struct DeadlineCapacityService {
         // A session can begin before the first requested day. Include that prefix only in the
         // core calculation. The adapter deducts elapsed work, never future blocks.
         let prefix = max(first, today)
-        var plans: [DayPlan] = []
+        var plans = state.plans
         if prefix < range.lowerBound {
             let before = prefix...range.lowerBound.adding(days: -1, calendar: calendar)
-            plans = try calendarRead(in: before, series: series, openTasks: open, withDeadlines: false).plans
+            let earlier = try await calendarRead(in: before, series: series, openTasks: open, withDeadlines: false)
+            plans = earlier.plans + plans
         }
-        plans += state.plans
         let closed = Dictionary(grouping: previous, by: \.value)
-        let inputs = plans.map { plan in
+        var inputs: [DeadlineDayInput] = []
+        inputs.reserveCapacity(plans.count)
+        for plan in plans {
+            if includeStudyEvents, let previous = inputs.last, previous.day.year != plan.day.year { await Task.yield() }
+            try Task.checkCancellation()
             var remaining = Dictionary(uniqueKeysWithValues: plan.recurringOccurrenceIDs.map { ($0, 0) })
             // An early completion also closes the session for blocks still ahead of the observation time.
             for (id, _) in closed[plan.day] ?? [] { remaining[id] = 0 }
@@ -123,12 +129,18 @@ struct DeadlineCapacityService {
                     remaining[item.taskID] = max(0, item.minutes - worked)
                 }
             }
-            return DeadlineDayInput(day: plan.day, capacityInput: planning.localCapacityInput(plan), calendar: calendar,
-                                    blocks: plan.blocks, links: plan.links, recurringMinutes: remaining)
+            inputs.append(DeadlineDayInput(day: plan.day, capacityInput: planning.localCapacityInput(plan), calendar: calendar,
+                                           blocks: plan.blocks, links: plan.links, recurringMinutes: remaining))
         }
-        let capacities = try DeadlineForecast.dailyCapacities(inputs, asOf: now, calendar: calendar, recurrenceRules: rules)
+        let capacities: [DeadlineCapacity]
+        if includeStudyEvents {
+            capacities = try await Self.studyCapacities(inputs, now: now, calendar: calendar, rules: rules)
+        } else {
+            capacities = try DeadlineForecast.dailyCapacities(inputs, asOf: now, calendar: calendar, recurrenceRules: rules)
+        }
         var days: [DeadlineCapacitySnapshot.Day] = []
         for index in plans.indices where range.contains(plans[index].day) {
+            try Task.checkCancellation()
             let plan = plans[index]
             let capacity = capacities[index]
             let occurrences = plan.recurring.filter { !$0.isDone && plan.day >= today }.map { item in
@@ -160,10 +172,16 @@ struct DeadlineCapacityService {
                                         deadlineOccurrences: exams, studyBlocks: study)
     }
 
+    /// Run the cross-year pass on the immutable inputs without holding the main actor.
+    private nonisolated static func studyCapacities(_ inputs: [DeadlineDayInput], now: Date, calendar: Calendar,
+                                                    rules: [TaskID: RecurrenceRule]) async throws -> [DeadlineCapacity] {
+        try DeadlineForecast.dailyCapacities(inputs, asOf: now, calendar: calendar, recurrenceRules: rules)
+    }
+
     /// Keep each calendar query within one year while preserving every day of long project horizons.
     /// Recurrence sessions and cumulative credits run across the joined plans, including year boundaries.
     private func calendarRead(in range: ClosedRange<PlanDay>, series: [RecurringSeries], openTasks: [TaskItem],
-                              withDeadlines: Bool = true) throws
+                              withDeadlines: Bool = true, yieldBetweenYears: Bool = false) async throws
         -> (plans: [DayPlan], eventLinks: [String: TaskID], deadlineEventIDs: Set<String>) {
         var plans: [DayPlan] = []
         var links: [String: TaskID] = [:]
@@ -179,7 +197,11 @@ struct DeadlineCapacityService {
                 if let id = state.links[key] { links[key] = id }
             }
             if end == range.upperBound { break }
-            start = end.adding(days: 1, calendar: planning.calendar)
+            let next = end.adding(days: 1, calendar: planning.calendar)
+            guard next > end else { throw DeadlineForecast.CoverageError.missingDay(end) }
+            start = next
+            // Let the study screen cancel or replace its request before starting another year.
+            if yieldBetweenYears { await Task.yield() }
         }
         return (plans, links, deadlineIDs)
     }

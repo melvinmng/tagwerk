@@ -161,6 +161,15 @@ enum DemoData {
                 let unit = StudyUnit(title: "Island", prompt: "Private question", initialMinutes: 30, reviewMinutes: 5)
                 let store = StudyGoalStore(context: environment.modelContainer.mainContext, settings: settings)
                 try store.save(StudyGoal(title: "Atlas", exam: .manual(exam), bufferDays: 1, units: [unit]), replacing: nil)
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestInvalidStudyDate") {
+                    let reference = EventReference(eventKey: "import", externalID: nil, calendarID: "test", title: "",
+                                                   start: Date(timeIntervalSinceReferenceDate: .greatestFiniteMagnitude))
+                    let goal = StudyGoal(title: "Archive", exam: .event(reference),
+                                         units: [.init(title: "Coast", initialMinutes: 45, reviewMinutes: 5)])
+                    let backup = try StudyGoalBackup(StudyGoalArchive(goal: goal))
+                    store.context.insert(backup.makeRecord())
+                    try store.context.save()
+                }
             } else if UITestMode.isPlannerDayRequested {
                 await seedPlannerDay(environment)
             }

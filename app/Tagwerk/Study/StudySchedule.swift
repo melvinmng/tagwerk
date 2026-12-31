@@ -1,33 +1,66 @@
 import Foundation
+import os
+import RemindersKit
 import TagwerkCore
 
-/// Limit the synchronous per-day read without letting a distant imported date block nearer goals.
+/// Calendar reads are paged by year, but their plans, inputs and capacities coexist in memory.
 struct StudyReadWindow {
     let range: ClosedRange<PlanDay>
     let excluded: Set<UUID>
 
-    init(archives: [StudyGoalArchive], today: PlanDay, calendar: Calendar) {
-        let start = today.startDate(in: calendar)
-        let end = calendar.date(byAdding: .year, value: 4, to: start) ?? start
-        let limit = PlanDay(date: end, calendar: calendar).adding(days: -1, calendar: calendar)
+    private static var availableMemory: Int {
+        let bytes = os_proc_available_memory()
+        #if targetEnvironment(simulator)
+        // The simulator can lack a process limit. Reserve the rest of the host for other apps and simulators.
+        if bytes == 0 { return Int(clamping: ProcessInfo.processInfo.physicalMemory / 16) }
+        #endif
+        return bytes
+    }
+
+    /// Estimate storage before expanding a date into daily records. Allow for array growth,
+    /// variable-size contents and a concurrent refresh of the same snapshot.
+    private static let bytesPerDay = (MemoryLayout<DayPlan>.stride + MemoryLayout<DeadlineDayInput>.stride
+        + MemoryLayout<DeadlineCapacity>.stride + MemoryLayout<DeadlineCapacitySnapshot.Day>.stride
+        + MemoryLayout<StudyPlan.Day>.stride) * 2 * 2 * 2
+
+    static func supports(_ start: Date, calendar: Calendar) -> Bool {
+        // Check the instant before asking Foundation to decompose a decoded floating-point value.
+        start >= PlanDay(year: 1, month: 1, day: 1).startDate(in: calendar)
+            && start < PlanDay(year: 10000, month: 1, day: 1).startDate(in: calendar)
+    }
+
+    init(archives: [StudyGoalArchive], today: PlanDay, calendar: Calendar,
+         canReadCalendar: Bool = true, availableBytes: Int = availableMemory) throws {
+        // The range includes today. Overlapping goals share the same daily records.
+        let dayBudget = availableBytes / Self.bytesPerDay
         var last = today
         var omitted = Set<UUID>()
         for archive in archives {
-            let exam: PlanDay
-            let margin: Int
+            try Task.checkCancellation()
+            let end: PlanDay
             switch archive.goal.exam {
             case .manual(let day):
-                exam = day
-                margin = 0
+                // Archives validate civil dates in UTC. A local date may have been skipped.
+                guard PlanDay(date: day.startDate(in: calendar), calendar: calendar) == day else {
+                    omitted.insert(archive.id)
+                    continue
+                }
+                end = day
             case .event(let reference):
-                exam = PlanDay(date: reference.start, calendar: calendar)
-                margin = eventReferenceTitleWindowDays
+                guard Self.supports(reference.start, calendar: calendar) else {
+                    omitted.insert(archive.id)
+                    continue
+                }
+                // Without access the resolver will report an unconfirmed exam. It needs no extra days.
+                guard canReadCalendar else { continue }
+                let exam = PlanDay(date: reference.start, calendar: calendar)
+                end = exam.adding(days: eventReferenceTitleWindowDays, calendar: calendar)
             }
-            guard exam <= limit else {
+            guard end.year <= 9999, end <= today || today.days(to: end, calendar: calendar) < dayBudget else {
                 omitted.insert(archive.id)
                 continue
             }
-            last = max(last, min(limit, exam.adding(days: margin, calendar: calendar)))
+            last = max(last, end)
         }
         range = today...last
         excluded = omitted
@@ -45,6 +78,27 @@ struct StudySchedule {
     let sessions: [StudySession]
     let booked: Set<String>
     private let focusSessions: [String: (event: CalendarEvent, session: StudySession)]
+
+    /// Reuse the planner's local week boundaries. Every day belongs to exactly one slice,
+    /// including partial weeks and weeks in which the local clock changes.
+    var weeklyLoads: [(week: StudyPlan.Week, days: ArraySlice<StudyPlan.Day>)] {
+        var start = plan.days.startIndex
+        return plan.weeks.indices.map { index in
+            let next = index + 1
+            let end = next < plan.weeks.count
+                ? plan.days[start...].firstIndex { $0.day >= plan.weeks[next].start } ?? plan.days.endIndex
+                : plan.days.endIndex
+            defer { start = end }
+            return (plan.weeks[index], plan.days[start..<end])
+        }
+    }
+
+    /// The immutable snapshot can be projected off the main actor in the caller's task.
+    static func calculate(archives: [StudyGoalArchive], snapshot: DeadlineCapacitySnapshot,
+                          excluded: Set<UUID>) async throws -> StudySchedule {
+        try Task.checkCancellation()
+        return try StudySchedule(archives: archives, snapshot: snapshot, excluded: excluded)
+    }
 
     /// Capture this value at focus start. Rating the session later must use its original archive.
     func session(for event: CalendarEvent) -> StudySession? {
@@ -70,8 +124,7 @@ struct StudySchedule {
         }
 
         let last = try StudyPlan.lastStudyDay(for: goals, today: first, calendar: calendar, resolveEvent: resolve)
-        let days = snapshot.days.filter { day in last.map { day.id <= $0 } ?? false }
-        let capacities = days.map(\.capacity)
+        let capacities = snapshot.days.prefix { day in last.map { day.id <= $0 } ?? false }.map(\.capacity)
         tasks = try StudyTaskBudget(capacities: capacities, commitments: snapshot.studyCommitments(in: capacities))
         recurringOverflowMinutes = Int(clamping: capacities.reduce(Int128.zero) { $0 + Int128($1.recurringOverflowMinutes) })
         let bookings = snapshot.studyBookings(for: goals)
@@ -127,10 +180,11 @@ private extension DeadlineCapacitySnapshot {
         return result
     }
 
-    func studyCommitments(in capacities: [DeadlineCapacity]) -> [StudyTaskBudget.Commitment] {
+    func studyCommitments(in capacities: [DeadlineCapacity]) throws -> [StudyTaskBudget.Commitment] {
         guard let last = capacities.last?.day else { return [] }
         let recurring = recurringTaskIDs
-        return tasks.compactMap { task in
+        return try tasks.compactMap { task in
+            try Task.checkCancellation()
             guard !task.isCompleted, task.recurrence == nil, !recurring.contains(task.id) else { return nil }
             let due = deadline(for: task)
             let assigned = assignments[task.id].flatMap { $0 >= today ? $0 : nil }
@@ -166,17 +220,23 @@ extension StudyGoalStore {
         func activeGoals() throws -> [StudyGoalArchive] {
             try load().filter { !$0.goal.units.isEmpty }.sorted { $0.id < $1.id }
         }
+        try Task.checkCancellation()
         let values = try activeGoals()
+        let revision = service.planning.pendingClearToken
+        let access = service.planning.pageAccess
         let calendar = service.planning.calendar
         let now = service.planning.now()
         let first = PlanDay(date: now, calendar: calendar)
-        let window = StudyReadWindow(archives: values, today: first, calendar: calendar)
+        let window = try StudyReadWindow(archives: values, today: first, calendar: calendar,
+                                         canReadCalendar: access.calendarAccess == .fullAccess)
         let snapshot = try await service.snapshot(in: window.range, asOf: now, includeStudyEvents: true)
+        let schedule = try await StudySchedule.calculate(archives: values, snapshot: snapshot, excluded: window.excluded)
         try Task.checkCancellation()
-        guard snapshot.today == first, service.planning.today == first,
+        guard snapshot.today == first, service.planning.today == first, service.planning.calendar == calendar,
+              service.planning.pendingClearToken == revision, service.planning.pageAccess == access,
               try activeGoals() == values else {
             throw Failure.changed
         }
-        return try StudySchedule(archives: values, snapshot: snapshot, excluded: window.excluded)
+        return schedule
     }
 }
