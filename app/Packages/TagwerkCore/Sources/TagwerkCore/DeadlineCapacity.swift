@@ -5,10 +5,11 @@ public struct DeadlineDayInput: Sendable {
     public let day: PlanDay
     private let input: CapacityInput
     private let linkedBlocks: [TaskID: [Range<Int>]]
-    let recurringMinutes: [TaskID: Int]
+    var recurringMinutes: [TaskID: Int]
 
     /// Use the resolved capacity, blocks and links of the same DayPlan. Pass the remaining effort of
-    /// unfinished occurrences by task, before crediting future blocks. Untimed assignments are information
+    /// unfinished occurrences by task, before crediting future blocks. Include zero for completed or
+    /// waived occurrences so that their session windows close. Untimed assignments are information
     /// only in CapacityInput. Their estimates enter the forecast through the open tasks exactly once.
     public init(day: PlanDay, capacityInput: CapacityInput, calendar: Calendar,
                 blocks: [CalendarEvent] = [], links: [String: TaskID] = [:], recurringMinutes: [TaskID: Int] = [:]) {
@@ -16,16 +17,25 @@ public struct DeadlineDayInput: Sendable {
         self.recurringMinutes = recurringMinutes
         let start = day.startDate(in: calendar)
         let length = day.dayLengthMinutes(in: calendar)
+        var resolved = capacityInput
         var ranges: [TaskID: [Range<Int>]] = [:]
         for block in blocks where !block.isAllDay {
             guard let id = links[block.id] else { continue }
             let lower = max(0, Int(block.start.timeIntervalSince(start) / 60))
             let upper = min(length, Int(block.end.timeIntervalSince(start) / 60))
-            if lower < upper { ranges[id, default: []].append(lower..<upper) }
+            guard lower < upper else { continue }
+            let range = lower..<upper
+            if block.isCancelled {
+                // Remove only this copy if the snapshot still includes the cancelled block.
+                if let index = resolved.blockIntervals.firstIndex(of: range) {
+                    resolved.blockIntervals.remove(at: index)
+                }
+            } else {
+                ranges[id, default: []].append(range)
+            }
         }
         linkedBlocks = ranges
         // A linked interval may already be in the snapshot. Capacity takes the union in either case.
-        var resolved = capacityInput
         resolved.blockIntervals += ranges.values.flatMap { $0 }
         input = resolved
     }
@@ -43,7 +53,7 @@ public struct DeadlineDayInput: Sendable {
         }
         let lunchStart = lunch.map { elapsed($0.lowerBound) } ?? 0
         let lunchLength = lunch.map { max(0, elapsed($0.upperBound) - lunchStart) } ?? 0
-        let busy = busyIntervals(events: events, on: day, calendar: calendar,
+        let busy = busyIntervals(events: events.filter { !$0.isCancelled }, on: day, calendar: calendar,
                                  excluding: excludedEventIDs.union(links.keys))
         let input = CapacityInput(hours: hours, lunchStartMinutes: lunchStart, lunchMinutes: lunchLength,
                                   bufferMinutes: max(0, bufferMinutes), busyIntervals: busy, untimedPlannedMinutes: 0,
@@ -52,6 +62,7 @@ public struct DeadlineDayInput: Sendable {
                   recurringMinutes: recurringMinutes)
     }
 
+    /// A single day credits only its own blocks. Use DeadlineForecast for cross-day session windows.
     /// Use a single observation time across all snapshots, overriding any stale nowMinutes.
     public func netCapacity(asOf now: Date, calendar: Calendar) -> DeadlineCapacity {
         var window = input
@@ -61,11 +72,12 @@ public struct DeadlineDayInput: Sendable {
             window.hours = WorkHours(startMinutes: max(hours.startMinutes, sinceStart), endMinutes: hours.endMinutes)
         }
         let credits = usableBlocks(in: window)
-        let recurring = recurringMinutes.reduce(0) { total, entry in
-            total + max(0, entry.value - (credits[entry.key]?.count ?? 0))
+        let recurring = recurringMinutes.reduce(Int128.zero) { total, entry in
+            let covered = credits[entry.key]?.count ?? 0
+            return total + max(0, Int128(entry.value) - Int128(covered))
         }
         return DeadlineCapacity(day: day, calendarFreeMinutes: max(0, capacity(window).freeMinutes),
-                                recurringMinutes: recurring, window: window, credits: credits)
+                                recurringTotal: recurring, window: window, credits: credits)
     }
 
     /// Only minutes that can actually serve a task count as planned work. Match the breakdown order
@@ -100,7 +112,9 @@ public struct DeadlineCapacity: Sendable {
     /// Remaining time after lunch, travel, buffered events, blocks and local reservations.
     public let calendarFreeMinutes: Int
     /// Uncovered work of unfinished recurring occurrences after usable blocks.
-    public let recurringMinutes: Int
+    /// The single-day view caps unrepresentable totals. The multi-day forecast reports an error.
+    public var recurringMinutes: Int { Int(clamping: recurringTotal) }
+    let recurringTotal: Int128
     public var freeMinutes: Int { max(0, calendarFreeMinutes - recurringMinutes) }
     public var recurringOverflowMinutes: Int { max(0, recurringMinutes - calendarFreeMinutes) }
 
