@@ -222,11 +222,30 @@ final class FoodResultLayoutUITests: UITestCase {
         let meal = app.buttons.matching(NSPredicate(format: "label == %@", "Essen")).firstMatch
         dragUntilClearOfBars(meal, towardsTopWhileAbsent: true, what: "Quick meal entry")
         meal.tap()
-        typeIn("Was hast du gegessen?", text: "Skyr")
-        tapButton(AccessibilityID.Common.hideKeyboard)
+        // Dismiss the initial autofocus before changing sources, including at the largest text size.
+        let title = app.navigationBars["Essen"].staticTexts["Essen"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        let typingHint = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "sliding your finger across the letters")).firstMatch
+        if typingHint.exists {
+            onScreen(label: "Continue").tap()
+            waitUntilGone(typingHint)
+        }
+        title.tap()
         waitUntilGone(app.keyboards.firstMatch)
+        waitUntilScreenIsStable()
         scrollTo(app.buttons["Meine Lebensmittel"].firstMatch, maxSwipes: 16)
         selectSegment("Meine Lebensmittel")
+
+        let prompt = "Was hast du gegessen?"
+        // The wrapping prompt can appear as static text before the editable row is on screen.
+        let field = app.textFields[prompt].firstMatch
+        dragUntilClearOfBars(field, towardsTopWhileAbsent: true, what: "Meal search field")
+        field.tap()
+        field.typeText("Skyr")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        waitUntilGone(app.keyboards.firstMatch)
+        XCTAssertEqual(field.value as? String, "Skyr")
     }
 
     private func openOnlineSearch() {
@@ -272,6 +291,16 @@ final class FoodResultLayoutUITests: UITestCase {
             XCTAssertLessThanOrEqual(vanilla.frame.width, 320)
             XCTAssertGreaterThan(vanilla.frame.height, 450)
             try AuditAllowlist.audit(app, screen: online ? "AX5 Online suchen" : "AX5 Meine Lebensmittel", for: [.textClipped])
+            // The clipping audit resizes text and can leave the list beyond its last realized cell.
+            // Reacquire the same flavor before opening its detail, even if the audit moved the viewport.
+            let auditedRow = result("Vanille")
+            if !auditedRow.exists || !auditedRow.isHittable {
+                dragPage(towardsTop: true)
+                waitUntilScreenIsStable()
+                scrollTo(auditedRow, maxSwipes: 16)
+            }
+            XCTAssertTrue(auditedRow.isHittable)
+            return auditedRow
         } else {
             XCTAssertLessThan(vanilla.frame.height, 115)
         }

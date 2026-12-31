@@ -72,8 +72,10 @@ final class SettingsNavigationUITests: UITestCase {
         try Self.exportLayout(app, screen: "Einstellungen › Remote-Kontakte")
         tab("Aufgaben")
         selectSegment("Remote")
+        waitUntilScreenIsStable()
         for title in ["Beispielvorgang", "Sprachmodell wechseln"] {
             let row = app.buttons[AccessibilityID.Tasks.row(title)].firstMatch
+            _ = scrollClearOfTabBar(row)
             XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
             XCTAssertTrue(row.label.contains("Alex Weber"), row.label)
         }

@@ -289,7 +289,11 @@ final class FriendsUITests: FriendsUITestCase {
         XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailLogContact].fastWaitForExistence(timeout: Self.timeout),
                       "The sheet did not close after \"Sichern\"")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        eventually("David did not move to \"Bald\"") { self.row("David").label.contains("Bald melden") }
+        XCTAssertTrue(app.navigationBars["Freunde"].fastWaitForExistence(timeout: Self.timeout))
+        // Saving moves David into a later section that the list may not have built yet.
+        let david = row("David")
+        scrollClearOfNotice(david)
+        eventually("David did not move to \"Bald\"") { david.exists && david.label.contains("Bald melden") }
     }
 
     func testContactSheetAudit() throws {

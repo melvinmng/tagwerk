@@ -1123,6 +1123,8 @@ final class AppEnvironment {
     /// Shows the task list with the section "Warte auf" opened (the day page's line "n wartende Aufgaben ruhen"). Replaces whatever was
     /// pushed on the tab "Aufgaben".
     func showWaiting() {
+        // The day hint counts all sources, including rows hidden by a previous task filter.
+        taskList.filter = .all
         settings.waitingSectionExpanded = true
         tasksPath = []
         requestedTab = 1
