@@ -14,7 +14,8 @@ struct BackupRulesTests {
         #expect(BackupRules.isOwnFile("Tagwerk-Sicherung-2026-11-19-1423.json"))
         #expect(BackupRules.isOwnFile(BackupRules.fileName(for: .now, calendar: calendar)))
         for name in ["Tagwerk-Sicherung-2026-11-19-1423.json.bak", "Tagwerk-Sicherung-2026-11-19.json", "meine-Datei.json",
-                     "Tagwerk-Sicherung-2026-11-19-1423 (1).json", "xTagwerk-Sicherung-2026-11-19-1423.json", "Tagwerk.json", ""] {
+                     "Tagwerk-Sicherung-2026-11-19-1423 (1).json", "xTagwerk-Sicherung-2026-11-19-1423.json", "Tagwerk.json", "",
+                     "Tagwerk-Sicherung-2026-11-19-1423.json\n", "Tagwerk-Sicherung-２０２６-11-19-1423.tagwerk"] {
             #expect(!BackupRules.isOwnFile(name), "\(name)")
         }
     }
@@ -55,6 +56,18 @@ struct BackupRulesTests {
         names += (6...10).map { "Tagwerk-Sicherung-2026-11-\(String(format: "%02d", $0))-0800.tagwerk" }
         let doomed = BackupRules.filesToDelete(names: names.shuffled())
         #expect(doomed == ["Tagwerk-Sicherung-2026-11-03-0800.json", "Tagwerk-Sicherung-2026-11-02-0800.json", "Tagwerk-Sicherung-2026-11-01-0800.json"])
+    }
+
+    @Test(arguments: [false, true])
+    func filesToDelete_reservesOneSlotAfterClockRollback(encrypted: Bool) {
+        let written = BackupRules.fileName(for: instant(2026, 11, 1), calendar: calendar, encrypted: encrypted)
+        let future = (2...9).map { day in
+            BackupRules.fileName(for: instant(2026, 11, day), calendar: calendar, encrypted: day.isMultiple(of: 2))
+        }
+        let names = future + [written]
+        #expect(BackupRules.filesToDelete(names: names, justWritten: written) == [future[1], future[0]])
+        #expect(BackupRules.filesToDelete(names: future, justWritten: written) == [future[0]])
+        #expect(BackupRules.filesToDelete(names: names, keeping: 1, justWritten: written) == Array(future.reversed()))
     }
 
     @Test func isOwnFile_safetyCopyNeverMatches() {

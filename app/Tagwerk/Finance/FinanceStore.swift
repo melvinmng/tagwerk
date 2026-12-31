@@ -46,10 +46,13 @@ final class FinanceStore {
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored let calendar: Calendar
+    @ObservationIgnored private let saveRecurringChange: (ModelContext) throws -> Void
     /// Bumped by every write (and by `noteExternalChange()`); views read it to follow changes.
     private(set) var revision = 0
 
-    init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk) {
+    init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk,
+         saveRecurringChange: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
+        self.saveRecurringChange = saveRecurringChange
         self.context = context
         self.now = now
         self.calendar = calendar
@@ -284,24 +287,58 @@ final class FinanceStore {
         return true
     }
 
-    func deleteRecurring(_ id: UUID) {
-        guard let record = recurringRecord(id) else { return }
-        context.delete(record)
-        save()
+    struct DeletedRecurring {
+        let id: UUID
+        let draft: FinanceRecurringDraft
+        let createdAt: Date
+        let isPaused: Bool
+        let cancelTaskKey: String?
     }
 
-    func restoreRecurring(_ draft: FinanceRecurringDraft, id: UUID, date: Date, paused: Bool, cancelTaskKey: String?) {
-        guard recurringRecord(id) == nil else { return }
-        let record = FinanceRecurringRecord(title: "", direction: draft.direction, amountCents: 0, createdAt: date)
-        apply(draft, to: record)
-        if let goalID = record.goalID, !goalRecords().contains(where: { $0.id == goalID }) {
-            record.goalID = nil
+    @discardableResult
+    func deleteRecurring(_ id: UUID) -> DeletedRecurring? {
+        guard let record = recurringRecord(id) else { return nil }
+        let snapshot = DeletedRecurring(id: id, draft: record.editDraft, createdAt: record.createdAt,
+                                        isPaused: record.isPaused, cancelTaskKey: record.cancelTaskKey)
+        guard commitRecurringChange({ context.delete(record) }) else { return nil }
+        return snapshot
+    }
+
+    func restoreRecurring(_ snapshot: DeletedRecurring) -> Bool {
+        guard !context.hasChanges else { return false }
+        let id = snapshot.id
+        do {
+            // A failed lookup must never be treated as permission to insert another copy.
+            let matches = FetchDescriptor<FinanceRecurringRecord>(predicate: #Predicate { $0.id == id })
+            if try context.fetch(matches).first != nil { return true }
+            let record = FinanceRecurringRecord(title: "", direction: snapshot.draft.direction,
+                                                amountCents: 0, createdAt: snapshot.createdAt)
+            apply(snapshot.draft, to: record)
+            if let goalID = record.goalID {
+                let goals = FetchDescriptor<FinanceGoalRecord>(predicate: #Predicate { $0.id == goalID })
+                if try context.fetch(goals).isEmpty { record.goalID = nil }
+            }
+            record.id = id
+            record.isPaused = snapshot.isPaused
+            record.cancelTaskKey = snapshot.cancelTaskKey
+            return commitRecurringChange { context.insert(record) }
+        } catch {
+            return false
         }
-        record.id = id
-        record.isPaused = paused
-        record.cancelTaskKey = cancelTaskKey
-        context.insert(record)
-        save()
+    }
+
+    private func commitRecurringChange(_ change: () -> Void) -> Bool {
+        // This synchronous operation may roll back only if it started with a clean shared context.
+        guard !context.hasChanges else { return false }
+        change()
+        do {
+            try saveRecurringChange(context)
+            revision += 1
+            return true
+        } catch {
+            context.rollback()
+            return false
+        }
     }
 
     func setPaused(_ id: UUID, _ paused: Bool) {

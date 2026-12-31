@@ -501,13 +501,7 @@ final class BackupService {
         guard let folder = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else { return nil }
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return nil }
-        let own = names.filter(BackupRules.isOwnFile)
-        let bytes = own.reduce(0) { total, name in
-            let size = (try? folder.appendingPathComponent(name).resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-            return total + size
-        }
-        return (own.count, bytes)
+        return try? AutomaticBackupStore(folder: folder).summary()
     }
 
     /// The status of the automatic backup for the card on the backup page.
@@ -526,7 +520,7 @@ final class BackupService {
     }
 
     /// Writes a backup into the chosen folder when the switch is on and the last one is a day old, then removes the files beyond
-    /// the newest seven (only files with the own name pattern). Errors land in `settings.lastBackupError` and block nothing.
+    /// the current backup and the six newest other regular backup files. Errors land in `settings.lastBackupError` and block nothing.
     @discardableResult
     func runAutomaticBackupIfDue() -> Outcome {
         guard settings.autoBackupEnabled else { return .disabled }
@@ -563,17 +557,12 @@ final class BackupService {
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
         let (data, name) = try makeBackupFile()
         do {
-            try data.write(to: folder.appendingPathComponent(name), options: .atomic)
+            try AutomaticBackupStore(folder: folder).write(data, named: name)
         } catch {
             throw BackupError.writeFailed
         }
         if stale, let fresh = try? folder.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
             settings.backupFolderBookmark = fresh
-        }
-        // Only files with the own name pattern are ever removed.
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        for old in BackupRules.filesToDelete(names: names) {
-            try? FileManager.default.removeItem(at: folder.appendingPathComponent(old))
         }
         return name
     }
