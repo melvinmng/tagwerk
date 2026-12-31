@@ -770,7 +770,8 @@ extension BackupEntities {
     /// caller's safety copy (see `BackupService.restore`).
     @MainActor
     func restore(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, replaceFinance: Bool = false,
-                 attachments: NoteAttachmentStore? = nil, pendingReadingIDs: Set<UUID>? = nil) throws {
+                 attachments: NoteAttachmentStore? = nil, pendingReadingIDs: Set<UUID>? = nil,
+                 didSaveDeletions: () -> Void = {}) throws {
         let previousSettings = AppSettingsBackup(settings)
         let previousFinanceSettings = FinanceSettingsBackup(settings)
         let previousGoalPlansMigrated = settings.goalPlansMigrated
@@ -779,7 +780,8 @@ extension BackupEntities {
         do {
             try replaceEntities(into: context, settings: settings, replacePrivate: replacePrivate, replaceFinance: replaceFinance,
                                 attachments: attachments, pendingReadingIDs: pendingReadingIDs,
-                                obsoleteAttachmentFiles: &obsoleteAttachmentFiles, writtenAttachmentFiles: &writtenAttachmentFiles)
+                                obsoleteAttachmentFiles: &obsoleteAttachmentFiles, writtenAttachmentFiles: &writtenAttachmentFiles,
+                                didSaveDeletions: didSaveDeletions)
         } catch {
             // Files of the old attachments stay: the safety copy needs them and a record may still point at them.
             let keep = Set(obsoleteAttachmentFiles)
@@ -809,7 +811,8 @@ extension BackupEntities {
     @MainActor
     private func replaceEntities(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, replaceFinance: Bool,
                                  attachments: NoteAttachmentStore?, pendingReadingIDs: Set<UUID>?,
-                                 obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL]) throws {
+                                 obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL],
+                                 didSaveDeletions: () -> Void) throws {
         // Validate provenance and local UUID collisions before the first destructive save.
         if let studyGoals { try StudyGoalBackup.replace(studyGoals, in: context) }
         if let sleepNights { try SleepNightBackup.replace(sleepNights, in: context) }
@@ -897,6 +900,8 @@ extension BackupEntities {
         if taskLoads != nil { try Self.deleteAll(TaskLoadRecord.self, in: context) }
         // Unique keys of the old records must be gone before records with the same keys come in.
         try context.save()
+        // All tables above share this first commit. A failed save still only needs a context rollback.
+        didSaveDeletions()
         for item in localTasks { context.insert(item.makeRecord()) }
         for item in localOccurrenceCompletions { context.insert(item.makeRecord()) }
         for item in dayAssignments { context.insert(item.makeRecord()) }

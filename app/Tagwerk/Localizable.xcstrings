@@ -20011,6 +20011,16 @@
         }
       }
     },
+    "Die Wecker konnten nicht gelesen werden. Es wurde nichts ersetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your alarms could not be read. Nothing was replaced."
+          }
+        }
+      }
+    },
     "Die Wecklautstärke regelt iOS.": {
       "localizations": {
         "en": {
@@ -20047,6 +20057,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restore failed. Your existing alarms are unchanged."
+          }
+        }
+      }
+    },
+    "Die Wiederherstellung konnte nicht gestartet werden. Es wurde nichts ersetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The restore could not start. Nothing was replaced."
           }
         }
       }

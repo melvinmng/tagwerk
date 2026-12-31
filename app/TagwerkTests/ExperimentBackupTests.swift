@@ -315,12 +315,12 @@ struct ExperimentBackupTests {
         #expect(reachedAlarms)
         #expect(try ExperimentBackup.collect(in: destination.mainContext) == before)
         #expect(!ExperimentSamples.open(destination).loadFailed)
-        // The in-memory rollback is independent of whether the rest of the copy can be opened.
+        // A supplied copy must be verified before either table or any alarm is replaced.
         reachedAlarms = false
-        #expect(throws: BackupService.BackupError.recoveryFailed) {
+        #expect(throws: BackupService.BackupError.safetyCopyFailed) {
             try receiver.restore(inspection, recoveringFrom: Data())
         }
-        #expect(reachedAlarms)
+        #expect(!reachedAlarms)
         #expect(try ExperimentBackup.collect(in: destination.mainContext) == before)
     }
 }

@@ -1824,6 +1824,8 @@
   "Letzte Sicherung": "Last backup",
   "Automatische Sicherung": "Automatic backup",
   "Die Sicherheitskopie konnte nicht erstellt oder geprüft werden. Es wurde nichts ersetzt.": "The safety copy could not be created or verified. Nothing was replaced.",
+  "Die Wiederherstellung konnte nicht gestartet werden. Es wurde nichts ersetzt.": "The restore could not start. Nothing was replaced.",
+  "Die Wecker konnten nicht gelesen werden. Es wurde nichts ersetzt.": "Your alarms could not be read. Nothing was replaced.",
   "Tagwerk konnte nicht alle Daten lesen. Versuche die Sicherung erneut. Es wurde nichts ersetzt.": "Tagwerk could not read all your data. Try backing up again. Nothing was replaced.",
   "Ein Notizanhang lässt sich nicht vollständig lesen. Prüfe die Anhänge in den Notizen. Es wurde nichts ersetzt.": "A note attachment could not be read in full. Check your note attachments. Nothing was replaced.",
   "Noch keine": "None yet",
