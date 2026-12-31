@@ -170,7 +170,11 @@ extension FoodPickerSection {
             let tooShort = words.count < ProductSearchRules.minimumQueryLength
             VStack(alignment: .leading, spacing: 2) {
                 Button { coordinator.onlineSearch = OnlineSearchRequest(query: words) } label: {
-                    Label("Online suchen: „\(words)“", systemImage: "globe")
+                    if typeSize.isAccessibilitySize {
+                        FormActionLabel("Online suchen: „\(words)“", systemImage: "globe")
+                    } else {
+                        Label("Online suchen: „\(words)“", systemImage: "globe")
+                    }
                 }
                 .disabled(offline || tooShort)
                 .accessibilityIdentifier(AccessibilityID.FoodLookup.searchRow)
