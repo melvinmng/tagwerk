@@ -79,28 +79,30 @@ struct StudyGoalStore {
     }
 
     /// Use the same answer ID for retries. A stale focus screen cannot credit a changed unit.
-    func record(_ answer: StudyGoalArchive.Answer, in original: StudyGoalArchive) throws {
+    @discardableResult
+    func record(_ answer: StudyGoalArchive.Answer, in original: StudyGoalArchive) throws -> PlanDay {
         var next = original
         try next.record(answer)
+        guard let due = next.goal.units.first(where: { $0.id == answer.unitID })?.schedule?.dueDay else {
+            throw Failure.changed
+        }
         try commit(next, replacing: original, retry: answer)
+        return due
+    }
+
+    /// Check the exact snapshot and today's source permissions before a study start or answer.
+    func validateReview(_ target: StudyReviewTarget, books: BookLibrary? = nil,
+                        taskAvailable: (TaskID) -> Bool = { _ in false }) throws {
+        guard try load().contains(target.original) else { throw Failure.changed }
+        for source in target.unit.sources {
+            try requireSource(source, books: books, taskAvailable: taskAvailable)
+        }
     }
 
     /// Resolve access at the point of selection. Carry identities only, never source text.
     func link(_ source: StudySource, to unitID: UUID, in original: StudyGoalArchive,
               books: BookLibrary? = nil, taskAvailable: (TaskID) -> Bool = { _ in false }) throws {
-        guard settings.studyGoalsModuleEnabled else { throw Failure.disabled }
-        switch source {
-        case .note(let id):
-            guard settings.notesModuleEnabled != false, try allowsNote(id) else { throw Failure.sourceUnavailable }
-        case .book(let id, let chapterID):
-            guard settings.booksModuleEnabled, let books, let book = books.book(id), books.stored(id),
-                  chapterID == nil || book.chapters.contains(where: { $0.id == chapterID }),
-                  BookPDF.allowsStudyLink(books.file(id)) else { throw Failure.sourceUnavailable }
-        case .task(let id):
-            guard (!id.source.isRemote || settings.remoteModuleEnabled != false), taskAvailable(id) else {
-                throw Failure.sourceUnavailable
-            }
-        }
+        try requireSource(source, books: books, taskAvailable: taskAvailable)
         var goal = original.goal
         guard let index = goal.units.firstIndex(where: { $0.id == unitID }) else { throw Failure.changed }
         if !goal.units[index].sources.contains(source) { goal.units[index].sources.append(source) }
@@ -115,6 +117,22 @@ struct StudyGoalStore {
         goal.exam = .event(EventReference(eventKey: event.id, externalID: event.externalID, calendarID: event.calendarID,
                                           title: "", start: event.start))
         try commit(original.editing(goal), replacing: original)
+    }
+
+    private func requireSource(_ source: StudySource, books: BookLibrary?, taskAvailable: (TaskID) -> Bool) throws {
+        guard settings.studyGoalsModuleEnabled else { throw Failure.disabled }
+        switch source {
+        case .note(let id):
+            guard settings.notesModuleEnabled != false, try allowsNote(id) else { throw Failure.sourceUnavailable }
+        case .book(let id, let chapterID):
+            guard settings.booksModuleEnabled, let books, let book = books.book(id), book.valid, books.stored(id),
+                  chapterID == nil || book.chapters.filter({ $0.id == chapterID }).count == 1,
+                  BookPDF.allowsStudyLink(books.file(id)) else { throw Failure.sourceUnavailable }
+        case .task(let id):
+            guard (!id.source.isRemote || settings.remoteModuleEnabled != false), taskAvailable(id) else {
+                throw Failure.sourceUnavailable
+            }
+        }
     }
 
     /// Fail closed on ambiguous, missing or cyclic ancestry. Temporary unlocks never grant export rights.

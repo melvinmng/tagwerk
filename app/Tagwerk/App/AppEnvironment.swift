@@ -732,6 +732,14 @@ final class AppEnvironment {
                                     },
                                     shield: focusShield, asksDurationAtStart: { settings.focusAsksDurationAtStart })
         self.focus = focus
+        focus.validateStudy = { [weak library, weak taskList] target in
+            try StudyGoalStore(context: context, settings: settings).validateReview(target, books: library) { id in
+                guard let taskList, taskList.sourceStates[id.source] == .loaded,
+                      !taskList.loadingSources.contains(id.source) else { return false }
+                let matches = taskList.items.filter { $0.id == id }
+                return matches.count == 1 && !matches[0].isCompleted
+            }
+        }
         library.readingTimer = focus
         focus.postponeTask = { key in
             guard let id = TaskID(key: key) else { return }
