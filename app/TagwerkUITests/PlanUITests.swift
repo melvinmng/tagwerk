@@ -193,7 +193,7 @@ final class PlanUITests: UITestCase {
         tapButton("Woche")
         // Today can lie further down in the list; the rows exist only while they are on screen.
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
-        scrollTo(row)
+        dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: "Weekly appointment")
         XCTAssertTrue(row.label.contains("15:00"))
         XCTAssertEqual(row.label.components(separatedBy: "16:00").count, 2)
         try Self.exportLayout(app, screen: "Planen › Wochenzeiten")

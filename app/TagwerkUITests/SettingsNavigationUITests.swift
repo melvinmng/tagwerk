@@ -67,7 +67,10 @@ final class SettingsNavigationUITests: UITestCase {
         field.tap()
         field.typeText("Demo Freizeit")
         app.buttons["Anlegen"].tap()
-        XCTAssertTrue(app.buttons["Demo Freizeit"].waitForExistence(timeout: Self.timeout))
+        waitUntilGone(field)
+        let created = app.buttons["Demo Freizeit"].firstMatch
+        dragUntilClearOfBars(created, towardsTopWhileAbsent: false, what: "New calendar")
+        XCTAssertTrue(created.isSelected, "The newly created calendar must be active")
     }
 
     func testSettingsPageOpensFromItsRow() throws {

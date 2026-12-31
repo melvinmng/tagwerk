@@ -18,7 +18,8 @@ class SettingsLayoutTestCase: UITestCase {
         case .deadlineCalendars, .calendars, .reminderLists:
             let source = page == .reminderLists ? "Demo Aufgaben" : "Demo Uni"
             let item = app.buttons[source].firstMatch
-            XCTAssertTrue(item.waitForExistence(timeout: Self.timeout), "Direct navigation did not load the source list")
+            // EventKit order varies. A lazy list may not have built the demo row yet.
+            dragUntilClearOfBars(item, towardsTopWhileAbsent: false, what: "Source after direct navigation")
         default: break
         }
         eventually("The back control is not reachable on \(page.rawValue)") { bar.buttons.firstMatch.isHittable }
