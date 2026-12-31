@@ -87,7 +87,8 @@ final class HabitUITests: UITestCase {
         dragUntilClearOfBars(pause, towardsTopWhileAbsent: false, what: "Pause switch")
         setSwitchByDragging(pause, to: true)
         let delete = app.buttons["Gewohnheit löschen"]
-        dragUntilClearOfBars(delete, towardsTopWhileAbsent: false, what: "Delete habit")
+        // The tab bar behind the sheet does not obscure the last row of the editor.
+        scrollTo(delete)
         delete.tap()
         XCTAssertTrue(app.staticTexts["Gewohnheit löschen?"].waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(alert.exists)

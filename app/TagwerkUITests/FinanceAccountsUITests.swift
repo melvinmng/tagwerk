@@ -419,7 +419,8 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         visibleAccount("Girokonto").tap()
         let history = app.navigationBars["Girokonto"]
         XCTAssertTrue(history.waitForExistence(timeout: Self.timeout))
-        let warning = app.staticTexts["Das Konto und alle seine Stände werden gelöscht. 2 verknüpfte Sparziele bleiben erhalten und verwenden danach ihre manuell gespeicherten Beträge."]
+        let message = "Das Konto und alle seine Stände werden gelöscht. 2 verknüpfte Sparziele bleiben erhalten und verwenden danach ihre manuell gespeicherten Beträge."
+        let warning = app.staticTexts.matching(NSPredicate(format: "label == %@", message)).firstMatch
         let confirm = openDeletionDialog()
         XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
         app.buttons["Abbrechen"].firstMatch.tap()
