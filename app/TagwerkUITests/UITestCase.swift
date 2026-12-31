@@ -538,6 +538,18 @@ extension UITestCase {
         return query.firstMatch
     }
 
+    func verifyShoppingPreview(count: Int, containing items: [String]) {
+        tapButton("Mehr")
+        let share = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Offene Artikel teilen")).firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: Self.timeout))
+        share.tap()
+        let preview = app.staticTexts["shopping.sharePreview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        let rows = preview.label.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("• ") }
+        XCTAssertEqual(rows.count, count)
+        for item in items { XCTAssertTrue(rows.contains { $0 == "• " + item }, item) }
+    }
+
     /// Plugins › Einkaufsliste.
     func openShoppingList(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)

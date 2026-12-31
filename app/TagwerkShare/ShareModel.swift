@@ -1,6 +1,7 @@
 import Foundation
 import ImageIO
 import Observation
+import os
 import TagwerkCore
 import UIKit
 
@@ -14,9 +15,10 @@ final class ShareModel: SharePresentation {
     private(set) var thumbnail: UIImage?
     var target: ShareTarget = .task
     var title = ""
-    private(set) var text = ""
 
     private var extracted: ExtractedShare?
+    private var shortened = false
+    private var textBudget: Int { SharePayload.textBudget(availableBytes: os_proc_available_memory()) }
     private var isFinished = false
     private let extensionContext: NSExtensionContext?
     private let inboxDirectory: () -> URL?
@@ -46,8 +48,11 @@ final class ShareModel: SharePresentation {
         }
         let items = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []
         do {
-            let result = try await ShareExtractor.extract(from: items)
-            guard var classified = SharePayload.classify(result.parts) else {
+            var result = try await ShareExtractor.extract(from: items)
+            let prepared = SharePayload.classifyForInbox(result.parts, budget: textBudget)
+            result.parts.removeAll()
+            shortened = prepared.shortened
+            guard var classified = prepared.payload else {
                 try? FileManager.default.removeItem(at: result.directory)
                 throw ShareExtractionError.nothingShared
             }
@@ -57,7 +62,6 @@ final class ShareModel: SharePresentation {
             payload = classified
             target = classified.suggestedTarget
             title = classified.title
-            text = classified.text ?? ""
             thumbnail = result.files.first.flatMap { Self.thumbnail(of: $0.url) }
             state = .ready
         } catch ShareExtractionError.tooLarge {
@@ -77,11 +81,18 @@ final class ShareModel: SharePresentation {
         }
         state = .saving
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanText = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100_000))
+        let cleanText: String?
+        do {
+            cleanText = try payload.inboxText(for: target, shortened: shortened, budget: textBudget)
+        } catch {
+            try? FileManager.default.removeItem(at: extracted.directory)
+            state = .failed(String(localized: "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein."))
+            return
+        }
         var mail = payload.mail
         if mail != nil, target == .mailTask { mail?.subject = cleanTitle }
         let item = ShareInboxItem(
-            createdAt: Date(), target: target, title: cleanTitle, text: cleanText.isEmpty ? nil : cleanText,
+            createdAt: Date(), target: target, title: cleanTitle, text: cleanText,
             url: payload.url, pageTitle: payload.pageTitle, mail: mail)
         let sources = (target == .note || target == .recipe) ? extracted.files : []
         let inbox = ShareInbox(directory: directory)

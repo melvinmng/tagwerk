@@ -6,7 +6,7 @@ struct ShareShoppingDraftTests {
     private enum SaveError: Error { case unavailable }
 
     private var fullBatch: [String] {
-        (1...ShoppingInputParser.maxItems).map { "Artikel \($0)" }
+        (1...26).map { "Artikel \($0)" }
     }
 
     @Test func savingWithoutAListPreservesAllSourceLinesAndClosesOnlyOnce() {
@@ -33,7 +33,7 @@ struct ShareShoppingDraftTests {
         #expect(draft.canDismiss)
     }
 
-    @Test func correctedFailuresPrecedeTheQueueWithoutReplayingSuccesses() throws {
+    @Test func correctedFailuresRetainSourceOrderWithoutReplayingSuccesses() throws {
         var batch = fullBatch
         batch[0] = "2 Milch"
         batch[1] = "3 Milch"
@@ -41,46 +41,32 @@ struct ShareShoppingDraftTests {
         var draft = ShareShoppingDraft(text: (batch + tail).joined(separator: "\n"))
         let request = draft.beginAdding(hasList: true)
         let items = try #require(request)
-        #expect(items.count == batch.count)
+        #expect(items.count == 28)
         #expect(draft.beginAdding(hasList: true) == nil)
         #expect(!draft.save(.forLater) { _ in Issue.record("Cannot save while adding") })
         let discarded = draft.beginDismissal(discarding: true)
         #expect(!discarded)
 
         var stored: [String] = []
-        let finished = draft.completeAddition(failedIndices: [1], errorMessage: "Failed") { stored = $0 }
+        let finished = draft.completeAddition(failedIndices: [1, 26, 27], errorMessage: "Failed") { stored = $0 }
         #expect(!finished && draft.processed == batch.count - 1)
         #expect(stored == ["3 Milch"] + tail)
-        #expect(draft.text == "3 Milch" && draft.queued == tail)
-        draft.text = "1,5 l Hafermilch\nBrot"
+        #expect(draft.text == stored.joined(separator: "\n"))
+        draft.text = (["1,5 l Hafermilch", "Brot"] + tail).joined(separator: "\n")
         let saved = draft.save(.forLater) { stored = $0 }
         #expect(saved)
         #expect(stored == ["1,5 l Hafermilch", "Brot"] + tail)
     }
 
-    @Test func clearingFailedLinesStillSavesTheQueue() {
+    @Test func clearedFailuresCannotOverwriteTheCheckpointOrSubmitAgain() {
         var draft = ShareShoppingDraft(text: (fullBatch + ["Tee"]).joined(separator: "\n"))
         _ = draft.beginAdding(hasList: true)
-        _ = draft.completeAddition(failedIndices: [0], errorMessage: "Failed") { _ in }
+        var stored: [String] = []
+        _ = draft.completeAddition(failedIndices: [26], errorMessage: "Failed") { stored = $0 }
         draft.text = " , ; "
-        var stored: [String] = []
-        let saved = draft.save(.forLater) { stored = $0 }
-        #expect(saved && stored == ["Tee"])
-    }
-
-    @Test func continuingTwiceOnlyRevealsWaitingLines() {
-        var draft = ShareShoppingDraft(text: (fullBatch + ["Tee", "Brot"]).joined(separator: "\n"))
-        _ = draft.beginAdding(hasList: true)
-        _ = draft.completeAddition(failedIndices: [0], errorMessage: "Failed") { _ in }
-        draft.text = ""
-        draft.revealQueuedLines()
-        draft.revealQueuedLines()
-        #expect(draft.text == "Tee\nBrot" && draft.queued.isEmpty)
-        #expect(!draft.isAdding && draft.errorText == nil)
-        #expect(draft.beginAdding(hasList: false) == nil)
-        var stored: [String] = []
-        let saved = draft.save(.forLater) { stored = $0 }
-        #expect(saved && stored == ["Tee", "Brot"])
+        #expect(!draft.save(.forLater) { stored = $0 })
+        #expect(draft.beginAdding(hasList: true) == nil)
+        #expect(stored == ["Tee"])
     }
 
     @Test func retryingTheCheckpointKeepsTheSheetOpenForMoreCorrections() {
@@ -108,26 +94,23 @@ struct ShareShoppingDraftTests {
         #expect(!draft.canDismiss && !draft.isBusy)
         let dismissed = draft.beginDismissal()
         #expect(!dismissed)
-        #expect(draft.text == "Tee" && draft.queued == ["Brot"])
+        #expect(draft.text == "Tee" && draft.processed == 26)
         draft.text = "Grüner Tee"
         var stored: [String] = []
         let retried = draft.save(.forLater) { stored = $0 }
         #expect(retried && draft.isClosing && draft.failedSave == nil)
-        #expect(stored == ["Grüner Tee", "Brot"])
+        #expect(stored == ["Grüner Tee"])
     }
 
-    @Test func successfulBatchesAdvanceAndOnlyTheLastOneFinishes() throws {
-        var draft = ShareShoppingDraft(text: (fullBatch + ["Tee"]).joined(separator: "\n"))
-        _ = draft.beginAdding(hasList: true)
+    @Test func aHundredItemsFinishWithOneConfirmation() throws {
+        let lines = (1...100).map { "Artikel \($0)" }
+        var draft = ShareShoppingDraft(text: lines.joined(separator: "\n"))
+        let request = draft.beginAdding(hasList: true)
+        #expect(request?.map(\.name) == lines)
         var writes: [[String]] = []
         let finished = draft.completeAddition(failedIndices: [], errorMessage: nil) { writes.append($0) }
-        #expect(!finished && draft.canDismiss)
-        let request = draft.beginAdding(hasList: true)
-        let last = try #require(request)
-        #expect(last.map(\.name) == ["Tee"])
-        let done = draft.completeAddition(failedIndices: [], errorMessage: nil) { writes.append($0) }
-        #expect(done && draft.isClosing)
+        #expect(finished && draft.isClosing && draft.processed == 100)
         #expect(draft.beginAdding(hasList: true) == nil)
-        #expect(writes == [["Tee"]])
+        #expect(writes.isEmpty)
     }
 }

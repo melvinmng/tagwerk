@@ -91,7 +91,6 @@ final class RecipeImporter {
         var id: String { ShoppingName.key(listName) }
     }
 
-    static let maxItems = 40
     static let maxQuantityLength = 40
     static let maxSteps = 20
     static let maxStepLength = 300
@@ -311,7 +310,7 @@ final class RecipeImporter {
         guard !candidates.isEmpty else { throw Failure.nothingFound }
         return Result(title: String(note.title.prefix(maxTitleLength)),
                       servings: note.servings.flatMap { servingsRange.contains($0) ? $0 : nil },
-                      candidates: Array(candidates.prefix(maxItems)), steps: checked(steps: note.steps), sourceURL: note.sourceURL,
+                      candidates: candidates, steps: checked(steps: note.steps), sourceURL: note.sourceURL,
                       language: language, readLocally: true)
     }
 
@@ -379,8 +378,8 @@ final class RecipeImporter {
     }
 
     /// Checks the answer: empty names go, an unknown category becomes "Sonstiges", entries of the same name are merged
-    /// (the first quantity wins, a later one fills a gap), an item that is open on the list is marked, and at most
-    /// `maxItems` remain. The servings count only between 1 and 50, the steps are cut to 20 of 300 characters. No new
+    /// (the first quantity wins, a later one fills a gap), an item that is open on the list is marked.
+    /// The servings count only between 1 and 50, the steps are cut to 20 of 300 characters. No new
     /// category is ever created. `categoryNames` ends with "Sonstiges". With a `shoppingLanguage`, each entry's name and unit in
     /// that language are kept (empty ones are ignored, a name is cut at the limit); duplicates, the marks for items on the list
     /// and the categories then go by the name that goes on the list.
@@ -436,7 +435,7 @@ final class RecipeImporter {
         guard !candidates.isEmpty else { throw Failure.nothingFound }
         let servings = decoded.servings.flatMap { Int(exactly: $0.rounded()) }.flatMap { servingsRange.contains($0) ? $0 : nil }
         let title = String((decoded.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxTitleLength))
-        return Result(title: title, servings: servings, candidates: Array(candidates.prefix(maxItems)),
+        return Result(title: title, servings: servings, candidates: candidates,
                       steps: checked(steps: decoded.steps ?? []), sourceURL: sourceURL, language: language,
                       shoppingLanguage: shoppingLanguage)
     }
@@ -554,7 +553,7 @@ final class RecipeImporter {
     ausdrücklich als Zutat nennt, und ignoriere Werbung und Kommentare.
     - Ist "shopping_language" gesetzt und eine andere Sprache als "language", schreibe in shopping_name den kurzen Namen der \
     Zutat und in shopping_unit die Einheit in dieser Sprache; übersetze keine Eigennamen. Sonst sind beide null.
-    - Gib höchstens 40 Zutaten zurück.
+    - Gib alle Zutaten zurück.
     """
 
     static let schema = Data("""

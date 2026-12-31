@@ -4,14 +4,11 @@ import SwiftUI
 import TagwerkCore
 
 /// Editor for `update_shopping` (plan ki-vorschlaege-anpassen, task B3): name and quantity of each item to add, and
-/// which of the listed items are checked off. The function limits both lists to 30 entries; the editor says so
-/// instead of letting the call fail.
+/// which of the listed items are checked off.
 @MainActor
 @Observable
 final class ShoppingProposalEditor: ProposalEditor {
     nonisolated static let toolNames: Set<String> = ["update_shopping"]
-
-    static let maximum = 30
 
     struct Addition: Identifiable, Equatable {
         let id = UUID()
@@ -57,7 +54,6 @@ final class ShoppingProposalEditor: ProposalEditor {
     }
 
     func addItem() {
-        guard additions.count < Self.maximum else { return }
         additions.append(Addition(name: "", quantity: "", original: nil))
     }
 
@@ -70,7 +66,7 @@ final class ShoppingProposalEditor: ProposalEditor {
     private var checkedOff: [CheckOff] { checkOffs.filter(\.isOn) }
 
     var isValid: Bool {
-        (!namedAdditions.isEmpty || !checkedOff.isEmpty) && additions.count <= Self.maximum
+        !namedAdditions.isEmpty || !checkedOff.isEmpty
     }
 
     func arguments() -> Data {
@@ -113,7 +109,6 @@ private struct ShoppingProposalFields: View {
                 guard let index = offsets.first else { return }
                 let name = editor.additions[index].name
                 editor.removalID = environment.undo.removeRows(offsets, from: $editor.additions,
-                                                        limit: ShoppingProposalEditor.maximum,
                                                         title: name.isEmpty ? String(localized: "Artikel") : name)
             }
             Button {
@@ -122,11 +117,8 @@ private struct ShoppingProposalFields: View {
             } label: {
                 FormActionLabel("Artikel hinzufügen", systemImage: "plus")
             }
-            .disabled(editor.additions.count >= ShoppingProposalEditor.maximum)
         } header: {
             Text("Hinzufügen").foregroundStyle(.secondaryText)
-        } footer: {
-            if editor.additions.count >= ShoppingProposalEditor.maximum { Text("Höchstens 30 Artikel je Aufruf.").foregroundStyle(.secondaryText) }
         }
         if !editor.checkOffs.isEmpty {
             Section {

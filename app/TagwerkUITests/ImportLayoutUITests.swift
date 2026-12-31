@@ -302,6 +302,20 @@ final class ImportLayoutUITests: UITestCase {
         XCTAssertTrue(app.buttons["Brain Dump, 0"].waitForExistence(timeout: Self.timeout),
                       "Cancelling the import created a note")
     }
+    func testSharedShoppingListAddsAllLinesWithOneTap() {
+        let lines = (1...26).map { "Ware \($0)" } + ["1,5 kg Mehl", "2 Dosen Tomaten"]
+        // The simulator launch service splits arguments at line breaks.
+        let encoded = Data(lines.joined(separator: "\n").utf8).base64EncodedString()
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "share.shopping", "-TagwerkUITestShoppingText", encoded])
+        let bar = app.navigationBars["Einkauf"].firstMatch
+        let add = bar.buttons["28 hinzufügen"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        add.tap()
+        waitUntilGone(bar)
+        openShoppingList()
+        verifyShoppingPreview(count: 28, containing: ["1,5 kg Mehl", "2 Dosen Tomaten"])
+    }
+
     func testSharedShoppingList() throws { try inspect("shopping", title: "Einkauf") }
     func testSharedRecipe() throws { try inspect("recipe", title: "Rezept hinzufügen") }
 }

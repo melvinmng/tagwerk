@@ -182,6 +182,11 @@ struct UITestSheets: ViewModifier {
 
     private static func sharedItem(_ target: ShareTarget) -> ShareInboxItem {
         let title = "Planning the spring picnic with the whole team"
+        let args = ProcessInfo.processInfo.arguments
+        if target == .shopping, let index = args.firstIndex(of: "-TagwerkUITestShoppingText"), index + 1 < args.count,
+           let data = Data(base64Encoded: args[index + 1]), let text = String(data: data, encoding: .utf8) {
+            return ShareInboxItem(createdAt: .now, target: target, title: title, text: text)
+        }
         let text = "2 apples\n1 l milk\n2 bananas"
         let mail = MailMessage(subject: title, senderName: "Robin", bodyText: "Please bring the supplies on Friday.")
         return ShareInboxItem(createdAt: .now, target: target, title: title, text: text,
