@@ -26,7 +26,7 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
         tab("Erfassen")
         // At AX5 the quick entry controls precede the daily totals.
         let budget = app.descendants(matching: .any).matching(identifier: AccessibilityID.Capture.budgetLine).firstMatch
-        XCTAssertTrue(app.buttons["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Wochenrückblick"].fastWaitForExistence(timeout: Self.timeout))
         try audit("Erfassen")
         dragUpUntilHittable(budget)
         XCTAssertTrue(budget.isHittable, "The budget line is not reachable")
@@ -34,10 +34,10 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "AX5/dark Erfassen (Tagesbilanz)", for: [.textClipped])
 
         let reviewEntry = app.buttons["Wochenrückblick"].firstMatch
-        XCTAssertTrue(reviewEntry.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(reviewEntry.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(reviewEntry.isHittable, "The weekly review toolbar button is not reachable")
         reviewEntry.tap()
-        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].fastWaitForExistence(timeout: Self.timeout))
         try audit("Wochenrückblick")
         dragUpUntilHittable(app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.trendLink).firstMatch)
         waitUntilScreenIsStable()
@@ -48,7 +48,7 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
 
         openShoppingList()
         let instruction = app.staticTexts["Artikel eingeben und auf Plus tippen."].firstMatch
-        XCTAssertTrue(instruction.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(instruction.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertLessThan(instruction.frame.maxY, app.textFields["Artikel hinzufügen"].firstMatch.frame.minY,
                           "The input bar covers the empty list guidance")
         let source = app.staticTexts["shopping.source"].firstMatch

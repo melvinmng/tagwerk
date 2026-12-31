@@ -43,25 +43,25 @@ class RecipeScreensAuditCase: UITestCase {
         openNotes()
         openRecipesFolder()
         let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Demo Linsensuppe")).firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "Demo recipe missing in the folder")
+        XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout), "Demo recipe missing in the folder")
         try audit("Rezepte")
 
         tapAboveInputBar(note)
-        guard app.navigationBars["Rezepte"].waitForNonExistence(timeout: Self.timeout) else {
+        guard app.navigationBars["Rezepte"].fastWaitForNonExistence(timeout: Self.timeout) else {
             return XCTFail("The recipe list stayed open after tapping the note")
         }
-        XCTAssertTrue(app.buttons["Mehr"].firstMatch.waitForExistence(timeout: Self.timeout), "Recipe note did not open")
+        XCTAssertTrue(app.buttons["Mehr"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "Recipe note did not open")
         // The note view loads its content after the page opened; the audit must not run on the empty page. On a busy machine
         // the content took longer than the usual wait (a failed run showed it right after the 10 seconds), so this wait is longer.
         let content = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "rote Linsen", "rote Linsen")).firstMatch
-        XCTAssertTrue(content.waitForExistence(timeout: 3 * Self.timeout), "The recipe note shows no content")
+        XCTAssertTrue(content.fastWaitForExistence(timeout: 3 * Self.timeout), "The recipe note shows no content")
         try audit("Rezept-Notiz")
 
         app.buttons["Mehr"].firstMatch.tap()
         tapButton("Zutaten auf die Einkaufsliste")
         // The note is the source already: the sheet shows a line naming it and the purpose buttons (EK3b).
         tapScrolling(AccessibilityID.Shopping.recipeToList)
-        XCTAssertTrue(app.navigationBars["Zutaten"].waitForExistence(timeout: Self.timeout), "Ingredient result did not open")
+        XCTAssertTrue(app.navigationBars["Zutaten"].fastWaitForExistence(timeout: Self.timeout), "Ingredient result did not open")
         try audit("Zutaten (Rezept)")
     }
 
@@ -70,10 +70,10 @@ class RecipeScreensAuditCase: UITestCase {
         openNotes()
         openRecipesFolder()
         tapButton("Rezept mit ChatGPT anlegen")
-        XCTAssertTrue(app.navigationBars["Rezept anlegen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Rezept anlegen"].fastWaitForExistence(timeout: Self.timeout))
         try audit("Rezept anlegen (Eingabe)")
         let editor = app.textViews.firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout), "Recipe text field missing")
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout), "Recipe text field missing")
         XCTAssertEqual(editor.label, "Rezepttext")
         let initialHeight = editor.frame.height
         editor.tap()
@@ -82,7 +82,7 @@ class RecipeScreensAuditCase: UITestCase {
         // The keyboard is a process of its own, and animations of the app cannot be turned off there: wait for the button above it
         // (the symbol "Tastatur ausblenden"; it exists as soon as the keyboard is up), close it, and wait until the keyboard is really gone.
         tapButton("Tastatur ausblenden")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: Self.timeout), "The keyboard did not close")
+        XCTAssertTrue(app.keyboards.firstMatch.fastWaitForNonExistence(timeout: Self.timeout), "The keyboard did not close")
         waitUntilScreenIsStable()
         XCTAssertEqual(editor.value as? String, example)
         XCTAssertEqual(editor.frame.height, initialHeight, accuracy: 3)
@@ -94,7 +94,7 @@ class RecipeScreensAuditCase: UITestCase {
         waitFor("Nicht jetzt")
         try audit("Rezept anlegen (Einwilligung)")
         tapScrolling("Einverstanden")
-        XCTAssertTrue(app.navigationBars["Rezept speichern"].waitForExistence(timeout: 20), "Confirmation did not open")
+        XCTAssertTrue(app.navigationBars["Rezept speichern"].fastWaitForExistence(timeout: 20), "Confirmation did not open")
         try audit("Rezept anlegen (Bestätigung)")
     }
 
@@ -103,7 +103,7 @@ class RecipeScreensAuditCase: UITestCase {
         openShoppingList()
         app.buttons["Mehr"].firstMatch.tap()
         tapButton("Rezept hinzufügen …")
-        XCTAssertTrue(app.navigationBars["Rezept hinzufügen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Rezept hinzufügen"].fastWaitForExistence(timeout: Self.timeout))
         try audit("Einkauf › Rezept hinzufügen")
         app.buttons["Notiz"].firstMatch.tap()
         waitFor("Demo Linsensuppe")
@@ -128,11 +128,11 @@ class RecipeScreensAuditCase: UITestCase {
         XCTAssertLessThanOrEqual(translate.frame.maxY, field.frame.minY)
         try audit("Einkaufsliste › Karte „übersetzen“")
         tapAboveInputBar(translate, input: field)
-        guard app.navigationBars["Mit ChatGPT übersetzen"].waitForExistence(timeout: Self.timeout) else {
+        guard app.navigationBars["Mit ChatGPT übersetzen"].fastWaitForExistence(timeout: Self.timeout) else {
             return XCTFail("The translation consent page did not open")
         }
         tapScrolling("Einverstanden und übersetzen")
-        XCTAssertTrue(app.navigationBars["Übersetzung"].waitForExistence(timeout: Self.timeout), "The preview did not open")
+        XCTAssertTrue(app.navigationBars["Übersetzung"].fastWaitForExistence(timeout: Self.timeout), "The preview did not open")
         try audit("Einkaufsliste › Übersetzung")
     }
 
@@ -141,7 +141,7 @@ class RecipeScreensAuditCase: UITestCase {
     /// `SettingsNavigationUITests`. The pages are › Sprachen (content languages), › KI › Spracheingabe und Vorlesen (voice settings),
     /// › Erfassen (goal water), › Einkaufsliste (consent) and › Siri & Kurzbefehle (phrases, G3).
     func auditSettingsPage(_ page: SettingsPage, _ audit: Audit) throws {
-        XCTAssertTrue(app.navigationBars[page.navigationTitle].waitForExistence(timeout: Self.timeout), "\(page.report) did not open")
+        XCTAssertTrue(app.navigationBars[page.navigationTitle].fastWaitForExistence(timeout: Self.timeout), "\(page.report) did not open")
         if page.method == SettingsPage.voice.method {
             // The rows "Sprachpaket …" show "…" until the state of the language packs is known and then a longer text (more lines in
             // the large text size). The audit must not run in between.
@@ -162,12 +162,12 @@ class RecipeScreensAuditCase: UITestCase {
     func auditSettingsSearch(_ audit: Audit) throws {
         tab("Einstellungen")
         let field = adaptiveListSearchField
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field")
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout), "The settings have no search field")
         field.tap()
         // The return key ends the input and takes the keyboard (with its suggestion bar) off the screen: the audit must see the hits only.
         field.typeText("Stimme\n")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spracheingabe und Vorlesen")).firstMatch
-            .waitForExistence(timeout: Self.timeout), "The search shows no hit")
+            .fastWaitForExistence(timeout: Self.timeout), "The search shows no hit")
         try audit("Einstellungen › Suche")
         if app.launchArguments.contains("accessibility5") {
             XCTAssertEqual(field.value as? String, "Stimme")
@@ -219,9 +219,9 @@ class RecipeScreensAuditCase: UITestCase {
 
     private func openRecipesFolder() {
         let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rezepte")).firstMatch
-        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout), "Folder Rezepte missing")
+        XCTAssertTrue(folder.fastWaitForExistence(timeout: Self.timeout), "Folder Rezepte missing")
         folder.tap()
-        XCTAssertTrue(app.navigationBars["Rezepte"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Rezepte"].fastWaitForExistence(timeout: Self.timeout))
     }
 }
 

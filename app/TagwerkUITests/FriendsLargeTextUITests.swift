@@ -14,7 +14,7 @@ final class FriendsLargeTextUITests: FriendsUITestCase {
 
     func testAuditFriendsListLargestTextAndDark() throws {
         openFriends()
-        XCTAssertTrue(row("Jonas").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row("Jonas").fastWaitForExistence(timeout: Self.timeout))
         try audit("Freunde")
     }
 
@@ -29,7 +29,7 @@ final class FriendsLargeTextUITests: FriendsUITestCase {
         openFriend("Jonas")
         openContactSheet()
         let kind = app.buttons[AccessibilityID.Friends.contactKind].firstMatch
-        XCTAssertTrue(kind.waitForExistence(timeout: Self.timeout), "The large text layout must offer the full contact kind menu")
+        XCTAssertTrue(kind.fastWaitForExistence(timeout: Self.timeout), "The large text layout must offer the full contact kind menu")
         XCTAssertGreaterThanOrEqual(kind.frame.height, Self.minimumTapTarget)
         try audit("Kontakt festhalten")
     }
@@ -37,7 +37,7 @@ final class FriendsLargeTextUITests: FriendsUITestCase {
     func testAuditImportSheetLargestTextAndDark() throws {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addFromContacts)
-        XCTAssertTrue(app.buttons[AccessibilityID.Friends.importConfirm].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.importConfirm].fastWaitForExistence(timeout: Self.timeout))
         let circle = app.buttons[AccessibilityID.Friends.importCircle].firstMatch
         XCTAssertTrue(circle.isHittable)
         XCTAssertGreaterThan(circle.frame.height, 70, "The circle title and selected value must have separate lines at AX5")
@@ -50,7 +50,7 @@ final class FriendsLargeTextUITests: FriendsUITestCase {
     func testAuditAddSheetLargestTextAndDark() throws {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addWithoutContact)
-        XCTAssertTrue(app.textFields[AccessibilityID.Friends.addGivenName].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.textFields[AccessibilityID.Friends.addGivenName].fastWaitForExistence(timeout: Self.timeout))
         try audit("Neue Person")
     }
 

@@ -23,7 +23,7 @@ final class RemoteSelectionUITests: UITestCase {
 
     private func checkInboxHint(_ name: String) {
         let hint = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
-        XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(hint.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(hint.isHittable)
     }
 
@@ -35,12 +35,12 @@ final class RemoteSelectionUITests: UITestCase {
 
     private func finish() {
         app.navigationBars.buttons["Fertig"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Einstellungen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Einstellungen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testEnglishAutomaticAndManualSelection() throws {
         let automatic = app.buttons["Automatic"].firstMatch
-        XCTAssertTrue(automatic.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(automatic.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(automatic.isSelected)
         checkInboxHint("GitHub inbox")
         selectSegment("Manual")
@@ -63,7 +63,7 @@ final class RemoteSelectionUITests: UITestCase {
         app.buttons["Sprint"].firstMatch.tap()
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.45))
         edge.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.45)))
-        XCTAssertTrue(app.navigationBars["Einstellungen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Einstellungen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         openSelection("jira", mode: "Manuell")
         check("Sprint", selected: true)
         check("Wichtig", selected: false)
@@ -91,7 +91,7 @@ final class RemoteSelectionUITests: UITestCase {
         selectSegment("Remote")
         let github = app.buttons[AccessibilityID.Tasks.row("Sprachmodell wechseln")].firstMatch
         let jira = app.buttons[AccessibilityID.Tasks.row("Beispielvorgang")].firstMatch
-        XCTAssertTrue(jira.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(jira.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(github.exists)
         tab("Einstellungen")
         openSelection("github", mode: "Manuell")
@@ -100,7 +100,7 @@ final class RemoteSelectionUITests: UITestCase {
         selectSegment("Automatisch")
         finish()
         tab("Aufgaben")
-        XCTAssertTrue(github.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(github.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(jira.exists)
         tab("Einstellungen")
         openSelection("github", mode: "Automatisch")

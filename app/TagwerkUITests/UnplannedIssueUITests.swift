@@ -18,11 +18,11 @@ final class UnplannedIssueUITests: UITestCase {
     func testMonthPickerShowsJiraKeyAndProject() {
         launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkUITestJiraTasks", "-TagwerkUITestScreen", "layout.monthTasks"])
         let field = adaptiveListSearchField
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         field.tap()
         field.typeText("app-42")
         let issue = app.buttons["APP-42 Beispielvorgang"].firstMatch
-        XCTAssertTrue(issue.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(issue.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue((issue.value as? String)?.contains("Jira · Entwicklung") == true)
         XCTAssertFalse(app.buttons["Literatur sichten"].firstMatch.exists)
     }

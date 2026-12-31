@@ -32,9 +32,9 @@ final class EventReminderUITests: UITestCase {
     private func openSprechstunde(file: StaticString = #filePath, line: UInt = #line) {
         waitFor("Sprechstunde")
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The appointment is not in the day", file: file, line: line)
+        XCTAssertTrue(entry.fastWaitForExistence(timeout: Self.timeout), "The appointment is not in the day", file: file, line: line)
         entry.tap()
-        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet did not open", file: file, line: line)
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The sheet did not open", file: file, line: line)
         revealReminderRow(file: file, line: line)
     }
 
@@ -46,7 +46,7 @@ final class EventReminderUITests: UITestCase {
     /// Back from the page to the detail sheet.
     private func leavePage(file: StaticString = #filePath, line: UInt = #line) {
         let back = app.navigationBars["Erinnerungen"].buttons.firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: Self.timeout), "The page has no back button", file: file, line: line)
+        XCTAssertTrue(back.fastWaitForExistence(timeout: Self.timeout), "The page has no back button", file: file, line: line)
         back.tap()
         waitUntilGone(app.navigationBars["Erinnerungen"])
     }
@@ -71,7 +71,7 @@ final class EventReminderUITests: UITestCase {
         XCTAssertLessThanOrEqual(start.frame.maxY, end.frame.minY)
         try Self.exportLayout(app, screen: "Planen › Termindetails")
         reminderRow.tap()
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout), "The page did not open")
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout), "The page did not open")
         scrollTo(app.buttons["15 Minuten vorher"].firstMatch)
         tapButton("15 Minuten vorher")
         XCTAssertTrue(app.buttons["15 Minuten vorher"].firstMatch.isSelected, "The choice is not marked as selected")
@@ -87,15 +87,15 @@ final class EventReminderUITests: UITestCase {
     func testOwnDistanceKeepsThePageOpenAndIsStoredOnce() throws {
         openSprechstunde()
         reminderRow.tap()
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout))
         openOwnReminder()
-        XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout), "The page for an own distance did not open")
+        XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].fastWaitForExistence(timeout: Self.timeout), "The page for an own distance did not open")
         try Self.exportLayout(app, screen: "Erinnerungen › Eigener Abstand")
         // The picker starts at "1 Stunde".
         tapButton("Hinzufügen")
         // Back on the selection page, the row of the new distance is selected; the detail sheet is not yet changed.
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["1 Stunde vorher"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["1 Stunde vorher"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["1 Stunde vorher"].firstMatch.isSelected, "The new distance is not selected")
         leavePage()
         eventually("The row does not show the own distance") { self.rowValue == "1 Stunde vorher" }
@@ -105,9 +105,9 @@ final class EventReminderUITests: UITestCase {
     func testPreviewNamesTheStoredDistanceForATimeOfDay() {
         openSprechstunde()
         reminderRow.tap()
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout))
         openOwnReminder()
-        XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].fastWaitForExistence(timeout: Self.timeout))
         let preview = app.staticTexts[AccessibilityID.EventReminders.fireDatePreview]
         let pastWarning = app.staticTexts["Der Hinweis liegt in der Vergangenheit."]
         eventually("The one-hour offset should show 1 January at 14:00") {
@@ -120,16 +120,16 @@ final class EventReminderUITests: UITestCase {
         eventually("The time-of-day offset should show 31 December at 18:00") {
             preview.exists && preview.label.contains("31. Dez. 2026") && preview.label.contains("18:00")
         }
-        XCTAssertTrue(pastWarning.waitForExistence(timeout: Self.timeout), "The previous evening should be marked as past")
+        XCTAssertTrue(pastWarning.fastWaitForExistence(timeout: Self.timeout), "The previous evening should be marked as past")
         let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Der Kalender speichert das als „21 Stunden vorher“")).firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "The preview does not name the stored distance")
+        XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout), "The preview does not name the stored distance")
         XCTAssertTrue(app.buttons["Hinzufügen"].firstMatch.isEnabled)
     }
 
     func testOpeningAndLeavingThePageChangesNothing() {
         openSprechstunde()
         reminderRow.tap()
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout))
         leavePage()
         XCTAssertEqual(rowValue, "Keine", "Leaving the page without a tap changed the row")
         XCTAssertFalse(app.buttons["Nur diesen Termin"].exists, "A question for the reach appeared without a change")
@@ -141,7 +141,7 @@ final class EventReminderUITests: UITestCase {
         scrollClearOfNotice(edit, inHalfSheet: true)
         edit.tap()
         let editor = app.navigationBars["Termin bearbeiten"]
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
         return editor
     }
 
@@ -172,27 +172,27 @@ final class EventReminderUITests: UITestCase {
         let systemEditor = app.buttons["Wiederholung und Teilnehmende …"].firstMatch
         scrollTo(systemEditor)
         systemEditor.tap()
-        XCTAssertTrue(app.buttons["Verwerfen und Apple-Editor öffnen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Verwerfen und Apple-Editor öffnen"].fastWaitForExistence(timeout: Self.timeout))
         tapButton("Weiter bearbeiten")
         XCTAssertEqual(allDay.value as? String, "1")
         tapButton("Abbrechen")
         tapButton("Verwerfen und schließen")
         waitUntilGone(editor)
-        XCTAssertTrue(app.navigationBars["Termin"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Termin"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     /// Aufgaben › "Literatur sichten" › editor › "Zeitblock hinzufügen" › "Sichern", then back to "Planen" (as in PlanUITests).
     private func addTimeBlockToTheLiteratureTask(file: StaticString = #filePath, line: UInt = #line) {
         tab("Aufgaben", file: file, line: line)
         let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")]
-        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout), "The task row is missing", file: file, line: line)
+        XCTAssertTrue(task.fastWaitForExistence(timeout: Self.timeout), "The task row is missing", file: file, line: line)
         dragPage(towardsTop: false)
         let save = app.buttons["Sichern"].firstMatch
         var attempts = 0
         while !save.exists && attempts < 3 {
             if !task.isHittable { dragPage(towardsTop: false) }
             if task.isHittable { task.tap() }
-            _ = save.waitForExistence(timeout: Self.timeout / 2)
+            _ = save.fastWaitForExistence(timeout: Self.timeout / 2)
             attempts += 1
         }
         XCTAssertTrue(save.exists, "The task editor did not open", file: file, line: line)
@@ -207,9 +207,9 @@ final class EventReminderUITests: UITestCase {
         waitFor("Sprechstunde")
         addTimeBlockToTheLiteratureTask()
         let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The time block is not in the day")
+        XCTAssertTrue(block.fastWaitForExistence(timeout: Self.timeout), "The time block is not in the day")
         block.tap()
-        XCTAssertTrue(app.navigationBars["Zeitblock"].waitForExistence(timeout: Self.timeout), "The sheet is not the sheet of a time block")
+        XCTAssertTrue(app.navigationBars["Zeitblock"].fastWaitForExistence(timeout: Self.timeout), "The sheet is not the sheet of a time block")
         try Self.exportLayout(app, screen: "Planen › Zeitblock")
         revealReminderRow()
         XCTAssertEqual(rowValue, "Keine")
@@ -219,7 +219,7 @@ final class EventReminderUITests: UITestCase {
     /// measure its texts and report them as elements it cannot resolve.
     private func expandSheet(file: StaticString = #filePath, line: UInt = #line) {
         let bar = app.navigationBars["Erinnerungen"]
-        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "The page is not open", file: file, line: line)
+        XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout), "The page is not open", file: file, line: line)
         if bar.frame.minY >= 150 {
             bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)))
@@ -230,7 +230,7 @@ final class EventReminderUITests: UITestCase {
     private func auditPage(prefix: String, suffix: String = "", types: XCUIAccessibilityAuditType) throws {
         openSprechstunde()
         reminderRow.tap()
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout))
         expandSheet()
         try AuditAllowlist.audit(app, screen: prefix + "Termin › Erinnerungen" + suffix, for: types)
     }
@@ -251,8 +251,8 @@ final class EventReminderUITests: UITestCase {
         openSprechstunde()
         XCTAssertEqual(rowValue, "Keine", "A read-only appointment starts without a notification")
         reminderRow.tap()
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout), "The page did not open")
-        XCTAssertTrue(app.staticTexts["Tagwerk-Mitteilungen"].firstMatch.waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout), "The page did not open")
+        XCTAssertTrue(app.staticTexts["Tagwerk-Mitteilungen"].firstMatch.fastWaitForExistence(timeout: Self.timeout),
                       "The section of the notifications of Tagwerk is missing")
         // The choice comes first: after scrolling down to the second section the rows of the first lie under the navigation bar.
         scrollTo(app.buttons["1 Stunde vorher"].firstMatch)
@@ -293,7 +293,7 @@ final class EventReminderUITests: UITestCase {
         waitUntilScreenIsStable(file: file, line: line)
         guard revealInDayView(entry, file: file, line: line) else { return }
         entry.tap()
-        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet did not open", file: file, line: line)
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The sheet did not open", file: file, line: line)
         revealReminderRow(file: file, line: line)
     }
 
@@ -306,11 +306,11 @@ final class EventReminderUITests: UITestCase {
         try Self.exportLayout(app, screen: "Planen › Deadline")
         reminderRow.tap()
         let page = app.navigationBars["Erinnerungen"]
-        XCTAssertTrue(page.waitForExistence(timeout: Self.timeout), "The page did not open")
+        XCTAssertTrue(page.fastWaitForExistence(timeout: Self.timeout), "The page did not open")
         XCTAssertTrue(page.buttons.firstMatch.exists, "The page has no back button")
         XCTAssertFalse(app.buttons["Sichern"].exists, "The reminders of a deadline still open as a sheet with \"Sichern\"")
         XCTAssertFalse(app.buttons["Abbrechen"].exists, "The reminders of a deadline still open as a sheet with \"Abbrechen\"")
-        XCTAssertTrue(app.staticTexts["Tagwerk-Mitteilungen"].firstMatch.waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.staticTexts["Tagwerk-Mitteilungen"].firstMatch.fastWaitForExistence(timeout: Self.timeout),
                       "The section of the notifications of Tagwerk is missing")
         let alarmsHeader = app.staticTexts["Hinweise im Kalender (Apple)"].firstMatch
         scrollTo(alarmsHeader)
@@ -325,7 +325,7 @@ final class EventReminderUITests: UITestCase {
         openDeadline()
         let before = rowValue
         reminderRow.tap()
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout))
         // The first list of the page is the one of the notifications of Tagwerk; a tap starts an own list from the default.
         scrollTo(app.buttons["1 Tag vorher"].firstMatch)
         tapButton("1 Tag vorher")
@@ -340,7 +340,7 @@ final class EventReminderUITests: UITestCase {
     private func auditDeadlinePage(prefix: String, types: XCUIAccessibilityAuditType) throws {
         openDeadline()
         reminderRow.tap()
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout))
         expandSheet()
         try AuditAllowlist.audit(app, screen: prefix + "Deadline › Erinnerungen", for: types)
     }

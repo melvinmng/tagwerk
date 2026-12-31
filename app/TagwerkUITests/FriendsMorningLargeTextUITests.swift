@@ -21,8 +21,8 @@ final class FriendsMorningLargeTextUITests: FriendsMorningTestCase {
     func testAuditContactPromptLargestTextAndDark() throws {
         adoptSuggestionAndClose()
         completeTask(for: "Jonas")
-        XCTAssertTrue(promptTitle.waitForExistence(timeout: Self.timeout), "The question after ticking off the task did not open")
-        XCTAssertTrue(undoButton.waitForExistence(timeout: Self.timeout) && undoButton.isHittable)
+        XCTAssertTrue(promptTitle.fastWaitForExistence(timeout: Self.timeout), "The question after ticking off the task did not open")
+        XCTAssertTrue(undoButton.fastWaitForExistence(timeout: Self.timeout) && undoButton.isHittable)
         XCTAssertLessThan(promptTitle.frame.maxY, undoButton.frame.minY)
         try audit("Kontakt festhalten (Rückfrage)")
         let save = app.buttons[AccessibilityID.Friends.contactSave].firstMatch
@@ -30,7 +30,7 @@ final class FriendsMorningLargeTextUITests: FriendsMorningTestCase {
 
         // Measure the visible form, including the text of the confirmation above the undo button.
         let form = app.collectionViews[AccessibilityID.Friends.contactForm].firstMatch
-        XCTAssertTrue(form.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(form.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertLessThan(form.frame.maxY, undoButton.frame.minY)
         let start = form.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.84))
         let end = form.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.32))

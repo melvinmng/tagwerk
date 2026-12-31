@@ -41,7 +41,7 @@ final class TaskFlowUITests: UITestCase {
         let complete = all[AccessibilityID.Tasks.completion(title)].firstMatch
         let row = all[AccessibilityID.Tasks.row(title)].firstMatch
         let count = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 ausgewählt")).firstMatch
-        XCTAssertTrue(selected.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(selected.fastWaitForExistence(timeout: Self.timeout))
         selected.tap()
         eventually("The first selection was not recorded") { count.exists && complete.exists && complete.isHittable }
         complete.tap()
@@ -76,7 +76,7 @@ final class TaskFlowUITests: UITestCase {
         eventually("The swipe dismissed the draft") { cancel.exists && cancel.isHittable }
         cancel.tap()
         let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout))
         alert.buttons["Weiterbearbeiten"].tap()
         waitUntilGone(alert)
         XCTAssertEqual(app.textFields["Titel"].firstMatch.value as? String, "Picknick")
@@ -85,7 +85,7 @@ final class TaskFlowUITests: UITestCase {
         XCTAssertTrue(app.buttons["Lokal"].firstMatch.isSelected)
 
         cancel.tap()
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout))
         alert.buttons["Verwerfen"].tap()
         waitUntilGone(bar)
     }
@@ -150,7 +150,7 @@ final class TaskFlowUITests: UITestCase {
         tab("Planen")
         waitForDayCaption("Morgen")
         waitUntilScreenIsStable()
-        XCTAssertTrue(plannedTitle("UI-Test Geplant").waitForNonExistence(timeout: Self.timeout),
+        XCTAssertTrue(plannedTitle("UI-Test Geplant").fastWaitForNonExistence(timeout: Self.timeout),
                       "The completed task is still on the day")
 
         // The capsule of the list stays on screen in the UI test mode; undoing brings the task back to its day.
@@ -192,7 +192,7 @@ final class TaskFlowUITests: UITestCase {
         XCTAssertFalse(reminders.exists, "The reminders row must not show before a due date is set")
 
         let due = app.switches["Fällig"].firstMatch
-        XCTAssertTrue(due.waitForExistence(timeout: Self.timeout), "The due switch is missing")
+        XCTAssertTrue(due.fastWaitForExistence(timeout: Self.timeout), "The due switch is missing")
         // The switch sits at the right end of its row; a tap in the middle of the row does not reach it.
         // A tap that arrives while the sheet is still settling can be lost on a loaded runner (CI run 48571956977: the switch stayed off);
         // a tap that changed nothing is made once more, as a user would, and the log says so.
@@ -283,21 +283,21 @@ final class TaskFlowUITests: UITestCase {
         onScreen(label: "Fokus starten · 25 min").tap()
         // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".
         let start = app.buttons[AccessibilityID.Focus.startSheetStart]
-        XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
+        XCTAssertTrue(start.fastWaitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
         let preview = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Geplantes Ende")).firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(preview.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertLessThanOrEqual(preview.frame.maxY, start.frame.minY)
         let pomodoroEnd = preview.label
         let mode = app.switches[AccessibilityID.Focus.pomodoro].firstMatch
         let custom = app.buttons[AccessibilityID.Focus.customDuration].firstMatch
-        XCTAssertTrue(mode.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(mode.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(custom.exists)
         try Self.exportLayout(app, screen: "Fokus › Starten")
         tapSettingsSwitch(mode)
-        XCTAssertTrue(custom.waitForExistence(timeout: Self.timeout) && custom.isEnabled)
+        XCTAssertTrue(custom.fastWaitForExistence(timeout: Self.timeout) && custom.isEnabled)
         let first = app.buttons[AccessibilityID.Focus.presetDuration(15)].firstMatch
         let last = app.buttons[AccessibilityID.Focus.presetDuration(60)].firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: Self.timeout) && last.exists)
+        XCTAssertTrue(first.fastWaitForExistence(timeout: Self.timeout) && last.exists)
         XCTAssertEqual(first.frame.minX, custom.frame.minX, accuracy: 1)
         XCTAssertEqual(last.frame.maxX, custom.frame.maxX, accuracy: 1)
         XCTAssertLessThanOrEqual(last.frame.maxY, custom.frame.minY)
@@ -311,7 +311,7 @@ final class TaskFlowUITests: UITestCase {
 
         // The task list behind the sheet has its own "Erledigt" buttons, so the sheet's buttons are found by identifier.
         let done = app.buttons[AccessibilityID.Focus.done]
-        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout), "Erledigt is offered while the timer runs")
+        XCTAssertTrue(done.fastWaitForExistence(timeout: Self.timeout), "Erledigt is offered while the timer runs")
         XCTAssertEqual(done.label, "Erledigt")
         XCTAssertTrue(app.buttons[AccessibilityID.Focus.pause].exists)
         XCTAssertTrue(app.buttons[AccessibilityID.Focus.stop].exists)
@@ -336,19 +336,19 @@ final class TaskFlowUITests: UITestCase {
         onScreen(label: "Fokus starten · 25 min").tap()
         // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".
         let start = app.buttons[AccessibilityID.Focus.startSheetStart]
-        XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
+        XCTAssertTrue(start.fastWaitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
         start.tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.Focus.pause].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Focus.pause].fastWaitForExistence(timeout: Self.timeout))
         onScreen(label: "Schließen").tap()
 
         // The bar is there in another tab, too, and opens the sheet again.
         tab("Planen")
         let bar = app.descendants(matching: .any)[AccessibilityID.Focus.bar]
-        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "The focus bar is shown above the tabs")
+        XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout), "The focus bar is shown above the tabs")
         tab("Aufgaben")
-        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout))
         bar.tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.Focus.pause].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Focus.pause].fastWaitForExistence(timeout: Self.timeout))
         // "Erledigt" ends the session at once, however long the test took. "Beenden" asks for confirmation after the first
         // minute, so using it here would make the test depend on the speed of the run.
         app.buttons[AccessibilityID.Focus.done].tap()
@@ -363,11 +363,11 @@ final class TaskFlowUITests: UITestCase {
         tapButton("Neue Aufgabe")
         onScreen(label: "Lokal").tap()
         typeIn("Titel", text: "UI-Test")
-        XCTAssertTrue(app.keyboards.buttons["Fertig"].waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.keyboards.buttons["Fertig"].fastWaitForExistence(timeout: Self.timeout),
                       "The Return key of the title field does not read \"Fertig\"")
         typeIn("Notiz", text: "UI-Test")
         // Neither the Return key of the multi-line field nor the button above the keyboard may read "Fertig".
-        XCTAssertTrue(app.buttons["Fertig"].waitForNonExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.buttons["Fertig"].fastWaitForNonExistence(timeout: Self.timeout),
                       "The Return key of the multi-line field or the keyboard button reads \"Fertig\"")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard did not stay up for the note")
         tapButton("Tastatur ausblenden")

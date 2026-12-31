@@ -41,7 +41,7 @@ final class CaptureUITests: UITestCase {
     func testLogMealAndWater() throws {
         tab("Erfassen")
         // The demo data adds meals depending on the time of day, so the checks compare with the value before.
-        XCTAssertTrue(budgetLine.waitForExistence(timeout: Self.timeout), "The budget line is missing")
+        XCTAssertTrue(budgetLine.fastWaitForExistence(timeout: Self.timeout), "The budget line is missing")
         let kcalBefore = budgetLine.label
         let start = captureButton("Tagesstart").frame
         let evening = captureButton("Tagesabschluss").frame
@@ -60,7 +60,7 @@ final class CaptureUITests: UITestCase {
         try Self.exportLayout(app, screen: "Erfassen › Essen")
         tapButton("Nährwerte eintragen")
         let kcal = app.textFields["Kalorien"].firstMatch
-        XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout), "The values form did not open")
+        XCTAssertTrue(kcal.fastWaitForExistence(timeout: Self.timeout), "The values form did not open")
         try Self.exportLayout(app, screen: "Erfassen › Nährwerte")
         kcal.tap()
         kcal.typeText("95")
@@ -80,11 +80,11 @@ final class CaptureUITests: UITestCase {
         captureButton("Tagesprotokoll").tap()
         let original = "2 Brötchen mit Käse"
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", original)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         scrollClearOfTabBar(row).tap()
         let title = app.textFields["Name der Mahlzeit"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(title.value as? String, original)
         replaceText(of: title, with: "Frühstück")
         let editor = app.navigationBars["Essen"].firstMatch
@@ -100,9 +100,9 @@ final class CaptureUITests: UITestCase {
         tapButton("Verwerfen")
         waitUntilGone(editor)
 
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         scrollClearOfTabBar(row).tap()
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(title.value as? String, original)
         tapButton("Abbrechen")
         waitUntilGone(editor)
@@ -126,23 +126,23 @@ final class CaptureUITests: UITestCase {
         tab("Erfassen")
         tapButton("Vorheriger Tag")
         // The date picker button also includes the calendar date. The short day title is a static text.
-        XCTAssertTrue(app.staticTexts["Gestern"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Gestern"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         captureButton("Tagesprotokoll").tap()
         let original = "Haferflocken mit Banane"
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", original)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         scrollClearOfTabBar(row).press(forDuration: 1.0)
         tapButton("Für heute übernehmen")
         let field = app.textFields["Name der Mahlzeit"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(field.value as? String, original)
         XCTAssertFalse(app.buttons["Mahlzeit löschen"].exists)
         try Self.exportLayout(app, screen: "Erfassen › Mahlzeit für heute übernehmen")
         replaceText(of: field, with: "Frühstückskopie")
         tapButton("Sichern")
         waitUntilGone(field)
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Saving must keep yesterday's original")
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout), "Saving must keep yesterday's original")
         let next = app.buttons["Nächster Tag"].firstMatch
         dragUntilClearOfBars(next, towardsTopWhileAbsent: true, what: "The next day button")
         next.tap()
@@ -150,7 +150,7 @@ final class CaptureUITests: UITestCase {
         eventually("The diary did not return to today") { today.exists && next.exists && !next.isEnabled }
         captureButton("Tagesprotokoll").tap()
         let copied = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Frühstückskopie")).firstMatch
-        XCTAssertTrue(copied.waitForExistence(timeout: Self.timeout), "Missing copy in today's diary")
+        XCTAssertTrue(copied.fastWaitForExistence(timeout: Self.timeout), "Missing copy in today's diary")
     }
 
     private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
@@ -178,7 +178,7 @@ final class CaptureUITests: UITestCase {
         scrollClearOfTabBar(open).tap()
 
         let balance = app.descendants(matching: .any)[AccessibilityID.Capture.drinkBalance].firstMatch
-        XCTAssertTrue(balance.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(balance.fastWaitForExistence(timeout: Self.timeout))
         eventually("The drink balance did not become visible") { balance.isHittable }
         XCTAssertTrue(balance.label.contains("So far 0.75 L of 2.0 L"), balance.label)
         XCTAssertTrue(balance.label.contains("1.0 L after adding"), balance.label)
@@ -216,7 +216,7 @@ final class CaptureUITests: UITestCase {
         tab("Erfassen")
         captureButton("Trinken").tap()
         let drinks = app.navigationBars["Trinken"]
-        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(drinks.fastWaitForExistence(timeout: Self.timeout))
         let newAmount = app.descendants(matching: .any)["Andere Menge"].firstMatch
         scrollTo(newAmount)
         replaceStepperValue(newAmount, text: "330")
@@ -226,12 +226,12 @@ final class CaptureUITests: UITestCase {
         waitUntilGone(drinks)
 
         captureButton("Trinken").tap()
-        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(drinks.fastWaitForExistence(timeout: Self.timeout))
         let added = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 330 ml")).firstMatch
         scrollTo(added)
         added.tap()
         let editSheet = app.navigationBars["Wasser"]
-        XCTAssertTrue(editSheet.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editSheet.fastWaitForExistence(timeout: Self.timeout))
         let editAmount = app.descendants(matching: .any)["Menge"].firstMatch
         XCTAssertEqual(editAmount.value as? String, "330 ml")
         replaceStepperValue(editAmount, text: "375")
@@ -241,7 +241,7 @@ final class CaptureUITests: UITestCase {
         let saved = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 375 ml")).firstMatch
         scrollTo(saved)
         saved.tap()
-        XCTAssertTrue(editSheet.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(editSheet.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(editAmount.value as? String, "375 ml")
     }
 
@@ -252,7 +252,7 @@ final class CaptureUITests: UITestCase {
         let editSheet = app.navigationBars["Wasser"]
         let balance = app.descendants(matching: .any)[AccessibilityID.Capture.drinkBalance].firstMatch
         let row = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 500 ml")).firstMatch
-        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(drinks.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(balance.label.contains("Bisher 0,75 l"), balance.label)
         scrollTo(row)
         let originalLabel = row.label
@@ -260,19 +260,19 @@ final class CaptureUITests: UITestCase {
         for action in ["Abbrechen", "Sichern"] {
             scrollTo(row)
             row.tap()
-            XCTAssertTrue(editSheet.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(editSheet.fastWaitForExistence(timeout: Self.timeout))
             let picker = app.datePickers[AccessibilityID.Capture.drinkDate].firstMatch
             let date = picker.buttons["24.12.2026"].firstMatch
-            XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(date.fastWaitForExistence(timeout: Self.timeout))
             date.tap()
             let yesterday = app.buttons["Mittwoch, 23. Dezember"].firstMatch
-            XCTAssertTrue(yesterday.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(yesterday.fastWaitForExistence(timeout: Self.timeout))
             yesterday.tap()
             // The compact calendar can stay over the sheet toolbar after a day is selected.
             waitUntilScreenIsStable()
             if yesterday.exists {
                 let backdrop = app.buttons["PopoverDismissRegion"].firstMatch
-                XCTAssertTrue(backdrop.waitForExistence(timeout: Self.timeout))
+                XCTAssertTrue(backdrop.fastWaitForExistence(timeout: Self.timeout))
                 backdrop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
                 waitUntilGone(yesterday)
             }
@@ -295,9 +295,9 @@ final class CaptureUITests: UITestCase {
         let previous = app.buttons["Vorheriger Tag"].firstMatch
         dragUntilClearOfBars(previous, towardsTopWhileAbsent: true, what: "The previous day button")
         previous.tap()
-        XCTAssertTrue(app.staticTexts["Gestern"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Gestern"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         captureButton("Trinken").tap()
-        XCTAssertTrue(drinks.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(drinks.fastWaitForExistence(timeout: Self.timeout))
         scrollTo(row)
         XCTAssertEqual(row.label, originalLabel)
         XCTAssertTrue(balance.label.contains("Bisher 0,5 l"), balance.label)
@@ -307,7 +307,7 @@ final class CaptureUITests: UITestCase {
         tab("Einstellungen")
         openSettingsRow("Erfassen", fromTop: false)
         let settingsPage = app.navigationBars["Erfassen"]
-        XCTAssertTrue(settingsPage.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(settingsPage.fastWaitForExistence(timeout: Self.timeout))
         let portion = app.descendants(matching: .any)["drinkPreset2"].firstMatch
         dragUntilClearOfBars(portion, towardsTopWhileAbsent: false, what: "Second drink portion")
         XCTAssertEqual(portion.value as? String, "330 ml")
@@ -315,9 +315,9 @@ final class CaptureUITests: UITestCase {
         XCTAssertEqual(portion.value as? String, "375 ml")
 
         settingsPage.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Einstellungen"].fastWaitForExistence(timeout: Self.timeout))
         openSettingsRow("Erfassen", fromTop: false)
-        XCTAssertTrue(settingsPage.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(settingsPage.fastWaitForExistence(timeout: Self.timeout))
         dragUntilClearOfBars(portion, towardsTopWhileAbsent: false, what: "Second drink portion")
         XCTAssertEqual(portion.value as? String, "375 ml")
     }
@@ -329,10 +329,10 @@ final class CaptureUITests: UITestCase {
         onScreen(label: "Trinken").tap()
         // The row reads "<time>, <amount> ml"; the control that adds water above the list has no time.
         let rows = app.buttons.matching(NSPredicate(format: "label MATCHES %@", #"[0-9]{1,2}[:.][0-9]{2}, [0-9]+ ml"#))
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: Self.timeout), "The drinks are not listed in the sheet")
+        XCTAssertTrue(rows.firstMatch.fastWaitForExistence(timeout: Self.timeout), "The drinks are not listed in the sheet")
         let before = rows.count
         let add = app.buttons["250 ml hinzufügen"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
+        XCTAssertTrue(add.fastWaitForExistence(timeout: Self.timeout) && add.isHittable)
         XCTAssertGreaterThanOrEqual(add.frame.width, app.frame.width * 0.6)
         XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Erfassen › Trinken")
@@ -340,7 +340,7 @@ final class CaptureUITests: UITestCase {
         rows.firstMatch.swipeLeft()
         tapButton("Löschen")
         let undo = undoButtons.firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "No capsule inside the sheet after deleting")
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout), "No capsule inside the sheet after deleting")
         XCTAssertTrue(undo.isHittable, "The capsule is hidden behind the sheet")
         eventually("The drink is still listed after deleting") { rows.count == before - 1 }
         undo.tap()
@@ -365,10 +365,10 @@ final class CaptureUITests: UITestCase {
         eventually("The repeat action did not offer reachable undo inside the sheet") {
             undo.exists && undo.isHittable
         }
-        XCTAssertTrue(copy.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(copy.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(original.exists)
         undo.tap()
-        XCTAssertTrue(copy.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(copy.fastWaitForNonExistence(timeout: Self.timeout))
         XCTAssertTrue(original.exists)
     }
 
@@ -376,16 +376,16 @@ final class CaptureUITests: UITestCase {
     func testCaptureHead_showsBudgetEquation() throws {
         tab("Erfassen")
         let line = budgetLine
-        XCTAssertTrue(line.waitForExistence(timeout: Self.timeout), "The budget line is missing")
+        XCTAssertTrue(line.fastWaitForExistence(timeout: Self.timeout), "The budget line is missing")
         let label = line.label
         XCTAssertTrue(label.contains("Ziel") && label.contains("gegessen"), "The spoken sentence lacks a term: \(label)")
         // The demo Health delivers 520 kcal of active energy today; half of it counts by default.
         XCTAssertTrue(label.contains("plus 260 aktiv"), "The credited activity is missing: \(label)")
         line.tap()
-        XCTAssertTrue(app.navigationBars["Aktiv heute"].waitForExistence(timeout: Self.timeout), "The breakdown did not open")
+        XCTAssertTrue(app.navigationBars["Aktiv heute"].fastWaitForExistence(timeout: Self.timeout), "The breakdown did not open")
         try Self.exportLayout(app, screen: "Erfassen › Aktiv heute")
         let credited = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Angerechnet'")).firstMatch
-        XCTAssertTrue(credited.waitForExistence(timeout: Self.timeout) && credited.isHittable,
+        XCTAssertTrue(credited.fastWaitForExistence(timeout: Self.timeout) && credited.isHittable,
                       "The opening summary should show how much activity counts toward the daily budget")
     }
 
@@ -396,8 +396,8 @@ final class CaptureUITests: UITestCase {
         let settings = app.buttons["Zu den KI-Einstellungen"].firstMatch
         scrollTo(settings)
         settings.tap()
-        XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["KI"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testMealSheet_itemDeletionCanBeUndoneAndClearsOnDismissal() {
@@ -431,23 +431,23 @@ final class CaptureUITests: UITestCase {
 
     func testMealSheet_furtherNutrients_expandAndSave() {
         tab("Erfassen")
-        XCTAssertTrue(budgetLine.waitForExistence(timeout: Self.timeout), "The budget line is missing")
+        XCTAssertTrue(budgetLine.fastWaitForExistence(timeout: Self.timeout), "The budget line is missing")
         let before = budgetLine.label
         onScreen(label: "Essen").tap()
         typeIn("Was hast du gegessen?", text: "Haferbrei")
         tapButton("Nährwerte eintragen")
         let kcal = app.textFields["Kalorien"].firstMatch
-        XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout), "The values form did not open")
+        XCTAssertTrue(kcal.fastWaitForExistence(timeout: Self.timeout), "The values form did not open")
         kcal.tap()
         kcal.typeText("320")
         // Folded out on a tap; two of the four nutrients are visible by default (fiber and sugar), none is known yet.
         // The label of the row reads "Weitere Nährwerte, 0 von 2": the name and the counter are one element.
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Weitere Nährwerte'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The row for further nutrients is missing")
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout), "The row for further nutrients is missing")
         XCTAssertTrue(row.label.contains("0 von 2"), "No nutrient is known yet: \(row.label)")
         // The decimal pad covers the lower part of the sheet, including this row: close it before the tap.
         let hideKeyboard = app.buttons[AccessibilityID.Common.hideKeyboard].firstMatch
-        XCTAssertTrue(hideKeyboard.waitForExistence(timeout: Self.timeout), "The button above the keyboard is missing")
+        XCTAssertTrue(hideKeyboard.fastWaitForExistence(timeout: Self.timeout), "The button above the keyboard is missing")
         hideKeyboard.tap()
         row.tap()
         let fiber = app.textFields["Ballaststoffe"].firstMatch
@@ -475,11 +475,11 @@ final class CaptureUITests: UITestCase {
         }
         button?.tap()
         // The sheet starts with a value (the demo data holds no weight yet), so saving needs no typing.
-        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout), "The weight sheet did not open")
+        XCTAssertTrue(app.navigationBars["Gewicht"].fastWaitForExistence(timeout: Self.timeout), "The weight sheet did not open")
         try Self.exportLayout(app, screen: "Erfassen › Gewicht")
         app.buttons[AccessibilityID.Capture.weightSave].firstMatch.tap()
         let confirmation = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'kg erfasst'")).firstMatch
-        XCTAssertTrue(confirmation.waitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
+        XCTAssertTrue(confirmation.fastWaitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
         tapButton("Rückgängig")
         eventually("The confirmation did not disappear after undoing") { !confirmation.exists }
     }
@@ -495,7 +495,7 @@ final class CaptureUITests: UITestCase {
         }
         eventually("The previous day did not open") { showsYesterday() }
         onScreen(label: "Gewicht").tap()
-        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Gewicht"].fastWaitForExistence(timeout: Self.timeout))
         app.buttons[AccessibilityID.Capture.weightSave].firstMatch.tap()
         waitUntilGone(app.navigationBars["Gewicht"])
         eventually("Saving the weight changed the displayed day") { showsYesterday() }
@@ -546,7 +546,7 @@ final class CaptureUITests: UITestCase {
 
     func testEnglishDarkLogWithoutIntakeKeepsActionsAlignedAndShowsRecordedSteps() throws {
         tab("Log")
-        XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Log"].fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         let actions = ["Food", "Drink", "Workout", "Weight"].map { onScreen(label: $0).frame }
         for frame in actions {
@@ -578,10 +578,10 @@ final class CaptureUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "English dark Log", for: [.textClipped])
 
         onScreen(label: "Weekly review").tap()
-        XCTAssertTrue(app.navigationBars["Weekly review"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Weekly review"].fastWaitForExistence(timeout: Self.timeout))
         let all = app.descendants(matching: .any)
         let hint = all.matching(NSPredicate(format: "label == %@", "No meals, drinks or workouts logged.")).firstMatch
-        XCTAssertTrue(hint.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(hint.fastWaitForExistence(timeout: Self.timeout))
         let completed = all.matching(NSPredicate(format: "label CONTAINS %@", "1 task")).firstMatch
         XCTAssertTrue(completed.exists)
         XCTAssertFalse(all[AccessibilityID.WeekReview.calorieChart].exists)
@@ -591,7 +591,7 @@ final class CaptureUITests: UITestCase {
         let reflection = onScreen(label: "Reflect on this week")
         XCTAssertGreaterThanOrEqual(reflection.frame.height, Self.minimumTapTarget)
         let steps = app.staticTexts[AccessibilityID.WeekReview.steps].firstMatch
-        XCTAssertTrue(steps.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(steps.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(steps.label.filter(\.isNumber).contains("6500"), steps.label)
         XCTAssertGreaterThanOrEqual(steps.frame.minY, reflection.frame.maxY)
         XCTAssertTrue(all[AccessibilityID.WeekReview.stepChart].exists)
@@ -613,7 +613,7 @@ final class CaptureUITests: UITestCase {
         onScreen(label: "Log 500 milliliters of water").tap()
         let water = app.descendants(matching: .any).matching(identifier: AccessibilityID.Capture.waterMetric)
             .matching(NSPredicate(format: "value BEGINSWITH %@", "0.5")).firstMatch
-        XCTAssertTrue(water.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(water.fastWaitForExistence(timeout: Self.timeout))
         onScreen(label: "Weekly review").tap()
         let all = app.descendants(matching: .any)
         let chart = all[AccessibilityID.WeekReview.waterChart].firstMatch
@@ -630,12 +630,12 @@ final class CaptureUITests: UITestCase {
     func testYearBoundaryWeekKeepsBothDatesClearOfTheControls() throws {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick").tap()
-        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].fastWaitForExistence(timeout: Self.timeout))
         let previous = onScreen(label: "Vorherige Woche")
         previous.tap()
         let interval = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
                                                         "28. Dez. 2026", "3. Jan. 2027")).firstMatch
-        XCTAssertTrue(interval.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(interval.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         XCTAssertTrue(interval.isHittable)
         let next = onScreen(label: "Nächste Woche")
@@ -655,7 +655,7 @@ final class CaptureUITests: UITestCase {
     func testWeeklyStepsShowTheConnectedDailyAverage() throws {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick").tap()
-        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].fastWaitForExistence(timeout: Self.timeout))
         let calories = app.descendants(matching: .any)[AccessibilityID.WeekReview.calorieChart].firstMatch
         scrollTo(calories)
         waitUntilScreenIsStable()
@@ -681,11 +681,11 @@ final class CaptureUITests: UITestCase {
         }
         try openWeightHistory(fromEmptyReview: true)
         let add = app.buttons["trend.firstWeight"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
+        XCTAssertTrue(add.fastWaitForExistence(timeout: Self.timeout) && add.isHittable)
         XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Erfassen › Gewicht › Erste Messung")
         add.tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.Capture.weightSave].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Capture.weightSave].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
     /// C4: one measurement is not enough for a 7-day mean; the review names the latest measurement and says what is missing.
@@ -698,10 +698,10 @@ final class CaptureUITests: UITestCase {
             return button != nil
         }
         button?.tap()
-        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout), "The weight sheet did not open")
+        XCTAssertTrue(app.navigationBars["Gewicht"].fastWaitForExistence(timeout: Self.timeout), "The weight sheet did not open")
         app.buttons[AccessibilityID.Capture.weightSave].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'kg erfasst'")).firstMatch
-            .waitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
+            .fastWaitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
         onScreen(label: "Wochenrückblick").tap()
         let latest = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Letzte Messung'")).firstMatch
         let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Für ein 7-Tage-Mittel fehlen Messungen'")).firstMatch
@@ -712,7 +712,7 @@ final class CaptureUITests: UITestCase {
         XCTAssertGreaterThanOrEqual(hint.frame.minY, latest.frame.maxY - 1)
         try openWeightHistory(fromEmptyReview: false)
         let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Letzte Messung vom'")).firstMatch
-        XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(date.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["trend.firstWeight"].exists)
         XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.Trend.weightChart].firstMatch.exists)
         XCTAssertFalse(app.staticTexts["Kennzahlen"].exists)
@@ -722,13 +722,13 @@ final class CaptureUITests: UITestCase {
     func testWeightAndBodyFatKeepTheirOwnChartAndUnit() throws {
         tab("Erfassen")
         captureButton("Verlauf und Ziele").tap()
-        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].fastWaitForExistence(timeout: Self.timeout))
         let weight = app.descendants(matching: .any)[AccessibilityID.Trend.weightRow].firstMatch
         scrollTo(weight)
         weight.tap()
-        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Gewicht"].fastWaitForExistence(timeout: Self.timeout))
         let chart = app.descendants(matching: .any)[AccessibilityID.Trend.weightChart].firstMatch
-        XCTAssertTrue(chart.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(chart.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(chart.label, "Gewicht")
         let bodyFat = app.descendants(matching: .any)[AccessibilityID.Trend.bodyFatChart].firstMatch
         scrollTo(bodyFat)
@@ -744,20 +744,20 @@ final class CaptureUITests: UITestCase {
         let confirmation = fromEmptyReview ? nil : undoButtons.firstMatch
         let link = app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.trendLink).firstMatch
         scrollClearOfTabBar(link, above: confirmation).tap()
-        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].fastWaitForExistence(timeout: Self.timeout))
         let weight = app.descendants(matching: .any)[AccessibilityID.Trend.weightRow].firstMatch
         let weightTarget = scrollClearOfTabBar(weight, above: confirmation)
         waitUntilScreenIsStable()
         let screen = fromEmptyReview ? "Erfassen › Verlauf und Ziele" : "Erfassen › Verlauf und Ziele › Einzelmessung"
         try Self.exportLayout(app, screen: screen)
         weightTarget.tap()
-        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Gewicht"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     /// Decision LM1b and LM4b: a food with values per 100 g is created, chosen with a typed amount in grams, and its item is exact.
     func testAddOwnFood_withGrams_addsExactItem() {
         tab("Erfassen")
-        XCTAssertTrue(budgetLine.waitForExistence(timeout: Self.timeout), "The budget line is missing")
+        XCTAssertTrue(budgetLine.fastWaitForExistence(timeout: Self.timeout), "The budget line is missing")
         let before = budgetLine.label
         onScreen(label: "Essen").tap()
 
@@ -766,11 +766,11 @@ final class CaptureUITests: UITestCase {
         tapButton(AccessibilityID.Food.newButton)
         typeIn(AccessibilityID.Food.nameField, text: "Skyr natur")
         let kcal = app.textFields["Kalorien"].firstMatch
-        XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout), "The food form did not open")
+        XCTAssertTrue(kcal.fastWaitForExistence(timeout: Self.timeout), "The food form did not open")
         kcal.tap()
         kcal.typeText("62")
         let hideKeyboard = app.buttons[AccessibilityID.Common.hideKeyboard].firstMatch
-        XCTAssertTrue(hideKeyboard.waitForExistence(timeout: Self.timeout), "The button above the keyboard is missing")
+        XCTAssertTrue(hideKeyboard.fastWaitForExistence(timeout: Self.timeout), "The button above the keyboard is missing")
         hideKeyboard.tap()
         typeIn("Eiweiß", text: "11")
         hideKeyboard.tap()
@@ -779,10 +779,10 @@ final class CaptureUITests: UITestCase {
         // The new food is in the list; choosing it asks for the amount (100 g to start with).
         let row = app.buttons.matching(identifier: AccessibilityID.Food.row)
             .matching(NSPredicate(format: "label CONTAINS 'Skyr natur'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The saved food is not in the list")
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout), "The saved food is not in the list")
         row.tap()
         let amount = app.textFields[AccessibilityID.Food.amountField].firstMatch
-        XCTAssertTrue(amount.waitForExistence(timeout: Self.timeout), "The amount field is missing")
+        XCTAssertTrue(amount.fastWaitForExistence(timeout: Self.timeout), "The amount field is missing")
         // A labeled row can expose the grams as a separate value or as part of its label.
         func showsGrams(_ text: String) -> Bool {
             app.descendants(matching: .any)
@@ -799,7 +799,7 @@ final class CaptureUITests: UITestCase {
         tapButton(AccessibilityID.Food.addButton)
 
         // The meal view shows the item with its amount and the exact energy (250 g of 62 kcal per 100 g).
-        XCTAssertTrue(app.staticTexts["250 g"].firstMatch.waitForExistence(timeout: Self.timeout), "The amount of the item is missing")
+        XCTAssertTrue(app.staticTexts["250 g"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The amount of the item is missing")
         XCTAssertTrue(app.staticTexts["155 kcal"].firstMatch.exists, "The item is not exact: 155 kcal without a tilde expected")
         tapButton("Sichern")
         eventually("The meal was not saved: the budget did not change from \(before)") { budgetLine.label != before }
@@ -816,26 +816,26 @@ final class CaptureUITests: UITestCase {
         tapButton(AccessibilityID.Food.saveButton)
         let apple = app.buttons.matching(identifier: AccessibilityID.Food.row)
             .matching(NSPredicate(format: "label CONTAINS 'Apfel'")).firstMatch
-        XCTAssertTrue(apple.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(apple.fastWaitForExistence(timeout: Self.timeout))
         apple.tap()
         tapButton(AccessibilityID.Food.addButton)
-        XCTAssertTrue(app.staticTexts["100 g"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["100 g"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         let addFood = app.buttons["meal.addFood"].firstMatch
         scrollTo(addFood)
         addFood.tap()
         let search = app.textFields[AccessibilityID.Food.searchField].firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout))
         search.tap()
         search.typeText("Haferdrink")
         tapButton(AccessibilityID.Food.newButton)
         let name = app.textFields[AccessibilityID.Food.nameField].firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(name.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(name.value as? String, "Haferdrink")
         replaceText(of: name, with: "Haferdrink ungesüßt")
         XCTAssertEqual(name.value as? String, "Haferdrink ungesüßt")
         tapButton("Abbrechen")
         waitUntilGone(name)
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(search.value as? String, "Haferdrink")
         XCTAssertFalse(app.buttons.matching(identifier: AccessibilityID.Food.row)
             .matching(NSPredicate(format: "label CONTAINS 'Haferdrink'")).firstMatch.exists)
@@ -849,7 +849,7 @@ final class CaptureUITests: UITestCase {
         tapButton(AccessibilityID.Common.hideKeyboard)
         tapButton(AccessibilityID.Food.newButton)
         let name = app.textFields[AccessibilityID.Food.nameField].firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(name.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue((name.value as? String ?? "").isEmpty || name.value as? String == name.placeholderValue)
     }
 
@@ -863,14 +863,14 @@ final class CaptureUITests: UITestCase {
         typeIn(AccessibilityID.Food.nameField, text: foodName)
         let nameField = app.textFields[AccessibilityID.Food.nameField].firstMatch
         let kcal = app.textFields["Kalorien"].firstMatch
-        XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(kcal.fastWaitForExistence(timeout: Self.timeout))
         kcal.tap()
         kcal.typeText("372")
         tapButton(AccessibilityID.Common.hideKeyboard)
         tapButton(AccessibilityID.Food.saveButton)
 
         let alert = app.alerts["Lebensmittel konnte nicht gesichert werden."].firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout))
         alert.buttons["OK"].tap()
         waitUntilGone(alert)
         XCTAssertEqual(nameField.value as? String, foodName)
@@ -880,7 +880,7 @@ final class CaptureUITests: UITestCase {
         waitUntilGone(nameField)
         let rows = app.buttons.matching(identifier: AccessibilityID.Food.row)
             .matching(NSPredicate(format: "label CONTAINS %@", foodName))
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(rows.firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(rows.count, 1)
     }
 }

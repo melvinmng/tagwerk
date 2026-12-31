@@ -12,7 +12,7 @@ class ProjectBoardUITestCase: ProjectProgressUITestCase {
         let entry = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.entryRow].firstMatch
         scrollTo(entry, what: "The row Board", file: file, line: line)
         entry.tap()
-        XCTAssertTrue(app.navigationBars["Board"].waitForExistence(timeout: Self.timeout), "The board did not open", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["Board"].fastWaitForExistence(timeout: Self.timeout), "The board did not open", file: file, line: line)
     }
 
     /// An entry of the column bar, by the id of its column ("option:O_ready", "open", "done").
@@ -48,10 +48,10 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
     /// identifier, the items of the menu have none).
     private func move(_ title: String, to columnName: String, file: StaticString = #filePath, line: UInt = #line) {
         let menu = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.cardMenu(title)].firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The card \(title) has no menu", file: file, line: line)
+        XCTAssertTrue(menu.fastWaitForExistence(timeout: Self.timeout), "The card \(title) has no menu", file: file, line: line)
         menu.tap()
         let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND identifier == ''", columnName)).firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: Self.timeout), "The menu has no entry \(columnName)\n\(app.debugDescription)", file: file, line: line)
+        XCTAssertTrue(item.fastWaitForExistence(timeout: Self.timeout), "The menu has no entry \(columnName)\n\(app.debugDescription)", file: file, line: line)
         item.tap()
     }
 
@@ -61,12 +61,12 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
         openBoard("Beispiel-Projekt")
         for (id, name) in [("noValue", "Ohne Status"), ("option:O_backlog", "Backlog"), (ready, "Ready"), (progress, "In progress"),
                            (blocked, "Blocked"), ("option:O_review", "Review"), (done, "Done")] {
-            XCTAssertTrue(column(id).waitForExistence(timeout: Self.timeout), "The bar has no column \(name)")
+            XCTAssertTrue(column(id).fastWaitForExistence(timeout: Self.timeout), "The bar has no column \(name)")
             XCTAssertEqual(column(id).label, name)
         }
         XCTAssertTrue(column(ready).isSelected, "The first column with cards is not chosen")
         try Self.exportLayout(app, screen: "Projekte › Board")
-        XCTAssertTrue(card("Sprachmodell wechseln").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(card("Sprachmodell wechseln").fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(card("Widget-Größen prüfen").exists)
         // One entry is one button: the name is its label and the number its value. There is no second button and no element that reads
         // "Ready, 2" (the `Button` with an outer label made one; the texts inside the entry are children of the one button).
@@ -81,18 +81,18 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
     func testChoosingAColumnShowsItsCards() {
         openBoard("Beispiel-Projekt")
         choose(progress)
-        XCTAssertTrue(card("Projektfortschritt").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(card("Projektfortschritt").fastWaitForExistence(timeout: Self.timeout))
         waitUntilGone(card("Sprachmodell wechseln"))
         choose("option:O_review")
         XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.ProjectBoard.emptyColumn].firstMatch
-            .waitForExistence(timeout: Self.timeout), "The empty column does not say so")
+            .fastWaitForExistence(timeout: Self.timeout), "The empty column does not say so")
         waitUntilGone(card("Projektfortschritt"))
     }
 
     func testCardsShowTheFieldsOfTheView() {
         openBoard("Beispiel-Projekt")
         let label = card("Sprachmodell wechseln")
-        XCTAssertTrue(label.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(label.fastWaitForExistence(timeout: Self.timeout))
         let summary = label.label
         for part in ["Nummer 301", "melvinmng", "Schätzung 2 h", "Priority: P2", "Spalte Ready"] {
             XCTAssertTrue(summary.contains(part), "The card does not name \(part): \(summary)")
@@ -105,39 +105,39 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
 
     func testMovingACardChangesBothColumns() {
         openBoard("Beispiel-Projekt")
-        XCTAssertTrue(card("Sprachmodell wechseln").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(card("Sprachmodell wechseln").fastWaitForExistence(timeout: Self.timeout))
         move("Sprachmodell wechseln", to: "In progress")
         waitUntilGone(card("Sprachmodell wechseln"))
         eventually("The entry Ready does not show 1 card") { self.count(of: self.ready).contains("1") }
         eventually("The entry In progress does not show 2 cards") { self.count(of: self.progress).contains("2") }
         choose(progress)
-        XCTAssertTrue(card("Sprachmodell wechseln").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(card("Sprachmodell wechseln").fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testMovingToDoneClosesTheIssue() {
         openBoard("Beispiel-Projekt")
-        XCTAssertTrue(card("Sprachmodell wechseln").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(card("Sprachmodell wechseln").fastWaitForExistence(timeout: Self.timeout))
         move("Sprachmodell wechseln", to: "Done")
         waitUntilGone(card("Sprachmodell wechseln"))
         choose(done)
         let closed = card("Sprachmodell wechseln")
-        XCTAssertTrue(closed.waitForExistence(timeout: Self.timeout), "The card is not in Done")
+        XCTAssertTrue(closed.fastWaitForExistence(timeout: Self.timeout), "The card is not in Done")
         XCTAssertTrue(closed.label.contains("erledigt"), "The card of the closed issue does not say so: \(closed.label)")
         // Out of Done again: the issue is open.
         move("Sprachmodell wechseln", to: "Ready")
         waitUntilGone(card("Sprachmodell wechseln"))
         choose(ready)
         let reopened = card("Sprachmodell wechseln")
-        XCTAssertTrue(reopened.waitForExistence(timeout: Self.timeout), "The card is not back in Ready")
+        XCTAssertTrue(reopened.fastWaitForExistence(timeout: Self.timeout), "The card is not back in Ready")
         XCTAssertFalse(reopened.label.contains("erledigt"), "The reopened issue is still marked as done: \(reopened.label)")
     }
 
     func testAFailedMoveReturnsTheCardAndSaysWhy() {
         openBoard("Beispiel-Projekt")
-        XCTAssertTrue(card("Widget-Größen prüfen").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(card("Widget-Größen prüfen").fastWaitForExistence(timeout: Self.timeout))
         move("Widget-Größen prüfen", to: "Blocked")
         let alert = app.alerts["Verschieben nicht möglich"]
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "The failed move shows no alert")
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout), "The failed move shows no alert")
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Keine Verbindung")).firstMatch.exists,
                       "The alert does not give the reason")
         alert.buttons["OK"].tap()
@@ -150,10 +150,10 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
     func testMovingToDoneWithoutPermissionIsRefused() {
         openBoard("Beispiel-Projekt")
         choose(blocked)
-        XCTAssertTrue(card("App-Sperre im Fokus-Modus").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(card("App-Sperre im Fokus-Modus").fastWaitForExistence(timeout: Self.timeout))
         move("App-Sperre im Fokus-Modus", to: "Done")
         let alert = app.alerts["Verschieben nicht möglich"]
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "The refused move shows no alert")
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout), "The refused move shows no alert")
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "melvinmng/tagwerk-beispiel")).firstMatch.exists,
                       "The alert does not name the repository")
         alert.buttons["OK"].tap()
@@ -164,23 +164,23 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
 
     func testReminderListHasOpenAndDone() {
         openBoard("Privat & Haushalt")
-        XCTAssertTrue(column("open").waitForExistence(timeout: Self.timeout), "The bar has no column Offen")
+        XCTAssertTrue(column("open").fastWaitForExistence(timeout: Self.timeout), "The bar has no column Offen")
         XCTAssertEqual(column("open").label, "Offen")
         XCTAssertEqual(column("done").label, "Erledigt")
-        XCTAssertTrue(card("Geschenk besorgen").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(card("Geschenk besorgen").fastWaitForExistence(timeout: Self.timeout))
         move("Geschenk besorgen", to: "Erledigt")
         waitUntilGone(card("Geschenk besorgen"))
         eventually("The entry Erledigt does not show 3 cards") { self.count(of: "done").contains("3") }
         choose("done")
-        XCTAssertTrue(card("Geschenk besorgen").waitForExistence(timeout: Self.timeout), "The card is not in Erledigt")
+        XCTAssertTrue(card("Geschenk besorgen").fastWaitForExistence(timeout: Self.timeout), "The card is not in Erledigt")
     }
 
     func testDraggingACardOntoAColumnMovesIt() {
         openBoard("Beispiel-Projekt")
         let source = card("Sprachmodell wechseln")
-        XCTAssertTrue(source.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(source.fastWaitForExistence(timeout: Self.timeout))
         let target = column(progress)
-        XCTAssertTrue(target.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(target.fastWaitForExistence(timeout: Self.timeout))
         // The card has a context menu and a drag, and both start from the same long press: after the card has been lifted, the menu
         // "Verschieben nach" opens unless the finger has started to move. When the menu wins, the card stays and the drop never happens:
         // the recording of CI run 48160785056 (hold 1.5 s) shows the menu open while the finger is dragged, and the same happened in
@@ -194,7 +194,7 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
         // not happen changes nothing, so the gesture is made once more, as a user would; the log says when that was needed.
         for attempt in 1...2 {
             source.press(forDuration: 0.55, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.0)
-            if source.waitForNonExistence(timeout: attempt == 1 ? 6 : Self.timeout) { break }
+            if source.fastWaitForNonExistence(timeout: attempt == 1 ? 6 : Self.timeout) { break }
             print("The drag of the board card did not drop (attempt \(attempt) of 2)")
             // A menu that opened instead of the drag closes with a tap on the title of the page.
             if app.staticTexts["Verschieben nach"].exists { app.navigationBars["Board"].staticTexts["Board"].tap() }

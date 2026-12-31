@@ -11,29 +11,29 @@ final class GitHubSearchUITests: UITestCase {
     func testSearchOpensTheProgressOfARepositoryHit() throws {
         openSearch(typing: "studium")
         let hit = app.descendants(matching: .any)[AccessibilityID.Search.repositoryHit("beispiel/studium")].firstMatch
-        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The repository is not among the hits")
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout), "The repository is not among the hits")
         try Self.exportLayout(app, screen: "Suche › Repository")
         // The header is read out with the count ("Repositories und Projekte, 2"), so VoiceOver and the test find it by that label.
         XCTAssertTrue(app.staticTexts["Repositories und Projekte, 2"].firstMatch.exists, "The section of the hits has no header with the count")
         hit.tap()
         // The search sheet closes and the page of the repository opens on top of the project overview.
-        XCTAssertTrue(app.navigationBars["beispiel/studium"].waitForExistence(timeout: Self.timeout), "The page of the repository did not open")
+        XCTAssertTrue(app.navigationBars["beispiel/studium"].fastWaitForExistence(timeout: Self.timeout), "The page of the repository did not open")
         XCTAssertFalse(app.textFields["Suchen"].exists, "The search sheet is still open")
     }
 
     func testSearchOpensTheProgressOfAProjectHit() {
         openSearch(typing: "klausuren")
         let hit = app.descendants(matching: .any)[AccessibilityID.Search.projectHit("Studium und Klausuren")].firstMatch
-        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The project is not among the hits")
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout), "The project is not among the hits")
         hit.tap()
-        XCTAssertTrue(app.navigationBars["Studium und Klausuren"].waitForExistence(timeout: Self.timeout), "The page of the project did not open")
+        XCTAssertTrue(app.navigationBars["Studium und Klausuren"].fastWaitForExistence(timeout: Self.timeout), "The page of the project did not open")
         XCTAssertFalse(app.textFields["Suchen"].exists, "The search sheet is still open")
     }
 
     func testSearchWithoutAMatchShowsNoGitHubSection() {
         openSearch(typing: "zzzxqj")
         XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.Search.repositoryHit("beispiel/studium")].firstMatch
-            .waitForExistence(timeout: 3), "A repository was found for a text it does not contain")
+            .fastWaitForExistence(timeout: 3), "A repository was found for a text it does not contain")
     }
 
     // MARK: Order of the section (#348)
@@ -51,8 +51,8 @@ final class GitHubSearchUITests: UITestCase {
         // "klausur" starts the word "Klausuren" of a project and the title of an appointment.
         openSearch(typing: "klausur")
         let project = hit(AccessibilityID.Search.projectHit("Studium und Klausuren"))
-        XCTAssertTrue(project.waitForExistence(timeout: Self.timeout), "The project is not among the hits")
-        XCTAssertTrue(examEvent.waitForExistence(timeout: Self.timeout), "The appointment is not among the hits")
+        XCTAssertTrue(project.fastWaitForExistence(timeout: Self.timeout), "The project is not among the hits")
+        XCTAssertTrue(examEvent.fastWaitForExistence(timeout: Self.timeout), "The appointment is not among the hits")
         XCTAssertLessThan(project.frame.minY, examEvent.frame.minY, "The section of the project stayed below the appointments")
     }
 
@@ -60,8 +60,8 @@ final class GitHubSearchUITests: UITestCase {
         // "ausur" occurs inside "Klausuren" and "Klausur": no start of a word, so the section keeps its place.
         openSearch(typing: "ausur")
         let project = hit(AccessibilityID.Search.projectHit("Studium und Klausuren"))
-        XCTAssertTrue(project.waitForExistence(timeout: Self.timeout), "The project is not among the hits")
-        XCTAssertTrue(examEvent.waitForExistence(timeout: Self.timeout), "The appointment is not among the hits")
+        XCTAssertTrue(project.fastWaitForExistence(timeout: Self.timeout), "The project is not among the hits")
+        XCTAssertTrue(examEvent.fastWaitForExistence(timeout: Self.timeout), "The appointment is not among the hits")
         XCTAssertGreaterThan(project.frame.minY, examEvent.frame.minY, "The section of the project moved up without a name hit")
     }
 
@@ -73,15 +73,15 @@ final class GitHubSearchUITests: UITestCase {
     }
 
     private func expectFilledSheet(repository: String, projects: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(app.navigationBars["Neue Aufgabe"].waitForExistence(timeout: Self.timeout), "\"Neue Aufgabe\" did not open",
+        XCTAssertTrue(app.navigationBars["Neue Aufgabe"].fastWaitForExistence(timeout: Self.timeout), "\"Neue Aufgabe\" did not open",
                       file: file, line: line)
         let source = app.buttons["GitHub-Issue"].firstMatch
-        XCTAssertTrue(source.waitForExistence(timeout: Self.timeout) && source.isSelected,
+        XCTAssertTrue(source.fastWaitForExistence(timeout: Self.timeout) && source.isSelected,
                       "The prefilled issue is missing its selected source", file: file, line: line)
         let assignment = app.buttons["task.github.assignment"].firstMatch
-        XCTAssertTrue(assignment.waitForExistence(timeout: Self.timeout), "The assignment summary is missing", file: file, line: line)
+        XCTAssertTrue(assignment.fastWaitForExistence(timeout: Self.timeout), "The assignment summary is missing", file: file, line: line)
         assignment.tap()
-        XCTAssertTrue(app.buttons["Repository"].firstMatch.waitForExistence(timeout: Self.timeout), "The row Repository is missing",
+        XCTAssertTrue(app.buttons["Repository"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The row Repository is missing",
                       file: file, line: line)
         eventually("The repository is not filled in", file: file, line: line) { rowValue("Repository") == repository }
         eventually("The project is not filled in", file: file, line: line) { rowValue("Projekte") == projects }
@@ -90,10 +90,10 @@ final class GitHubSearchUITests: UITestCase {
     func testContextMenuOfARepositoryHitCreatesAnIssueForIt() throws {
         openSearch(typing: "studium")
         let repository = hit(AccessibilityID.Search.repositoryHit("beispiel/studium"))
-        XCTAssertTrue(repository.waitForExistence(timeout: Self.timeout), "The repository is not among the hits")
+        XCTAssertTrue(repository.fastWaitForExistence(timeout: Self.timeout), "The repository is not among the hits")
         repository.press(forDuration: 1.2)
         let entry = app.buttons["Issue anlegen"].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The context menu has no entry \"Issue anlegen\"")
+        XCTAssertTrue(entry.fastWaitForExistence(timeout: Self.timeout), "The context menu has no entry \"Issue anlegen\"")
         entry.tap()
         // The projects linked to the repository come with it.
         expectFilledSheet(repository: "beispiel/studium", projects: "Studium und Klausuren")
@@ -105,17 +105,17 @@ final class GitHubSearchUITests: UITestCase {
         try Self.exportLayout(app, screen: "GitHub › Zuordnung zum Projekt")
         app.buttons["Abbrechen"].firstMatch.tap()
         // The search stays open beneath the sheet.
-        XCTAssertTrue(app.textFields["Suchen"].waitForExistence(timeout: Self.timeout), "The search closed with the sheet")
+        XCTAssertTrue(app.textFields["Suchen"].fastWaitForExistence(timeout: Self.timeout), "The search closed with the sheet")
         XCTAssertTrue(repository.exists, "The hits are gone after the sheet")
     }
 
     func testContextMenuOfAProjectHitFillsTheProjectAndItsOnlyRepository() {
         openSearch(typing: "klausuren")
         let project = hit(AccessibilityID.Search.projectHit("Studium und Klausuren"))
-        XCTAssertTrue(project.waitForExistence(timeout: Self.timeout), "The project is not among the hits")
+        XCTAssertTrue(project.fastWaitForExistence(timeout: Self.timeout), "The project is not among the hits")
         project.press(forDuration: 1.2)
         let entry = app.buttons["Issue anlegen"].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The context menu has no entry \"Issue anlegen\"")
+        XCTAssertTrue(entry.fastWaitForExistence(timeout: Self.timeout), "The context menu has no entry \"Issue anlegen\"")
         entry.tap()
         expectFilledSheet(repository: "beispiel/studium", projects: "Studium und Klausuren")
     }
@@ -123,11 +123,11 @@ final class GitHubSearchUITests: UITestCase {
     func testThePlusOnTheProjectPageOfARepositoryCreatesAnIssueForIt() {
         openSearch(typing: "studium")
         let repository = hit(AccessibilityID.Search.repositoryHit("beispiel/studium"))
-        XCTAssertTrue(repository.waitForExistence(timeout: Self.timeout), "The repository is not among the hits")
+        XCTAssertTrue(repository.fastWaitForExistence(timeout: Self.timeout), "The repository is not among the hits")
         repository.tap()
-        XCTAssertTrue(app.navigationBars["beispiel/studium"].waitForExistence(timeout: Self.timeout), "The page of the repository did not open")
+        XCTAssertTrue(app.navigationBars["beispiel/studium"].fastWaitForExistence(timeout: Self.timeout), "The page of the repository did not open")
         let plus = app.buttons[AccessibilityID.ProjectProgress.newTask].firstMatch
-        XCTAssertTrue(plus.waitForExistence(timeout: Self.timeout), "The page has no \"+\"")
+        XCTAssertTrue(plus.fastWaitForExistence(timeout: Self.timeout), "The page has no \"+\"")
         XCTAssertEqual(plus.label, "Issue anlegen")
         plus.tap()
         expectFilledSheet(repository: "beispiel/studium", projects: "Studium und Klausuren")
@@ -136,11 +136,11 @@ final class GitHubSearchUITests: UITestCase {
     func testThePlusOnTheProjectPageOfAProjectFillsTheProjectAndItsOnlyRepository() {
         openSearch(typing: "klausuren")
         let project = hit(AccessibilityID.Search.projectHit("Studium und Klausuren"))
-        XCTAssertTrue(project.waitForExistence(timeout: Self.timeout), "The project is not among the hits")
+        XCTAssertTrue(project.fastWaitForExistence(timeout: Self.timeout), "The project is not among the hits")
         project.tap()
-        XCTAssertTrue(app.navigationBars["Studium und Klausuren"].waitForExistence(timeout: Self.timeout), "The page of the project did not open")
+        XCTAssertTrue(app.navigationBars["Studium und Klausuren"].fastWaitForExistence(timeout: Self.timeout), "The page of the project did not open")
         let plus = app.buttons[AccessibilityID.ProjectProgress.newTask].firstMatch
-        XCTAssertTrue(plus.waitForExistence(timeout: Self.timeout), "The page has no \"+\"")
+        XCTAssertTrue(plus.fastWaitForExistence(timeout: Self.timeout), "The page has no \"+\"")
         plus.tap()
         expectFilledSheet(repository: "beispiel/studium", projects: "Studium und Klausuren")
     }

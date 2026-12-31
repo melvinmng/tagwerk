@@ -64,7 +64,7 @@ class EventProbeUITestCase: UITestCase {
     var discardButton: XCUIElement { app.buttons[AccessibilityID.EventProbe.discard] }
 
     func waitForWriteFailure(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(app.staticTexts["Termin nicht gesichert"].waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.staticTexts["Termin nicht gesichert"].fastWaitForExistence(timeout: Self.timeout),
                       "The failure is not announced", file: file, line: line)
         XCTAssertTrue(app.staticTexts["Der Kalender hat den Termin abgelehnt."].exists,
                       "The calendar failure reason is missing", file: file, line: line)
@@ -73,14 +73,14 @@ class EventProbeUITestCase: UITestCase {
     }
 
     func waitForProbe(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(sheetBar.waitForExistence(timeout: Self.timeout), "The sheet Terminprobe did not open", file: file, line: line)
+        XCTAssertTrue(sheetBar.fastWaitForExistence(timeout: Self.timeout), "The sheet Terminprobe did not open", file: file, line: line)
     }
 
     /// The sheet is open and has computed (the sentence that names the result is there).
     func waitForResult(file: StaticString = #filePath, line: UInt = #line) {
         waitForProbe(file: file, line: line)
         if sizeArguments.contains("accessibility5") { revealHeading(summary, file: file, line: line) }
-        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout * 2), "The probe showed no result", file: file, line: line)
+        XCTAssertTrue(summary.fastWaitForExistence(timeout: Self.timeout * 2), "The probe showed no result", file: file, line: line)
     }
 
     // Form creates the rows below the fold lazily. Stay above the fixed confirmation bar.
@@ -105,7 +105,7 @@ class EventProbeUITestCase: UITestCase {
     func revealHeading(_ heading: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         revealResultRow(heading)
         let note = app.staticTexts[AccessibilityID.EventProbe.acceptNote].firstMatch
-        guard note.waitForExistence(timeout: Self.timeout) else {
+        guard note.fastWaitForExistence(timeout: Self.timeout) else {
             return XCTFail("Missing confirmation note", file: file, line: line)
         }
         _ = reveal(heading, file: file, line: line) { (sheetBar.frame.maxY, note.frame.minY) }
@@ -117,7 +117,7 @@ class EventProbeUITestCase: UITestCase {
 
     func openProbeFromTheMenu(file: StaticString = #filePath, line: UInt = #line) {
         let menu = app.buttons[AccessibilityID.EventProbe.plusMenu]
-        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The menu of the plus button is missing", file: file, line: line)
+        XCTAssertTrue(menu.fastWaitForExistence(timeout: Self.timeout), "The menu of the plus button is missing", file: file, line: line)
         menu.tap()
         tapButton("Termin testen", file: file, line: line)
         waitForProbe(file: file, line: line)
@@ -130,20 +130,20 @@ class EventProbeUITestCase: UITestCase {
 
     func openEventFormDetails(file: StaticString = #filePath, line: UInt = #line) {
         tapButton("Details", file: file, line: line)
-        XCTAssertTrue(app.textFields[AccessibilityID.EventEdit.title].waitForExistence(timeout: Self.timeout), "The event form did not open", file: file, line: line)
+        XCTAssertTrue(app.textFields[AccessibilityID.EventEdit.title].fastWaitForExistence(timeout: Self.timeout), "The event form did not open", file: file, line: line)
     }
 
     func type(_ text: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "\(field) is missing", file: file, line: line)
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout), "\(field) is missing", file: file, line: line)
         field.tap()
         field.typeText(text)
     }
 
     func openConfirmation(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(acceptButton.waitForExistence(timeout: Self.timeout), "The button Übernehmen is missing", file: file, line: line)
+        XCTAssertTrue(acceptButton.fastWaitForExistence(timeout: Self.timeout), "The button Übernehmen is missing", file: file, line: line)
         eventually("Übernehmen … stays disabled", file: file, line: line) { acceptButton.isEnabled }
         acceptButton.tap()
-        XCTAssertTrue(app.navigationBars["Termin eintragen?"].waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.navigationBars["Termin eintragen?"].fastWaitForExistence(timeout: Self.timeout),
                       "The confirmation sheet did not open", file: file, line: line)
     }
 }
@@ -154,9 +154,9 @@ final class EventProbeUITests: EventProbeUITestCase {
 
     func testPlusMenuOffersNewEventAndProbe() {
         let menu = app.buttons[AccessibilityID.EventProbe.plusMenu]
-        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The menu of the plus button is missing")
+        XCTAssertTrue(menu.fastWaitForExistence(timeout: Self.timeout), "The menu of the plus button is missing")
         menu.tap()
-        XCTAssertTrue(app.buttons["Neuer Termin"].waitForExistence(timeout: Self.timeout), "The entry Neuer Termin is missing")
+        XCTAssertTrue(app.buttons["Neuer Termin"].fastWaitForExistence(timeout: Self.timeout), "The entry Neuer Termin is missing")
         XCTAssertFalse(app.buttons["Folgen prüfen"].exists)
         XCTAssertTrue(app.buttons["Termin testen"].exists, "The entry Termin testen is missing")
         tapButton("Neuer Termin")
@@ -220,7 +220,7 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitForResult()
         let header = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Gefährdete Fristen")).firstMatch
         scrollTo(header)
-        XCTAssertTrue(element(containing: "Klausur Statistik").waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(element(containing: "Klausur Statistik").fastWaitForExistence(timeout: Self.timeout),
                       "The deadline Klausur Statistik is not named")
     }
 
@@ -228,7 +228,7 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitForResult()
         XCTAssertTrue(sheetBar.buttons["Verwerfen"].exists, "Verwerfen is not in the navigation bar")
         XCTAssertFalse(sheetBar.buttons["Übernehmen …"].exists, "Übernehmen … sits in the navigation bar")
-        XCTAssertTrue(acceptButton.waitForExistence(timeout: Self.timeout), "Übernehmen … is missing")
+        XCTAssertTrue(acceptButton.fastWaitForExistence(timeout: Self.timeout), "Übernehmen … is missing")
         XCTAssertGreaterThan(acceptButton.frame.minY, sheetBar.frame.maxY, "Übernehmen … does not sit below the navigation bar")
     }
 
@@ -249,7 +249,7 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitForResult()
         let before = summary.label
         let toggle = app.switches[AccessibilityID.EventProbe.allDay]
-        XCTAssertTrue(toggle.waitForExistence(timeout: Self.timeout), "The switch Ganztägig is missing")
+        XCTAssertTrue(toggle.fastWaitForExistence(timeout: Self.timeout), "The switch Ganztägig is missing")
         enableSwitchByDragging(toggle)
         eventually("The result did not change after the input changed") { summary.exists && summary.label != before }
     }
@@ -259,7 +259,7 @@ final class EventProbeUITests: EventProbeUITestCase {
     func testAcceptAsksBeforeWriting() {
         waitForResult()
         openConfirmation()
-        XCTAssertTrue(app.buttons["Trotzdem eintragen"].waitForExistence(timeout: Self.timeout), "Trotzdem eintragen is missing")
+        XCTAssertTrue(app.buttons["Trotzdem eintragen"].fastWaitForExistence(timeout: Self.timeout), "Trotzdem eintragen is missing")
         XCTAssertTrue(app.buttons["Zurück zur Probe"].exists, "Zurück zur Probe is missing")
         XCTAssertFalse(app.buttons["Rückgängig"].exists, "Something was written before the confirmation")
     }
@@ -271,7 +271,7 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitUntilGone(app.navigationBars["Termin eintragen?"])
         XCTAssertTrue(sheetBar.exists, "The probe is gone after Zurück zur Probe")
         XCTAssertEqual(titleField.value as? String, "Zahnarzt", "The input was lost")
-        XCTAssertTrue(acceptButton.waitForExistence(timeout: Self.timeout), "Übernehmen … is missing after Zurück zur Probe")
+        XCTAssertTrue(acceptButton.fastWaitForExistence(timeout: Self.timeout), "Übernehmen … is missing after Zurück zur Probe")
         XCTAssertFalse(app.buttons["Rückgängig"].exists, "Something was written")
     }
 
@@ -280,10 +280,10 @@ final class EventProbeUITests: EventProbeUITestCase {
         openConfirmation()
         tapButton("Trotzdem eintragen")
         waitUntilGone(sheetBar)
-        XCTAssertTrue(app.buttons["Rückgängig"].waitForExistence(timeout: Self.timeout), "The capsule with Rückgängig is missing")
+        XCTAssertTrue(app.buttons["Rückgängig"].fastWaitForExistence(timeout: Self.timeout), "The capsule with Rückgängig is missing")
         XCTAssertTrue(element(containing: "Termin eingetragen").exists, "The capsule does not say Termin eingetragen")
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zahnarzt")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The event is not in the day view of its day")
+        XCTAssertTrue(entry.fastWaitForExistence(timeout: Self.timeout), "The event is not in the day view of its day")
     }
 
     func testUndoRemovesTheEvent() {
@@ -292,7 +292,7 @@ final class EventProbeUITests: EventProbeUITestCase {
         tapButton("Trotzdem eintragen")
         waitUntilGone(sheetBar)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zahnarzt")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The event is not in the day view of its day")
+        XCTAssertTrue(entry.fastWaitForExistence(timeout: Self.timeout), "The event is not in the day view of its day")
         tapButton("Rückgängig")
         waitUntilGone(entry)
     }
@@ -364,11 +364,11 @@ final class EventProbeUITests: EventProbeUITestCase {
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sprechstunde")).firstMatch
         guard revealInDayView(entry) else { return }
         entry.tap()
-        XCTAssertTrue(app.navigationBars["Termin"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Termin"].fastWaitForExistence(timeout: Self.timeout))
         let edit = app.buttons["Bearbeiten …"].firstMatch
         scrollClearOfNotice(edit, inHalfSheet: true)
         edit.tap()
-        XCTAssertTrue(app.navigationBars["Termin bearbeiten"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Termin bearbeiten"].fastWaitForExistence(timeout: Self.timeout))
 
         let preset = app.buttons[AccessibilityID.EventEdit.duration(45)]
         let end = app.buttons[AccessibilityID.EventEdit.endTime]
@@ -399,11 +399,11 @@ final class EventProbeUITests: EventProbeUITestCase {
         XCTAssertFalse(app.staticTexts["Termindauer"].exists)
         XCTAssertFalse(preset.exists)
         let lastDay = app.datePickers[AccessibilityID.EventEdit.endDate].firstMatch
-        XCTAssertTrue(lastDay.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(lastDay.fastWaitForExistence(timeout: Self.timeout))
         dragUntilClearOfBars(allDay, towardsTopWhileAbsent: true, what: "Active all-day switch")
         setSwitchByDragging(allDay, to: false)
         waitUntilGone(lastDay)
-        XCTAssertTrue(end.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(end.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(end.value as? String, manualEnd)
     }
 
@@ -431,20 +431,20 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitForResult()
         XCTAssertTrue(summary.label.contains("Passt ohne Folgen"), "The result is not Passt ohne Folgen: \(summary.label)")
         openConfirmation()
-        XCTAssertTrue(app.buttons["Termin eintragen"].waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.buttons["Termin eintragen"].fastWaitForExistence(timeout: Self.timeout),
                       "Without consequences the button is Termin eintragen")
     }
 
     func testDayOffSaysItCostsNoWorkingTime() {
         waitForResult()
         XCTAssertTrue(summary.label.contains("Kein Arbeitstag"), "The day off is not named: \(summary.label)")
-        XCTAssertTrue(element(containing: "keine Arbeitszeit").waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(element(containing: "keine Arbeitszeit").fastWaitForExistence(timeout: Self.timeout),
                       "The text does not say that the event costs no working time")
     }
 
     func testNoCalendarAccessOffersTheSettings() {
         waitForProbe()
-        XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].fastWaitForExistence(timeout: Self.timeout),
                       "Einstellungen öffnen is missing")
         XCTAssertFalse(acceptButton.exists, "Übernehmen … is offered without calendar access")
         XCTAssertTrue(discardButton.label == "Schließen", "The sheet does not offer Schließen: \(discardButton.label)")
@@ -467,7 +467,7 @@ final class EventProbeUITests: EventProbeUITestCase {
     func testAllDayHidesDurationAndTravel() {
         waitForProbe()
         let noTravel = app.switches[AccessibilityID.EventProbe.noTravel]
-        XCTAssertTrue(noTravel.waitForExistence(timeout: Self.timeout), "The timed draft must offer travel settings")
+        XCTAssertTrue(noTravel.fastWaitForExistence(timeout: Self.timeout), "The timed draft must offer travel settings")
         XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.EventProbe.duration].firstMatch.exists, "The duration is missing for a timed draft")
         enableSwitchByDragging(app.switches[AccessibilityID.EventProbe.allDay])
         waitUntilGone(app.descendants(matching: .any)[AccessibilityID.EventProbe.duration].firstMatch)
@@ -537,7 +537,7 @@ final class EventProbeUITests: EventProbeUITestCase {
 
     func testProbeUnavailableAudit() throws {
         waitForProbe()
-        XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Terminprobe › Kein Zugriff", for: .all)
     }
 
@@ -600,12 +600,12 @@ final class EventProbeUITests: EventProbeUITestCase {
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         guard revealInDayView(entry) else { return }
         entry.tap()
-        XCTAssertTrue(app.navigationBars["Termin"].waitForExistence(timeout: Self.timeout), "The saved event did not open")
+        XCTAssertTrue(app.navigationBars["Termin"].fastWaitForExistence(timeout: Self.timeout), "The saved event did not open")
         let edit = app.buttons["Bearbeiten …"].firstMatch
         scrollClearOfNotice(edit, inHalfSheet: true)
         edit.tap()
         let field = app.textFields[AccessibilityID.EventEdit.location]
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The field Ort is missing in the form of the saved event")
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout), "The field Ort is missing in the form of the saved event")
         XCTAssertEqual(field.value as? String, location, "The location was not kept")
     }
 }
@@ -674,7 +674,7 @@ final class EventProbeLargeTextUITests: EventProbeUITestCase {
     func testProbeUnavailableAuditLargestTextAndDark() throws {
         waitForProbe()
         revealResultRow(app.buttons[AccessibilityID.EventProbe.openSettings])
-        XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].fastWaitForExistence(timeout: Self.timeout))
         try audit("Terminprobe › Kein Zugriff")
     }
 

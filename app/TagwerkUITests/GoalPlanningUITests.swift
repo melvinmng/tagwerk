@@ -21,7 +21,7 @@ final class GoalPlanningUITests: UITestCase {
     private func openTrendsPage() {
         tab("Erfassen")
         visibleButton(AccessibilityID.Trend.entry).tap()
-        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout), "The trends page did not open")
+        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].fastWaitForExistence(timeout: Self.timeout), "The trends page did not open")
     }
 
     func testPlanGoals_consentThenDataSheetThenChat() throws {
@@ -32,7 +32,7 @@ final class GoalPlanningUITests: UITestCase {
         tapButton(AccessibilityID.GoalPlanning.consentAgree)
         // Then the sheet that shows exactly what would be sent; every group has a switch.
         let begin = app.buttons[AccessibilityID.GoalPlanning.begin].firstMatch
-        XCTAssertTrue(begin.waitForExistence(timeout: Self.timeout), "The data sheet did not appear after the consent")
+        XCTAssertTrue(begin.fastWaitForExistence(timeout: Self.timeout), "The data sheet did not appear after the consent")
         XCTAssertTrue(app.switches[AccessibilityID.GoalPlanning.groupSwitch("nutrition")].firstMatch.exists, "The group Ernährung has no switch")
         try Self.exportLayout(app, screen: "Erfassen › Auswahl der Zieldaten")
         begin.tap()
@@ -48,7 +48,7 @@ final class GoalPlanningUITests: UITestCase {
         openTrendsPage()
         visibleButton(AccessibilityID.GoalPlanning.planEntry).tap()
         tapButton(AccessibilityID.GoalPlanning.consentAgree)
-        XCTAssertTrue(app.buttons[AccessibilityID.GoalPlanning.begin].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.GoalPlanning.begin].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         // "Abbrechen" ends the way without a chat; the consent stays.
         let begin = app.buttons[AccessibilityID.GoalPlanning.begin].firstMatch
         app.buttons["Abbrechen"].firstMatch.tap()
@@ -56,7 +56,7 @@ final class GoalPlanningUITests: UITestCase {
         waitUntilGone(begin)
         let plan = visibleButton(AccessibilityID.GoalPlanning.planEntry)
         plan.tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.GoalPlanning.begin].firstMatch.waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.buttons[AccessibilityID.GoalPlanning.begin].firstMatch.fastWaitForExistence(timeout: Self.timeout),
                       "The consent is asked once; the next entry goes straight to the data sheet")
         XCTAssertFalse(app.buttons[AccessibilityID.GoalPlanning.consentAgree].firstMatch.exists)
     }

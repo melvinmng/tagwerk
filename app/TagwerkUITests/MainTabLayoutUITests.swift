@@ -13,12 +13,12 @@ final class MainTabLayoutUITests: UITestCase {
         for title in ["Aufgaben", "Erfassen", "Plugins", "Einstellungen"] {
             tab(title)
             let bar = app.navigationBars[title].firstMatch
-            XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "Missing navigation title")
+            XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout), "Missing navigation title")
             waitUntilScreenIsStable()
             // A navigation bar can retain its accessibility name while the large title is covered.
             // Check the actual title alongside the controls, including at the largest text size.
             let heading = bar.staticTexts[title].firstMatch
-            XCTAssertTrue(heading.waitForExistence(timeout: Self.timeout), "Missing title text for \(title)")
+            XCTAssertTrue(heading.fastWaitForExistence(timeout: Self.timeout), "Missing title text for \(title)")
             let titleFrame = heading.frame
             let actionFrame = bar.buttons.firstMatch.frame
             XCTAssertFalse(titleFrame.isEmpty)
@@ -38,7 +38,7 @@ final class MainTabLayoutUITests: UITestCase {
             default:
                 control = adaptiveListSearchField
             }
-            XCTAssertTrue(control.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(control.fastWaitForExistence(timeout: Self.timeout))
             XCTAssertTrue(control.isHittable)
             XCTAssertGreaterThanOrEqual(control.frame.minX, 0)
             XCTAssertLessThanOrEqual(control.frame.maxX, app.frame.maxX)
@@ -56,13 +56,13 @@ final class MainTabLayoutUITests: UITestCase {
                 }
                 bar.buttons["Auswählen"].firstMatch.tap()
                 let done = bar.buttons["Fertig"].firstMatch
-                XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+                XCTAssertTrue(done.fastWaitForExistence(timeout: Self.timeout))
                 XCTAssertTrue(bar.buttons["Alle"].firstMatch.isHittable)
                 let task = "Bericht überarbeiten"
                 let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(task)].firstMatch
                 let complete = app.descendants(matching: .any)[AccessibilityID.Tasks.completion(task)].firstMatch
                 let count = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
-                XCTAssertTrue(count.waitForExistence(timeout: Self.timeout))
+                XCTAssertTrue(count.fastWaitForExistence(timeout: Self.timeout))
                 let footerTop = count.frame.minY - 8 // Top padding of the empty selection bar.
                 // At AX5 the title can still be tappable after its top-aligned checkmark has scrolled behind the bar.
                 guard reveal(row, bounds: { (bar.frame.maxY, footerTop) }) else { return }
@@ -83,7 +83,7 @@ final class MainTabLayoutUITests: UITestCase {
                 XCTAssertFalse(app.buttons["Rückgängig"].firstMatch.exists)
                 try Self.exportLayout(app, screen: prefix + "Eine Aufgabe ausgewählt")
                 done.tap()
-                XCTAssertTrue(bar.buttons["Auswählen"].firstMatch.waitForExistence(timeout: Self.timeout))
+                XCTAssertTrue(bar.buttons["Auswählen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
             }
             if large && title == "Aufgaben" {
                 if !control.exists || !control.isHittable || control.frame.minY < bar.frame.maxY {
@@ -98,7 +98,7 @@ final class MainTabLayoutUITests: UITestCase {
             }
         }
         tab("Planen")
-        XCTAssertTrue(app.buttons["Nächster Tag"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Nächster Tag"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         try Self.exportLayout(app, screen: prefix + "Planen")
         let now = onScreen(.any, label: "Jetzt, 09:30")

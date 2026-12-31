@@ -25,13 +25,13 @@ final class EventReminderMarkUITests: UITestCase {
     /// Opens the entry, reveals the row "Erinnerungen" and returns with the page open.
     private func openReminderPage(of title: String, file: StaticString = #filePath, line: UInt = #line) {
         let card = entry(title)
-        XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "\(title) is not in the day", file: file, line: line)
+        XCTAssertTrue(card.fastWaitForExistence(timeout: Self.timeout), "\(title) is not in the day", file: file, line: line)
         card.tap()
-        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet did not open", file: file, line: line)
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The sheet did not open", file: file, line: line)
         dragUpUntilHittable(reminderRow)
         XCTAssertTrue(reminderRow.exists && reminderRow.isHittable, "The row \"Erinnerungen\" is missing", file: file, line: line)
         reminderRow.tap()
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout), "The page did not open", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout), "The page did not open", file: file, line: line)
     }
 
     /// Taps a choice on the page (sets or removes it), goes back to the sheet and closes it.
@@ -69,14 +69,14 @@ final class EventReminderMarkUITests: UITestCase {
     private func addTimeBlockToTheLiteratureTask(file: StaticString = #filePath, line: UInt = #line) {
         tab("Aufgaben", file: file, line: line)
         let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")]
-        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout), "The task row is missing", file: file, line: line)
+        XCTAssertTrue(task.fastWaitForExistence(timeout: Self.timeout), "The task row is missing", file: file, line: line)
         dragPage(towardsTop: false)
         let save = app.buttons["Sichern"].firstMatch
         var attempts = 0
         while !save.exists && attempts < 3 {
             if !task.isHittable { dragPage(towardsTop: false) }
             if task.isHittable { task.tap() }
-            _ = save.waitForExistence(timeout: Self.timeout / 2)
+            _ = save.fastWaitForExistence(timeout: Self.timeout / 2)
             attempts += 1
         }
         XCTAssertTrue(save.exists, "The task editor did not open", file: file, line: line)
@@ -92,14 +92,14 @@ final class EventReminderMarkUITests: UITestCase {
         waitFor("Sprechstunde")
         addTimeBlockToTheLiteratureTask()
         let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The time block is not in the day")
+        XCTAssertTrue(block.fastWaitForExistence(timeout: Self.timeout), "The time block is not in the day")
         XCTAssertFalse(block.label.contains("Erinnerung"), "A block without an alert must not carry a bell")
 
         block.tap()
-        XCTAssertTrue(app.navigationBars["Zeitblock"].waitForExistence(timeout: Self.timeout), "The sheet is not the sheet of a time block")
+        XCTAssertTrue(app.navigationBars["Zeitblock"].fastWaitForExistence(timeout: Self.timeout), "The sheet is not the sheet of a time block")
         dragUpUntilHittable(reminderRow)
         reminderRow.tap()
-        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout))
         toggleChoiceAndClose("15 Minuten vorher")
         eventually("The block does not say that it reminds") {
             self.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Literatur sichten, ", "1 Erinnerung"))

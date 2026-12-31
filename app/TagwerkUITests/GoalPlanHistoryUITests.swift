@@ -21,7 +21,7 @@ final class GoalPlanHistoryUITests: UITestCase {
         ).firstMatch
         scrollTo(offValue)
         openConfirmation().buttons["Abbrechen"].tap()
-        XCTAssertTrue(earlierScreen.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(earlierScreen.fastWaitForExistence(timeout: Self.timeout))
         earlierScreen.buttons.firstMatch.tap()
         reopenMoreGoals()
         assertTargetWeight(isOn: false)
@@ -33,16 +33,16 @@ final class GoalPlanHistoryUITests: UITestCase {
     }
 
     private func openMoreGoals() {
-        XCTAssertTrue(app.navigationBars["Erfassen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Erfassen"].fastWaitForExistence(timeout: Self.timeout))
         let link = app.buttons["Weitere Ziele und frühere Stände"].firstMatch
         scrollTo(link)
         link.tap()
-        XCTAssertTrue(app.navigationBars["Weitere Ziele"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Weitere Ziele"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     private func reopenMoreGoals() {
         let moreGoals = app.navigationBars["Weitere Ziele"]
-        XCTAssertTrue(moreGoals.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(moreGoals.fastWaitForExistence(timeout: Self.timeout))
         moreGoals.buttons.firstMatch.tap()
         openMoreGoals()
     }
@@ -51,7 +51,7 @@ final class GoalPlanHistoryUITests: UITestCase {
         let link = app.buttons[AccessibilityID.Capture.earlierGoalPlan].firstMatch
         scrollTo(link)
         link.tap()
-        XCTAssertTrue(app.navigationBars["Früherer Zielstand"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Früherer Zielstand"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     private func assertTargetWeight(isOn: Bool, file: StaticString = #filePath, line: UInt = #line) {
@@ -65,7 +65,7 @@ final class GoalPlanHistoryUITests: UITestCase {
         scrollTo(reuse)
         reuse.tap()
         let alert = app.alerts["Zielstand übernehmen?"]
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout))
         return alert
     }
 }
