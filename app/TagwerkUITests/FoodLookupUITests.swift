@@ -272,11 +272,24 @@ final class FoodResultLayoutUITests: UITestCase {
         XCTAssertTrue(natural.label.contains("je 100 g"))
         XCTAssertTrue(natural.label.contains("62 kcal"))
         scrollTo(vanilla, maxSwipes: 16)
-        // The entire row can be taller than the viewport. Bring its suffix and details above the bottom bar.
         if large {
-            for _ in 0..<12 {
-                if vanilla.frame.maxY <= app.frame.maxY - 50 { break }
-                dragPage(towardsTop: false)
+            if online {
+                // Online results can be taller than the viewport. Keep their suffix and details visible.
+                for _ in 0..<12 {
+                    if vanilla.frame.maxY <= app.frame.maxY - 50 { break }
+                    dragPage(towardsTop: false)
+                }
+            } else {
+                // Keep both ends of this fixture clear of the sheet chrome during the clipping audit.
+                let top = app.navigationBars["Essen"].firstMatch.frame.maxY
+                let bottom = app.frame.maxY - 50
+                for _ in 0..<6 {
+                    let offset = (top + bottom) / 2 - vanilla.frame.midY
+                    if abs(offset) <= 4 { break }
+                    dragPageSlowly(by: offset)
+                    waitUntilScreenIsStable()
+                }
+                XCTAssertGreaterThanOrEqual(vanilla.frame.minY, top)
             }
             XCTAssertLessThanOrEqual(vanilla.frame.maxY, app.frame.maxY - 50)
         }

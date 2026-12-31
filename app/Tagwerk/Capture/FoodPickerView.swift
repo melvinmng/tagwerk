@@ -104,6 +104,7 @@ struct FoodPickerSection: View {
     let coordinator: FoodPickerCoordinator
     var suggestedName = ""
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
@@ -133,9 +134,12 @@ struct FoodPickerSection: View {
                         FoodResultLabel(name: food.name) {
                             Text(food.summary()).foregroundStyle(.secondaryText)
                         }
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondaryText)
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondaryText)
+                        }
                     }
                 }
+                .listRowInsets(typeSize.isAccessibilitySize ? EdgeInsets(top: 12, leading: 8, bottom: 12, trailing: 8) : nil)
                 .tint(.primary)
                 .accessibilityIdentifier(AccessibilityID.Food.row)
                 .swipeActions {
