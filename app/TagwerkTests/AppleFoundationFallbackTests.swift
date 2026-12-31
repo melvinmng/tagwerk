@@ -492,12 +492,24 @@ extension AppleFoundationFallbackTests {
     @Test func localDayUsesLoadedTotalsOnlyAndExpiresOnNavigation() async throws {
         let rig = try PlanningModelTests()
         let context = rig.container.mainContext
+        let afternoon = rig.today.date(wallMinutes: 810, calendar: rig.calendar)
+        rig.planStore.setOverride(.hours(WorkHours(startMinutes: 540, endMinutes: 1080)), on: rig.today)
         let model = PlanningModel(taskList: rig.taskList, calendarStore: rig.calendarStore, reminderStore: rig.accessStore,
                                   planStore: rig.planStore, efforts: RecurringEffortStore(context: context),
                                   blocks: rig.blocks, settings: rig.settings, marks: EventMarkStore(context: context),
-                                  now: testNow, calendar: rig.calendar)
+                                  now: { afternoon }, calendar: rig.calendar)
         await rig.taskList.reload()
         await model.reload()
+        let plan = try #require(model.days.first)
+        let reservation = ExperimentPlan(kind: .buffer, question: "Private question", a: "Hold", b: "Normal",
+                                         eligibility: "Lecture", metric: "Relaxed", low: "Low", high: "High",
+                                         start: rig.today, weeks: 4, weekdays: [rig.today.weekday(in: rig.calendar)],
+                                         lectureEnd: 900)
+        let id = try model.experiments.start(reservation) { true }
+        let capacity = model.localCapacity(plan)
+        #expect(plan.capacity.remainingMinutes == 270)
+        #expect(capacity.remainingMinutes == 240)
+        #expect(capacity.freeMinutes > 240)
         let reads = rig.calendarStore.readCount
         let remoteReads = rig.github.openTasksCalls
         let spy = SpyAIHTTPTransport()
@@ -506,11 +518,22 @@ extension AppleFoundationFallbackTests {
         let helper = try LocalHelper(source: .day(model, rig.today), ai: ai)
         try await helper.generate()
         let input = try #require(local.inputs.first)
-        #expect(input.contains("freeMinutes=") && input.contains("2026-11-18"))
+        #expect(input.contains("remainingMinutes=240") && input.contains("2026-11-18"))
+        #expect(input.contains("fullDayAvailableMinutes=\(capacity.availableMinutes)"))
+        #expect(!input.contains("freeMinutes="))
+        for marker in ["Private question", "Hold", "Normal", "Lecture", "Relaxed", "Low", "High"] {
+            #expect(!input.contains(marker))
+        }
         #expect(!input.contains("Fahrrad") && !input.contains("Login"))
         #expect(helper.preview?.text == "Noch Zeit verfügbar")
         #expect(throws: LocalHelperError.unavailable) { try helper.confirmMail() }
+        try model.experiments.toggleRelease(id: id, on: rig.today)
+        #expect(helper.preview == nil)
+        let refreshed = try LocalHelper(source: .day(model, rig.today), ai: ai)
+        try await refreshed.generate()
+        #expect(local.inputs.last?.contains("remainingMinutes=270") == true)
         model.anchor = rig.today.adding(days: 1, calendar: rig.calendar)
+        #expect(refreshed.preview == nil)
         #expect(helper.preview == nil)
         #expect(rig.calendarStore.readCount == reads && rig.github.openTasksCalls == remoteReads)
         #expect(rig.calendarStore.writes.isEmpty && spy.requests.isEmpty)
