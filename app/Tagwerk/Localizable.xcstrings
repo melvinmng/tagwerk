@@ -13611,6 +13611,16 @@
         }
       }
     },
+    "ChatGPT-Anmeldedaten erneut löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try deleting ChatGPT credentials again"
+          }
+        }
+      }
+    },
     "Chatverlauf mit dem Assistenten": {
       "localizations": {
         "en": {
@@ -18866,6 +18876,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You usually begin on workdays between %1$@ and %2$@. Should Tagwerk remind you on %3$@ at %4$@?"
+          }
+        }
+      }
+    },
+    "Du bist auf diesem iPhone abgemeldet. Im Schlüsselbund können noch ChatGPT-Anmeldedaten gespeichert sein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re signed out on this iPhone. Your ChatGPT credentials may still be stored in the keychain."
           }
         }
       }
@@ -58967,12 +58987,12 @@
         }
       }
     },
-    "„Abmelden“ löscht die Anmeldung bei ChatGPT von diesem iPhone. Danach sind die KI-Funktionen aus, bis du dich wieder anmeldest.": {
+    "„Abmelden“ beendet deine ChatGPT-Sitzung in Tagwerk. Falls Anmeldedaten im Schlüsselbund bleiben, kannst du das Löschen unter Einstellungen › KI erneut versuchen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Sign out” deletes the ChatGPT sign-in from this iPhone. After that, the AI features are off until you sign in again."
+            "value": "“Sign out” ends your ChatGPT session in Tagwerk. If credentials remain in the keychain, you can try deleting them again in Settings › AI."
           }
         }
       }

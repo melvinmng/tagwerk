@@ -71,6 +71,22 @@ struct AISettingsView: View {
                     Task { await ai.signOut() }
                 }
             } else {
+                if let request = ai.pendingTokenDeletion {
+                    let warning = String(localized: "Du bist auf diesem iPhone abgemeldet. Im Schlüsselbund können noch ChatGPT-Anmeldedaten gespeichert sein.")
+                    Text(verbatim: warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(.orangeText)
+                        .accessibilityIdentifier("chatGPT.deletionWarning")
+                        .onAppear { AccessibilityNotification.Announcement(warning).post() }
+                    Button("ChatGPT-Anmeldedaten erneut löschen") {
+                        Task {
+                            await ai.retryTokenDeletion(request)
+                            if ai.pendingTokenDeletion == request {
+                                AccessibilityNotification.Announcement(warning).post()
+                            }
+                        }
+                    }
+                }
                 ChatGPTPlanNotice()
                 if let message = signIn?.message { AIStatusRow(message: message) }
                 if signIn?.isSigningIn == true {
@@ -293,7 +309,7 @@ struct AIPrivacyView: View {
                 Text("Zielplanung").foregroundStyle(.secondaryText)
             }
             Section {
-                WrappingTextLabel(text: String(localized: "„Abmelden“ löscht die Anmeldung bei ChatGPT von diesem iPhone. Danach sind die KI-Funktionen aus, bis du dich wieder anmeldest."))
+                WrappingTextLabel(text: String(localized: "„Abmelden“ beendet deine ChatGPT-Sitzung in Tagwerk. Falls Anmeldedaten im Schlüsselbund bleiben, kannst du das Löschen unter Einstellungen › KI erneut versuchen."))
             } header: {
                 Text("Abmelden").foregroundStyle(.secondaryText)
             }

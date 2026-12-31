@@ -73,6 +73,18 @@ public actor ChatGPTSessionStore {
         try clear()
     }
 
+    /// Read all fields in one actor turn so the settings never combine two sessions.
+    public var accountState: (signedIn: Bool, email: String?, pendingDeletion: UUID?) {
+        let currentTokens = try? current()
+        return (currentTokens != nil, currentTokens?.email, pendingTokenDeletion)
+    }
+
+    public var pendingTokenDeletion: UUID? { store.tokenCleanup.id }
+
+    public func retryTokenDeletion(_ request: UUID) throws {
+        try store.deleteTokens(retrying: request)
+    }
+
     // MARK: Sign-in
 
     /// Prepares a sign-in: PKCE verifier, `state`, `nonce` and the authorize URL.

@@ -12,7 +12,7 @@ final class AIEnvironment {
     /// The model list is fetched again after this age.
     static let modelListMaxAge: TimeInterval = 24 * 3600
 
-    let sharing = ChatSharing(defaults: .standard)
+    let sharing: ChatSharing
     let session: ChatGPTSessionStore
     let client: ChatGPTClient
     let localModel: any AppleLanguageModelGenerating
@@ -21,6 +21,8 @@ final class AIEnvironment {
 
     private(set) var isSignedIn = false
     private(set) var accountEmail: String?
+    private(set) var pendingTokenDeletion: UUID?
+    @ObservationIgnored private var accountGeneration = 0
     private(set) var appleModelAvailability: AppleModelAvailability = .unavailable
     /// Selectable models in server order, from the last successful fetch.
     private(set) var models: [AIModel] = []
@@ -30,7 +32,9 @@ final class AIEnvironment {
 
     init(session: ChatGPTSessionStore, client: ChatGPTClient, settings: AppSettings,
          localModel: any AppleLanguageModelGenerating = SystemAppleLanguageModel(),
+         sharingDefaults: UserDefaults = .standard,
          now: @escaping @Sendable () -> Date = Date.init) {
+        self.sharing = ChatSharing(defaults: sharingDefaults)
         self.session = session
         self.client = client
         self.localModel = localModel
@@ -67,8 +71,12 @@ final class AIEnvironment {
 
     /// Reads the sign-in state from the keychain; sends nothing.
     func refreshAccount() async {
-        isSignedIn = await session.isSignedIn
-        accountEmail = await session.accountEmail
+        let generation = accountGeneration
+        let state = await session.accountState
+        guard generation == accountGeneration else { return }
+        isSignedIn = state.signedIn
+        accountEmail = state.email
+        pendingTokenDeletion = state.pendingDeletion
         appleModelAvailability = localModel.availability
     }
 
@@ -80,7 +88,9 @@ final class AIEnvironment {
            now().timeIntervalSince(fetchedAt) < Self.modelListMaxAge {
             return models
         }
+        let generation = accountGeneration
         let fresh = try await client.models()
+        guard generation == accountGeneration else { throw ChatGPTError.notSignedIn }
         models = fresh
         modelsFetchedAt = now()
         settings.aiModelsData = try? JSONEncoder().encode(fresh)
@@ -179,6 +189,7 @@ final class AIEnvironment {
 
     func signIn(authenticator: WebAuthenticating) async throws {
         try await ChatGPTLogin(session: session, authenticator: authenticator).signIn()
+        accountGeneration += 1
         sharing.reset()
         await refreshAccount()
     }
@@ -186,7 +197,8 @@ final class AIEnvironment {
     /// Deletes the tokens and forgets the model choice and list.
     func signOut() async {
         sharing.reset()
-        try? await session.signOut()
+        accountGeneration += 1
+        client.options.reasoningEffort = nil
         settings.aiModelSlug = nil
         settings.aiReasoningEffort = nil
         settings.aiModelsData = nil
@@ -194,6 +206,26 @@ final class AIEnvironment {
         models = []
         modelsFetchedAt = nil
         modelFallbackNotice = false
+        isSignedIn = false
+        accountEmail = nil
+        await deleteTokens(retrying: nil)
+    }
+
+    func retryTokenDeletion(_ request: UUID) async {
+        await deleteTokens(retrying: request)
+    }
+
+    private func deleteTokens(retrying request: UUID?) async {
+        do {
+            if let request {
+                try await session.retryTokenDeletion(request)
+            } else {
+                try await session.signOut()
+            }
+        } catch {
+            pendingTokenDeletion = await session.pendingTokenDeletion
+            return
+        }
         await refreshAccount()
     }
 }
@@ -209,6 +241,9 @@ extension AIEnvironment {
         if ProcessInfo.processInfo.arguments.contains(DemoAITransport.launchArgument) {
             let transport = DemoAITransport()
             let store = InMemoryChatGPTCredentialStore(tokens: DemoAITransport.tokens, clientID: "demo")
+            if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkFailChatGPTDeletion") {
+                store.failNextDeletion()
+            }
             let session = ChatGPTSessionStore(store: store, transport: transport)
             return AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport),
                                  settings: settings, localModel: resolvedLocal)
