@@ -157,7 +157,9 @@ final class AppTools: ToolHandler {
         case "create_time_block": return try await createBlock(args)
         case "link_event_to_task":
             let task = try task(args.require("task_id"))
-            await planning.link(eventID: try args.require("event_id"), to: task.id)
+            guard await planning.link(eventID: try args.require("event_id"), to: task.id) else {
+                throw ToolError(String(localized: "Speichern fehlgeschlagen. Bitte erneut versuchen."))
+            }
             return Self.json(["ok": true])
         case "set_day_hours": return try await setDayHours(args)
         case "set_lunch":
