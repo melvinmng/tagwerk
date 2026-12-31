@@ -49,6 +49,13 @@ final class FocusSessionRecord {
             ?? FocusProfileRun(name: "", load: nil, selectionID: nil)
     }
 
+    /// Resuming needs the filter, completed focus history does not.
+    func discardTaskFilter() {
+        guard let profile, profile.taskFilter != nil else { return }
+        let history = FocusProfileRun(name: profile.name, load: profile.load, selectionID: profile.selectionID)
+        profileJSON = try? JSONEncoder().encode(history)
+    }
+
     var isRunning: Bool { outcomeRaw == nil && endedAt == nil }
 
     var outcome: FocusOutcome? {

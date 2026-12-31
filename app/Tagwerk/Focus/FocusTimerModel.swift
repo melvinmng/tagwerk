@@ -162,7 +162,8 @@ final class FocusTimerModel {
         if let profile, let task, !profile.matches(task) { return }
         pendingStart = nil
         let run = profile.map {
-            FocusProfileRun(name: $0.name, load: load(for: task, profile: $0), selectionID: profiles.selectionID(for: $0))
+            FocusProfileRun(name: $0.name, load: load(for: task, profile: $0), selectionID: profiles.selectionID(for: $0),
+                            taskFilter: $0.taskFilter)
         }
         let moment = now()
         let remaining = block.map { FocusStart.remainingMinutes(blockStart: $0.start, blockEnd: $0.end, now: moment) }
@@ -425,6 +426,7 @@ final class FocusTimerModel {
         state.endedAt = outcome == nil ? ended : moment
         let snap = FocusTimerRules.snapshot(of: state, at: moment)
         record.apply(state)
+        record.discardTaskFilter()
         record.focusedSeconds = snap.focusedSeconds
         record.outcome = outcome ?? (before.phase == .finished ? .completed : FocusReward.outcomeOfStop(focusedSeconds: snap.focusedSeconds))
         lastPiece = record.piece

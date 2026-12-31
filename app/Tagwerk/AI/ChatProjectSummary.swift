@@ -122,7 +122,7 @@ extension AppTools {
         ChatProjectSummary(query: query, tasks: taskList.items, today: planning.today,
                            waiting: { taskList.waitingMarks[$0.key] != nil }) { task, group, child in
             let source = task.id.source
-            guard taskList.shownSources.contains(source), taskList.sourceStates[source] == .loaded,
+            guard taskList.manualSources.contains(source), taskList.sourceStates[source] == .loaded,
                   !taskList.loadingSources.contains(source), let provider = taskList.provider(for: source),
                   provider.isListed(task) else { return false }
             return summaryAccess(task, group, child)

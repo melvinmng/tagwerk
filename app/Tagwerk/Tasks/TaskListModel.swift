@@ -80,9 +80,59 @@ final class TaskListModel {
         [.github, .jira].filter { provider(for: $0) != nil }
     }
 
-    var shownSources: Set<TaskSource> {
+    /// Read the published session directly. Choosing a profile or dismissing a draft never changes the list.
+    @ObservationIgnored weak var focusTimer: FocusTimerModel?
+    @ObservationIgnored var focusSourceAllowed: (TaskSource) -> Bool = { _ in true }
+
+    var activeTaskProfile: (name: String, filter: FocusTaskFilter)? {
+        guard let profile = focusTimer?.session?.profile, let criteria = profile.taskFilter, !criteria.isEmpty else { return nil }
+        return (profile.name, criteria)
+    }
+
+    /// The manual selection also limits project summaries. A session must never broaden that access.
+    var manualSources: Set<TaskSource> {
         if filter == .remote, remoteSources.count > 1, let remoteFilter, remoteFilter.isRemote { return [remoteFilter] }
         return filter.sources
+    }
+
+    var shownSources: Set<TaskSource> {
+        guard let criteria = activeTaskProfile?.filter else { return manualSources }
+        let sources = criteria.sources.isEmpty ? Set(TaskSource.allCases) : criteria.sources
+        return sources.filter { focusSourceAllowed($0) }
+    }
+
+    /// Navigation may reset the manual picker only when that picker owns the list.
+    func revealAllSources() {
+        if activeTaskProfile == nil { filter = .all }
+    }
+
+    /// Only list rows use this projection. Planning, reminder scheduling and inboxes still see the full inventory.
+    var listItems: [TaskItem] {
+        if let profile = activeTaskProfile { return focusItems(matching: profile.filter) }
+        let sources = manualSources
+        return items.filter { sources.contains($0.id.source) }
+    }
+
+    private var readableFocusSources: Set<TaskSource> {
+        Set(TaskSource.allCases.filter { focusSourceAllowed($0) && isShown($0) })
+    }
+
+    func focusItems(matching criteria: FocusTaskFilter) -> [TaskItem] {
+        let readable = readableFocusSources
+        return items.filter { readable.contains($0.id.source) && criteria.matches($0) }
+    }
+
+    /// Resolve titles only from currently readable rows, without loading a provider or retaining names after sign-out.
+    func focusProjectNames(for keys: Set<String>) -> [String] {
+        let readable = readableFocusSources
+        var names: [String: String] = [:]
+        for item in items where readable.contains(item.id.source) {
+            for (key, container) in zip(ProjectProgressReference.keys(of: item), [item.container] + item.subContainers)
+                where keys.contains(key) {
+                names[key] = container.name
+            }
+        }
+        return keys.map { names[$0] ?? String(localized: "Unbekanntes Projekt") }.sorted()
     }
 
     func creationTarget(available: Set<TaskSource>) -> TaskSource {
@@ -226,9 +276,8 @@ final class TaskListModel {
     /// (`waitingItems`, `followUpItems`), so every task shows up once.
     var sections: [(TaskSection, [TaskItem])] {
         let today = waitingToday
-        let visible = items.filter { item in
-            guard shownSources.contains(item.id.source) else { return false }
-            guard !waitingMarks.isEmpty else { return true }
+        let rows = listItems
+        let visible = waitingMarks.isEmpty ? rows : rows.filter { item in
             let state = waitingState(of: item, today: today)
             return state != .dormant && state != .followUpDue
         }

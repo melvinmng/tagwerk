@@ -46,6 +46,7 @@ struct TaskListView: View {
     }
 
     var body: some View {
+        let profile = model.activeTaskProfile
         let sections = model.sections
         let followUps = model.followUpItems
         let followUpHints = model.followUpDetached
@@ -69,7 +70,10 @@ struct TaskListView: View {
         NavigationStack(path: Bindable(environment).tasksPath) {
             ScrollViewReader { proxy in
             List(selection: $selection) {
-                if model.availableFilters.count > 2 {
+                if let profile {
+                    FocusTaskFilterSummary(name: profile.name, filter: profile.filter)
+                        .accessibilityIdentifier("tasks.focus.filter")
+                } else if model.availableFilters.count > 2 {
                     Section {
                         if typeSize.isAccessibilitySize {
                             FormChoiceRow(title: "Quelle", selection: filterSelection($model.filter), options: model.availableFilters,
@@ -87,7 +91,7 @@ struct TaskListView: View {
                     }
                 }
 
-                if model.filter == .remote, model.remoteSources.count > 1 {
+                if profile == nil, model.filter == .remote, model.remoteSources.count > 1 {
                     Picker("Dienst", selection: filterSelection($model.remoteFilter)) {
                         Text("Beide Dienste").tag(TaskSource?.none)
                         Text("GitHub").tag(Optional(TaskSource.github))
@@ -162,6 +166,11 @@ struct TaskListView: View {
                     Group {
                         if !model.loadingSources.isDisjoint(with: model.shownSources) {
                             ProgressView("Aufgaben werden geladen …")
+                        } else if profile != nil {
+                            Text("Keine offene Aufgabe passt zu diesem Profil.")
+                                .foregroundStyle(.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("tasks.focus.empty")
                         } else if model.filter == .remote && model.shownSources.contains(.jira) && model.provider(for: .jira) != nil {
                             ContentUnavailableView("Keine offenen Vorgänge in deiner Auswahl", systemImage: "checkmark.circle")
                         } else if model.filter == .remote {
@@ -234,7 +243,11 @@ struct TaskListView: View {
             // Initial too: after a cold start the list may appear only after the task was marked.
             .onChange(of: model.highlightedTaskID, initial: true) { _, id in
                 guard let id else { return }
-                model.filter = .all
+                model.revealAllSources()
+                if model.activeTaskProfile != nil, !model.listItems.contains(where: { $0.id == id }) {
+                    model.clearHighlight()
+                    return
+                }
                 // A resting task sits in the closed section: open it first, so the row exists when the list scrolls to it.
                 let opensWaiting = !environment.settings.waitingSectionExpanded && model.dormantItems.contains { $0.id == id }
                 if opensWaiting { environment.settings.waitingSectionExpanded = true }
@@ -637,7 +650,7 @@ struct TaskListView: View {
 
     /// Time of the cached GitHub data while GitHub is offline.
     private var gitHubOfflineSince: Date? {
-        guard model.filter != .remote || model.shownSources.contains(.github) else { return nil }
+        guard model.shownSources.contains(.github) || (model.activeTaskProfile == nil && model.filter != .remote) else { return nil }
         if case .offline(let since, _) = model.sourceStates[.github] { return since }
         return nil
     }

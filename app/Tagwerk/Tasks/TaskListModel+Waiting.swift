@@ -7,14 +7,16 @@ extension TaskListModel {
     /// Tasks whose follow-up day is reached, the longest overdue first. Without a mark nothing is here.
     var followUpItems: [TaskItem] {
         let today = waitingToday
-        let rows = sortedTasks(items.filter { shownSources.contains($0.id.source) && waitingState(of: $0, today: today) == .followUpDue }, calendar: calendar)
+        guard !waitingMarks.isEmpty else { return [] }
+        let rows = sortedTasks(listItems.filter { waitingState(of: $0, today: today) == .followUpDue }, calendar: calendar)
         return WaitingRule.followUpOrder(rows) { waitingMarks[$0.id.key]?.followUp }
     }
 
     /// Resting tasks, the earliest follow-up day first and tasks without a day last.
     var waitingItems: [TaskItem] {
         let today = waitingToday
-        let rows = sortedTasks(items.filter { shownSources.contains($0.id.source) && waitingState(of: $0, today: today) == .dormant }, calendar: calendar)
+        guard !waitingMarks.isEmpty else { return [] }
+        let rows = sortedTasks(listItems.filter { waitingState(of: $0, today: today) == .dormant }, calendar: calendar)
         return WaitingRule.dormantOrder(rows) { waitingMarks[$0.id.key]?.followUp }
     }
 
@@ -103,7 +105,10 @@ extension TaskListModel {
     }
 
     private var shownDetachedMarks: [WaitingMarkValue] {
-        detachedWaitingMarks.filter { mark in mark.taskID.map { shownSources.contains($0.source) } ?? false }
+        // Detached marks only retain a source. Never guess a label or project membership from a title.
+        if let criteria = activeTaskProfile?.filter, !criteria.labels.isEmpty || !criteria.projectKeys.isEmpty { return [] }
+        let sources = shownSources
+        return detachedWaitingMarks.filter { mark in mark.taskID.map { sources.contains($0.source) } ?? false }
     }
 }
 

@@ -733,6 +733,7 @@ final class AppEnvironment {
                                     },
                                     shield: focusShield, asksDurationAtStart: { settings.focusAsksDurationAtStart })
         self.focus = focus
+        taskList.focusTimer = focus
         library.readingTimer = focus
         focus.postponeTask = { key in
             guard let id = TaskID(key: key) else { return }
@@ -816,6 +817,13 @@ final class AppEnvironment {
                 self.writeSnapshot()
             }
         )
+        taskList.focusSourceAllowed = { [weak self] source in
+            if source.isRemote {
+                guard let self, modules.isEnabled(.remote) else { return false }
+                return source != .jira || self.taskList.provider(for: .jira) == nil || activeJiraInboxSource != nil
+            }
+            return source != .reminders || reminderStore.accessState == .fullAccess
+        }
         self.modules.hasBooks = { [weak self] in self?.books.books.isEmpty == false }
         self.modules.classifyInitialInstall(freshInstall: freshInstall, isUITest: UITestMode.isActive,
                                             uiTestArguments: ProcessInfo.processInfo.arguments)
@@ -1170,7 +1178,7 @@ final class AppEnvironment {
     /// pushed on the tab "Aufgaben".
     func showWaiting() {
         // The day hint counts all sources, including rows hidden by a previous task filter.
-        taskList.filter = .all
+        taskList.revealAllSources()
         settings.waitingSectionExpanded = true
         tasksPath = []
         requestedTab = 1
