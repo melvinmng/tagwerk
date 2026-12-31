@@ -160,13 +160,18 @@ final class IntakeStore {
         save()
     }
 
-    func updateMeal(_ meal: MealValue, estimatedAt: Date?) {
-        guard let record = mealRecord(meal.id) else { return addMeal(meal, estimatedAt: estimatedAt) }
+    /// Edits preserve the estimate timestamp. Check both the editing context and the persisted meal.
+    func updateMeal(_ meal: MealValue, original: MealValue, estimatedAt: Date?) -> Bool {
+        guard meal.id == original.id, let record = mealRecord(original.id),
+              record.matches(original, estimatedAt: estimatedAt) else { return false }
+        let reader = IntakeStore(context: ModelContext(context.container))
+        guard let persisted = reader.mealRecord(original.id),
+              persisted.matches(original, estimatedAt: estimatedAt) else { return false }
         record.apply(meal)
-        record.estimatedAt = estimatedAt
         record.healthVersion += 1
         record.healthSynced = false
         save()
+        return true
     }
 
     func addDrink(_ drink: DrinkValue) {
@@ -398,5 +403,23 @@ extension IntakeEntry {
         case drink(HealthDrink)
         case workout(HealthWorkout)
         case weight(HealthWeight)
+    }
+}
+
+private extension MealRecord {
+    func matches(_ original: MealValue, estimatedAt: Date?) -> Bool {
+        guard self.estimatedAt == estimatedAt else { return false }
+        var current = value
+        if current == original { return true }
+
+        // Legacy items without an ID receive a fresh UUID on each decode. Only those IDs are transient.
+        struct StoredIdentity: Decodable { let id: UUID? }
+        guard current.items.count == original.items.count,
+              let identities = try? JSONDecoder().decode([StoredIdentity].self, from: itemsData),
+              identities.count == current.items.count else { return false }
+        for index in identities.indices where identities[index].id == nil {
+            current.items[index].id = original.items[index].id
+        }
+        return current == original
     }
 }

@@ -565,14 +565,19 @@ final class CaptureModel {
         await changed()
     }
 
-    func saveMeal(_ meal: MealValue, estimatedAt: Date?, isNew: Bool) async {
-        if isNew {
+    @discardableResult
+    func saveMeal(_ meal: MealValue, estimatedAt: Date?, original: MealValue?) async -> Bool {
+        if let original {
+            guard store.updateMeal(meal, original: original, estimatedAt: estimatedAt) else {
+                refreshLocal()
+                return false
+            }
+        } else {
             store.addMeal(meal, estimatedAt: estimatedAt)
             offer(UndoNotice(text: String(localized: "\(meal.title) erfasst"), action: .remove(meal.id)))
-        } else {
-            store.updateMeal(meal, estimatedAt: estimatedAt)
         }
         await changed()
+        return true
     }
 
     /// "＋" in "Zuletzt und häufig": the same values now, slot by time.
@@ -580,7 +585,7 @@ final class CaptureModel {
         let date = date ?? entryDate
         let copy = MealValue(id: UUID(), date: date, kind: MealKind.forTime(date, calendar: calendar), title: meal.title,
                              items: meal.items, origin: meal.origin)
-        await saveMeal(copy, estimatedAt: nil, isNew: true)
+        await saveMeal(copy, estimatedAt: nil, original: nil)
     }
 
     @discardableResult
