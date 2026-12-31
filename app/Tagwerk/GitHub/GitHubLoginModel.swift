@@ -25,16 +25,16 @@ final class GitHubLoginModel {
 
     private(set) var phase: Phase = .idle
     private let login: any DeviceLogin
-    private let tokens: TokenManager
+    private let session: GitHubSession
     private let onSignedIn: () async -> String?
     private let onSignedOut: () async -> Void
     @ObservationIgnored private let loginTask = Mutex<Task<Void, Never>?>(nil)
     @ObservationIgnored private var attemptID = 0
 
-    init(login: any DeviceLogin, tokens: TokenManager,
+    init(login: any DeviceLogin, session: GitHubSession,
          onSignedIn: @escaping () async -> String?, onSignedOut: @escaping () async -> Void) {
         self.login = login
-        self.tokens = tokens
+        self.session = session
         self.onSignedIn = onSignedIn
         self.onSignedOut = onSignedOut
     }
@@ -67,9 +67,9 @@ final class GitHubLoginModel {
     }
 
     func signOut() async {
-        try? await tokens.signOut()
+        cancel()
+        await session.signOut()
         await onSignedOut()
-        phase = .idle
     }
 
     private func runLogin(attempt: Int) async {
@@ -81,7 +81,8 @@ final class GitHubLoginModel {
             phase = .showingCode(code)
             let credentials = try await login.pollForToken(code)
             guard attempt == attemptID, !Task.isCancelled else { return }
-            try await tokens.store(credentials)
+            try await session.signIn(credentials)
+            guard attempt == attemptID, !Task.isCancelled else { return }
             let name = await onSignedIn()
             guard attempt == attemptID, !Task.isCancelled else { return }
             phase = .signedIn(name ?? "GitHub")

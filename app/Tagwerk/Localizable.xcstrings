@@ -17730,6 +17730,16 @@
         }
       }
     },
+    "Die Zugangsdaten konnten erneut nicht gelöscht werden. Versuche es später noch einmal.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your credentials still couldn’t be deleted. Try again later."
+          }
+        }
+      }
+    },
     "Die Zuordnung gilt nur in Tagwerk. Für offene Abhängigkeiten gilt dein Standard zum Nachfassen.": {
       "extractionState": "stale",
       "localizations": {
@@ -26769,6 +26779,16 @@
         }
       }
     },
+    "GitHub-Zugangsdaten erneut löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry deleting GitHub credentials"
+          }
+        }
+      }
+    },
     "GitHub: Stand von %@": {
       "localizations": {
         "en": {
@@ -33516,6 +33536,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Local"
+          }
+        }
+      }
+    },
+    "Lokal abgemeldet. GitHub-Zugangsdaten sind möglicherweise noch im Schlüsselbund gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out locally. Your GitHub credentials may still be stored in the Keychain."
           }
         }
       }

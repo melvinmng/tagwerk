@@ -84,7 +84,7 @@ final class AppEnvironment {
     /// Address completion for the home address in the settings; the simulator can answer with fixed suggestions.
     let addressSuggester: any AddressSuggesting
     let jira: JiraConnection
-    let gitHubTokens: TokenManager
+    let gitHubSession: GitHubSession
     let gitHubLoginClient: DeviceFlowClient
     let gitHub: GitHubTaskProvider
     /// ChatGPT session, client and model choice. Creating it sends nothing (§8.4).
@@ -406,9 +406,18 @@ final class AppEnvironment {
         configuration.timeoutIntervalForRequest = 15
         let transport = URLSessionTransport(session: URLSession(configuration: configuration))
         let loginClient = DeviceFlowClient(clientID: clientID, transport: transport)
-        let tokens = TokenManager(store: KeychainCredentialStore(), client: loginClient)
+        let sessionStore: GitHubSessionStore
+        if UITestMode.isActive {
+            let failOnce = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFailGitHubDeletion")
+            sessionStore = GitHubSessionStore(backing: DemoGitHubCredentials(failOnce: failOnce),
+                                              pendingKey: "github.uiTestDeletion.\(UUID())")
+        } else {
+            sessionStore = GitHubSessionStore(backing: KeychainCredentialStore())
+        }
+        let session = GitHubSession(store: sessionStore, client: loginClient)
+        let tokens = session.tokens
         self.gitHubLoginClient = loginClient
-        self.gitHubTokens = tokens
+        self.gitHubSession = session
         let cache = SwiftDataGitHubCache(context: context)
         let catalogStore = SwiftDataGitHubCatalogStore(context: context)
         self.gitHubCache = cache
@@ -956,7 +965,7 @@ final class AppEnvironment {
         }
         guard taskList.provider(for: .github) == nil else { return false }
         let registration = Task { @MainActor [weak self] in
-            guard let self, await gitHubTokens.isSignedIn, modules.isEnabled(.remote), taskList.provider(for: .github) == nil else { return }
+            guard let self, await gitHubSession.tokens.isSignedIn, modules.isEnabled(.remote), taskList.provider(for: .github) == nil else { return }
             await taskList.register(gitHub, reloadOnlySource: reloadOnlySource)
         }
         gitHubRegistration = registration
@@ -1009,7 +1018,7 @@ final class AppEnvironment {
     func makeGitHubLoginModel() -> GitHubLoginModel {
         GitHubLoginModel(
             login: gitHubLoginClient,
-            tokens: gitHubTokens,
+            session: gitHubSession,
             onSignedIn: { [weak self] in
                 await self?.activateGitHubIfSignedIn()
                 return self?.gitHub.login
