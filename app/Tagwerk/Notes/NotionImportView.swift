@@ -175,11 +175,19 @@ struct NotionImportView: View {
         } footer: {
             WrappingTextLabel.footnote("Gibt es dafür schon einen Text, wird der importierte Text darunter angehängt, hinter einer Trennlinie. Nichts wird überschrieben.")
         }
+        fileWarning(preview.fileIssues)
         Section {
             Button(preview.importButtonTitle) { model.runImport() }
                 .font(.body.weight(.semibold))
                 .disabled(preview.importCount == 0)
             Button("Anderen Ordner wählen") { isPicking = true }
+        }
+    }
+
+    @ViewBuilder
+    private func fileWarning(_ issues: NotionExportReader.FileIssues) -> some View {
+        if let warning = issues.warning {
+            Section { WrappingTextLabel(text: warning) }
         }
     }
 
@@ -257,6 +265,7 @@ struct NotionImportView: View {
                     WrappingTextLabel(text: Self.summary(summary), color: UIColor(Color.greenText), bold: true)
                 }
             }
+            fileWarning(summary.fileIssues)
             Section {
                 Button(model.target == .journal ? "Zum Tagebuch" : "Zu Bible Study") {
                     let target = model.target

@@ -1456,6 +1456,16 @@
         }
       }
     },
+    "%@ · Kopie %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Copy %lld"
+          }
+        }
+      }
+    },
     "%@ · Nur für „Tag planen“ frei gehalten.": {
       "localizations": {
         "en": {
@@ -5002,6 +5012,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld zurückgesetzt, %lld übersprungen, %lld fehlgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld restored, %lld skipped, %lld failed."
           }
         }
       }
@@ -30991,6 +31011,16 @@
         }
       }
     },
+    "Keine Markdown- oder CSV-Datei konnte gelesen werden. Prüfe die Dateien und wähle den Ordner erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Markdown or CSV files could be read. Check the files and select the folder again."
+          }
+        }
+      }
+    },
     "Keine Messungen in diesem Zeitraum.": {
       "localizations": {
         "en": {
@@ -37025,6 +37055,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not now"
+          }
+        }
+      }
+    },
+    "Nicht lesbar: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unreadable: %lld"
           }
         }
       }
@@ -48412,6 +48452,16 @@
         }
       }
     },
+    "Ungültige UTF-8-Kodierung: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid UTF-8 encoding: %lld"
+          }
+        }
+      }
+    },
     "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.": {
       "localizations": {
         "en": {
@@ -53629,6 +53679,16 @@
         }
       }
     },
+    "Zu groß (über 2 MB): %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too large (over 2 MB): %lld"
+          }
+        }
+      }
+    },
     "Zu: %@": {
       "localizations": {
         "en": {
@@ -58651,6 +58711,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skipped %lld of %lld alarms. Still selected: %lld."
+          }
+        }
+      }
+    },
+    "Übersprungene Markdown- und CSV-Dateien": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped Markdown and CSV files"
           }
         }
       }

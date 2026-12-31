@@ -205,6 +205,12 @@ Halte unter **Aufgaben** ein GitHub-Issue oder einen Jira-Vorgang gedrückt. Üb
 
 Bei einer wartenden Aufgabe öffnest du **Nachfassen verschieben → Datum wählen …**. Ist bereits ein zukünftiges Nachfassdatum gesetzt, ist es vorausgewählt. Bei einem heute fälligen, überfälligen oder fehlenden Nachfassdatum schlägt Tagwerk morgen vor. Mit **Abbrechen** bleibt der Vermerk unverändert. Bestätigst du das bestehende Datum, bleiben auch ein Fristbezug wie **3 Tage vorher** und die Einplanung erhalten. Ein neu gewähltes Datum gilt als fester Termin und lässt sich mit **Rückgängig** zurücksetzen.
 
+## Sicherheitskopien vor dem Wiederherstellen
+
+Unter **Einstellungen → Datensicherung → Sicherheitskopien** findest du den Stand vor jeder Wiederherstellung. Bei mehreren Kopien aus derselben Minute steht die neueste oben. Die Nummerierung beginnt bei der ältesten sichtbaren Kopie dieser Minute mit **Kopie 1**. Über das Menü der jeweiligen Zeile kannst du genau diesen Stand zurückholen, als Datei sichern oder löschen.
+
+Ist der Sicherungsordner nicht erreichbar, speichert Tagwerk die neue Kopie lokal auf dem iPhone. Sobald der Ordner wieder erreichbar ist, erscheinen beide Stände zusammen. Mit Sicherungsordner bleiben die drei neuesten Kopien bis zu 30 Tage erhalten. Ohne Sicherungsordner bleiben lokale Kopien erhalten, bis du sie löschst.
+
 ## iCloud-Synchronisation
 
 In einem Build mit CloudKit ist der Abgleich bei der ersten Nutzung und nach einem Update standardmäßig eingeschaltet. Hast du ihn auf diesem Gerät ausgeschaltet, bleibt er aus. Bei der Einrichtung oder unter **Einstellungen → Datensicherung → iCloud-Synchronisation** kannst du das jederzeit ändern. Tagwerk nutzt deinen auf dem Gerät angemeldeten Apple Account. Das erste Gerät speichert die Daten in dessen privater iCloud-Datenbank. Eine Neuinstallation mit demselben Account übernimmt einen vorhandenen Stand automatisch. Für einen Gerätewechsel prüfe vor dem Löschen der App den letzten erfolgreichen Abgleich und tippe bei Bedarf auf **Jetzt abgleichen**.
@@ -266,6 +272,7 @@ Der Tab **Planen** zeigt Tag, Woche oder Monat. Der **Arbeitstag** einer Aufgabe
 
 - **Plugins → Einkaufsliste** – Wähle **Mehr → Offene Artikel teilen …**. Prüfe in der Vorschau die offenen Artikel mit Kategorien und Mengen in Listenreihenfolge. Erledigte Artikel, mehrzeilige Notizen und unklare Mengenangaben lässt Tagwerk aus. Über **Teilen** wählst du anschließend in iOS den Empfänger aus.
 - **Plugins → Notizen** – Halte eine normale Notiz oder ein Rezept gedrückt und wähle **Duplizieren**. Die Kopie öffnet sich im selben Ordner und hat eigene Anhänge. Gesperrte Notizen und Inhalte privater Ordner sind ausgeschlossen. Fehlt ein Anhang, legt Tagwerk keine unvollständige Kopie an.
+- **Einstellungen → Notizen → Aus Notion importieren** – Wähle **Tagebuch mit Gott** oder **Bible Study** und den entpackten Notion-Export „Markdown & CSV“. Vorschau und Ergebnis zeigen getrennt, wie viele Markdown- und CSV-Dateien zu groß (über 2.000.000 Byte), unlesbar oder ungültig in UTF-8 kodiert sind. Andere Dateitypen zählen dabei nicht mit. Die übrigen passenden Seiten kannst du importieren. Ist keine Datei lesbar, prüfe die genannten Ursachen und wähle den Ordner erneut.
 - **Plugins → Freunde** – Gib einen Namen in die Suche ein. Die Treffer bleiben nach Ampelfarbe gruppiert. Du findest auch pausierte Personen und alle unter **Jetzt melden** eingeklappten Einträge.
 
 ## Finanzen
@@ -312,7 +319,7 @@ Unter **Finanzen → Prognose → Geplante Einmalposten** zeigt Tagwerk in der L
 - **Teilen → Tagwerk** legt Links, Text, Bilder und Dateien aus Safari, Mail, Dateien, Fotos und anderen Apps als Aufgabe, Notiz, Einkauf oder Rezept an. Die Erweiterung sichert den Eintrag nur auf dem iPhone, ohne Netzaufruf und ohne Zugriff auf deine Anmeldungen oder Daten in Tagwerk. Die App öffnet das passende Blatt beim nächsten Öffnen; gespeichert wird erst, wenn du dort bestätigst.
 - Für **ein Rezept** kannst du bis zu zehn Fotos in der App auswählen oder über das Teilen-Menü übergeben. Wähle die Seiten in Lesereihenfolge. Nach dem Verkleinern dürfen die Bilder zusammen höchstens 6 MiB belegen. Die Rezeptnotiz speichert den erkannten Inhalt ohne die Fotos.
 - **Als Notiz:** Vor dem Sichern kannst du unter „Ordner“ nach einem Ordner oder Unterordner suchen. „Notizen“ ist vorausgewählt. Private Ordner und Ordner für Routineeinträge stehen nicht zur Auswahl. Fehlende Anhänge ergänzt Tagwerk beim nächsten Versuch in derselben Notiz.
-- **Eingang:** höchstens 20 offene Einträge, Dateien bis 25 MB, Einträge nach 14 Tagen verworfen. Ein weggewischtes Blatt kommt höchstens dreimal wieder, danach steht der Eintrag unter „Geteilt (n)“ in „Aufgaben“.
+- **Eingang:** höchstens 20 offene Einträge, Dateien bis 25 MB, Einträge nach 14 Tagen verworfen. Kann Tagwerk einen Eintrag vorübergehend nicht lesen, bleiben er und seine Anhänge erhalten. Beim nächsten Öffnen prüft Tagwerk ihn erneut. Bei vollem Eingang weicht der älteste lesbare Eintrag. Sind alle 20 gesperrt, versuche das Teilen nach dem Entsperren erneut. Ein weggewischtes Blatt kommt höchstens dreimal wieder, danach steht der Eintrag unter „Geteilt (n)“ in „Aufgaben“.
 - **Datensicherung:** Der Eingang ist ein Zwischenspeicher, von der Sicherung ausgenommen und nicht durchsuchbar.
 - **Mail zu Aufgabe:** Aus einer geteilten Mail (oder Text aus der Zwischenablage über das Menü am „+“ in „Aufgaben“) wird eine Aufgabe mit dem Betreff als Titel und, wenn die Mail eine Nachrichten-ID hat, einem Link zurück zur Mail. Auf Wunsch schlägt ChatGPT Titel, Zusammenfassung und Fälligkeit vor, nur nach Zustimmung unter Einstellungen › KI und nur auf dein Tippen auf „Mit ChatGPT zusammenfassen“. Gesendet werden Betreff, Absendername und Text (höchstens 12 000 Zeichen), nie Anhänge, Adressen, Empfänger oder die Nachrichten-ID.
 

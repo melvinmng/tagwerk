@@ -67,6 +67,23 @@ struct BackupRulesTests {
         BackupRules.safetyCopyName(for: instant(2026, month, day, hour), calendar: calendar, encrypted: encrypted)
     }
 
+    @Test func safetyCopyWriteID_preservesMinuteAndRetentionAcrossExtensions() {
+        let date = instant(2026, 11, 19, 14, 23)
+        let legacy = BackupRules.safetyCopyName(for: date, calendar: calendar, encrypted: true)
+        let copies = [UInt64(1), 9, 10, 11].map { id in
+            BackupRules.safetyCopyName(for: date, calendar: calendar, encrypted: id == 9, writeID: id)
+        }
+        #expect(BackupRules.safetyCopyWriteID(legacy) == nil)
+        #expect(copies.compactMap(BackupRules.safetyCopyWriteID) == [1, 9, 10, 11])
+        #expect(copies.allSatisfy { BackupRules.safetyCopyDate($0, calendar: calendar) == date && !BackupRules.isOwnFile($0) })
+        #expect(BackupRules.safetyCopiesToDelete(names: copies + [legacy], now: date, calendar: calendar) == [copies[0], legacy])
+        let expired = date.addingTimeInterval(30 * 86_400)
+        #expect(BackupRules.safetyCopiesToDelete(names: [copies[1]], now: expired, calendar: calendar) == [copies[1]])
+        for suffix in ["_1", "_copy", "_0000000000000000000x", "_000000000000000000000"] {
+            #expect(!BackupRules.isSafetyCopy("Tagwerk-Vor-Wiederherstellung-2026-11-19-1423" + suffix + ".json"))
+        }
+    }
+
     @Test func safetyCopiesToDelete_keepsNewestThree() {
         let now = instant(2026, 11, 20, 12)
         let names = [copyName(10), copyName(12, encrypted: true), copyName(14), copyName(16), copyName(18)]

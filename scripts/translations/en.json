@@ -5689,5 +5689,12 @@
   "Schon auf der Liste: %lld": "Already on the list: %lld",
   "Wieder geöffnet: %lld": "Reopened: %lld",
   "Höchstens 30 Artikel je Aufruf abhaken.": "Check off at most 30 items per call.",
-  "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein.": "This text is too long to share. Paste it directly into the shopping list."
+  "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein.": "This text is too long to share. Paste it directly into the shopping list.",
+  "Zu groß (über 2 MB): %lld": "Too large (over 2 MB): %lld",
+  "Nicht lesbar: %lld": "Unreadable: %lld",
+  "Ungültige UTF-8-Kodierung: %lld": "Invalid UTF-8 encoding: %lld",
+  "Übersprungene Markdown- und CSV-Dateien": "Skipped Markdown and CSV files",
+  "Keine Markdown- oder CSV-Datei konnte gelesen werden. Prüfe die Dateien und wähle den Ordner erneut.": "No Markdown or CSV files could be read. Check the files and select the folder again.",
+  "%lld zurückgesetzt, %lld übersprungen, %lld fehlgeschlagen.": "%lld restored, %lld skipped, %lld failed.",
+  "%@ · Kopie %lld": "%@ · Copy %lld"
 }

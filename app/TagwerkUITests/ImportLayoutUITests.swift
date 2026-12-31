@@ -95,10 +95,26 @@ final class ImportLayoutUITests: UITestCase {
         try reviewImport("bookReview", row: "Kein Bibelbuch", title: "Kein Bibelbuch", largeText: true)
     }
 
+    private func checkFileWarnings() {
+        let warning = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Übersprungene Markdown- und CSV-Dateien")).firstMatch
+        scrollTo(warning)
+        XCTAssertTrue(warning.label.contains("Zu groß (über 2 MB): 1"))
+        XCTAssertTrue(warning.label.contains("Nicht lesbar: 2"))
+        XCTAssertTrue(warning.label.contains("Ungültige UTF-8-Kodierung: 3"))
+    }
+
+    func testBibleStudyFileWarnings() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.bookReview"])
+        waitFor("2 · Vorschau")
+        checkFileWarnings()
+        try AuditAllowlist.audit(app, screen: "Notion › Dateifehler", for: [.textClipped])
+    }
+
     func testImportSummary() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.importSummary"])
         waitFor("3 · Ergebnis")
         XCTAssertTrue(app.buttons["Zum Tagebuch"].firstMatch.exists)
+        checkFileWarnings()
         try AuditAllowlist.audit(app, screen: "Notion › Ergebnis", for: [.textClipped])
     }
 

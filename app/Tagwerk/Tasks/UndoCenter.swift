@@ -16,6 +16,7 @@ final class UndoCenter {
         let id: UUID
         var caption: LocalizedStringResource = "Erledigt"
         let title: String
+        var titleLineLimit: Int? = 2
         var symbol = "checkmark.circle.fill"
         private static let undoTitle: LocalizedStringResource = "Rückgängig"
         var actionTitle = Notice.undoTitle
