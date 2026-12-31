@@ -222,11 +222,28 @@ final class FoodResultLayoutUITests: UITestCase {
         let meal = app.buttons.matching(NSPredicate(format: "label == %@", "Essen")).firstMatch
         dragUntilClearOfBars(meal, towardsTopWhileAbsent: true, what: "Quick meal entry")
         meal.tap()
-        typeIn("Was hast du gegessen?", text: "Skyr")
-        tapButton(AccessibilityID.Common.hideKeyboard)
+        // Dismiss the initial autofocus before changing sources, including at the largest text size.
+        let title = app.navigationBars["Essen"].staticTexts["Essen"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        let typingHint = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "sliding your finger across the letters")).firstMatch
+        if typingHint.exists {
+            onScreen(label: "Continue").tap()
+            waitUntilGone(typingHint)
+        }
+        title.tap()
         waitUntilGone(app.keyboards.firstMatch)
+        waitUntilScreenIsStable()
         scrollTo(app.buttons["Meine Lebensmittel"].firstMatch, maxSwipes: 16)
         selectSegment("Meine Lebensmittel")
+
+        let prompt = "Was hast du gegessen?"
+        let field = app.descendants(matching: .any)[prompt].firstMatch
+        dragUntilClearOfBars(field, towardsTopWhileAbsent: true, what: "Meal search field")
+        typeIn(prompt, text: "Skyr")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        waitUntilGone(app.keyboards.firstMatch)
+        XCTAssertEqual(field.value as? String, "Skyr")
     }
 
     private func openOnlineSearch() {
