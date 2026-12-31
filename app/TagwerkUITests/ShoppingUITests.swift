@@ -317,14 +317,27 @@ final class ShoppingUITests: UITestCase {
         XCTAssertFalse(row.exists, "Restoring a completed item must keep it completed")
     }
 
+    private func tapClearList(count: Int) {
+        tapButton("Mehr")
+        let title = "Liste leeren (\(count)) …"
+        let entry = menuEntry("Liste leeren")
+        XCTAssertTrue(entry.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(entry.label, title)
+        XCTAssertTrue(entry.isEnabled)
+        // The keyboard can leave the final row below the visible part of the menu.
+        if !entry.isHittable {
+            dragTaskMenuUp(containing: title)
+        }
+        onScreen(label: title).tap()
+    }
+
     func testClearListCancelThenConfirmUsesTheNewCount() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
         field.tap()
         field.typeText("Milch\n")
         let milk = waitFor("Milch, nicht erledigt")
-        tapButton("Mehr")
-        onScreen(label: "Liste leeren (1) …").tap()
+        tapClearList(count: 1)
         let question = waitFor("Gesamte Liste leeren? 1 Artikel wird gelöscht.")
         let clear = onScreen(label: "Liste leeren")
         // A toolbar popover uses the area outside its choices as the system cancel action.
@@ -343,8 +356,7 @@ final class ShoppingUITests: UITestCase {
         field.tap()
         field.typeText("Brot\n")
         let bread = waitFor("Brot, nicht erledigt")
-        tapButton("Mehr")
-        onScreen(label: "Liste leeren (2) …").tap()
+        tapClearList(count: 2)
         waitFor("Gesamte Liste leeren? 2 Artikel werden gelöscht.")
         waitFor("Sie verschwinden auch aus Apple Erinnerungen.")
         tapButton("Liste leeren")
