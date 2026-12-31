@@ -576,7 +576,7 @@ extension UITestCase {
         // Only rows of the list: the tab bar has a button "Erfassen" as well.
         let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label != %@", title, "Routinen und Module")).firstMatch
         if fromTop { for _ in 0..<4 { app.swipeDown() } }
-        let groups = ["Tagesplaner": "Planung und Zeiten", "Einkaufsliste": "Quellen und Zugriff",
+        let groups = ["KI": "Routinen und Module", "Tagesplaner": "Planung und Zeiten", "Einkaufsliste": "Quellen und Zugriff",
                       "Erfassen": "Routinen und Module", "Notizen": "Routinen und Module", "Routinen": "Routinen und Module",
                       "Freunde": "Routinen und Module", "Finanzen": "Routinen und Module"]
         if let group = groups[title] {

@@ -4,8 +4,34 @@ import XCTest
 /// `-TagwerkUITestScreen` (see `AccessibilityAuditRecipesUITests.auditSettings`), so this test keeps the navigation covered.
 final class SettingsNavigationUITests: UITestCase {
     override var extraLaunchArguments: [String] {
+        if name.contains("ChatGPTSignOutRetry") { return ["-TagwerkDemoAI", "-TagwerkFailChatGPTDeletion"] }
         guard name.contains("MixedContact") else { return super.extraLaunchArguments }
         return ["-TagwerkUITestGitHubTasks", "-TagwerkUITestGitHubWaiting", "-TagwerkUITestJiraTasks", "-TagwerkUITestJiraWaiting"]
+    }
+
+    func testChatGPTSignOutRetryAfterReopeningSettings() {
+        tab("Einstellungen")
+        openSettingsRow("KI", fromTop: false)
+        tapButton("Abmelden")
+        let warning = app.staticTexts["chatGPT.deletionWarning"].firstMatch
+        let retry = app.buttons["ChatGPT-Anmeldedaten erneut löschen"].firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(warning.label.contains("abgemeldet"))
+        XCTAssertTrue(warning.label.contains("Schlüsselbund"))
+        XCTAssertFalse(app.buttons["Abmelden"].exists)
+        XCTAssertTrue(retry.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(retry.isHittable)
+        XCTAssertTrue(app.staticTexts["chatGPT.planNotice"].firstMatch.exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: Self.timeout))
+        openSettingsRow("KI", fromTop: false)
+        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(retry.waitForExistence(timeout: Self.timeout))
+        retry.tap()
+        waitUntilGone(warning)
+        XCTAssertFalse(retry.exists)
+        assertChatGPTPlanNotice()
+        XCTAssertFalse(app.buttons["Abmelden"].exists)
     }
 
     func testJiraWithoutBuildDefaultOffersSetupAndTheBundledTemplate() throws {
