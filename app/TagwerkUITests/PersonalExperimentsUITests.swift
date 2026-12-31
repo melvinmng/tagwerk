@@ -2,7 +2,10 @@ import XCTest
 
 /// A Monday in the in-memory app. The evening questions work identically for both possible first assignments.
 final class PersonalExperimentsUITests: UITestCase {
-    override var extraLaunchArguments: [String] { ["-TagwerkUITestNow", "2027-01-11T09:30"] }
+    override var extraLaunchArguments: [String] {
+        let large = name.contains("LargestText") ? ["-TagwerkUITestTextSize", "accessibility5"] : []
+        return ["-TagwerkUITestNow", "2027-01-11T09:30"] + large
+    }
 
     private var setupBar: XCUIElement { app.navigationBars["Experiment anlegen"] }
 
@@ -145,17 +148,91 @@ final class PersonalExperimentsUITests: UITestCase {
         XCTAssertNotEqual(question.value as? String, "Testfrage")
     }
 
+    private var weeks: XCUIElement { app.textFields["experiment.weeks"].firstMatch }
+
+    private func enterWeeks(_ value: String) {
+        scrollTo(weeks, maxSwipes: 15)
+        replaceText(of: weeks, with: value)
+        eventually("The week count did not change") { self.weeks.value as? String == value }
+        setupBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        waitUntilGone(app.keyboards.firstMatch)
+    }
+
+    func testTwoWeeksWithAllWeekdaysStartAndReportSevenPairs() {
+        openSetup()
+        selectTemplate("focusLength")
+        enterWeeks("2")
+        for day in [3, 4, 6, 7, 1] {
+            tapRow("experiment.weekday.\(day)")
+            XCTAssertTrue(app.buttons["experiment.weekday.\(day)"].firstMatch.isSelected)
+        }
+        scrollTo(app.staticTexts["14 Tage · 7 Paare"].firstMatch)
+        tapRow("experiment.start")
+        waitUntilGone(setupBar)
+        tapRow("experiment.open")
+        let coverage = app.staticTexts["experiment.coverage"].firstMatch
+        scrollTo(coverage)
+        XCTAssertEqual(coverage.label, "0 von 14 Tagen bewertet")
+    }
+
+    func testFocusSuggestionCanBeOverriddenWithoutStartingTheTimer() {
+        openSetup()
+        selectTemplate("focusLength")
+        tapRow("experiment.start")
+        waitUntilGone(setupBar)
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+        typeIn("Titel", text: "Experiment Fokus")
+        tapButton("Hinzufügen")
+        let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Experiment Fokus")]
+        scrollClearOfTabBar(task).press(forDuration: 1.0)
+        onScreen(label: "Fokus starten · 25 min").tap()
+        let suggestion = app.staticTexts["experiment.focusSuggestion"].firstMatch
+        XCTAssertTrue(suggestion.fastWaitForExistence(timeout: Self.timeout))
+        let isA = suggestion.label.contains("Variante A")
+        XCTAssertTrue(suggestion.label.contains(isA ? "25 Minuten" : "50 Minuten"))
+        let selected = isA ? AccessibilityID.Focus.presetDuration(25) : AccessibilityID.Focus.customDuration
+        XCTAssertTrue(app.buttons[selected].firstMatch.isSelected)
+        let override = app.buttons[AccessibilityID.Focus.presetDuration(15)].firstMatch
+        scrollTo(override)
+        override.tap()
+        eventually("The manual duration did not replace the suggestion") { override.isSelected }
+        XCTAssertFalse(app.buttons[selected].firstMatch.isSelected)
+        XCTAssertTrue(app.buttons[AccessibilityID.Focus.startSheetStart].isEnabled)
+    }
+
+    func testScheduleAtLargestTextKeepsWeekdayLabelsAndSelection() throws {
+        openSetup()
+        dragUntilClearOfBars(weeks, towardsTopWhileAbsent: false, what: "Duration in weeks")
+        XCTAssertEqual(weeks.label, "Dauer in Wochen")
+        let monday = app.buttons["experiment.weekday.2"].firstMatch
+        dragUntilClearOfBars(monday, towardsTopWhileAbsent: false, what: "Monday")
+        XCTAssertEqual(monday.label, "Montag")
+        XCTAssertTrue(monday.isSelected)
+        let thursday = app.buttons["experiment.weekday.5"].firstMatch
+        dragUntilClearOfBars(thursday, towardsTopWhileAbsent: false, what: "Thursday")
+        thursday.tap()
+        eventually("The last selected day must remain selected") { monday.isSelected && !monday.isEnabled }
+        try Self.exportLayout(app, screen: "Experiment › Wochentage AX5")
+    }
+
+    func testOddDurationCannotStart() {
+        openSetup()
+        enterWeeks("3")
+        let start = app.buttons["experiment.start"].firstMatch
+        scrollTo(start, maxSwipes: 15)
+        XCTAssertFalse(start.isEnabled)
+    }
+
     func testSwipeProtectsAnEditedScheduleUntilDiscarded() {
         openSetup()
-        let fourWeeks = app.buttons["4 Wochen"].firstMatch
-        scrollTo(fourWeeks)
-        selectSegment("4 Wochen")
-
+        enterWeeks("4")
         swipeDownSetup()
         tapButton("Weiterbearbeiten")
         XCTAssertTrue(setupBar.exists)
-        scrollTo(fourWeeks)
-        XCTAssertTrue(fourWeeks.isSelected)
+        scrollTo(weeks)
+        XCTAssertEqual(weeks.value as? String, "4")
 
         swipeDownSetup()
         tapButton("Entwurf verwerfen")
@@ -164,12 +241,11 @@ final class PersonalExperimentsUITests: UITestCase {
 
     func testSwipeClosesAfterRestoringTheScheduleAcrossTemplates() {
         openSetup()
-        scrollTo(app.buttons["4 Wochen"].firstMatch)
-        selectSegment("4 Wochen")
+        enterWeeks("4")
         selectTemplate("custom")
-        scrollTo(app.buttons["6 Wochen"].firstMatch)
-        XCTAssertTrue(app.buttons["4 Wochen"].firstMatch.isSelected)
-        selectSegment("6 Wochen")
+        scrollTo(weeks, maxSwipes: 15)
+        XCTAssertEqual(weeks.value as? String, "4")
+        enterWeeks("6")
 
         swipeDownSetup()
         waitUntilGone(setupBar)

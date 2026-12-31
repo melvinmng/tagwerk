@@ -1,6 +1,10 @@
 import SwiftUI
 import TagwerkCore
 
+private extension ExperimentArm {
+    var focusMinutes: Int { self == .a ? 25 : 50 }
+}
+
 /// The start sheet (FO7b): pick the duration before the focus session begins. Siri, the control and shortcuts never show
 /// it; they start with the settings (`FocusTimerModel.start`).
 struct FocusStartSheet: View {
@@ -14,10 +18,19 @@ struct FocusStartSheet: View {
     @State private var selection: Selection
     @State private var customMinutes: Int
     @State private var usesPomodoro: Bool
+    @State private var suggestion: ExperimentArm?
 
-    init(request: FocusTimerModel.StartRequest, base: FocusTimerSettings, lastMinutes: Int?) {
+    static func initialChoice(base: FocusTimerSettings, lastMinutes: Int?, hasBlock: Bool,
+                              suggestion: ExperimentArm?) -> FocusStartChoice {
+        if let suggestion { return .minutes(suggestion.focusMinutes) }
+        return FocusStart.preselected(base: base, lastMinutes: lastMinutes, hasBlock: hasBlock)
+    }
+
+    init(request: FocusTimerModel.StartRequest, base: FocusTimerSettings, lastMinutes: Int?, suggestion: ExperimentArm?) {
         self.request = request
-        let preselected = FocusStart.preselected(base: base, lastMinutes: lastMinutes, hasBlock: request.block != nil)
+        _suggestion = State(initialValue: suggestion)
+        let preselected = Self.initialChoice(base: base, lastMinutes: lastMinutes,
+                                             hasBlock: request.block != nil, suggestion: suggestion)
         var selection = Selection.preset(FocusStart.presets.contains(base.workMinutes) ? base.workMinutes : 25)
         var custom = base.workMinutes
         switch preselected {
@@ -67,6 +80,12 @@ struct FocusStartSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                if let suggestion {
+                    Text("Für Variante \(suggestion.rawValue.uppercased()) sind heute \(suggestion.focusMinutes) Minuten vorgesehen. Du kannst die Dauer ändern.")
+                        .font(.subheadline).foregroundStyle(.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("experiment.focusSuggestion")
+                }
                 Toggle("Pomodoro", isOn: $usesPomodoro)
                     .accessibilityIdentifier(AccessibilityID.Focus.pomodoro)
                 if usesPomodoro {
@@ -207,7 +226,9 @@ struct FocusStartSheet: View {
     private func start() {
         AppTelemetry.client.record(.focusStart)
         let choice = choice
-        if case .minutes(let minutes) = choice { environment.settings.focusLastStartMinutes = minutes }
+        if case .minutes(let minutes) = choice, minutes != suggestion?.focusMinutes {
+            environment.settings.focusLastStartMinutes = minutes
+        }
         let focus = environment.focus
         let request = request
         focus.pendingStart = nil

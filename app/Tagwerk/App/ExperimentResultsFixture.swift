@@ -13,9 +13,10 @@ struct ExperimentResultsFixture: View {
         let plan = ExperimentKind.buffer.draft(start: start, calendar: calendar)
         // Every pair starts with B. The result must still read A first, including the two flagged B days.
         let ratings: [Int?] = [3, 1, 4, 5, 4, 3, 3, 3, nil, 2, 4, 4]
-        guard var days = ExperimentDay.schedule(start: start, weekdays: plan.weekdays, weeks: plan.weeks,
-                                                calendar: calendar, aFirst: { false }),
-              days.count == ratings.count else { preconditionFailure("Invalid experiment fixture schedule") }
+        guard let schedule = ExperimentDay.schedule(start: start, weekdays: plan.weekdays, weeks: plan.weeks,
+                                                    calendar: calendar, aFirst: { false }),
+              schedule.count == ratings.count else { preconditionFailure("Invalid experiment fixture schedule") }
+        var days = Array(schedule)
         for i in days.indices {
             guard let rating = ratings[i] else { continue }
             let evening = days[i].day.date(wallMinutes: 1200, calendar: calendar)

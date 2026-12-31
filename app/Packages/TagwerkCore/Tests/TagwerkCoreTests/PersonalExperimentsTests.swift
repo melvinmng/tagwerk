@@ -30,8 +30,71 @@ struct PersonalExperimentsTests {
         }
     }
 
+    @Test func allWeekdayCountsAndEvenDurationsCoverExactlyTheRequestedWeeks() throws {
+        let start = PlanDay(year: 2027, month: 3, day: 24)
+        for weeks in [2, 4, 6, 8, 20, 52] {
+            for width in 1...7 {
+                let weekdays = Set(1...width)
+                let schedule = try #require(ExperimentDay.schedule(start: start, weekdays: weekdays,
+                                                                    weeks: weeks, calendar: calendar))
+                #expect(schedule.count == weeks * width)
+                let dates = (0..<(weeks * 7)).map { start.adding(days: $0, calendar: calendar) }
+                    .filter { weekdays.contains($0.weekday(in: calendar)) }
+                #expect(schedule.map(\.day) == dates)
+                #expect(schedule.index(of: start.adding(days: -1, calendar: calendar)) == nil)
+                #expect(schedule.count(before: start.adding(days: weeks * 7, calendar: calendar)) == dates.count)
+                for index in 0..<(schedule.count / 2) {
+                    let pair = schedule.pair(at: index)
+                    #expect(pair[0].arm != pair[1].arm)
+                    #expect(schedule.pair(containing: pair[1].day) == pair)
+                    #expect(pair[0].day == pair[1].pair)
+                    #expect(pair[0].day.days(to: pair[1].day, calendar: calendar) == 7)
+                    #expect(schedule.index(of: pair[1].day) == index / width * width * 2 + width + index % width)
+                }
+            }
+        }
+    }
+
+    @Test func longDrawIsStableWithoutEnumeratingFutureDays() throws {
+        let days = Set(1...7)
+        let weeks = 1_000_000
+        var draws = 0
+        let planned = ExperimentDay.schedule(start: monday, weekdays: days, weeks: weeks, calendar: calendar) {
+            draws += 1
+            return true
+        }
+        let draw = try #require(planned)
+        let seed = try #require(draw.seed)
+        #expect(draws == UInt64.bitWidth)
+        #expect(seed == UInt64.max)
+        let reopened = try #require(ExperimentDay.schedule(start: monday, weekdays: days, weeks: weeks,
+                                                           calendar: makeCalendar("America/New_York"), seed: seed))
+        #expect(draw.count == 7_000_000)
+        #expect(reopened.first == draw.first)
+        #expect(reopened.last == draw.last)
+        #expect(reopened.pair(at: 3_499_999) == draw.pair(at: 3_499_999))
+        #expect(draw.last?.day == monday.adding(days: 6_999_999, calendar: calendar))
+        let fixed = try #require(ExperimentDay.schedule(start: monday, weekdays: [2], weeks: 200,
+                                                       calendar: calendar, seed: 0))
+        #expect(fixed.prefix(6).map(\.arm) == [.b, .a, .a, .b, .b, .a])
+    }
+
+    @Test func extremeDurationsAndInvalidStartsFailBeforeDrawing() {
+        var draws = 0
+        for weeks in [Int.min, -2, 0, 1, 3, Int.max, Int.max - 1, Int.max / 7 - 1, 100_000_000] {
+            let draw = ExperimentDay.schedule(start: monday, weekdays: Set(1...7), weeks: weeks, calendar: calendar) {
+                draws += 1
+                return true
+            }
+            #expect(draw == nil)
+        }
+        let invalid = PlanDay(year: 2027, month: 2, day: 29)
+        #expect(ExperimentDay.schedule(start: invalid, weekdays: [2], weeks: 2, calendar: calendar) == nil)
+        #expect(draws == 0)
+    }
+
     @Test func unsupportedSchedulesAreRejected() {
-        for weekdays: Set<Int> in [[], [0], [8], [1, 2, 3]] {
+        for weekdays: Set<Int> in [[], [0], [8], [1, 2, 8]] {
             #expect(ExperimentDay.schedule(start: monday, weekdays: weekdays, weeks: 4, calendar: calendar) == nil)
         }
         #expect(ExperimentDay.schedule(start: monday, weekdays: [2], weeks: 5, calendar: calendar) == nil)
@@ -42,7 +105,7 @@ struct PersonalExperimentsTests {
         let planned = ExperimentDay.schedule(start: monday, weekdays: [2, 5], weeks: 6, calendar: calendar) {
             sequence.next() ?? false
         }
-        var days = try #require(planned)
+        var days = Array(try #require(planned))
         let ratings: [Int?] = [4, 2, 3, 4, 4, 3, 3, 3, nil, 3, 4, 4]
         for i in days.indices {
             guard let rating = ratings[i] else { continue }
@@ -76,7 +139,7 @@ struct PersonalExperimentsTests {
         let planned = ExperimentDay.schedule(start: monday, weekdays: [2, 5], weeks: 6, calendar: calendar) {
             draws.next() ?? false
         }
-        var days = try #require(planned)
+        var days = Array(try #require(planned))
         let ratings: [Int?] = [4, 1, 3, 5, 4, 3, 3, 3, nil, 2, 4, 4]
         for i in days.indices {
             if let rating = ratings[i] { days[i].record(.rating(rating), at: evening) }
@@ -110,7 +173,7 @@ struct PersonalExperimentsTests {
 
     @Test func omissionAndClearNeverSubstituteAnotherDayOrAnAnswer() throws {
         let planned = ExperimentDay.schedule(start: monday, weekdays: [2], weeks: 4, calendar: calendar) { true }
-        var days = try #require(planned)
+        var days = Array(try #require(planned))
         days[0].record(.rating(0), at: evening)
         days[0].record(.rating(6), at: evening)
         #expect(days[0].firstEntry == nil)
@@ -135,7 +198,7 @@ struct PersonalExperimentsTests {
     @Test func bufferRespectsClockChangesAndReleasingOnlyOneDay() throws {
         let sunday = PlanDay(year: 2027, month: 3, day: 28)
         let planned = ExperimentDay.schedule(start: sunday, weekdays: [1], weeks: 4, calendar: calendar) { true }
-        var days = try #require(planned)
+        var days = Array(try #require(planned))
         #expect(days[0].buffer(startMinutes: 120, calendar: calendar) == nil)
         #expect(days[0].buffer(startMinutes: 960, calendar: calendar) == 900..<930)
         #expect(days[0].buffer(startMinutes: 1411, calendar: calendar) == nil)
