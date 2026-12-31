@@ -343,12 +343,29 @@ final class TaskFlowUITests: UITestCase {
 
         // The bar is there in another tab, too, and opens the sheet again.
         tab("Planen")
-        let bar = app.descendants(matching: .any)[AccessibilityID.Focus.bar]
+        let bar = app.buttons[AccessibilityID.Focus.bar]
         XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "The focus bar is shown above the tabs")
+        XCTAssertEqual(bar.label, "UI-Test Leiste")
+        XCTAssertTrue((bar.value as? String)?.hasPrefix("Fokus, noch ") == true)
         tab("Aufgaben")
         XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
         bar.tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.Focus.pause].waitForExistence(timeout: Self.timeout))
+        let toggle = app.buttons[AccessibilityID.Focus.pause]
+        XCTAssertTrue(toggle.waitForExistence(timeout: Self.timeout))
+        toggle.tap()
+        eventually("The timer should offer resume") { toggle.label == "Fortsetzen" }
+        onScreen(label: "Schließen").tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue((bar.value as? String)?.hasPrefix("Fokus, Pausiert, noch ") == true)
+        bar.tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: Self.timeout))
+        toggle.tap()
+        eventually("The timer should offer pause again") { toggle.label == "Pausieren" }
+        onScreen(label: "Schließen").tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue((bar.value as? String)?.hasPrefix("Fokus, noch ") == true)
+        bar.tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: Self.timeout))
         // "Erledigt" ends the session at once, however long the test took. "Beenden" asks for confirmation after the first
         // minute, so using it here would make the test depend on the speed of the run.
         app.buttons[AccessibilityID.Focus.done].tap()

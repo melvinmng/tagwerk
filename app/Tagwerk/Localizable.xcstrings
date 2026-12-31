@@ -58166,6 +58166,16 @@
         }
       }
     },
+    "Öffnet die Abschlussauswahl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the end-of-session options"
+          }
+        }
+      }
+    },
     "Öffnet die Abschnitte %lld bis %lld wieder.": {
       "localizations": {
         "de": {
