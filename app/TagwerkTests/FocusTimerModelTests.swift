@@ -234,9 +234,15 @@ struct FocusTimerModelTests {
         weak var model: FocusTimerModel?
         private(set) var presentedAtEnd: [Bool] = []
         func adopt() -> Bool { false }
-        func start(_ content: FocusActivityContent) async {}
+        var duringStart: (@MainActor () async -> Void)?
         var duringUpdate: (@MainActor () async -> Void)?
         var duringEnd: (@MainActor () async -> Void)?
+
+        func start(_ content: FocusActivityContent) async {
+            let action = duringStart
+            duringStart = nil
+            await action?()
+        }
 
         func update(_ content: FocusActivityContent) async {
             let action = duringUpdate
@@ -250,6 +256,20 @@ struct FocusTimerModelTests {
             duringEnd = nil
             await action?()
         }
+    }
+
+    @Test func delayedStart_doesNotEndTheReplacementActivity() async {
+        let probe = ProbeActivity()
+        let model = makeModel(activity: probe)
+        probe.duringStart = {
+            await model.stop()
+            await model.start(task: makeTask("Replacement", source: .local), block: nil)
+        }
+
+        await model.start(task: nil, block: nil)
+
+        #expect(model.session?.taskKey == "local:Replacement")
+        #expect(probe.presentedAtEnd.count == 1)
     }
 
     @Test func skipBreak_whilePaused_commitsTheSkipBeforeAReplacementStarts() async throws {

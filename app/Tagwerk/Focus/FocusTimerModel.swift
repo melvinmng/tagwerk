@@ -129,7 +129,7 @@ final class FocusTimerModel {
         if let content = currentContent() {
             await activity.start(content)
             guard session?.id == new.id else {
-                await activity.end()
+                if session == nil { await activity.end() }
                 return
             }
         }
@@ -263,7 +263,7 @@ final class FocusTimerModel {
         if let content = currentContent() {
             await activity.start(content)
             guard session?.id == new.id else {
-                await activity.end()
+                if session == nil { await activity.end() }
                 return
             }
         }
