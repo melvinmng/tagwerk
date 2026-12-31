@@ -243,13 +243,16 @@ private struct WaitingPresentations: ViewModifier {
     func body(content: Content) -> some View {
         let waiting = environment.waiting
         content
+            .modifier(WaitingFailureAlert(waiting: waiting, atRoot: true))
             .sheet(item: Bindable(waiting).sheet) { request in
                 WaitingSheet(model: waiting.makeSheetModel(for: request))
+                    .modifier(WaitingFailureAlert(waiting: waiting))
             }
             .sheet(item: Bindable(waiting).moveDateRequest) { request in
                 WaitingMoveDateSheet(initialDay: request.initialDay, calendar: environment.planning.calendar) { day in
                     Task { await waiting.confirmMoveDate(request, to: day) }
                 }
+                .modifier(WaitingFailureAlert(waiting: waiting))
             }
             .sheet(isPresented: answerIsPresented) {
                 if let task = waiting.answerPrompt?.task { WaitingAnswerSheet(task: task) }
@@ -260,6 +263,31 @@ private struct WaitingPresentations: ViewModifier {
         Binding(
             get: { environment.waiting.answerPrompt?.surface == .other },
             set: { if !$0, environment.waiting.answerPrompt?.surface == .other { environment.waiting.answerPrompt = nil } })
+    }
+}
+
+extension WaitingStore.Failure {
+    var message: String {
+        switch self {
+        case .read: String(localized: "Der Wartevermerk konnte nicht geladen werden. Versuche es erneut.")
+        case .write: String(localized: "Der Wartevermerk konnte nicht gesichert werden. Versuche es erneut.")
+        }
+    }
+}
+
+private struct WaitingFailureAlert: ViewModifier {
+    let waiting: WaitingModel
+    var atRoot = false
+
+    func body(content: Content) -> some View {
+        let presented = Binding(
+            get: { waiting.failure != nil && (!atRoot || (waiting.sheet == nil && waiting.moveDateRequest == nil)) },
+            set: { if !$0 { waiting.failure = nil } })
+        content.alert("Warte auf …", isPresented: presented) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(waiting.failure?.message ?? "")
+        }
     }
 }
 

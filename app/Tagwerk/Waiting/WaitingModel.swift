@@ -38,6 +38,12 @@ final class WaitingModel {
 
     /// The sheet "Warte auf …".
     var sheet: SheetRequest?
+    var failure: WaitingStore.Failure?
+
+    private func report(_ error: Error) {
+        failure = error as? WaitingStore.Failure ?? .write
+    }
+
     /// The question "Wie geht es weiter?".
     var answerPrompt: AnswerPrompt?
     /// "Datum wählen …" of "Nachfassen verschieben": the date picker is shown for this task.
@@ -79,7 +85,7 @@ final class WaitingModel {
     /// Opens the sheet for one task: new, or with the values of its mark.
     func requestSheet(for item: TaskItem) {
         guard canWait(item) else { return }
-        sheet = SheetRequest(tasks: [item], skippedRecurring: 0, existing: store.mark(for: item.id))
+        openSheet([item], skipped: 0)
     }
 
     /// Opens one sheet for a selection; recurring and completed tasks are left out and counted.
@@ -87,7 +93,15 @@ final class WaitingModel {
         let chosen = taskList.items.filter { ids.contains($0.id) }
         let eligible = chosen.filter(canWait)
         guard !eligible.isEmpty else { return }
-        sheet = SheetRequest(tasks: eligible, skippedRecurring: chosen.count - eligible.count, existing: eligible.count == 1 ? store.mark(for: eligible[0].id) : nil)
+        openSheet(eligible, skipped: chosen.count - eligible.count)
+    }
+
+    private func openSheet(_ tasks: [TaskItem], skipped: Int) {
+        failure = nil
+        do {
+            let existing = tasks.count == 1 ? try store.readMark(for: tasks[0].id) : nil
+            sheet = SheetRequest(tasks: tasks, skippedRecurring: skipped, existing: existing)
+        } catch { report(error) }
     }
 
     func requestSheet(forID id: TaskID) {
@@ -111,7 +125,11 @@ final class WaitingModel {
     }
 
     func askMoveDate(_ item: TaskItem) {
-        guard let mark = store.mark(for: item.id) else { return }
+        let mark: WaitingMarkValue
+        do {
+            guard let existing = try store.readMark(for: item.id) else { return }
+            mark = existing
+        } catch { return report(error) }
         let today = planning.today
         let initialDay = if let day = mark.followUp, day > today {
             day
@@ -125,35 +143,47 @@ final class WaitingModel {
 
     func confirmMoveDate(_ request: MoveDateRequest, to day: PlanDay) async {
         guard moveDateRequest?.id == request.id else { return }
-        moveDateRequest = nil
-        // Confirming the original follow-up day leaves any deadline offset in place.
-        guard day != request.existingDay else { return }
-        let item = taskList.items.first { $0.id == request.task.id } ?? request.task
-        await moveFollowUp(item, to: day)
+        if day != request.existingDay {
+            let item = taskList.items.first { $0.id == request.task.id } ?? request.task
+            guard await moveFollowUp(item, to: day) else { return }
+        }
+        if moveDateRequest?.id == request.id { moveDateRequest = nil }
     }
 
     /// Sets (or changes) the mark of the tasks. Tasks that rest afterwards lose their planned day from today on, and on request their
     /// future time blocks. "Rückgängig" brings the earlier marks and the planned days back; deleted blocks do not return.
     func save(_ draft: WaitingDraft, for tasks: [TaskItem], deleteFutureBlocks: Bool) async {
-        sheet = nil
+        failure = nil
+        do {
+            try await persist(draft, for: tasks, deleteFutureBlocks: deleteFutureBlocks, closesSheet: true)
+        } catch { report(error) }
+    }
+
+    private func persist(_ draft: WaitingDraft, for tasks: [TaskItem], deleteFutureBlocks: Bool,
+                         closesSheet: Bool = false, requiresRemoteFollowUp: Bool = false) async throws {
         let eligible = tasks.filter(canWait)
-        guard !eligible.isEmpty else { return }
-        if eligible.count == 1, let task = eligible.first, task.id.source.isRemote,
-           task.blockerLogins != nil, store.mark(for: task.id)?.isGitHubFollowUp != false {
-            store.set(draft, for: task, isGitHubFollowUp: true)
+        guard !eligible.isEmpty else {
+            if closesSheet { sheet = nil }
             return
         }
-        var changes: [Change] = []
-        for task in eligible {
-            let previous = store.mark(for: task.id)
+        let saved = try store.setMarks(for: eligible) { task, previous in
+            let automatic = eligible.count == 1 && task.id.source.isRemote &&
+                task.blockerLogins != nil && previous?.isGitHubFollowUp != false
+            guard !requiresRemoteFollowUp || automatic else { throw WaitingStore.Failure.read }
             var value = draft
             if eligible.count > 1, let lead = draft.leadDays {
                 value.followUp = WaitingDefaultFollowUp.date(days: lead, due: task.due, since: planning.today, calendar: planning.calendar)
             }
-            let written = store.set(value, for: task)
-            changes.append(change(for: task.id, from: previous, to: written))
+            return WaitingStore.Update(task: task, draft: value, isGitHubFollowUp: automatic)
         }
-        let resting = eligible.filter { taskList.waitingState(of: $0) == .dormant }.map(\.id)
+        if closesSheet { sheet = nil }
+        guard saved.first?.written.isGitHubFollowUp != true else { return }
+        var changes = zip(eligible, saved).map { task, mark in
+            change(for: task.id, from: mark.previous, to: mark.written)
+        }
+        let resting = zip(eligible, saved).compactMap { task, mark in
+            WaitingRule.state(of: mark.written.info, due: task.due, today: planning.today) == .dormant ? task.id : nil
+        }
         if !resting.isEmpty {
             let removed = await planning.releaseForWaiting(resting, deleteFutureBlocks: deleteFutureBlocks)
             for index in changes.indices where removed[changes[index].id] != nil {
@@ -169,7 +199,15 @@ final class WaitingModel {
     /// The editor's mark, applied after its save. Nothing happens while the editor is open (the mark is a draft there), for a task that
     /// left the lists (handed over) or a completed one. Unchanged marks stay untouched; switching the mark off ends it like
     /// "Zurück in den Ablauf".
-    func applyEditorResult(_ entry: WaitingSheetModel, isOn: Bool, task: TaskItem, isListed: Bool) async {
+    @discardableResult
+    func applyEditorResult(_ entry: WaitingSheetModel, isOn: Bool, task: TaskItem, isListed: Bool) async -> WaitingStore.Failure? {
+        do {
+            try await persistEditor(entry, isOn: isOn, task: task, isListed: isListed)
+            return nil
+        } catch { return error as? WaitingStore.Failure ?? .write }
+    }
+
+    private func persistEditor(_ entry: WaitingSheetModel, isOn: Bool, task: TaskItem, isListed: Bool) async throws {
         guard isListed, !task.isCompleted, canWait(task) else { return }
         if isOn {
             let draft = entry.draft
@@ -179,19 +217,22 @@ final class WaitingModel {
                 // The user can request block deletion or change the deadline without editing the mark.
                 if let original = entry.tasks.first, entry.rests(withDue: task.due),
                    entry.deletesBlocks || !entry.rests(withDue: original.due) {
+                    guard let current = try store.readMark(for: task.id), !current.isGitHubFollowUp,
+                          WaitingRule.state(of: current.info, due: task.due, today: planning.today) == .dormant else {
+                        throw WaitingStore.Failure.read
+                    }
                     _ = await planning.releaseForWaiting([task.id], deleteFutureBlocks: entry.deletesBlocks)
                 }
                 return
             }
             if entry.isGitHubFollowUp {
-                guard let current = taskList.items.first(where: { $0.id == task.id }), current.blockerLogins != nil,
-                      store.mark(for: current.id)?.isGitHubFollowUp != false else { return }
-                store.set(draft, for: current, isGitHubFollowUp: true)
+                guard let current = taskList.items.first(where: { $0.id == task.id }), current.blockerLogins != nil else { return }
+                try await persist(draft, for: [current], deleteFutureBlocks: false, requiresRemoteFollowUp: true)
                 return
             }
-            await save(draft, for: [task], deleteFutureBlocks: entry.deletesBlocks)
+            try await persist(draft, for: [task], deleteFutureBlocks: entry.deletesBlocks)
         } else if entry.existing != nil {
-            await backToFlow(task)
+            try await endWaiting(task)
         }
     }
 
@@ -203,9 +244,21 @@ final class WaitingModel {
     }
 
     /// "Nachfassen verschieben": a new follow-up day (`nil` = none). A task that rests afterwards loses its planned day from today on.
-    func moveFollowUp(_ item: TaskItem, to day: PlanDay?, leadDays: Int? = nil) async {
-        guard let old = store.mark(for: item.id),
-              let written = store.setFollowUp(day, for: item.id, leadDays: leadDays) else { return }
+    @discardableResult
+    func moveFollowUp(_ item: TaskItem, to day: PlanDay?, leadDays: Int? = nil) async -> Bool {
+        failure = nil
+        do {
+            try await persistFollowUp(item, to: day, leadDays: leadDays)
+            return true
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
+    private func persistFollowUp(_ item: TaskItem, to day: PlanDay?, leadDays: Int? = nil) async throws {
+        guard let old = try store.readMark(for: item.id),
+              let written = try store.changeFollowUp(day, for: item.id, leadDays: leadDays) else { return }
         var update = change(for: item.id, from: old, to: written)
         if !old.isGitHubFollowUp && WaitingRule.state(followUp: day, due: item.due, today: planning.today) == .dormant {
             let removed = await planning.releaseForWaiting([item.id], deleteFutureBlocks: false)
@@ -228,11 +281,15 @@ final class WaitingModel {
 
     /// "Zurück in den Ablauf": the mark ends at once, without a question.
     func backToFlow(_ item: TaskItem) async {
-        if store.mark(for: item.id)?.isGitHubFollowUp == true {
-            await moveFollowUp(item, to: nil)
+        do { try await endWaiting(item) } catch { report(error) }
+    }
+
+    private func endWaiting(_ item: TaskItem) async throws {
+        if try store.readMark(for: item.id)?.isGitHubFollowUp == true {
+            try await persistFollowUp(item, to: nil)
             return
         }
-        guard let removed = store.remove(item.id) else { return }
+        guard let removed = try store.removeMark(item.id) else { return }
         show(caption: "Zurück im Ablauf", title: item.title, hint: "Stellt den Vermerk wieder her",
              changes: [change(for: item.id, from: removed, to: nil)])
     }
@@ -248,16 +305,21 @@ final class WaitingModel {
         case .unplanned:
             await backToFlow(item)
         case .planToday, .planTomorrow:
-            guard let removed = store.mark(for: item.id) else { return }
             let day = next == .planToday ? planning.today : planning.planDay(for: .tomorrow)
             guard planning.canAssign(item.id, to: day) else { return }
+            let removed: WaitingMarkValue
             let written: WaitingMarkValue?
-            if removed.isGitHubFollowUp {
-                written = store.setFollowUp(nil, for: item.id)
-            } else {
-                store.remove(item.id)
-                written = nil
-            }
+            do {
+                guard let old = try store.readMark(for: item.id) else { return }
+                removed = old
+                if old.isGitHubFollowUp {
+                    written = try store.changeFollowUp(nil, for: item.id, leadDays: nil)
+                    guard written != nil else { return }
+                } else {
+                    guard try store.removeMark(item.id) != nil else { return }
+                    written = nil
+                }
+            } catch { return report(error) }
             var update = change(for: item.id, from: removed, to: written)
             update.expectedDay = day
             await planning.plan([item.id], to: day)
@@ -267,9 +329,12 @@ final class WaitingModel {
 
     /// "Vermerk entfernen" on the hint row of a task that is gone.
     func removeDetached(_ mark: WaitingMarkValue) {
-        guard let id = mark.taskID, store.mark(for: id) == mark, let removed = store.remove(id) else { return }
-        show(caption: "Vermerk entfernt", title: removed.title, hint: "Stellt den Vermerk wieder her",
-             changes: [change(for: id, from: removed, to: nil)])
+        do {
+            guard let id = mark.taskID, try store.readMark(for: id) == mark,
+                  let removed = try store.removeMark(id) else { return }
+            show(caption: "Vermerk entfernt", title: removed.title, hint: "Stellt den Vermerk wieder her",
+                 changes: [change(for: id, from: removed, to: nil)])
+        } catch { report(error) }
     }
 
     // MARK: Capsule
@@ -294,12 +359,23 @@ final class WaitingModel {
         for change in changes {
             let item = taskList.items.first { $0.id == change.id }
             let eligible = change.previousMark?.isDetached == true ? item == nil : item.map(canWait) == true
-            guard eligible, store.mark(for: change.id) == change.expectedMark,
-                  planning.restorePlannedDay(of: change.id, from: change.expectedDay, to: change.previousDay) else {
+            do {
+                guard eligible, try store.readMark(for: change.id) == change.expectedMark,
+                      planning.plannedDay(of: change.id) == change.expectedDay else {
+                    skipped += 1
+                    continue
+                }
+                if let previous = change.previousMark { try store.restoreMark(previous) }
+                else { _ = try store.removeMark(change.id) }
+                guard planning.restorePlannedDay(of: change.id, from: change.expectedDay, to: change.previousDay) else {
+                    skipped += 1
+                    continue
+                }
+            } catch {
+                report(error)
                 skipped += 1
                 continue
             }
-            if let previous = change.previousMark { store.restore(previous) } else { store.remove(change.id) }
             if change.previousDay != change.expectedDay { needsReload = true }
         }
         if needsReload { Task { await planning.reload() } }

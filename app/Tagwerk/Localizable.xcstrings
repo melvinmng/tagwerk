@@ -16258,6 +16258,26 @@
         }
       }
     },
+    "Der Wartevermerk konnte nicht geladen werden. Versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load the waiting mark. Try again."
+          }
+        }
+      }
+    },
+    "Der Wartevermerk konnte nicht gesichert werden. Versuche es erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the waiting mark. Try again."
+          }
+        }
+      }
+    },
     "Der Zeitblock oder seine Aufgabe ist nicht mehr verfügbar oder wurde geändert.": {
       "localizations": {
         "en": {
@@ -16820,6 +16840,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The task is saved, the reminders are not: %@"
+          }
+        }
+      }
+    },
+    "Die Aufgabe ist gesichert. Änderungen am Wartevermerk und an der Planung sind noch offen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task is saved. Changes to the waiting mark and plan are still pending."
           }
         }
       }

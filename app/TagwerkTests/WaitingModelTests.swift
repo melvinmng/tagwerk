@@ -79,6 +79,131 @@ struct WaitingModelTests {
 
     // MARK: Setting a mark
 
+    @Test(arguments: [false, true], [false, true])
+    func failedSaveKeepsDraftAndPlanningUntilRetry(bulk: Bool, failRead: Bool) async throws {
+        let (waiting, planning) = await system()
+        let first = try task("Fahrrad")
+        let second = try task("Bericht")
+        let items = bulk ? [first, second] : [first]
+        for (index, item) in items.enumerated() {
+            _ = try blocks.createBlock(for: item, start: at(19, 9 + index * 2), minutes: 60)
+        }
+        let original = store.set(WaitingDraft(note: "Original", followUp: today), for: first)
+        waiting.requestSheet(forAll: items.map(\.id))
+        let request = try #require(waiting.sheet)
+        let sheet = waiting.makeSheetModel(for: request)
+        sheet.personName = "Mira"
+        sheet.note = "Draft"
+        sheet.choice = .days(7)
+        sheet.deleteFutureBlocks = true
+        let draft = sheet.draft
+        let revision = store.revision
+        let lastKey = try #require(sheet.tasks.last?.id.key)
+        if failRead {
+            store.beforeRead = { key in
+                if key == lastKey { throw WaitingStore.Failure.read }
+            }
+        } else {
+            store.beforeSave = { throw WaitingStore.Failure.write }
+        }
+
+        await waiting.save(draft, for: sheet.tasks, deleteFutureBlocks: sheet.deletesBlocks)
+
+        store.beforeRead = nil
+        store.beforeSave = nil
+        #expect(waiting.failure == (failRead ? .read : .write))
+        #expect(waiting.sheet?.id == request.id)
+        #expect(sheet.draft == draft && sheet.deletesBlocks)
+        #expect(store.revision == revision)
+        #expect(undo.notice == nil)
+        try container.mainContext.save()
+        #expect(store.marks() == [original])
+        for item in items {
+            #expect(planStore.assignment(for: item.id) == day(1))
+            #expect(planning.futureBlockCount(for: item.id) == 1)
+        }
+
+        await waiting.save(sheet.draft, for: sheet.tasks, deleteFutureBlocks: sheet.deletesBlocks)
+
+        #expect(waiting.failure == nil && waiting.sheet == nil)
+        #expect(store.revision == revision + 1)
+        for item in items {
+            #expect(store.mark(for: item.id)?.note == draft.note)
+            #expect(planStore.assignment(for: item.id) == nil)
+            #expect(planning.futureBlockCount(for: item.id) == 0)
+        }
+        undo.perform()
+        #expect(store.marks() == [original])
+        for item in items {
+            #expect(planStore.assignment(for: item.id) == day(1))
+            #expect(planning.futureBlockCount(for: item.id) == 0)
+        }
+    }
+
+    @Test func failedReadDoesNotOpenBlankEditorOverExistingMark() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        let original = store.set(WaitingDraft(note: "Original"), for: item)
+        store.beforeRead = { _ in throw WaitingStore.Failure.read }
+        waiting.requestSheet(for: item)
+        #expect(waiting.sheet == nil && waiting.failure == .read)
+        store.beforeRead = nil
+        waiting.requestSheet(for: item)
+        #expect(waiting.sheet?.existing == original && waiting.failure == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func editorKeepsBlocksOnFailedWriteOrUnchangedMarkRead(unchanged: Bool) async throws {
+        let (waiting, planning) = await system()
+        let item = try task("Fahrrad")
+        let original = store.set(WaitingDraft(note: "Original", followUp: day(7)), for: item)
+        _ = try blocks.createBlock(for: item, start: at(19, 9), minutes: 60)
+        let sheet = entry(for: item, waiting: waiting)
+        sheet.deleteFutureBlocks = true
+        if unchanged {
+            store.beforeRead = { _ in throw WaitingStore.Failure.read }
+        } else {
+            sheet.note = "Draft"
+            store.beforeSave = { throw WaitingStore.Failure.write }
+        }
+
+        let failure = await waiting.applyEditorResult(sheet, isOn: true, task: item, isListed: true)
+
+        store.beforeRead = nil
+        store.beforeSave = nil
+        #expect(failure == (unchanged ? .read : .write))
+        #expect(store.mark(for: item.id) == original)
+        #expect(planStore.assignment(for: item.id) == day(1))
+        #expect(planning.futureBlockCount(for: item.id) == 1)
+        #expect(undo.notice == nil)
+        let retry = await waiting.applyEditorResult(sheet, isOn: true, task: item, isListed: true)
+        #expect(retry == nil)
+        #expect(store.mark(for: item.id)?.note == (unchanged ? "Original" : "Draft"))
+        #expect(planning.futureBlockCount(for: item.id) == 0)
+    }
+
+    @Test func failedDateChangeKeepsPickerAndUndoFailureKeepsCurrentDay() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        let original = store.set(WaitingDraft(followUp: today), for: item)
+        planStore.assign(item.id, to: today)
+        waiting.askMoveDate(item)
+        let request = try #require(waiting.moveDateRequest)
+        store.beforeSave = { throw WaitingStore.Failure.write }
+        await waiting.confirmMoveDate(request, to: day(7))
+        #expect(waiting.moveDateRequest?.id == request.id && waiting.failure == .write)
+        #expect(store.mark(for: item.id) == original && undo.notice == nil)
+        #expect(planStore.assignment(for: item.id) == today)
+        store.beforeSave = nil
+        await waiting.confirmMoveDate(request, to: day(7))
+        #expect(waiting.moveDateRequest == nil && waiting.failure == nil)
+        store.beforeSave = { throw WaitingStore.Failure.write }
+        undo.perform()
+        #expect(waiting.failure == .write)
+        #expect(store.mark(for: item.id)?.followUp == day(7))
+        #expect(planStore.assignment(for: item.id) == nil)
+    }
+
     @Test func linkedBlockerStartsOneLocalFollowUpAndKeepsTheDay() async throws {
         github.tasks[0].blockerLogins = ["alex", "alias"]
         taskList.blockerContact = { _ in ("contact:1", "Alex Weber") }

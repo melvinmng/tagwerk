@@ -35,7 +35,9 @@ struct TaskEditorView: View {
     /// The draft of "Warte auf" (nil while the task cannot wait) and whether the mark is on; both are written only after the save.
     @State private var waitingEntry: WaitingSheetModel?
     @State private var waitingOn = false
-    @State private var waitingApplied = false
+    @State private var waitingReadFailed = false
+    @State private var savingWaiting = false
+    @State private var waitingFailure: WaitingStore.Failure?
     @State private var cachedSuggestedMinutes: Int
     @State private var isRecurringItem: Bool
     @State private var saveQuestion: TaskEditorModel.SaveQuestion?
@@ -215,6 +217,11 @@ struct TaskEditorView: View {
 
                 if let waitingEntry {
                     WaitingEditorSection(entry: waitingEntry, isOn: $waitingOn)
+                } else if waitingReadFailed {
+                    Section {
+                        Label(WaitingStore.Failure.read.message, systemImage: "exclamationmark.triangle")
+                        Button("Erneut versuchen") { prepareWaiting() }
+                    }
                 }
 
                 if waitingRests {
@@ -372,7 +379,21 @@ struct TaskEditorView: View {
                 }
             }
         }
-        .interactiveDismissDisabled(model.hasUnsentComment || isWriting)
+        .disabled(savingWaiting || waitingFailure != nil)
+        .safeAreaInset(edge: .top) {
+            if let waitingFailure {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label(waitingFailure.message, systemImage: "exclamationmark.triangle")
+                    Text("Die Aufgabe ist gesichert. Änderungen am Wartevermerk und an der Planung sind noch offen.")
+                    Button("Erneut versuchen") { Task { await finishWaiting() } }
+                    Button("Verwerfen und schließen", role: .destructive) { dismiss() }
+                }
+                .disabled(savingWaiting)
+                .padding()
+                .background(.regularMaterial)
+            }
+        }
+        .interactiveDismissDisabled(model.hasUnsentComment || isWriting || waitingFailure != nil)
         .alert("Ungesendeten Kommentar verwerfen?", isPresented: askingAboutComment, presenting: pendingExit) { exit in
             Button(exit.discardTitle, role: .destructive) { performExit(exit, discardingComment: true) }
             Button("Weiter bearbeiten", role: .cancel) {}
@@ -389,7 +410,7 @@ struct TaskEditorView: View {
         .modifier(UITestAppearance())
     }
 
-    private var isWriting: Bool { model.isSaving || model.isPostingComment }
+    private var isWriting: Bool { model.isSaving || model.isPostingComment || savingWaiting }
 
     private var showDayAction: ((PlanDay) -> Void)? {
         guard onShowDay != nil, !isWriting else { return nil }
@@ -397,7 +418,7 @@ struct TaskEditorView: View {
     }
 
     private var canSave: Bool {
-        !(isReadOnly && (jira == nil || model.hasChanges)) && !isWriting && model.jiraInputsComplete &&
+        !(isReadOnly && (jira == nil || model.hasChanges)) && !isWriting && !waitingReadFailed && model.jiraInputsComplete &&
             !model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
@@ -559,7 +580,7 @@ struct TaskEditorView: View {
         return nil
     }
 
-    private func finish(_ success: Bool) {
+    private func finish(_ success: Bool) async {
         guard success else { return }
         if reminders?.hasChanges == true {
             environment.notifications.scheduleSoon()
@@ -567,9 +588,7 @@ struct TaskEditorView: View {
         }
         if let saved = model.saved { onSaved(saved, model.requestedAssignees) }
         applyPendingLoad()
-        applyPendingPlanning()
-        applyPendingWaiting()
-        dismiss()
+        await finishWaiting()
     }
 
     /// The mark is on and puts the task to rest: the plan has nothing to say until the task comes back.
@@ -580,20 +599,32 @@ struct TaskEditorView: View {
 
     private func prepareWaiting() {
         guard waitingEntry == nil, environment.waiting.canWait(model.original) else { return }
-        let existing = environment.waitingStore.mark(for: model.original.id)
+        let existing: WaitingMarkValue?
+        do {
+            existing = try environment.waitingStore.readMark(for: model.original.id)
+            waitingReadFailed = false
+        } catch {
+            waitingReadFailed = true
+            return
+        }
         waitingEntry = environment.waiting.makeSheetModel(
             for: WaitingModel.SheetRequest(tasks: [model.original], skippedRecurring: 0, existing: existing))
         waitingEntry?.updateEditorDue(model.draft.due)
         waitingOn = existing != nil || waitingEntry?.isGitHubFollowUp == true
     }
 
-    private func applyPendingWaiting() {
-        guard !waitingApplied, let waitingEntry else { return }
-        waitingApplied = true
-        let task = model.saved ?? model.original
-        let isOn = waitingOn
-        let isListed = model.savedIsListed
-        Task { await environment.waiting.applyEditorResult(waitingEntry, isOn: isOn, task: task, isListed: isListed) }
+    /// The provider already accepted the task. Retry only the local mark and keep the draft until it commits.
+    private func finishWaiting() async {
+        guard !savingWaiting else { return }
+        savingWaiting = true
+        defer { savingWaiting = false }
+        if let waitingEntry {
+            waitingFailure = await environment.waiting.applyEditorResult(
+                waitingEntry, isOn: waitingOn, task: model.saved ?? model.original, isListed: model.savedIsListed)
+            guard waitingFailure == nil else { return }
+        }
+        applyPendingPlanning()
+        dismiss()
     }
 
     /// The rating that counts for the task now, with the change that waits for "Sichern".
