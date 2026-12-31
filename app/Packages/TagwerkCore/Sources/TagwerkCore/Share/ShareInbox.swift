@@ -16,7 +16,7 @@ public struct ShareInboxSource: Sendable, Hashable {
 /// The folder the share extension writes and the app reads (plan P6, task 2): `<id>.json` plus a folder `<id>/` with the
 /// copied files. Every write is atomic, so a reader never sees a half-written item. It never logs titles or text.
 public final class ShareInbox {
-    /// At most this many items wait; a new one pushes out the oldest.
+    /// At most this many items wait; a new one pushes out the oldest readable item.
     public static let maximumItems = 20
     /// Items older than this are dropped when the inbox is read.
     public static let maximumAge: TimeInterval = 14 * 24 * 3600
@@ -27,6 +27,7 @@ public final class ShareInbox {
 
     public enum Failure: Error, Equatable {
         case unreadableSource
+        case inboxUnavailable
     }
 
     private let directory: URL
@@ -52,7 +53,7 @@ public final class ShareInbox {
     public func write(_ item: ShareInboxItem, copying sources: [ShareInboxSource] = []) throws -> ShareInboxItem {
         try coordinate {
             try prepareDirectory()
-            makeRoomUnlocked()
+            try makeRoomUnlocked()
             var stored = item
             stored.files = []
             let folder = folderURL(for: item.id)
@@ -155,10 +156,10 @@ public final class ShareInbox {
 
     // MARK: Reading
 
-    /// All readable items, oldest first. Items that are too old, unreadable or of an unknown version are deleted.
+    /// All readable items, oldest first. Unreadable manifests wait for the next scan.
     public func pending() -> [ShareInboxItem] {
         guard fileManager.fileExists(atPath: directory.path) else { return [] }
-        return (try? coordinate { pendingUnlocked() }) ?? []
+        return (try? coordinate { try pendingUnlocked().items }) ?? []
     }
 
     /// The location of a copied file, if it still exists and stays inside the item's folder.
@@ -190,8 +191,9 @@ public final class ShareInbox {
         try? fileManager.removeItem(at: folderURL(for: id))
     }
 
-    private func pendingUnlocked() -> [ShareInboxItem] {
-        guard let names = try? fileManager.contentsOfDirectory(atPath: directory.path) else { return [] }
+    private func pendingUnlocked() throws -> (items: [ShareInboxItem], unreadableCount: Int) {
+        let names = try fileManager.contentsOfDirectory(atPath: directory.path)
+        var unreadableCount = 0
         let cutoff = now().addingTimeInterval(-Self.maximumAge)
         var items: [ShareInboxItem] = []
         var knownFolders: Set<String> = []
@@ -203,14 +205,21 @@ public final class ShareInbox {
                 continue
             }
             knownFolders.insert(stem)
-            guard let item = load(id), item.version == ShareInboxItem.currentVersion, item.createdAt >= cutoff else {
+            // File protection can prevent a read. Keep both the folder and its slot until we can inspect the bytes.
+            guard let data = try? Data(contentsOf: jsonURL(for: id)) else {
+                unreadableCount += 1
+                continue
+            }
+            guard let item = decode(data), item.id == id,
+                  item.version == ShareInboxItem.currentVersion, item.createdAt >= cutoff else {
                 removeUnlocked(id)
                 continue
             }
             items.append(item)
         }
         removeOrphanFolders(names: names, known: knownFolders)
-        return items.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+        items.sort { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+        return (items, unreadableCount)
     }
 
     // MARK: Files
@@ -220,6 +229,10 @@ public final class ShareInbox {
 
     private func load(_ id: UUID) -> ShareInboxItem? {
         guard let data = try? Data(contentsOf: jsonURL(for: id)) else { return nil }
+        return decode(data)
+    }
+
+    private func decode(_ data: Data) -> ShareInboxItem? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return try? decoder.decode(ShareInboxItem.self, from: data)
@@ -243,11 +256,16 @@ public final class ShareInbox {
         try? folder.setResourceValues(values)
     }
 
-    /// Drops the oldest items until one more fits.
-    private func makeRoomUnlocked() {
-        let items = pendingUnlocked()
-        guard items.count >= Self.maximumItems else { return }
-        for item in items.prefix(items.count - Self.maximumItems + 1) { removeUnlocked(item.id) }
+    /// Reserve slots for unreadable manifests and evict only entries we can identify.
+    private func makeRoomUnlocked() throws {
+        let (items, unreadableCount) = try pendingUnlocked()
+        let capacity = Self.maximumItems - unreadableCount
+        guard capacity > 0 else { throw Failure.inboxUnavailable }
+        guard items.count >= capacity else { return }
+        for item in items.prefix(items.count - capacity + 1) {
+            try fileManager.removeItem(at: jsonURL(for: item.id))
+            try? fileManager.removeItem(at: folderURL(for: item.id))
+        }
     }
 
     private func removeOrphanFolders(names: [String], known: Set<String>) {
