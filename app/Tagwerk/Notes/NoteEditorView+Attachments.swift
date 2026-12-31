@@ -204,7 +204,7 @@ extension NoteEditorView {
     /// Whether an import that waited may still write into the note: not cancelled, the page still holds the stored text of
     /// this note, the note is not locked, trashed or gone. Checked after every wait of an import and before every write.
     var mayWriteImport: Bool {
-        NoteImportGate.mayWrite(noteID: noteID, store: store, lock: environment.noteLock, isLoaded: isLoaded, wasDeleted: wasDeleted)
+        !hasConflict && NoteImportGate.mayWrite(noteID: noteID, store: store, lock: environment.noteLock, isLoaded: isLoaded, wasDeleted: wasDeleted)
     }
 
     func addPhotos(_ items: [PhotosPickerItem]) async {

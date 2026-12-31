@@ -5892,5 +5892,11 @@
   "Keine passenden Wecker": "No matching alarms",
   "Name oder Uhrzeit": "Name or time",
   "Nicht verfügbare Einträge entfernen?": "Remove unavailable items?",
-  "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history."
+  "Verlauf konnte nicht gelöscht werden.": "Couldn’t clear history.",
+  "Gespeicherte Fassung": "Saved version",
+  "Gespeicherte Fassung behalten": "Keep saved version",
+  "Leer": "Empty",
+  "Die Notiz konnte nicht gelesen oder gesichert werden.": "Couldn’t read or save the note.",
+  "Dein Entwurf weicht von der gespeicherten Notiz ab. Wähle eine Fassung aus. Die andere wird verworfen.": "Your draft differs from the saved note. Choose one version. The other will be discarded.",
+  "Der Entwurf bleibt nur verfügbar, solange die App läuft.": "The draft is only available while the app is running."
 }
