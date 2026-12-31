@@ -48,9 +48,16 @@ final class CloudSync {
         lastSync = (try? checkpoint())?.date
     }
 
-    func observe(_ context: ModelContext) {
+    func observe(_ context: ModelContext, experiments: ExperimentStore? = nil) {
         guard observer == nil else { return }
         local.enableChangeTracking()
+        // The experiment writer has its own rollback scope. Its saves do not appear
+        // in the main context's notification stream.
+        experiments?.didSave = { [weak self] in
+            guard let self else { return }
+            self.local.markDirty(entityNames: [ExperimentBackup.modelName])
+            if self.enabled { self.schedule() }
+        }
         observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { [weak self] notification in
             let entityNames = Self.changedEntityNames(in: notification)
             // A save between a download and the final read must invalidate the cache before
@@ -185,6 +192,10 @@ final class CloudSync {
         let merged: CloudRows
         if let remote {
             _ = try CloudLocalStore.sleepNights(from: remote.rows)
+            let remoteExperiments = try CloudLocalStore.experiments(from: remote.rows)
+            let localExperiments = try CloudLocalStore.experiments(from: original)
+            do { try ExperimentBackup.checkIdentities(remoteExperiments, against: localExperiments) }
+            catch { throw CloudFailure.invalidData }
             let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
@@ -192,6 +203,8 @@ final class CloudSync {
             switch CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes,
                                     defaults: initial, resolution: resolution, linkedConflicts: linked) {
             case .merged(let rows):
+                // Individually valid snapshots can still contain two independently started plans.
+                _ = try CloudLocalStore.experiments(from: rows)
                 merged = rows
             case .needsReview(let current):
                 review = current
@@ -253,7 +266,13 @@ final class CloudSync {
             guard try local.read(forceFullRefresh: checkingConflicts) == original else { throw CloudFailure.changed }
             try local.apply(merged, downloads: downloads)
         }
-        try save(Checkpoint(account: account, hashes: merged.mapValues(CloudSnapshot.digest), date: Date()))
+        do {
+            try save(Checkpoint(account: account, hashes: merged.mapValues(CloudSnapshot.digest), date: Date()))
+        } catch {
+            // The import has already committed, even when the checkpoint cannot be written.
+            if merged != original { await refresh() }
+            throw error
+        }
         lastSyncedRemote = snapshot
         if merged != original { await refresh() }
     }

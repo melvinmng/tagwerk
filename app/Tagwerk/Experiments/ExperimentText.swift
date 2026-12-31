@@ -140,7 +140,7 @@ enum ExperimentText {
     }
 
     static var privacy: String {
-        String(localized: "Die Daten bleiben in Tagwerk auf diesem Gerät. Sie fehlen in Tagwerk-Sicherungen und beim Abgleich. Gerätesicherungen des Systems können sie enthalten.")
+        String(localized: "Nur verschlüsselte Tagwerk-Sicherungen enthalten deine Experimente. Bei aktiviertem iCloud-Abgleich werden auch Fragen, Antworten und Fazit über deine private iCloud synchronisiert. Gerätesicherungen des Systems können sie enthalten.")
     }
 
     static func date(_ day: PlanDay, calendar: Calendar) -> String {

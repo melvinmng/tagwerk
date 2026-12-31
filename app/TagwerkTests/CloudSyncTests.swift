@@ -68,6 +68,7 @@ struct CloudSyncTests {
         let store: CloudLocalStore
         let files: NoteAttachmentStore
         let sync: CloudSync
+        let experiments: ExperimentStore
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let suite = UUID().uuidString
         var context: ModelContext { container.mainContext }
@@ -81,8 +82,10 @@ struct CloudSyncTests {
             store = CloudLocalStore(context: context, settings: settings, attachments: files, canProtect: { canProtect })
             let defaults = try #require(UserDefaults(suiteName: suite))
             if let enabled { defaults.set(enabled, forKey: "tagwerk.cloud.enabled") }
+            experiments = ExperimentSamples.open(container)
             sync = CloudSync(local: store, database: database, defaults: defaults,
-                             checkpointURL: directory.appending(path: "checkpoint"), freshInstall: freshInstall)
+                             checkpointURL: directory.appending(path: "checkpoint"), freshInstall: freshInstall,
+                             refresh: { [experiments] in experiments.reload() })
         }
 
         func cleanUp() {
@@ -1162,6 +1165,169 @@ struct CloudSyncTests {
         #expect(throws: CloudFailure.changed) { try device.store.apply(incoming, downloads: [:]) }
         #expect(try history.nights() == [later, first])
         #expect(try device.store.read()["SleepNightRecord/" + later.id.uuidString] != nil)
+    }
+
+    @Test func privateExperimentsSyncFromOlderSnapshotAndObserveSeparateWriter() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        first.context.insert(LocalTask(title: "Baseline"))
+        await first.sync.sync()
+        try #require(db.snapshot != nil)
+        let ids = try ExperimentSamples.insert(in: second.container)
+        second.experiments.reload()
+        first.sync.observe(first.context, experiments: first.experiments)
+        second.sync.observe(second.context, experiments: second.experiments)
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(first.sync.failure == nil && second.sync.failure == nil)
+        #expect(first.experiments.experiments == second.experiments.experiments)
+        let rows = try #require(db.snapshot?.rows)
+        let full = "ExperimentRecord/" + ids.full.uuidString
+        let sparse = "ExperimentRecord/" + ids.sparse.uuidString
+        #expect(Set(rows.keys.filter { $0.hasPrefix("Experiment") }) == [full, sparse])
+        let data = try #require(rows[sparse])
+        let decoded = try JSONDecoder().decode(ExperimentBackup.self, from: data)
+        #expect(decoded.details.drawSeed == UInt64.max && decoded.days.count == 4)
+        #expect(first.experiments.experiment(ids.full)?.rated == 2)
+        let writes = db.writes
+        await first.sync.sync()
+        await second.sync.sync()
+        #expect(db.writes == writes)
+        #expect(try first.context.fetchCount(FetchDescriptor<ExperimentDayRecord>()) == 12)
+
+        // Independent edits to two experiments merge. This store has its own ModelContext.
+        try first.experiments.record(.rating(2), id: ids.sparse, on: ExperimentSamples.second)
+        try second.experiments.conclude(ids.full, with: .tryB)
+        await first.sync.sync()
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(first.sync.failure == nil && second.sync.failure == nil)
+        #expect(first.experiments.experiments == second.experiments.experiments)
+        #expect(first.experiments.experiment(ids.full)?.details.conclusion == .tryB)
+        #expect(second.experiments.active?.entry(on: ExperimentSamples.second)?.rating == 2)
+        try first.experiments.delete(ids.sparse)
+        await first.sync.sync()
+        await second.sync.sync()
+        #expect(second.experiments.active == nil && second.experiments.experiments.map(\.id) == [ids.full])
+        #expect(try second.context.fetchCount(FetchDescriptor<ExperimentDayRecord>()) == 8)
+        #expect(db.snapshot?.rows[sparse] == nil && db.snapshot?.rows[full] != nil)
+    }
+
+    @Test func competingEditsAndDeletionsRequireReviewOfTheWholePrivateExperiment() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        let ids = try ExperimentSamples.insert(in: first.container)
+        first.experiments.reload()
+        await first.sync.sync()
+        await second.sync.sync()
+        try first.experiments.record(.rating(4), id: ids.sparse, on: ExperimentSamples.second)
+        try second.experiments.record(.rating(1), id: ids.sparse, on: ExperimentSamples.second)
+        await first.sync.sync()
+        let writes = db.writes
+        await second.sync.sync()
+        let review = try #require(second.sync.review)
+        #expect(second.sync.failure == .conflict && db.writes == writes)
+        #expect(review.items.count == 1 && review.items.first?.title == "Experiment")
+        #expect(review.items.first?.category == "Experiment")
+        #expect(!String(describing: review.items).contains(ExperimentSamples.question))
+        let key = "ExperimentRecord/" + ids.sparse.uuidString
+        let labels = CloudConflictDescriber.describe(keys: [key], local: [key: Data(#"{"title":"private"}"#.utf8)], remote: [:])
+        #expect(labels.first?.title == "Experiment")
+        await second.sync.sync(resolution: CloudResolution(review: review, choice: .remote))
+        #expect(second.experiments.active?.entry(on: ExperimentSamples.second)?.rating == 4)
+        #expect(second.experiments.active?.days.count == 4)
+
+        try first.experiments.delete(ids.sparse)
+        try second.experiments.record(.rating(5), id: ids.sparse, on: ExperimentSamples.second)
+        await first.sync.sync()
+        await second.sync.sync()
+        let deletion = try #require(second.sync.review)
+        #expect(deletion.items.first?.remoteState == .deleted)
+        #expect(!deletion.matches(review))
+        await second.sync.sync(resolution: CloudResolution(review: deletion, choice: .local))
+        await first.sync.sync()
+        #expect(first.experiments.active?.entry(on: ExperimentSamples.second)?.rating == 5)
+        #expect(first.experiments.experiments == second.experiments.experiments)
+        #expect(try first.context.fetchCount(FetchDescriptor<ExperimentDayRecord>()) == 12)
+    }
+
+    @Test func invalidExperimentIDsPairsAndUnreadableLocalRowsCannotBeRepublished() async throws {
+        let db = Database()
+        let device = try Device(db)
+        defer { device.cleanUp() }
+        let ids = try ExperimentSamples.insert(in: device.container)
+        await device.sync.sync()
+        let current = try #require(db.snapshot)
+        let writes = db.writes
+        let values = try ExperimentBackup.collect(in: device.context)
+        let sparse = try #require(values.first { $0.id == ids.sparse })
+        let key = "ExperimentRecord/" + ids.sparse.uuidString
+        let incomplete = ExperimentBackup(id: ids.sparse, details: sparse.details, days: Array(sparse.days.dropLast()))
+        let alias = ExperimentBackup(id: UUID(), details: sparse.details, days: sparse.days)
+        let collision = ExperimentBackup(id: ids.sparse, details: .init(plan: sparse.details.plan,
+            createdAt: testNow(), drawSeed: sparse.details.drawSeed), days: sparse.days)
+        device.context.insert(LocalTask(title: "Unrelated change"))
+        for invalid in [incomplete, alias, collision] {
+            db.snapshot = current
+            db.snapshot?.rows[key] = try JSONEncoder().encode(invalid)
+            await device.sync.sync()
+            #expect(device.sync.failure == .invalidData && db.writes == writes)
+            #expect(try ExperimentBackup.collect(in: device.context) == values)
+        }
+        db.snapshot = current
+        db.snapshot?.rows["ExperimentDayRecord/orphan"] = Data()
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.writes == writes)
+
+        db.snapshot = current
+        let row = try #require(device.context.fetch(FetchDescriptor<ExperimentDayRecord>()).first)
+        row.dayData = Data()
+        try device.context.save()
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.snapshot == current && db.writes == writes)
+        #expect(ExperimentSamples.open(device.container).loadFailed)
+    }
+
+    @Test func simultaneousOfflineStartsWaitForOneStopAndKeepBothHistories() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        let left = try ExperimentSamples.insert(in: first.container)
+        let right = try ExperimentSamples.insert(in: second.container)
+        second.experiments.reload()
+        await first.sync.sync()
+        let published = try #require(db.snapshot)
+        await second.sync.sync()
+        #expect(second.sync.failure == .overlappingExperiments && db.snapshot == published)
+        #expect(second.experiments.active?.id == right.sparse)
+        try second.experiments.stop(right.sparse)
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(first.sync.failure == nil && second.sync.failure == nil)
+        #expect(first.experiments.active?.id == left.sparse && second.experiments.active?.id == left.sparse)
+        #expect(first.experiments.experiments.count == 4 && second.experiments.experiments.count == 4)
+        #expect(first.experiments.experiment(right.sparse)?.rated == 1)
+    }
+
+    @Test func staleCloudReadCannotReplaceANewObservation() throws {
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let ids = try ExperimentSamples.insert(in: device.container)
+        device.experiments.reload()
+        device.store.enableChangeTracking()
+        var incoming = try device.store.read()
+        let key = "ExperimentRecord/" + ids.sparse.uuidString
+        incoming[key] = nil
+        try device.experiments.record(.rating(5), id: ids.sparse, on: ExperimentSamples.second)
+        #expect(throws: CloudFailure.changed) { try device.store.apply(incoming, downloads: [:]) }
+        #expect(ExperimentSamples.open(device.container).active?.entry(on: ExperimentSamples.second)?.rating == 5)
+        #expect(try device.store.read()[key] != nil)
+        #expect(device.store.markDirty(entityNames: ["ExperimentDayRecord"]))
     }
 
     @Test func observedStorePerformsIncrementalReadsOnlyForDirtyTables() async throws {

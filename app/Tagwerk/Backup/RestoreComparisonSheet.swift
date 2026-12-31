@@ -39,6 +39,12 @@ enum RestoreComparison {
             rows.append(Row(title: String(localized: "Lernstapel"), device: device.decks, file: recall?.decks.count))
             rows.append(Row(title: String(localized: "Lernkarten"), device: device.cards, file: recall?.cards.count))
         }
+        if !device.experimentsUnavailable, device.experiments > 0 || file.experiments > 0 {
+            rows.append(Row(title: String(localized: "Persönliche Experimente"), device: device.experiments,
+                            file: inspection.entities.experiments?.count))
+            rows.append(Row(title: String(localized: "Bewertete Versuchstage"), device: device.experimentRatings,
+                            file: inspection.entities.experiments == nil ? nil : file.experimentRatings))
+        }
         rows.append(Row(title: String(localized: "Tagebuch, Bible Study"), device: device.privateNotes,
                         file: inspection.header.includesPrivateNotes ? file.privateNotes : nil))
         return rows
@@ -52,6 +58,11 @@ enum RestoreComparison {
 
     static func warnsAboutSleep(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
         inspection.entities.sleepNights != nil && device.sleepNights > 0 && !encryptionEnabled
+    }
+
+    static func warnsAboutExperiments(device: BackupService.Counts, inspection: BackupService.Inspection,
+                                      encryptionEnabled: Bool) -> Bool {
+        inspection.entities.experiments != nil && device.experiments > 0 && !encryptionEnabled
     }
 
     /// The moment the file was written; `nil` when the header holds no readable date.
@@ -78,6 +89,12 @@ struct RestoreComparisonSheet: View {
     private var warnsAboutSleep: Bool {
         RestoreComparison.warnsAboutSleep(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
+
+    private var warnsAboutExperiments: Bool {
+        RestoreComparison.warnsAboutExperiments(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
+    private var needsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutExperiments }
 
     var body: some View {
         NavigationStack {
@@ -129,7 +146,10 @@ struct RestoreComparisonSheet: View {
                     WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira."),
                                       style: .footnote, color: UIColor(Color.secondaryText))
                     WrappingTextLabel(text: addedLater, style: .subheadline)
-                    if warnsAboutFinance || warnsAboutSleep {
+                    if device.experimentsUnavailable {
+                        Text("Die Experimente konnten nicht geladen werden.").foregroundStyle(.redText)
+                    }
+                    if needsWarning {
                         VStack(alignment: .leading, spacing: 10) {
                             if warnsAboutFinance {
                                 Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
@@ -145,6 +165,12 @@ struct RestoreComparisonSheet: View {
                                     identifier: "restore.sleepWarning"
                                 )
                             }
+                            if warnsAboutExperiments {
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Experimente auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Experimente."),
+                                    identifier: "restore.experimentsWarning"
+                                )
+                            }
                             Button(action: onProtect) {
                                 Text("Abbrechen und Verschlüsselung öffnen")
                                     .multilineTextAlignment(.center)
@@ -158,11 +184,12 @@ struct RestoreComparisonSheet: View {
                         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
                     Button(role: .destructive, action: onReplace) {
-                        Text(warnsAboutFinance || warnsAboutSleep ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
+                        Text(needsWarning ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .secondaryFormAction()
                     .tint(.redText)
+                    .disabled(device.experimentsUnavailable && inspection.entities.experiments != nil)
                     .accessibilityIdentifier("restore.replace")
                 }
                 .padding(16)

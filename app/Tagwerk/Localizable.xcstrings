@@ -10464,6 +10464,16 @@
         }
       }
     },
+    "Auch persönliche Experimente mit Fragen, Antworten und Fazit werden über deine private iCloud synchronisiert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal experiments, including your questions, answers and conclusions, also sync through your private iCloud account."
+          }
+        }
+      }
+    },
     "Auch ungesicherte Änderungen an der Aufgabe gehen verloren.": {
       "localizations": {
         "en": {
@@ -10740,6 +10750,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move to tomorrow"
+          }
+        }
+      }
+    },
+    "Auf zwei Geräten laufen unterschiedliche Experimente. Beende einen Versuch auf dem jeweiligen Gerät und starte den Abgleich erneut. Die Einträge bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different experiments are running on two devices. End one of them on its device and sync again. Your entries will be kept."
           }
         }
       }
@@ -12408,6 +12428,16 @@
         }
       }
     },
+    "Bei einem Experiment gilt die Auswahl für den ganzen Versuch mit allen Tagespaaren und dem Fazit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For experiments, your choice applies to the entire experiment, including all paired days and the conclusion."
+          }
+        }
+      }
+    },
     "Bei gleichem Zins bleibt nach 600 Monaten eine Restschuld.": {
       "localizations": {
         "en": {
@@ -13066,6 +13096,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Motion sensor unavailable."
+          }
+        }
+      }
+    },
+    "Bewertete Versuchstage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rated experiment days"
           }
         }
       }
@@ -17800,16 +17840,6 @@
         }
       }
     },
-    "Die Daten bleiben in Tagwerk auf diesem Gerät. Sie fehlen in Tagwerk-Sicherungen und beim Abgleich. Gerätesicherungen des Systems können sie enthalten.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your data stays in Tagwerk on this device. Tagwerk backups and sync exclude it. System backups may include it."
-          }
-        }
-      }
-    },
     "Die Daten konnten nicht geladen werden.": {
       "localizations": {
         "en": {
@@ -17926,6 +17956,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The Reminders app shows the task unchanged."
+          }
+        }
+      }
+    },
+    "Die Experimente auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Experimente.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The experiments on this iPhone will be replaced. Without encryption, the safety copy won’t include your previous experiments."
           }
         }
       }
@@ -23802,6 +23842,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Experiment · %@"
+          }
+        }
+      }
+    },
+    "Experimente mit Fragen, Tagespaaren und Fazit (verschlüsselt)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experiments with questions, paired days and conclusions (encrypted)"
           }
         }
       }
@@ -42150,6 +42200,16 @@
         }
       }
     },
+    "Nur verschlüsselte Tagwerk-Sicherungen enthalten deine Experimente. Bei aktiviertem iCloud-Abgleich werden auch Fragen, Antworten und Fazit über deine private iCloud synchronisiert. Gerätesicherungen des Systems können sie enthalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only encrypted Tagwerk backups include your experiments. When iCloud sync is on, your questions, answers and conclusions also sync through your private iCloud account. System backups may include them."
+          }
+        }
+      }
+    },
     "Nur vollständige Paare zählen. Fehlt mindestens ein Wert, bleibt der Tag offen. Der heutige Tag kann noch unvollständig sein.": {
       "localizations": {
         "en": {
@@ -44099,6 +44159,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Personal experiments"
+          }
+        }
+      }
+    },
+    "Persönliche Experimente nur mit Verschlüsselung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal experiments require encryption"
           }
         }
       }

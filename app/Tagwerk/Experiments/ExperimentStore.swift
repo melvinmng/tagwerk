@@ -27,6 +27,25 @@ struct ExperimentPlan: Codable, Equatable {
     var weekdays: Set<Int> = [2, 5]
     var lectureEnd = 16 * 60
 
+    // Set iteration order differs across processes. Identical plans must produce
+    // identical cloud fingerprints, including when re-encoded after an import.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(kind, forKey: .kind)
+        try container.encode(question, forKey: .question)
+        try container.encode(prediction, forKey: .prediction)
+        try container.encode(a, forKey: .a)
+        try container.encode(b, forKey: .b)
+        try container.encode(eligibility, forKey: .eligibility)
+        try container.encode(metric, forKey: .metric)
+        try container.encode(low, forKey: .low)
+        try container.encode(high, forKey: .high)
+        try container.encode(start, forKey: .start)
+        try container.encode(weeks, forKey: .weeks)
+        try container.encode(weekdays.sorted(), forKey: .weekdays)
+        try container.encode(lectureEnd, forKey: .lectureEnd)
+    }
+
     var isValid: Bool {
         let fields = [question, a, b, eligibility, metric, low, high]
         return fields.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -151,7 +170,8 @@ final class ExperimentDayRecord {
 final class ExperimentStore {
     enum Failure: Error, Equatable { case unreadable, invalidPlan, alreadyRunning, unavailable }
 
-    private let context: ModelContext
+    @ObservationIgnored private var context: ModelContext
+    @ObservationIgnored var didSave: (@MainActor () -> Void)?
     private let now: () -> Date
     let calendar: Calendar
     private(set) var experiments: [PersonalExperiment] = []
@@ -170,46 +190,28 @@ final class ExperimentStore {
 
     init(container: ModelContainer, now: @escaping () -> Date, calendar: Calendar) {
         context = ModelContext(container)
-        context.autosaveEnabled = false
         self.now = now
         self.calendar = calendar
-        reload()
+        load()
     }
 
     func reload() {
+        // A restore or cloud import may have replaced rows in the main context.
+        // Discard all previously registered objects before reading or editing again.
+        context = ModelContext(context.container)
+        load()
+    }
+
+    private func load() {
+        context.autosaveEnabled = false
         do {
-            let definitions = try context.fetch(FetchDescriptor<ExperimentRecord>())
-            let rows = try context.fetch(FetchDescriptor<ExperimentDayRecord>())
-            let grouped = Dictionary(grouping: rows, by: \.experimentID)
-            let decoder = JSONDecoder()
-            let loaded = try definitions.map { record in
-                let details = try decoder.decode(PersonalExperiment.Details.self, from: record.detailsData)
-                let entries = try (grouped[record.id] ?? []).map { row in
-                    let entry = try decoder.decode(ExperimentDay.self, from: row.dayData)
-                    guard row.key == ExperimentDayRecord.key(record.id, entry.day) else { throw Failure.unreadable }
-                    return entry
-                }.sorted { $0.day < $1.day }
-                let plan = details.plan
-                guard plan.isValid, ExperimentComparison(days: entries).pairs.count * 2 == entries.count else {
-                    throw Failure.unreadable
-                }
-                var schedule: ExperimentSchedule?
-                if let seed = details.drawSeed {
-                    guard let draw = ExperimentDay.schedule(start: plan.start, weekdays: plan.weekdays, weeks: plan.weeks,
-                                                            calendar: calendar, seed: seed),
-                          entries.allSatisfy({ entry in
-                              guard let index = draw.index(of: entry.day) else { return false }
-                              return draw[index].pair == entry.pair && draw[index].arm == entry.arm
-                          }) else { throw Failure.unreadable }
-                    schedule = draw
-                } else if entries.count != plan.weeks * plan.weekdays.count {
-                    throw Failure.unreadable
-                }
-                return PersonalExperiment(id: record.id, details: details, days: entries, schedule: schedule)
+            let records = try ExperimentRecords(in: context)
+            experiments = try ExperimentBackup.validated(records.values, calendar: calendar, today: today).sorted {
+                $0.details.createdAt > $1.details.createdAt
             }
-            experiments = loaded.sorted { $0.details.createdAt > $1.details.createdAt }
             loadFailed = false
         } catch {
+            experiments = []
             loadFailed = true
         }
     }
@@ -346,6 +348,7 @@ final class ExperimentStore {
         do {
             try work()
             try context.save()
+            didSave?()
         } catch {
             context.rollback()
             throw error

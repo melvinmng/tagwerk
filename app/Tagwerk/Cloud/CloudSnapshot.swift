@@ -5,7 +5,7 @@ import Foundation
 typealias CloudRows = [String: Data]
 
 enum CloudFailure: Error, Equatable {
-    case unavailable, accountChanged, missingSnapshot, invalidData, newerVersion, conflict, changed, protectionRequired
+    case unavailable, accountChanged, missingSnapshot, invalidData, newerVersion, conflict, changed, protectionRequired, overlappingExperiments
 }
 
 struct CloudSnapshot: Codable, Equatable {
@@ -129,6 +129,7 @@ enum CloudConflictDescriber {
         case "NoteFolderRecord": String(localized: "Notizordner")
         case "NoteAttachmentRecord": String(localized: "Anhang")
         case "HabitRecord", "HabitCheckRecord": String(localized: "Gewohnheit")
+        case "ExperimentRecord", "ExperimentDayRecord": String(localized: "Experiment")
         case "SleepNightRecord": String(localized: "Schlafverlauf")
         case "RoutineDayRecord", "EveningChecklistItemRecord": String(localized: "Routine")
         case "FriendRecord", "FriendContactRecord": String(localized: "Freunde")
@@ -161,7 +162,7 @@ enum CloudConflictDescriber {
             return String(localized: "Gesperrte Notiz")
         }
         if prefix.hasPrefix("Finance") { return String(localized: "Finanzeintrag") }
-        if prefix == "SleepNightRecord" || prefix.hasPrefix("Note") || prefix.hasPrefix("Recall") {
+        if prefix == "SleepNightRecord" || prefix.hasPrefix("Note") || prefix.hasPrefix("Experiment") || prefix.hasPrefix("Recall") {
             return categoryName(for: prefix)
         }
         if let label = firstString(in: [localData, remoteData], keys: ["title", "name", "filename", "book", "person", "dayKey", "weekKey"]) {
