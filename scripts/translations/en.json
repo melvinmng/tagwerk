@@ -5904,5 +5904,22 @@
   "Lesepläne in der Sicherung": "Reading plans in the backup",
   "Bei identischen PDFs wird der gespeicherte Lesestand übernommen. Andere Bücher bleiben erhalten.": "For matching PDFs, the saved reading progress replaces the current progress. Other books are kept.",
   "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lesepläne.": "Without a backup password, the safety copy will not include your current reading plans.",
-  "Importiere dieselbe PDF-Datei, um sie wieder mit diesem Leseplan zu verknüpfen.": "Import the same PDF to reconnect it to this reading plan."
+  "Importiere dieselbe PDF-Datei, um sie wieder mit diesem Leseplan zu verknüpfen.": "Import the same PDF to reconnect it to this reading plan.",
+  "Status-Entwurf erstellen": "Create status draft",
+  "Status-Entwurf": "Status draft",
+  "Wähle mindestens einen Abschnitt.": "Select at least one section.",
+  "Keine vollständigen Projektdaten auf diesem Gerät verfügbar.": "No complete project data available on this device.",
+  "Ausgabeformat": "Output format",
+  "Klartext": "Plain text",
+  "Als Notiz sichern": "Save as note",
+  "Notiz konnte nicht gesichert werden.": "Could not save note.",
+  "Offene Aufgaben zeigen den letzten Projektstand. Projekttitel und eindeutige Issue-Nummern sind optional. Aufgabentitel und Notizen bleiben privat.": "Open tasks reflect the latest snapshot. The project title and unique issue numbers are optional. Task titles and notes stay private.",
+  "Projekttitel freigeben": "Include project title",
+  "Issue-Nummern freigeben": "Include issue numbers",
+  "Auswahl übernehmen": "Use selection",
+  "Verdichtung läuft …": "Shortening draft…",
+  "Auf diesem Gerät verdichten": "Shorten on this device",
+  "Abschnitte vorschlagen": "Suggest sections",
+  "Das lokale Apple-Modell erhält nur die Vorschau. Prüfe die kürzere Auswahl vor der Übernahme.": "The on-device Apple model receives only the preview. Review the shorter selection before accepting it.",
+  "Keine kürzere Auswahl verfügbar.": "No shorter selection available."
 }

@@ -102,6 +102,8 @@ ProjectBoardGitHubUITests 630
 ProjectBoardUITests 450
 ProjectProgressPageUITests 530
 ProjectProgressUITests 400
+# Initial estimate for two draft flows including the largest text audit.
+ProjectStatusDraftUITests 130
 ReminderDefaultsUITests 215
 # Nine cases measured in run 52875205165.
 # Estimate for 18 cases at the previous nine-case average, pending the first combined run.

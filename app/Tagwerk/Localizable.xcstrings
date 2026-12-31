@@ -7061,6 +7061,16 @@
         }
       }
     },
+    "Abschnitte vorschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest sections"
+          }
+        }
+      }
+    },
     "Abspielen": {
       "shouldTranslate": false
     },
@@ -8385,6 +8395,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save as note with files"
+          }
+        }
+      }
+    },
+    "Als Notiz sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as note"
           }
         }
       }
@@ -10484,6 +10504,16 @@
         }
       }
     },
+    "Auf diesem Gerät verdichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorten on this device"
+          }
+        }
+      }
+    },
     "Auf diesem iPhone bleiben die Kopien, bis du sie löschst.": {
       "localizations": {
         "en": {
@@ -11241,6 +11271,16 @@
         }
       }
     },
+    "Ausgabeformat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output format"
+          }
+        }
+      }
+    },
     "Ausgaben": {
       "localizations": {
         "en": {
@@ -11377,6 +11417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selection reset. Please try again."
+          }
+        }
+      }
+    },
+    "Auswahl übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use selection"
           }
         }
       }
@@ -14816,6 +14866,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "That is not a valid email address. The previous address stays."
+          }
+        }
+      }
+    },
+    "Das lokale Apple-Modell erhält nur die Vorschau. Prüfe die kürzere Auswahl vor der Übernahme.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The on-device Apple model receives only the preview. Review the shorter selection before accepting it."
           }
         }
       }
@@ -30238,6 +30298,16 @@
         }
       }
     },
+    "Issue-Nummern freigeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include issue numbers"
+          }
+        }
+      }
+    },
     "Issue-Status": {
       "localizations": {
         "en": {
@@ -32687,6 +32757,16 @@
         }
       }
     },
+    "Keine kürzere Auswahl verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shorter selection available."
+          }
+        }
+      }
+    },
     "Keine neuen Kategorien": {
       "localizations": {
         "en": {
@@ -32853,6 +32933,16 @@
         }
       }
     },
+    "Keine vollständigen Projektdaten auf diesem Gerät verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No complete project data available on this device."
+          }
+        }
+      }
+    },
     "Keine weiteren Fälligkeiten.": {
       "localizations": {
         "en": {
@@ -32971,6 +33061,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Figures"
+          }
+        }
+      }
+    },
+    "Klartext": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plain text"
           }
         }
       }
@@ -39409,6 +39509,16 @@
         }
       }
     },
+    "Notiz konnte nicht gesichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save note."
+          }
+        }
+      }
+    },
     "Notiz mit ChatGPT auswerten": {
       "localizations": {
         "en": {
@@ -40603,6 +40713,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open tasks with deadlines, effort and priority"
+          }
+        }
+      }
+    },
+    "Offene Aufgaben zeigen den letzten Projektstand. Projekttitel und eindeutige Issue-Nummern sind optional. Aufgabentitel und Notizen bleiben privat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open tasks reflect the latest snapshot. The project title and unique issue numbers are optional. Task titles and notes stay private."
           }
         }
       }
@@ -42842,6 +42962,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Project status “Blocked” · no known open dependency"
+          }
+        }
+      }
+    },
+    "Projekttitel freigeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include project title"
           }
         }
       }
@@ -47049,6 +47179,26 @@
         }
       }
     },
+    "Status-Entwurf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status draft"
+          }
+        }
+      }
+    },
+    "Status-Entwurf erstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create status draft"
+          }
+        }
+      }
+    },
     "Status: %@": {
       "localizations": {
         "en": {
@@ -50632,6 +50782,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Days left: %lld"
+          }
+        }
+      }
+    },
+    "Verdichtung läuft …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortening draft…"
           }
         }
       }
@@ -54765,6 +54925,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow more time. Each reading day includes at least one page and at most one chapter."
+          }
+        }
+      }
+    },
+    "Wähle mindestens einen Abschnitt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select at least one section."
           }
         }
       }
