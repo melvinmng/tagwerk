@@ -86,14 +86,25 @@ struct ConfirmedTaskBatch: Codable, Equatable, Sendable {
     }
 }
 
-/// Persist only in the owning feature's private store. The exact confirmed payload binds a
-/// restored result to the original destinations and content, even if a template has changed.
+/// The encrypted device journal binds receipts to the exact approved selection. Never put
+/// a record or checkpoint error in telemetry, logs, cloud sync or a shareable export.
 struct TaskBatchRecord: Codable, Equatable, Sendable {
     let batch: ConfirmedTaskBatch
     var outcomes: [UUID: Outcome]
 
+    /// Persist before any local insert. The same identity and date on task and rating allow
+    /// recovery between the SwiftData commit and the next file replacement.
+    struct Reservation: Codable, Equatable, Sendable {
+        let id: UUID
+        let date: Date
+        var taskID: TaskID { TaskID(source: .local, rawValue: id.uuidString) }
+    }
+    var reservations: [UUID: Reservation] = [:]
+    var undoInProgress: Set<UUID> = []
+
     enum Outcome: Codable, Equatable, Sendable {
         case pending
+        case undone
         /// Also the durable intent before a write. After interruption it requires reconciliation.
         case unconfirmed
         case notCreated(Failure)
@@ -105,15 +116,48 @@ struct TaskBatchRecord: Codable, Equatable, Sendable {
     enum Failure: String, Codable, Sendable { case unavailable, localSave, rejected }
     enum Warning: String, Codable, Sendable { case loadNotSaved, fieldsNotConfirmed }
 
+    var isConsistent: Bool {
+        let steps = Set(batch.steps.map(\.id))
+        let local = Set(batch.steps.filter { $0.target == .local }.map(\.id))
+        guard !steps.isEmpty, batch.steps.count == steps.count, Set(outcomes.keys) == steps,
+              Set(reservations.keys).isSubset(of: local), Set(reservations.values.map(\.id)).count == reservations.count,
+              undoInProgress.isSubset(of: local) else { return false }
+        var created = Set<TaskID>()
+        for step in batch.steps {
+            guard let outcome = outcomes[step.id] else { return false }
+            if undoInProgress.contains(step.id) {
+                guard case .created = outcome else { return false }
+            }
+            switch outcome {
+            case .created(let id, _, _):
+                guard id.source == step.target.source, !id.rawValue.isEmpty, created.insert(id).inserted else { return false }
+                if step.target == .local && reservations[step.id]?.taskID != id { return false }
+            case .jiraCreated(let key):
+                guard step.target.source == .jira, !key.isEmpty else { return false }
+            case .undone:
+                guard step.target == .local, reservations[step.id] != nil else { return false }
+            case .pending, .unconfirmed, .notCreated: break
+            }
+        }
+        return true
+    }
+
+    var canResume: Bool {
+        undoInProgress.isEmpty && !outcomes.values.contains(.undone)
+            && !reservations.keys.contains { outcomes[$0] == .unconfirmed }
+    }
+
     var retryableIDs: Set<UUID> {
-        Set(outcomes.compactMap { id, outcome in
+        guard canResume else { return [] }
+        return Set(outcomes.compactMap { id, outcome in
             if case .notCreated = outcome { return id }
             return nil
         })
     }
 
     var pendingIDs: Set<UUID> {
-        Set(outcomes.compactMap { $0.value == .pending ? $0.key : nil })
+        guard canResume else { return [] }
+        return Set(outcomes.compactMap { $0.value == .pending ? $0.key : nil })
     }
 
     /// Preparation only. Re-read records, ratings and related data inside the future undo

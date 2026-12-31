@@ -89,6 +89,77 @@ struct TaskBatchAppWriterTests {
         #expect(store.createCount == 1 && writer.model.items.count == 2)
     }
 
+    @Test func confirmedUndoAfterRestartDeletesOnlyUnchangedLocalRowsAndRatings() async throws {
+        let writer = await writer()
+        let activity = TaskActivityStore(context: container.mainContext)
+        writer.model.onActivity = { activity.record($0) }
+        let second = Step(id: UUID(), target: .local, title: "Second", load: .low)
+        let changed = Step(id: UUID(), target: .local, title: "Changed", load: .medium)
+        let planned = Step(id: UUID(), target: .local, title: "Planned")
+        let edited = Step(id: UUID(), target: .local, title: "Edited")
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [local, reminder, second, changed, planned, edited])
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var encodedKey: String?
+        func reopen() -> DeviceTaskBatchJournal {
+            DeviceTaskBatchJournal(directory: folder, readKey: { encodedKey }, storeKey: { encodedKey = $0 })
+        }
+        let first = try await writer.model.confirmedBatches.run(batch, journal: reopen(), writer: writer,
+                                                               calendar: writer.model.calendar)
+        let changedID = try #require(first.reservations[changed.id]?.taskID)
+        let plannedID = try #require(first.reservations[planned.id]?.taskID)
+        let editedID = try #require(first.reservations[edited.id]?.taskID)
+        let context = container.mainContext
+        TaskLoadStore(context: context).setManual(.high, for: changedID)
+        context.insert(WaitingMark(taskKey: plannedID.key))
+        try context.save()
+        var edit = TaskEdit()
+        edit.title = .set("Keep this edit")
+        _ = try await writer.model.applyReturning(edit, to: editedID)
+
+        let restarted = await self.writer()
+        let storage = LocalTaskBatchStorage(model: restarted.model, container: container)
+        var deleted = Set<TaskID>()
+        restarted.model.onDeleted = { deleted.insert($0) }
+        let service = restarted.model.confirmedBatches
+        let journal = reopen()
+        #expect(try service.restore(batch.id, journal: journal, local: storage) == first)
+        let preview = try service.previewUndo(batch.id, journal: journal, local: storage)
+        #expect(preview.steps == [second, local])
+        #expect(restarted.model.items.count == 6 && deleted.isEmpty)
+        let result = try service.undoConfirmed(preview, journal: journal, local: storage)
+        #expect(result.outcomes[second.id] == .undone && result.outcomes[local.id] == .undone)
+        #expect(try reopen().load(batch.id) == result)
+        #expect(deleted == Set([local.id, second.id].compactMap { first.reservations[$0]?.taskID }))
+        #expect(result.outcomes[reminder.id] == first.outcomes[reminder.id] && store.records.count == 1)
+        let reader = ModelContext(container)
+        let retained = try await LocalTaskProvider(context: reader).openTasks()
+        #expect(Set(retained.map(\.id)) == [changedID, plannedID, editedID])
+        #expect(restarted.model.items.count == 4)
+        let ratings = TaskLoadStore(context: reader).all()
+        #expect(ratings.count == 2 && ratings[changedID]?.level == .high)
+        #expect(TaskActivityStore(context: reader).entries().allSatisfy { !deleted.map(\.key).contains($0.taskKey) })
+        #expect(throws: TaskBatchError.staleUndo) { try service.undoConfirmed(preview, journal: journal, local: storage) }
+    }
+
+    @Test func changedRatingAfterPreviewAbortsEntireConfirmedUndo() async throws {
+        let writer = await writer()
+        let other = Step(id: UUID(), target: .local, title: "Other", load: .medium)
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [local, other])
+        let original = try await run(batch, using: writer)
+        let storage = LocalTaskBatchStorage(model: writer.model, container: container)
+        let service = writer.model.confirmedBatches
+        let preview = try service.previewUndo(batch.id, journal: journal, local: storage)
+        #expect(preview.steps.count == 2)
+        let id = try #require(original.reservations[other.id]?.taskID)
+        TaskLoadStore(context: container.mainContext).setManual(.medium, for: id, at: .distantFuture)
+        #expect(throws: TaskBatchError.staleUndo) { try service.undoConfirmed(preview, journal: journal, local: storage) }
+        #expect(try journal.load(batch.id) == original)
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<LocalTask>()) == 2)
+        #expect(TaskLoadStore(context: ModelContext(container)).all().count == 2)
+        #expect(writer.model.items.count == 2)
+    }
+
     @Test func githubFailedReadbackIsNeverResent() async throws {
         let transport = BatchGitHubTransport()
         let credentials = MemoryCredentials()

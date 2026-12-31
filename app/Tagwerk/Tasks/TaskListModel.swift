@@ -183,12 +183,13 @@ final class TaskListModel {
     @ObservationIgnored var onDeleted: ((TaskID) -> Void)?
     /// Called whenever a written task leaves the user's lists (handed over, in no project, done in the selection), on every path.
     @ObservationIgnored var onUnlisted: ((TaskItem, UnlistedReason) -> Void)?
-    @ObservationIgnored let confirmedBatches = ConfirmedTaskBatchService()
+    @ObservationIgnored let confirmedBatches: ConfirmedTaskBatchService
     let now: () -> Date
     let calendar: Calendar
 
     init(providers: [any TaskProvider], now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk) {
         self.providers = providers
+        self.confirmedBatches = ConfirmedTaskBatchService(now: now)
         self.now = now
         self.calendar = calendar
         for provider in providers { observeJira(provider) }
@@ -972,6 +973,15 @@ final class TaskListModel {
         refreshReminderMarks()
         refreshWaitingMarks()
         onActivity?(created.map { TaskActivityRules.created($0, at: now()) })
+    }
+
+    /// Only called after a confirmed local undo has committed. No provider deletion is dispatched.
+    func didUndoLocalBatch(_ ids: Set<TaskID>) {
+        nextGeneration(for: .local)
+        items.removeAll { ids.contains($0.id) }
+        for id in ids { onDeleted?(id) }
+        refreshReminderMarks()
+        refreshWaitingMarks()
     }
 
     func createReturning(_ draft: TaskDraft, in source: TaskSource) async throws -> TaskItem {

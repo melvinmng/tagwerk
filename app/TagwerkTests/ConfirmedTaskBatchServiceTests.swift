@@ -30,17 +30,20 @@ private final class BatchWriter: TaskBatchWriter {
     var validated: [UUID] = []
     var local: [[TaskItem]] = []
     var external: [Step] = []
+    var onValidate: (() throws -> Void)?
     var onWrite: (() async -> Void)?
 
     func validate(_ step: Step) async throws {
         validated.append(step.id)
+        try onValidate?()
         if step.id == unavailable { throw TestTaskBatchJournal.Failure.storage }
     }
 
-    func createLocal(_ steps: [Step]) async throws -> [TaskItem] {
+    func createLocal(_ steps: [Step], reservations: [UUID: TaskBatchRecord.Reservation]) async throws -> [TaskItem] {
         if failLocal { throw TestTaskBatchJournal.Failure.storage }
-        let items = steps.map { step in
-            TaskItem(id: TaskID(source: .local, rawValue: step.id.uuidString), title: step.title,
+        let items = try steps.map { step in
+            let reservation = try #require(reservations[step.id])
+            return TaskItem(id: reservation.taskID, title: step.title,
                      notes: step.draft.notes, due: step.due, priority: step.priority, estimateMinutes: step.estimateMinutes,
                      isCompleted: false, container: TaskContainer(id: "local", name: "Local", colorHex: nil),
                      url: nil, version: "1", editableFields: [])
@@ -53,6 +56,25 @@ private final class BatchWriter: TaskBatchWriter {
         external.append(step)
         await onWrite?()
         return replies[step.id] ?? .created(id: TaskID(source: step.target.source, rawValue: step.id.uuidString), version: "1")
+    }
+}
+
+@MainActor
+private final class BatchLocalRows: TaskBatchLocalStorage {
+    var stored = Set<UUID>()
+    var removed: [[UUID]] = []
+    var ineligible = Set<UUID>()
+
+    func present(in record: TaskBatchRecord) throws -> Set<UUID> { stored }
+
+    func undoable(in record: TaskBatchRecord) throws -> [UUID] {
+        Array(stored.subtracting(ineligible))
+    }
+
+    func remove(_ stepIDs: [UUID], from record: TaskBatchRecord) throws {
+        guard Set(stepIDs).isSubset(of: stored.subtracting(ineligible)) else { throw TaskBatchError.staleUndo }
+        stored.subtract(stepIDs)
+        removed.append(stepIDs)
     }
 }
 
@@ -237,5 +259,114 @@ struct ConfirmedTaskBatchServiceTests {
         item.version = "1"
         item.isCompleted = true
         #expect(result.localUndoCandidates(current: [id: item], loads: [id: .high]).isEmpty)
+    }
+
+    @Test func anotherWindowCheckpointingDuringPreflightPreventsDispatch() async throws {
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [github])
+        let existing = TaskBatchRecord(batch: batch, outcomes: [github.id: .unconfirmed])
+        writer.onValidate = { try journal.save(existing) }
+        await #expect(throws: TaskBatchError.self) { try await run(batch) }
+        #expect(writer.external.isEmpty)
+        #expect(try journal.load(batch.id) == existing)
+    }
+
+    @Test func anUnrecognizedOrMissingReceiptCannotBeRecreatedByRestoration() async throws {
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [reminder])
+        let rows = BatchLocalRows()
+        #expect(throws: TaskBatchError.missingRecord) {
+            try service.restore(batch.id, journal: journal, local: rows)
+        }
+        try journal.save(TaskBatchRecord(batch: batch, outcomes: [reminder.id: .undone]))
+        #expect(throws: TaskBatchError.mismatchedRecord) {
+            try service.restore(batch.id, journal: journal, local: rows)
+        }
+        #expect(writer.external.isEmpty && rows.removed.isEmpty)
+    }
+
+    @Test func restartRecognizesLocalCommitWithoutRepeatingIt() async throws {
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [local, github])
+        let rows = BatchLocalRows()
+        journal.failAt = 2
+        await #expect(throws: TaskBatchError.self) { try await run(batch) }
+        let relaunched = ConfirmedTaskBatchService()
+        let unresolved = try relaunched.restore(batch.id, journal: journal, local: rows)
+        #expect(unresolved.outcomes[local.id] == .unconfirmed)
+        await #expect(throws: TaskBatchError.unsafeRetry) { try await run(batch, .resume([local.id])) }
+        rows.stored = [local.id]
+        let restored = try relaunched.restore(batch.id, journal: journal, local: rows)
+        let item = try #require(writer.local.first?.first)
+        #expect(restored.outcomes[local.id] == .created(id: item.id, version: "1"))
+        #expect(restored.pendingIDs == [github.id] && writer.external.isEmpty)
+        _ = try await relaunched.run(batch, request: .resume([github.id]), journal: journal, writer: writer, calendar: calendar)
+        #expect(writer.local.count == 1 && writer.external == [github])
+    }
+
+    @Test func stalePreviewOrFailedIntentCannotRemoveAnything() async throws {
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [local, reminder])
+        let original = try await run(batch)
+        let rows = BatchLocalRows()
+        rows.stored = [local.id, reminder.id]
+        let preview = try service.previewUndo(batch.id, journal: journal, local: rows)
+        #expect(preview.steps == [local] && rows.removed.isEmpty)
+        journal.failAt = journal.saves + 1
+        #expect(throws: TestTaskBatchJournal.Failure.storage) {
+            try service.undoConfirmed(preview, journal: journal, local: rows)
+        }
+        rows.ineligible = [local.id]
+        #expect(throws: TaskBatchError.staleUndo) {
+            try service.undoConfirmed(preview, journal: journal, local: rows)
+        }
+        #expect(try journal.load(batch.id) == original)
+        #expect(rows.removed.isEmpty)
+    }
+
+    @Test func lostUndoReceiptRecoversWithoutReplayingDeletionOrExternalWork() async throws {
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [local, jira, github])
+        let rows = BatchLocalRows()
+        rows.stored = [local.id]
+        writer.replies[jira.id] = .notCreated(.unavailable)
+        let original = try await run(batch)
+        let preview = try service.previewUndo(batch.id, journal: journal, local: rows)
+        journal.failAt = journal.saves + 2
+        #expect(throws: TaskBatchError.self) { try service.undoConfirmed(preview, journal: journal, local: rows) }
+        let relaunched = ConfirmedTaskBatchService()
+        let final = try relaunched.restore(batch.id, journal: journal, local: rows)
+        #expect(final.outcomes[local.id] == .undone && final.undoInProgress.isEmpty)
+        #expect(final.outcomes[github.id] == original.outcomes[github.id])
+        #expect(final.retryableIDs.isEmpty)
+        #expect(throws: TaskBatchError.staleUndo) { try relaunched.undoConfirmed(preview, journal: journal, local: rows) }
+        await #expect(throws: TaskBatchError.unsafeRetry) { try await run(batch, .resume([jira.id])) }
+        #expect(rows.removed == [[local.id]] && writer.external == [jira, github])
+    }
+
+    @Test func interruptedUndoWithAllRowsStillPresentRequiresNewConfirmation() async throws {
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [local])
+        let original = try await run(batch)
+        var interrupted = original
+        interrupted.undoInProgress = [local.id]
+        try journal.save(interrupted)
+        let rows = BatchLocalRows()
+        rows.stored = [local.id]
+        let relaunched = ConfirmedTaskBatchService()
+        #expect(try relaunched.restore(batch.id, journal: journal, local: rows) == original)
+        #expect(rows.removed.isEmpty && rows.stored == [local.id])
+    }
+
+    @Test func onlyAnExplicitMatchingReceiptResolvesAnUnknownExternalWrite() async throws {
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [github, jira])
+        writer.replies = [github.id: .unconfirmed, jira.id: .jiraCreated(key: "APP-43")]
+        _ = try await run(batch)
+        var issue = TaskItem(id: TaskID(source: .github, rawValue: "node"), title: github.title, notes: nil,
+                             due: nil, priority: nil, estimateMinutes: nil, isCompleted: false,
+                             container: TaskContainer(id: "other/demo", name: "Other", colorHex: nil),
+                             url: nil, version: "7", editableFields: [])
+        #expect(throws: TaskBatchError.invalidMatch) {
+            try service.confirmMatch(issue, stepID: github.id, in: batch.id, journal: journal)
+        }
+        issue.container = TaskContainer(id: "team/demo", name: "Demo", colorHex: nil)
+        let matched = try service.confirmMatch(issue, stepID: github.id, in: batch.id, journal: journal)
+        #expect(matched.outcomes[github.id] == .created(id: issue.id, version: "7", warnings: [.fieldsNotConfirmed]))
+        #expect(matched.outcomes[jira.id] == .jiraCreated(key: "APP-43"))
+        #expect(matched.retryableIDs.isEmpty && writer.external == [github, jira])
     }
 }
