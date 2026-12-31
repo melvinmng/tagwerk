@@ -5,7 +5,7 @@ import TagwerkCore
 extension DailySignal {
     var patternTitle: String {
         switch self {
-        case .sleepMinutes: String(localized: "Schlafdauer (Min.)")
+        case .inBedMinutes: String(localized: "Bettzeit (Min.)")
         case .steps: String(localized: "Schritte")
         case .eatenKcal: String(localized: "Energieaufnahme (kcal)")
         case .waterMilliliters: String(localized: "Wasser (ml)")
@@ -18,7 +18,7 @@ extension DailySignal {
 
     var sourceDescription: String {
         switch self {
-        case .sleepMinutes: String(localized: "Tagwerk-Schlaftimer, summiert am Tag des Aufwachens.")
+        case .inBedMinutes: String(localized: "Tagwerk-Timer erfassen Bettzeit, keine Schlafdauer. Überlappende Timer zählen einmal am Tag, an dem der letzte endet.")
         case .steps: String(localized: "Nur bereits geladene Schrittzahlen aus Gewohnheiten und Wochenrückblick.")
         case .eatenKcal, .waterMilliliters:
             String(localized: "Erfasste Tagesmenge einschließlich gespeicherter Werte anderer Apps, falls aktiviert. Einträge können unvollständig sein.")
@@ -32,7 +32,7 @@ extension DailySignal {
     /// Editable starting points, independent of the observations.
     var suggestedSplit: Double {
         switch self {
-        case .sleepMinutes: 420
+        case .inBedMinutes: 420
         case .steps: 7000
         case .eatenKcal: 2000
         case .waterMilliliters: 1500
@@ -86,7 +86,7 @@ struct PatternLab: View {
     }
 
     private var choices: [DailySignal] {
-        DailySignal.allCases.filter { $0 != .sleepMinutes || environment.modules.isEnabled(.alarm) }
+        DailySignal.allCases.filter { $0 != .inBedMinutes || environment.modules.isEnabled(.alarm) }
     }
 
     private var threshold: Double? {
@@ -180,7 +180,8 @@ struct PatternLab: View {
             .accessibilityLabel(Text(title))
             .accessibilityValue(selection.wrappedValue.patternTitle)
             .accessibilityIdentifier(id)
-            Text(selection.wrappedValue.sourceDescription).font(.footnote).foregroundStyle(.secondaryText)
+            WrappingTextLabel(text: selection.wrappedValue.sourceDescription, style: .footnote,
+                              color: UIColor(Color.secondaryText), identifier: "\(id).source")
         }
     }
 }

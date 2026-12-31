@@ -13060,6 +13060,16 @@
         }
       }
     },
+    "Bettzeit (Min.)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time in bed (min)"
+          }
+        }
+      }
+    },
     "Bewahre das Passwort sicher auf. Tagwerk kennt es nicht und kann es nicht zurücksetzen.": {
       "localizations": {
         "en": {
@@ -47581,16 +47591,6 @@
         }
       }
     },
-    "Schlafdauer (Min.)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sleep duration (min)"
-          }
-        }
-      }
-    },
     "Schlafverlauf": {
       "localizations": {
         "en": {
@@ -51956,12 +51956,12 @@
         }
       }
     },
-    "Tagwerk-Schlaftimer, summiert am Tag des Aufwachens.": {
+    "Tagwerk-Timer erfassen Bettzeit, keine Schlafdauer. Überlappende Timer zählen einmal am Tag, an dem der letzte endet.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk sleep timer, added up on the day you wake up."
+            "value": "Tagwerk timers track time in bed, not sleep. Overlapping timers count once on the day the last one ends."
           }
         }
       }

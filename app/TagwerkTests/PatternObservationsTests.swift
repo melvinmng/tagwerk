@@ -11,6 +11,50 @@ struct PatternObservationsTests {
         return result
     }
 
+    @Test func overlappingTimersExportOnlyElapsedTimeInBedAndLeaveMissingDaysOpen() throws {
+        let day = sunday.adding(days: 1, calendar: calendar)
+        let next = day.adding(days: 1, calendar: calendar)
+        let midnight = day.startDate(in: calendar)
+        func timer(_ start: Double, _ end: Double) -> Night {
+            Night(start: midnight.addingTimeInterval(start * 3600), end: midnight.addingTimeInterval(end * 3600), snores: nil)
+        }
+        let nights = [timer(-2, 6), timer(-1, 7), timer(9, 9), timer(24, 31)]
+        let now = next.startDate(in: calendar)
+        var data = PatternObservations(window: sunday...next, calendar: calendar, selected: [.inBedMinutes, .steps])
+        data.addTimers(nights, now: now)
+        data.add(0, for: .steps, on: day)
+        let table = try data.table(period: .day)
+        #expect(table.rows[1].values == [.inBedMinutes: 540, .steps: 0])
+        #expect(table.missingDays(for: .inBedMinutes) == [sunday, next])
+        #expect(try table.compare(.inBedMinutes, with: .steps, threshold: 420).n == 1)
+        let csv = String(decoding: table.csv(), as: UTF8.self)
+        #expect(csv.contains("lastDay,inBedMinutes,steps"))
+        #expect(csv.contains(",540.0,0.0,"))
+        let json = try #require(JSONSerialization.jsonObject(with: table.json()) as? [[String: Any]])
+        #expect(json[0]["inBedMinutes"] is NSNull)
+        #expect(json[1]["inBedMinutes"] as? Double == 540)
+        #expect(json[1]["sleepMinutes"] == nil)
+        #expect(json[2]["inBedMinutes"] is NSNull)
+    }
+
+    @Test func reportIncludesNeighboringCalendarDaysAcrossClockChange() throws {
+        let start = sunday.startDate(in: calendar)
+        let end = sunday.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        let interval = DateInterval(start: start, end: end)
+        let query = try #require(SleepWeek.queryInterval(for: interval, calendar: calendar))
+        #expect(query.duration == 71 * 3600)
+        let nights = [
+            Night(start: start.addingTimeInterval(-7200), end: start.addingTimeInterval(-300), snores: nil),
+            Night(start: start.addingTimeInterval(-1800), end: start.addingTimeInterval(3600), snores: nil),
+            Night(start: end.addingTimeInterval(-3600), end: end.addingTimeInterval(-300), snores: nil),
+            Night(start: end.addingTimeInterval(-1800), end: end, snores: nil)
+        ]
+        var data = PatternObservations(window: sunday...sunday, calendar: calendar, selected: [.inBedMinutes, .steps])
+        data.addTimers(nights.filter { (query.start..<query.end).contains($0.end) }, now: end)
+        let table = try data.table(period: .day)
+        #expect(table.rows[0].values == [.inBedMinutes: 180])
+    }
+
     @Test func focusClipsToLocalMidnightAndShortDay() throws {
         let monday = sunday.adding(days: 1, calendar: calendar)
         var data = PatternObservations(window: sunday...monday, calendar: calendar, selected: [.focusMinutes])
@@ -39,15 +83,15 @@ struct PatternObservationsTests {
 
     @Test func unselectedValuesCannotReachEitherExportAndZeroIsObserved() throws {
         let tomorrow = sunday.adding(days: 1, calendar: calendar)
-        var data = PatternObservations(window: sunday...tomorrow, calendar: calendar, selected: [.steps, .sleepMinutes])
+        var data = PatternObservations(window: sunday...tomorrow, calendar: calendar, selected: [.steps, .inBedMinutes])
         data.add(0, for: .steps, on: sunday)
-        data.add(120, for: .sleepMinutes, on: sunday)
-        data.add(330, for: .sleepMinutes, on: sunday)
+        data.add(120, for: .inBedMinutes, on: sunday)
+        data.add(330, for: .inBedMinutes, on: sunday)
         data.add(98765, for: .waterMilliliters, on: sunday)
         data.add(98765, for: .steps, on: tomorrow.adding(days: 1, calendar: calendar))
         data.addEffort(actual: 98766, estimate: 1, at: sunday.startDate(in: calendar))
         let table = try data.table(period: .day)
-        #expect(table.rows[0].values == [.steps: 0, .sleepMinutes: 450])
+        #expect(table.rows[0].values == [.steps: 0, .inBedMinutes: 450])
         #expect(table.rows[1].values.isEmpty)
         #expect(!String(decoding: table.csv(), as: UTF8.self).contains("98765"))
         let json = try #require(JSONSerialization.jsonObject(with: table.json()) as? [[String: Any]])

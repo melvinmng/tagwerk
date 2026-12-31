@@ -34,13 +34,11 @@ final class SleepWeekReview {
         let range = interval.start..<interval.end
         weekStart = range.lowerBound
         local = nil
-        // Include neighboring nights before merging stages that straddle a week boundary.
-        guard let from = calendar.date(byAdding: .day, value: -1, to: interval.start),
-              let until = calendar.date(byAdding: .day, value: 1, to: interval.end) else { return }
+        guard let query = SleepWeek.queryInterval(for: interval, calendar: calendar) else { return }
         let nights: [Night]
         do {
             try session.requireCompleteHistory()
-            nights = try session.history.nights(endingIn: from..<until)
+            nights = try session.history.nights(endingIn: query.start..<query.end)
             historyFailed = false
         } catch {
             historyFailed = true
@@ -51,7 +49,7 @@ final class SleepWeekReview {
         guard sync.reads else { return }
         generation = sync.readGeneration
         do {
-            let samples = try await sync.observations(in: DateInterval(start: from, end: until))
+            let samples = try await sync.observations(in: query)
             guard current == request, generation == sync.readGeneration, !Task.isCancelled else { return }
             let result = SleepWeek(nights: nights, samples: samples, endingIn: range, calendar: calendar, now: now)
             // A bed interval extending into next week can move a local timer out of this page.
