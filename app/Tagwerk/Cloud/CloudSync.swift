@@ -24,6 +24,7 @@ final class CloudSync {
     @ObservationIgnored private let refresh: () async -> Void
     @ObservationIgnored private var scheduled: Task<Void, Never>?
     @ObservationIgnored nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
+    @ObservationIgnored nonisolated(unsafe) private var playbookObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var requested = false
     @ObservationIgnored private var resetHistory = false
     @ObservationIgnored private var lastSyncedRemote: CloudSnapshot?
@@ -57,6 +58,15 @@ final class CloudSync {
             guard let self else { return }
             self.local.markDirty(entityNames: [ExperimentBackup.modelName])
             if self.enabled { self.schedule() }
+        }
+        playbookObserver = NotificationCenter.default.addObserver(forName: PlaybookStore.didCommit, object: context,
+                                                                   queue: nil) { [weak self] _ in
+            // PlaybookStore posts synchronously on the main actor after a successful save.
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.local.markDirty(entityNames: [PlaybookBackup.modelName])
+                if self.enabled { self.schedule() }
+            }
         }
         observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { [weak self] notification in
             let entityNames = Self.changedEntityNames(in: notification)
@@ -95,6 +105,7 @@ final class CloudSync {
 
     deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let playbookObserver { NotificationCenter.default.removeObserver(playbookObserver) }
     }
 
     func setEnabled(_ value: Bool) {
@@ -190,7 +201,18 @@ final class CloudSync {
         }
         let original = try local.read(forceFullRefresh: checkingConflicts)
         let merged: CloudRows
+        let playbookPrefix = PlaybookBackup.modelName + "/"
+        let hasLocalPlaybooks = original.keys.contains { $0.hasPrefix(playbookPrefix) }
+        var tracksPlaybooks = false
         if let remote {
+            if let version = remote.playbooksVersion, version != 1 { throw CloudFailure.newerVersion }
+            let playbooks = try CloudLocalStore.playbooks(from: remote.rows)
+            tracksPlaybooks = remote.playbooksVersion != nil || !playbooks.isEmpty
+            var baseline = state?.hashes
+            if !tracksPlaybooks && hasLocalPlaybooks {
+                // Older clients cannot express a playbook deletion, even after a previous sync.
+                baseline = baseline?.filter { !$0.key.hasPrefix(playbookPrefix) }
+            }
             _ = try CloudLocalStore.sleepNights(from: remote.rows)
             let remoteExperiments = try CloudLocalStore.experiments(from: remote.rows)
             let localExperiments = try CloudLocalStore.experiments(from: original)
@@ -199,8 +221,8 @@ final class CloudSync {
             let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
-            let linked = try RecallCloud.linkedConflicts(local: here, remote: remote.rows, baseline: state?.hashes)
-            switch CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes,
+            let linked = try RecallCloud.linkedConflicts(local: here, remote: remote.rows, baseline: baseline)
+            switch CloudMerge.merge(local: here, remote: remote.rows, baseline: baseline,
                                     defaults: initial, resolution: resolution, linkedConflicts: linked) {
             case .merged(let rows):
                 // Individually valid snapshots can still contain two independently started plans.
@@ -222,6 +244,9 @@ final class CloudSync {
         defer { try? FileManager.default.removeItem(at: folder) }
         // An older installation with a newer checkpoint could otherwise mistake unsupported rows for local deletions.
         var snapshot = CloudSnapshot(version: recall.decks.isEmpty ? 1 : 2, rows: merged)
+        if tracksPlaybooks || hasLocalPlaybooks {
+            snapshot.playbooksVersion = 1
+        }
         var uploads: [UUID: URL] = [:]
         var downloads: [String: URL] = [:]
         for (key, value) in merged where CloudSnapshot.isFile(key) {

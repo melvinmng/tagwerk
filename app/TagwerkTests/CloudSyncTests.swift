@@ -1382,3 +1382,144 @@ struct CloudSyncTests {
         #expect(device.store.tableFetchCount == initialFetches + 1)
     }
 }
+
+extension CloudSyncTests {
+    @Test func playbookEditsInSeparateContextsSyncByIDAndLegacySnapshotsPreserveLocalTemplates() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        first.sync.observe(first.context)
+        second.sync.observe(second.context)
+        let a = PlaybookStore(container: first.container)
+        let b = PlaybookStore(container: second.container)
+        first.context.insert(LocalTask(title: "Baseline"))
+        await first.sync.sync()
+        let legacy = try #require(db.snapshot)
+        #expect(legacy.playbooksVersion == nil)
+        let initial = PlaybookTemplate(title: "Initial", steps: [
+            PlaybookStep(title: "Prepare", offsetDays: -2, movesToPreviousWorkday: true, source: .github),
+            PlaybookStep(title: "Follow up", offsetDays: 3, source: .reminders)
+        ], holidays: [PlanDay(year: 2027, month: 12, day: 31), PlanDay(year: 2027, month: 1, day: 1)])
+        try a.save(initial)
+        await first.sync.sync()
+        let key = "PlaybookRecord/" + initial.id.uuidString
+        let firstRow = try #require(db.snapshot?.rows[key])
+        #expect(db.snapshot?.playbooksVersion == 1)
+        await second.sync.sync()
+        #expect(try b.templates() == [initial])
+        #expect(try second.store.read(forceFullRefresh: true)[key] == firstRow)
+
+        // Even with a checkpoint, missing support must not look like deletion of the last row.
+        db.snapshot = legacy
+        await first.sync.sync()
+        #expect(try a.templates() == [initial])
+        #expect(db.snapshot?.rows[key] == firstRow)
+        var edited = initial
+        edited.steps.reverse()
+        let independent = PlaybookTemplate(title: "Another", steps: [PlaybookStep(title: "Other")])
+        try a.save(edited, replacing: initial)
+        try b.save(independent)
+        let localBytes = try #require(try second.context.fetch(FetchDescriptor<PlaybookRecord>()).first { $0.id == independent.id }?.payload)
+        await first.sync.sync()
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(first.sync.failure == nil && second.sync.failure == nil)
+        #expect(try a.templates() == [independent, edited])
+        #expect(try b.templates() == [independent, edited])
+        #expect(try second.context.fetch(FetchDescriptor<PlaybookRecord>()).first { $0.id == independent.id }?.payload == localBytes)
+        let writes = db.writes
+        await second.sync.sync()
+        #expect(db.writes == writes)
+        try b.delete(edited)
+        try b.delete(independent)
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(try a.templates().isEmpty)
+        #expect(db.snapshot?.playbooksVersion == 1 && db.snapshot?.rows[key] == nil)
+    }
+
+    @Test func playbookConflictRedactsContentAndRequiresFreshReviewAfterDeletion() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        let a = PlaybookStore(container: first.container)
+        let b = PlaybookStore(container: second.container)
+        let initial = PlaybookTemplate(title: "Private title", steps: [PlaybookStep(title: "Private step", note: "Private note")])
+        try a.save(initial)
+        await first.sync.sync()
+        await second.sync.sync()
+        var here = initial
+        here.steps[0].offsetDays = -1
+        var there = initial
+        there.steps[0].offsetDays = 1
+        try a.save(here, replacing: initial)
+        try b.save(there, replacing: initial)
+        await first.sync.sync()
+        await second.sync.sync()
+        let original = try #require(second.sync.review)
+        let item = try #require(original.items.first)
+        #expect(item.category == "Playbook" && item.title == "Playbook")
+        #expect(item.localState == .modified && item.remoteState == .modified)
+        try a.delete(here)
+        await first.sync.sync()
+        await second.sync.sync(resolution: CloudResolution(review: original, choice: .remote))
+        #expect(second.sync.failure == .conflict)
+        #expect(try b.templates() == [there])
+        let current = try #require(second.sync.review)
+        #expect(current.items.first?.remoteState == .deleted)
+        await second.sync.sync(resolution: CloudResolution(review: current, choice: .local))
+        await first.sync.sync()
+        #expect(try a.templates() == [there])
+    }
+
+    @Test func invalidPlaybookRowsBlockPublicationAndNeverOverwriteLocalContent() async throws {
+        let db = Database()
+        let device = try Device(db)
+        defer { device.cleanUp() }
+        let store = PlaybookStore(container: device.container)
+        let original = PlaybookTemplate(title: "Original", steps: [PlaybookStep(title: "Step")])
+        try store.save(original)
+        await device.sync.sync()
+        let snapshot = try #require(db.snapshot)
+        let key = "PlaybookRecord/" + original.id.uuidString
+        let row = try #require(snapshot.rows[key])
+        var extra = try #require(try JSONSerialization.jsonObject(with: row) as? [String: Any])
+        extra["deviceOnly"] = "Synthetic marker"
+        let unexpected = try JSONSerialization.data(withJSONObject: extra, options: .sortedKeys)
+        let writes = db.writes
+        device.context.insert(LocalTask(title: "Separate change"))
+        for (invalidKey, bytes) in [("PlaybookRecord", row), ("PlaybookRecord/" + UUID().uuidString, row),
+                                    (key, Data([0])), (key, unexpected)] {
+            db.snapshot = snapshot
+            db.snapshot?.rows[invalidKey] = bytes
+            await device.sync.sync()
+            #expect(device.sync.failure == .invalidData && db.writes == writes)
+            #expect(try store.templates() == [original])
+        }
+        db.snapshot = snapshot
+        db.snapshot?.playbooksVersion = 2
+        await device.sync.sync()
+        #expect(device.sync.failure == .newerVersion && db.writes == writes)
+        db.snapshot = snapshot
+        device.context.insert(PlaybookRecord(id: UUID(), payload: Data([0])))
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.writes == writes)
+    }
+
+    @Test func staleCloudReadCannotDeleteAPlaybookSavedDuringDownload() throws {
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let store = PlaybookStore(container: device.container)
+        let first = PlaybookTemplate(title: "First", steps: [PlaybookStep(title: "Step")])
+        let later = PlaybookTemplate(title: "Later", steps: [PlaybookStep(title: "Step")])
+        try store.save(first)
+        device.store.enableChangeTracking()
+        var incoming = try device.store.read()
+        incoming["PlaybookRecord/" + first.id.uuidString] = nil
+        try store.save(later)
+        #expect(throws: CloudFailure.changed) { try device.store.apply(incoming, downloads: [:]) }
+        #expect(try store.templates() == [first, later])
+    }
+}

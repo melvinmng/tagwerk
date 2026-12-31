@@ -59,7 +59,8 @@ final class BackupService {
                           decks: entities.recall?.decks.count ?? 0,
                           cards: entities.recall?.cards.count ?? 0,
                           experiments: entities.experiments?.count ?? 0,
-                          experimentRatings: ExperimentBackup.ratingCount(in: entities.experiments ?? []))
+                          experimentRatings: ExperimentBackup.ratingCount(in: entities.experiments ?? []),
+                          playbooks: entities.playbooks?.count ?? 0)
         }
     }
 
@@ -81,6 +82,7 @@ final class BackupService {
         var experiments = 0
         var experimentRatings = 0
         var experimentsUnavailable = false
+        var playbooks = 0
     }
 
     enum BackupError: Error, Equatable {
@@ -96,6 +98,7 @@ final class BackupService {
         case readingLibraryUnavailable
         case sleepHistoryUnavailable
         case experimentsUnavailable
+        case playbooksUnavailable
         /// The restore failed and so did putting the previous state back from the safety copy.
         case recoveryFailed
         /// The file is encrypted and neither the key of this device nor a password is available.
@@ -186,7 +189,8 @@ final class BackupService {
                       decks: (try? context.fetchCount(FetchDescriptor<RecallDeckRecord>())) ?? 0,
                       cards: (try? context.fetchCount(FetchDescriptor<RecallCardRecord>())) ?? 0,
                       experiments: experiments?.count ?? 0, experimentRatings: ExperimentBackup.ratingCount(in: experiments ?? []),
-                      experimentsUnavailable: experiments == nil)
+                      experimentsUnavailable: experiments == nil,
+                      playbooks: (try? context.fetchCount(FetchDescriptor<PlaybookRecord>())) ?? 0)
     }
 
     /// Accounts and items of the finance area on this device, and whether any finance record exists at all.
@@ -269,6 +273,7 @@ final class BackupService {
             do { entities.recall = try RecallStorage(context).archive }
             catch { throw BackupError.writeFailed }
             entities.experiments = try collectExperiments()
+            entities.playbooks = try collectPlaybooks()
         }
         let envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
                                 createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
@@ -277,6 +282,11 @@ final class BackupService {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(envelope)
+    }
+
+    private func collectPlaybooks() throws -> [PlaybookBackup] {
+        do { return try PlaybookBackup.collect(in: context) }
+        catch { throw BackupError.playbooksUnavailable }
     }
 
     private func collectSleepHistory() throws -> [SleepNightBackup] {
@@ -308,7 +318,7 @@ final class BackupService {
         case .readable: break
         }
         guard let envelope = try? decoder.decode(Envelope.self, from: data),
-              encrypted || (envelope.entities.sleepNights == nil && envelope.entities.experiments == nil) else { throw BackupError.damaged }
+              encrypted || (envelope.entities.sleepNights == nil && envelope.entities.experiments == nil && envelope.entities.playbooks == nil) else { throw BackupError.damaged }
         let entities = envelope.entities
         if !encrypted || header.includesFinance != true {
             guard header.includesFinance != true, entities.financeSettings == nil,
@@ -428,6 +438,15 @@ final class BackupService {
         }
         let replacesFinance = inspection.header.includesFinance == true
         let recoveryCopy = try safetyCopy ?? makeBackupData(includePrivate: true)
+        let previousPlaybooks: [PlaybookBackup]?
+        if let incoming = inspection.entities.playbooks {
+            do { try PlaybookBackup.validate(incoming) }
+            catch { throw BackupError.damaged }
+            let previous = try collectPlaybooks()
+            previousPlaybooks = incoming.isEmpty && previous.isEmpty ? nil : previous
+        } else {
+            previousPlaybooks = nil
+        }
         let previousFinance = try replacesFinance ? financeRecovery() : nil
         // The safety copy may be plaintext. Keep a separate in-memory undo until alarm replacement succeeds.
         let currentRecall: RecallStorage?
@@ -507,6 +526,7 @@ final class BackupService {
                 // Recover protected rows independently, even if an attachment cannot be written.
                 previous.entities.sleepNights = nil
                 previous.entities.experiments = nil
+                previous.entities.playbooks = nil
                 try previous.entities.restore(into: context, settings: settings, replacePrivate: true,
                                               replaceFinance: false, attachments: attachments)
             } catch {
@@ -522,6 +542,17 @@ final class BackupService {
             if let previousExperiments {
                 do {
                     try ExperimentBackup.replace(previousExperiments, in: context)
+                    try context.save()
+                } catch {
+                    context.rollback()
+                    recoveryError = error
+                }
+            }
+            // The archive password can be supplied just for this import. A plain or damaged
+            // safety copy cannot recover templates, so undo them independently from memory.
+            if let previousPlaybooks {
+                do {
+                    try PlaybookBackup.replace(previousPlaybooks, in: context)
                     try context.save()
                 } catch {
                     context.rollback()
@@ -774,6 +805,7 @@ final class BackupService {
         case .readingLibraryUnavailable:
             String(localized: "Die Buchbibliothek ist nicht bereit. Prüfe den Abgleich und offene Konflikte unter Bücher. Es wurde nichts ersetzt.")
         case .experimentsUnavailable: String(localized: "Die Experimente konnten nicht geladen werden.")
+        case .playbooksUnavailable: String(localized: "Die Playbooks konnten nicht vollständig gelesen werden.")
         case .sleepHistoryUnavailable: String(localized: "Der Schlafverlauf konnte nicht geladen oder gespeichert werden.")
         case .wakePlansRestoreFailed: String(localized: "Die Wiederherstellung ist fehlgeschlagen. Die bisherigen Wecker bleiben unverändert.")
         case .passwordRequired: String(localized: "Diese Sicherung ist mit einem Passwort verschlüsselt.")

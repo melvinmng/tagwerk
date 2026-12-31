@@ -45,6 +45,10 @@ enum RestoreComparison {
             rows.append(Row(title: String(localized: "Bewertete Versuchstage"), device: device.experimentRatings,
                             file: inspection.entities.experiments == nil ? nil : file.experimentRatings))
         }
+        if device.playbooks > 0 || file.playbooks > 0 {
+            rows.append(Row(title: String(localized: "Playbooks"), device: device.playbooks,
+                            file: inspection.entities.playbooks?.count))
+        }
         rows.append(Row(title: String(localized: "Tagebuch, Bible Study"), device: device.privateNotes,
                         file: inspection.header.includesPrivateNotes ? file.privateNotes : nil))
         return rows
@@ -63,6 +67,9 @@ enum RestoreComparison {
     static func warnsAboutExperiments(device: BackupService.Counts, inspection: BackupService.Inspection,
                                       encryptionEnabled: Bool) -> Bool {
         inspection.entities.experiments != nil && device.experiments > 0 && !encryptionEnabled
+    }
+    static func warnsAboutPlaybooks(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
+        inspection.entities.playbooks != nil && device.playbooks > 0 && !encryptionEnabled
     }
 
     /// The moment the file was written; `nil` when the header holds no readable date.
@@ -90,11 +97,15 @@ struct RestoreComparisonSheet: View {
         RestoreComparison.warnsAboutSleep(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
 
+    private var warnsAboutPlaybooks: Bool {
+        RestoreComparison.warnsAboutPlaybooks(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
     private var warnsAboutExperiments: Bool {
         RestoreComparison.warnsAboutExperiments(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
 
-    private var needsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutExperiments }
+    private var needsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutExperiments || warnsAboutPlaybooks }
 
     var body: some View {
         NavigationStack {
@@ -169,6 +180,12 @@ struct RestoreComparisonSheet: View {
                                 WrappingTextLabel(
                                     text: String(localized: "Die Experimente auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Experimente."),
                                     identifier: "restore.experimentsWarning"
+                                )
+                            }
+                            if warnsAboutPlaybooks {
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Playbooks auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie die bisherigen Vorlagen nicht."),
+                                    identifier: "restore.playbooksWarning"
                                 )
                             }
                             Button(action: onProtect) {

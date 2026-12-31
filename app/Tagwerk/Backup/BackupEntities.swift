@@ -559,6 +559,8 @@ struct BackupEntities: Codable, Equatable {
     var recall: RecallArchive?
     /// Missing leaves both experiment tables intact. An encrypted empty list explicitly clears both.
     var experiments: [ExperimentBackup]?
+    /// Older archives omit this key. An encrypted, explicitly empty list clears the library.
+    var playbooks: [PlaybookBackup]?
 
     init() {}
 
@@ -625,12 +627,18 @@ struct BackupEntities: Codable, Equatable {
             _ = try ExperimentBackup.validated(values)
             experiments = values
         }
+        if container.contains(.playbooks) {
+            let values = try container.decode([PlaybookBackup].self, forKey: .playbooks)
+            try PlaybookBackup.validate(values)
+            playbooks = values
+        }
     }
 
     /// Model names of everything the file holds, for the completeness check against the schema.
     static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, FriendBackup.modelName, FriendContactBackup.modelName, FinanceAccountBackup.modelName, FinanceBalanceBackup.modelName, FinanceRecurringBackup.modelName, FinancePlannedItemBackup.modelName, FinanceGoalBackup.modelName, FinanceCalculationBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName, WaitingMarkBackup.modelName, TaskLoadBackup.modelName, SleepNightBackup.modelName,
         RecallDeckBackup.modelName, RecallCardBackup.modelName,
-        ExperimentBackup.modelName, ExperimentBackup.dayModelName]
+        ExperimentBackup.modelName, ExperimentBackup.dayModelName,
+        PlaybookBackup.modelName]
 }
 
 extension BackupEntities {
@@ -764,6 +772,7 @@ extension BackupEntities {
         // Validate provenance and local UUID collisions before the first destructive save.
         if let sleepNights { try SleepNightBackup.replace(sleepNights, in: context) }
         if let experiments { try ExperimentBackup.replace(experiments, in: context) }
+        if let playbooks { try PlaybookBackup.replace(playbooks, in: context) }
         let existingFolders = Self.fetch(NoteFolderRecord.self, in: context)
         let existingPrivateFolders = Self.privateBackupFolderIDs(in: existingFolders.map(\.info))
         // Private notes and folders that stay on this device keep their IDs: a file that holds the same ID (a note moved into the

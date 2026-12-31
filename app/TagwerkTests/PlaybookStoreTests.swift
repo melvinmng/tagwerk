@@ -4,8 +4,32 @@ import TagwerkCore
 import Testing
 @testable import Tagwerk
 
+private enum PrePlaybookSchema: VersionedSchema {
+    static let versionIdentifier = Schema.Version(1, 0, 0)
+    static var models: [any PersistentModel.Type] {
+        ModelContainerFactory.modelTypes.filter { $0 != PlaybookRecord.self }
+    }
+}
+
 @MainActor
 struct PlaybookStoreTests {
+    @Test func storeBeforePlaybooksOpensWithAnEmptyLibraryAndPreservesExistingTasks() throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "migration.store")
+        try autoreleasepool {
+            let schema = Schema(versionedSchema: PrePlaybookSchema.self)
+            let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+            let old = try ModelContainer(for: schema, configurations: config)
+            old.mainContext.insert(LocalTask(title: "Migration sample"))
+            try old.mainContext.save()
+        }
+        let upgraded = try ModelContainerFactory.make(url: url)
+        #expect(try PlaybookStore(container: upgraded).templates().isEmpty)
+        #expect(try upgraded.mainContext.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Migration sample"])
+    }
+
     @Test func persistsEditsAcrossReopeningWithoutCreatingTasks() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

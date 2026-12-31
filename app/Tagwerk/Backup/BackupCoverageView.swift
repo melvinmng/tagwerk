@@ -30,6 +30,7 @@ struct BackupCoverageView: View {
                 if environment.settings.backupEncryptionEnabled {
                     Text(BackupCoverage.readingPlans(encrypted: true))
                     Text("Eigene Lernstapel und Lernkarten mit Bewertungsverlauf")
+                    Text(BackupCoverage.playbooks(encrypted: true))
                 }
             } header: {
                 Text("Gesichert")
@@ -44,6 +45,7 @@ struct BackupCoverageView: View {
                 if !environment.settings.backupEncryptionEnabled {
                     Text(BackupCoverage.readingPlans(encrypted: false))
                     Text("Eigene Lernstapel, Lernkarten und Bewertungen sind nur mit Backup-Passwort gesichert.")
+                    Text(BackupCoverage.playbooks(encrypted: false))
                 }
                 Text("Buch-PDFs bleiben separat. Importiere nach der Wiederherstellung dieselbe Datei, um sie wieder zu verknüpfen.")
             } header: {

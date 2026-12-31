@@ -45,7 +45,7 @@ private struct PlaybookLibrary: View {
                         }
                         .accessibilityIdentifier("playbooks.new")
                     } footer: {
-                        Text("Plane Schritte rund um einen Zieltermin. Vorlagen bleiben auf diesem Gerät und sind nicht im Backup enthalten.")
+                        Text("Plane Schritte rund um einen Zieltermin. Vorlagen sind in verschlüsselten Backups enthalten und werden bei aktivierter iCloud-Synchronisation abgeglichen.")
                     }
                     ForEach(templates) { template in
                         NavigationLink {

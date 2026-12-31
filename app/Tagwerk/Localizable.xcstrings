@@ -18611,6 +18611,26 @@
         }
       }
     },
+    "Die Playbooks auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie die bisherigen Vorlagen nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The playbooks on this iPhone will be replaced. Without encryption, the safety copy won’t include your current templates."
+          }
+        }
+      }
+    },
+    "Die Playbooks konnten nicht vollständig gelesen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some playbooks couldn’t be read."
+          }
+        }
+      }
+    },
     "Die Prognose beruht auf deinen Posten. Die Spanne ist eine Schätzung, kein statistisches Maß. Sie wächst, weil sich Abweichungen von Monat zu Monat summieren.": {
       "localizations": {
         "en": {
@@ -44474,12 +44494,12 @@
         }
       }
     },
-    "Plane Schritte rund um einen Zieltermin. Vorlagen bleiben auf diesem Gerät und sind nicht im Backup enthalten.": {
+    "Plane Schritte rund um einen Zieltermin. Vorlagen sind in verschlüsselten Backups enthalten und werden bei aktivierter iCloud-Synchronisation abgeglichen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plan steps around a target date. Templates stay on this device and aren’t included in backups."
+            "value": "Plan steps around a target date. Templates are included in encrypted backups and sync when iCloud sync is on."
           }
         }
       }
@@ -44610,12 +44630,52 @@
         }
       }
     },
+    "Playbook": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playbook"
+          }
+        }
+      }
+    },
     "Playbooks": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Playbooks"
+          }
+        }
+      }
+    },
+    "Playbooks mit Schritten, relativen Fristen und Feiertagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playbooks with steps, relative deadlines and holidays"
+          }
+        }
+      }
+    },
+    "Playbooks sind nur mit Backup-Passwort gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playbooks are backed up only when you use a backup password."
+          }
+        }
+      }
+    },
+    "Playbooks werden mit allen Schritten und Notizen abgeglichen. Der gewählte Zieltermin und die Auswahl in der Vorschau bleiben auf diesem Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playbooks sync with all their steps and notes. The target date and your preview selections stay on this device."
           }
         }
       }
