@@ -220,7 +220,14 @@ final class AppEnvironment {
         }
     }
     /// Pages on top of the settings (`SettingsDestination`); set by the UI test mode to open a settings page at launch.
-    var settingsPath: [SettingsDestination] = []
+    var settingsPath: [SettingsDestination] = [] {
+        didSet {
+            // Back navigation and manual pushes bypass openSettings.
+            guard oldValue.last == .modules, settingsPath.last != .modules else { return }
+            modules.disabledRouteNotice = nil
+            modules.focusedModule = nil
+        }
+    }
     /// UI test mode only: the sheet to show over the tabs (`-TagwerkUITestScreen`); always `nil` otherwise.
     var uiTestSheet: UITestScreen?
     /// The row of the settings list to scroll to once the list is shown; the list resets it after scrolling.
@@ -229,17 +236,18 @@ final class AppEnvironment {
     private let gitHubCatalogStore: SwiftDataGitHubCatalogStore
     /// Shows a page or a row of the settings: used by the search. The caller closes what lies above the tabs.
     func openSettings(_ target: SettingsTarget) {
+        // A search can replace a link without changing the navigation path.
+        modules.disabledRouteNotice = nil
         modules.focusedModule = target.focusedModule
         settingsPath = target.path
         settingsScrollTarget = target.anchor
         requestedTab = 2
     }
 
-    /// Navigates to "Module verwalten" with an explanation banner when a link or shortcut targets a disabled module.
+    /// Navigates to "Module verwalten" with an explanation at the target row when a link or shortcut targets a disabled module.
     func openDisabledModule(_ module: AppModule) {
-        modules.disabledRouteNotice = module
-        modules.focusedModule = module
         openSettings(SettingsTarget(path: SettingsDestination.modules.path, anchor: nil, focusedModule: module))
+        modules.disabledRouteNotice = module
     }
 
     /// Age after which the repository/project catalog is fetched again.

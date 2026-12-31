@@ -12,21 +12,6 @@ struct ModulesSettingsView: View {
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                if let noticeModule = modules.disabledRouteNotice {
-                    Section {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("\(String(localized: noticeModule.title)) ist deaktiviert.")
-                                .font(.headline)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text("Du kannst den Bereich hier wieder aktivieren.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondaryText)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
-
                 Section {
                     Text("Planen, Aufgaben, Tagesroutinen, Fokus und Gewohnheiten sind immer aktiv. Alle weiteren Bereiche kannst du jederzeit ein- oder ausblenden. Beim Ausschalten bleiben deine gespeicherten Daten erhalten.")
                         .font(.subheadline)
@@ -49,13 +34,7 @@ struct ModulesSettingsView: View {
             .opaqueNavigationBar()
             .navigationTitle("Module verwalten")
             .navigationBarTitleDisplayMode(.inline)
-            .onAppear {
-                if let target = modules.focusedModule {
-                    withAnimation { proxy.scrollTo(target, anchor: .center) }
-                    modules.focusedModule = nil
-                }
-            }
-            .onChange(of: modules.focusedModule) { _, target in
+            .onChange(of: modules.focusedModule, initial: true) { _, target in
                 guard let target else { return }
                 withAnimation { proxy.scrollTo(target, anchor: .center) }
                 modules.focusedModule = nil
@@ -113,6 +92,16 @@ struct ModulesSettingsView: View {
         let isOn = modules.isEnabled(module)
         let hasData = modules.hasData(for: module)
         VStack(alignment: .leading, spacing: 6) {
+            if modules.disabledRouteNotice == module && !isOn {
+                Text("\(String(localized: module.title)) ist deaktiviert.")
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Du kannst den Bereich hier wieder aktivieren.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             Toggle(isOn: Binding(
                 get: { modules.isEnabled(module) },
                 set: { next in handleToggle(next, for: module, hadData: hasData) }
