@@ -109,6 +109,8 @@ Tagwerk hat eine Watch-App mit den Komplikationen „Als Nächstes“ und „For
 
 Die Uhr ignoriert verspätete Stände mit älterem Erstellungszeitpunkt einschließlich ihrer Aktionsbestätigungen. So behalten die Komplikationen und die Watch-App nach einem Neustart den neuesten Stand und alle noch offenen Aktionen.
 
+Wasser zählt für den Tag der Erfassung auf der Uhr. Auch bei einer Übertragung nach Mitternacht übernehmen Verlauf und Health die ursprüngliche Uhrzeit. Ausstehende Einträge von gestern erhöhen den heutigen Zähler auf der Uhr und in der Komplikation nicht.
+
 Nach einer Aktion auf der Uhr sendet das iPhone den aktuellen Stand sofort, sofern die Verbindung zur Watch-App bereit ist. Sind die Aufgabenquellen im Hintergrund noch nicht geladen, übernimmt es Aufgaben und Termine aus dem letzten heute gesendeten Stand und aktualisiert Gewohnheiten, Zähler, Wasser und Aktionsbestätigungen. Fehlt ein Stand von heute, wartet das iPhone mit dem Versand, bis die Aufgabenquellen geladen sind.
 
 Einmalig, mit gekoppelter Uhr und angeschlossenem iPhone:
