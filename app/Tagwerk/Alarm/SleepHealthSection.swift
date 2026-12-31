@@ -12,7 +12,7 @@ struct SleepHealthSection: View {
             WrappingTextLabel.footnote("Der Wochenrückblick zeigt auch Schlafphasen der Apple Watch. Health-Daten bleiben nur in der Ansicht.")
             WrappingToggle("Neue Bettzeiten in Health sichern", isOn: binding(.write))
                 .accessibilityIdentifier("sleep.health.write")
-            WrappingTextLabel.footnote("Nur hier beendete Timer samt späteren Änderungen und Löschungen. Beim Ausschalten bleiben bisherige Einträge in Health.")
+            WrappingTextLabel.footnote("Nur hier beendete Timer samt lokalen Änderungen und Löschungen. Importierte Zeiten bleiben ausgenommen. Beim Ausschalten bleiben bisherige Einträge in Health.")
             if sync.requestFailed {
                 WrappingTextLabel.footnote("Health konnte die Anfrage nicht abschließen. Versuche es erneut.")
             }

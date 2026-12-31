@@ -39,7 +39,11 @@ Unter **Wecker → Schlaf & Geräusche → Apple Health** entscheidest du getren
 - **Neue Bettzeiten in Health sichern** überträgt ab der Freigabe nur auf diesem Gerät beendete Timer als Bettzeit. Kürzen, Löschen und Rückgängig aktualisieren die zugehörigen Einträge, solange der Schalter aktiv bleibt. Weder Schnarchzahlen noch Ton, frühere Nächte oder Messungen anderer Quellen werden exportiert. Es gibt keinen nachträglichen Export aus einer Sicherung oder von einem anderen Gerät.
 - Beim Ausschalten oder erkannten Entzug des Schreibzugriffs verwirft Tagwerk ausstehende Änderungen. Schon an Health übergebene Einträge bleiben dort. Nach erneutem Einschalten beginnt der Abgleich mit neuen Timern. Das Deaktivieren des Weckermoduls schaltet beide Optionen aus. Systemfreigaben verwaltest du in Health unter deinem Profil bei den Apps.
 
-Die Schalter und der Stand eigener Exporte bleiben in den lokalen App-Einstellungen. Zu jedem Export speichert Tagwerk eine Kennung, eine Versionsnummer und den Bearbeitungsstand. Wiederholungen verwenden dieselbe Kennung und Version. Die lokale Datenbank und das Dateiformat des Schlafverlaufs bleiben unverändert. Messungen aus Health werden nur für den Rückblick im Arbeitsspeicher ausgewertet. Sie gelangen weder in Tagwerks privaten iCloud-Abgleich noch in Dateisicherungen oder Statusentwürfe.
+Die Schalter und der Stand eigener Exporte bleiben in den lokalen App-Einstellungen. Zu jedem Export speichert Tagwerk eine Kennung, eine Versionsnummer, den Bearbeitungsstand und einen Prüfwert für die lokal bestätigte Bettzeit. Die Warteschlange enthält weder Uhrzeiten noch die Zeitzone selbst. Wiederholungen verwenden dieselbe Kennung und Version.
+
+Ändert sich nach einer Wiederherstellung oder einem iCloud-Abgleich die Bettzeit oder die Zeitzone unter derselben Kennung, verwirft Tagwerk den ausstehenden Export. Taucht eine gelöschte Nacht vor dem Abgleich wieder im Verlauf auf, entfällt der Löschauftrag an Health. Auch eine spätere Kürzung dieses importierten Eintrags aktiviert den Export nicht wieder. Ältere Warteschlangeneinträge ohne Prüfwert werden beim Update verworfen.
+
+Die lokale Datenbank und das Dateiformat des Schlafverlaufs bleiben unverändert. Messungen aus Health werden nur für den Rückblick im Arbeitsspeicher ausgewertet. Sie gelangen weder in Tagwerks privaten iCloud-Abgleich noch in Dateisicherungen oder Statusentwürfe.
 
 ## Auf dem iPhone prüfen
 

@@ -40314,12 +40314,12 @@
     "Nur für die Entwicklung: Der Mitschnitt schickt eine Testanfrage ohne persönliche Daten an OpenAI.": {
       "shouldTranslate": false
     },
-    "Nur hier beendete Timer samt späteren Änderungen und Löschungen. Beim Ausschalten bleiben bisherige Einträge in Health.": {
+    "Nur hier beendete Timer samt lokalen Änderungen und Löschungen. Importierte Zeiten bleiben ausgenommen. Beim Ausschalten bleiben bisherige Einträge in Health.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only timers stopped on this device, including later edits and deletions. Turning this off keeps existing entries in Health."
+            "value": "Only timers stopped on this device, including local edits and deletions. Imported times are excluded. Turning this off keeps existing entries in Health."
           }
         }
       }

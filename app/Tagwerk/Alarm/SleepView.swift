@@ -112,11 +112,11 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
 
     func delete(_ removed: [Night], undo: UndoCenter) {
         guard let first = removed.first, updateHistory({ try history.remove(removed) }) else { return }
-        healthSync.changed(removed, deleted: true)
+        healthSync.setDeleted(true, for: removed)
         let title = first.start.formatted(date: .abbreviated, time: .shortened)
         undo.showDeletion(title) { [weak self, revision] in
             guard let self, self.revision == revision else { return }
-            if self.updateHistory({ try self.history.insert(removed) }) { self.healthSync.changed(removed) }
+            if self.updateHistory({ try self.history.insert(removed) }) { self.healthSync.setDeleted(false, for: removed) }
         }
     }
 
@@ -124,14 +124,14 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
         var proposed = nights
         guard let trim = proposed.shorten(original, to: end),
               updateHistory({ try history.setEnd(of: original, to: end) }) else { return nil }
-        healthSync.changed([trim.shortened])
+        healthSync.changedEnd(from: trim.original, to: trim.shortened)
         return trim
     }
 
     func undoTrim(_ trim: SleepTrim) {
         guard trim.restoredHistory(in: nights) != nil else { return }
         if updateHistory({ try history.setEnd(of: trim.shortened, to: trim.original.end) }) {
-            healthSync.changed([trim.original])
+            healthSync.changedEnd(from: trim.shortened, to: trim.original)
         }
     }
 
