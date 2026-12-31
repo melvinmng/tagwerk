@@ -423,8 +423,19 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         let warning = app.staticTexts.matching(NSPredicate(format: "label == %@", message)).firstMatch
         let confirm = openDeletionDialog()
         XCTAssertTrue(warning.fastWaitForExistence(timeout: Self.timeout))
-        app.buttons["Abbrechen"].firstMatch.tap()
+        // A toolbar popover exposes its backdrop instead of a separate cancel button.
+        let backdrop = app.otherElements["PopoverDismissRegion"].firstMatch
+        if backdrop.exists {
+            let outside = backdrop.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75))
+            guard !confirm.frame.contains(outside.screenPoint) else {
+                return XCTFail("The dismissal point overlaps the destructive action")
+            }
+            outside.tap()
+        } else {
+            tapButton("Abbrechen")
+        }
         waitUntilGone(confirm)
+        waitUntilGone(warning)
         XCTAssertTrue(history.exists)
         XCTAssertEqual(historyRows().count, 1)
 
