@@ -53342,6 +53342,16 @@
         }
       }
     },
+    "Zeitblock nicht gespeichert. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time block not saved. %@"
+          }
+        }
+      }
+    },
     "Zeitblock · %@": {
       "localizations": {
         "en": {

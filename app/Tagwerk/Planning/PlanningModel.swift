@@ -982,15 +982,19 @@ final class PlanningModel {
         return true
     }
 
-    /// Plans `id` for `day` (Tagwerk only). Future time blocks require a decision first.
-    func canAssign(_ id: TaskID, to day: PlanDay) -> Bool {
-        if id.source == .github, let first = taskList.items.first(where: { $0.id == id })?.earliestStartDay, day < first {
-            lastError = String(localized: "Dieser Tag liegt vor dem persönlichen Startdatum.")
-            return false
-        }
-        return true
+    private func assignmentError(for id: TaskID, to day: PlanDay) -> String? {
+        guard id.source == .github, let first = taskList.items.first(where: { $0.id == id })?.earliestStartDay,
+              day < first else { return nil }
+        return String(localized: "Dieser Tag liegt vor dem persönlichen Startdatum.")
     }
 
+    func canAssign(_ id: TaskID, to day: PlanDay) -> Bool {
+        guard let message = assignmentError(for: id, to: day) else { return true }
+        lastError = message
+        return false
+    }
+
+    /// Plans `id` for `day` (Tagwerk only). Future time blocks require a decision first.
     func assign(_ id: TaskID, to day: PlanDay) async {
         guard canAssign(id, to: day) else { return }
         if !blocks.futureBlocks(for: id, after: now()).isEmpty {
@@ -1330,15 +1334,27 @@ final class PlanningModel {
         (planStore.assignment(for: id), blocks.futureBlocks(for: id, after: today.startDate(in: calendar)))
     }
 
-    /// Writes a time block for `task` into the plan calendar (and plans the task for that day).
-    func createBlock(for task: TaskItem, start: Date, minutes: Int) async {
-        guard canAssign(task.id, to: PlanDay(date: start, calendar: calendar)) else { return }
+    enum BlockCreationResult: Equatable {
+        case created
+        case failed(String)
+    }
+
+    /// The sheet owns write errors. A later refresh cannot turn a committed block into a retry.
+    @discardableResult
+    func createBlock(for task: TaskItem, start: Date, minutes: Int) async -> BlockCreationResult {
+        if let message = assignmentError(for: task.id, to: PlanDay(date: start, calendar: calendar)) {
+            return .failed(message)
+        }
         do {
             try blocks.createBlock(for: task, start: start, minutes: minutes)
+        } catch TaskWriteError.accessDenied {
+            return .failed(String(localized: "Für Zeitblöcke braucht Tagwerk vollen Kalenderzugriff."))
         } catch {
-            lastError = TaskListModel.message(for: error)
+            let reason = TaskListModel.message(for: error)
+            return .failed(String(localized: "Zeitblock nicht gespeichert. \(reason)"))
         }
         await reload()
+        return .created
     }
 
     /// Timed rows of a day: events, linked blocks and the lunch break, ordered by start time.

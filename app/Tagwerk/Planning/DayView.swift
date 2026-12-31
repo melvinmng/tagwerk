@@ -76,7 +76,7 @@ struct DayView: View {
                 BlockSheet(task: task, day: plan.day, hours: model.workHours(on: plan.day), now: model.now(),
                            minutes: model.suggestedBlockMinutes(for: task, using: .loaded), model: model) { start, minutes in
                     AppTelemetry.client.record(.planningBlock)
-                    Task { await model.createBlock(for: task, start: start, minutes: minutes) }
+                    return await model.createBlock(for: task, start: start, minutes: minutes)
                 }
             }
         }

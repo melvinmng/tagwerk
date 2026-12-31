@@ -1168,6 +1168,7 @@
   "Zeitblock %@ · %@": "Time block %1$@ · %2$@",
   "Zeitblock %@ · %@ · %@": "Time block %1$@ · %2$@ · %3$@",
   "Zeitblock hinzufügen": "Add time block",
+  "Zeitblock nicht gespeichert. %@": "Time block not saved. %@",
   "Zeitblock löschen": "Delete time block",
   "Zeitblock …": "Time block …",
   "Zeitblöcke mitverschieben": "Also move time blocks",
