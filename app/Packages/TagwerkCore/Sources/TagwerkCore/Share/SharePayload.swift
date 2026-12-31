@@ -34,6 +34,39 @@ public struct SharePayload: Sendable, Hashable {
     public var mail: MailMessage?
 
     public static let maximumTitleLength = 120
+    private static let maximumExcerptLength = 100_000
+
+    public enum InboxError: Error { case shoppingTextTooLarge }
+
+    /// The extension holds the input, normalized copies and encoded JSON at the same time.
+    /// Reserve room for two JSON buffers (up to six bytes per control character) and four
+    /// working copies. A host without a memory reading falls back to the mail reader budget.
+    public static func textBudget(availableBytes: Int) -> Int {
+        availableBytes == 0 ? 2_000_000 : availableBytes / 16
+    }
+
+    /// Keep a bounded excerpt for other destinations, but never import that excerpt as a list.
+    public static func classifyForInbox(_ parts: [SharePart], budget: Int) -> (payload: SharePayload?, shortened: Bool) {
+        var remaining = budget
+        var shortened = false
+        let bounded = parts.map { part -> SharePart in
+            guard case .text(let text) = part else { return part }
+            if text.utf8.count > remaining {
+                shortened = true
+                remaining = 0
+                return .text(String(text.prefix(maximumExcerptLength)))
+            }
+            remaining -= text.utf8.count
+            return part
+        }
+        return (classify(bounded), shortened)
+    }
+
+    public func inboxText(for target: ShareTarget, shortened: Bool, budget: Int) throws -> String? {
+        guard target == .shopping else { return text.map { String($0.prefix(Self.maximumExcerptLength)) } }
+        guard !shortened, (text?.utf8.count ?? 0) <= budget else { throw InboxError.shoppingTextTooLarge }
+        return text
+    }
 
     public init(kind: Kind, title: String, text: String? = nil, url: URL? = nil, pageTitle: String? = nil, fileNames: [String] = [],
                 mail: MailMessage? = nil) {
@@ -110,11 +143,16 @@ public struct SharePayload: Sendable, Hashable {
             guard let url else { return .task }
             return Self.looksLikeRecipe(url: url, title: title) ? .recipe : .task
         case .text:
-            let lines = (text ?? "").split(whereSeparator: \.isNewline)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-            let isShort = (1...3).contains(lines.count) && lines.allSatisfy { $0.count <= Self.maximumShoppingLineLength }
-            return isShort ? .shopping : .note
+            var count = 0
+            var isShort = true
+            text?.enumerateLines { line, stop in
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                guard !trimmed.isEmpty else { return }
+                count += 1
+                isShort = count <= 3 && trimmed.count <= Self.maximumShoppingLineLength
+                stop = !isShort
+            }
+            return count > 0 && isShort ? .shopping : .note
         }
     }
 
@@ -124,7 +162,7 @@ public struct SharePayload: Sendable, Hashable {
     public var availableTargets: [ShareTarget] {
         switch kind {
         case .mail: [.mailTask, .task, .note]
-        case .url: [.task, .note, .recipe]
+        case .url: text == nil ? [.task, .note, .recipe] : [.task, .note, .recipe, .shopping]
         case .text: [.task, .note, .shopping, .recipe, .mailTask]
         case .image: [.note, .task, .recipe]
         case .file: [.note, .task]
@@ -158,9 +196,8 @@ public struct SharePayload: Sendable, Hashable {
     }
 
     private static func firstLine(_ text: String) -> String? {
-        text.split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .first { !$0.isEmpty }
+        let line = text.drop(while: \.isWhitespace).prefix { !$0.isNewline }
+        return line.isEmpty ? nil : line.trimmingCharacters(in: .whitespaces)
     }
 
     private static func cut(_ text: String) -> String {

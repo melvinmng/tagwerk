@@ -5576,5 +5576,6 @@
   "Die Einkaufsliste wurde geändert.": "The shopping list changed.",
   "Schon auf der Liste: %lld": "Already on the list: %lld",
   "Wieder geöffnet: %lld": "Reopened: %lld",
-  "Höchstens 30 Artikel je Aufruf abhaken.": "Check off at most 30 items per call."
+  "Höchstens 30 Artikel je Aufruf abhaken.": "Check off at most 30 items per call.",
+  "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein.": "This text is too long to share. Paste it directly into the shopping list."
 }

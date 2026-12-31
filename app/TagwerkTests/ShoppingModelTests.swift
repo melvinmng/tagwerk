@@ -105,6 +105,27 @@ struct ShoppingModelTests {
         #expect(store.records.values.filter { $0.title == "Brot" }.count == 1)
     }
 
+    @Test func losingAccessRetainsTheUnwrittenSuffix() async {
+        let items = (1...100).map { ParsedItem(name: "Ware \($0)", quantity: nil) }
+        let report = await model.add(items, progress: { _ in store.accessState = .denied })
+        let written = report.added.count
+        #expect(written > 0 && written < items.count && store.createCount == written)
+        #expect(report.failedIndices == Array(written..<items.count))
+        #expect(report.failed == items.dropFirst(written).map(\.name))
+        store.accessState = .fullAccess
+        let retry = await model.add(report.failedIndices.map { items[$0] })
+        #expect(retry.failed.isEmpty && store.createCount == 100)
+    }
+
+    @Test func overlappingRequestsCreateEachArticleOnce() async {
+        let items = (1...100).map { ParsedItem(name: "Ware \($0)", quantity: nil) }
+        let first = Task { await model.add(items) }
+        let second = Task { await model.add(items) }
+        let reports = await [first.value, second.value]
+        #expect(reports.flatMap(\.added).count == 100 && store.createCount == 100)
+        #expect(reports.flatMap(\.alreadyOnList).count == 100)
+    }
+
     @Test func add_newItem_createsPlainReminderInShoppingList() async throws {
         let report = await model.add([ParsedItem(name: "Kaffee", quantity: "2 Packungen")])
         let record = try #require(store.records.values.first { $0.title == "Kaffee" })

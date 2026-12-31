@@ -378,7 +378,8 @@ final class RecipeImporter {
     }
 
     /// Checks the answer: empty names go, an unknown category becomes "Sonstiges", entries of the same name are merged
-    /// (the first quantity wins, a later one fills a gap), an item that is open on the list is marked. The servings count only between 1 and 50, the steps are cut to 20 of 300 characters. No new
+    /// (the first quantity wins, a later one fills a gap), an item that is open on the list is marked.
+    /// The servings count only between 1 and 50, the steps are cut to 20 of 300 characters. No new
     /// category is ever created. `categoryNames` ends with "Sonstiges". With a `shoppingLanguage`, each entry's name and unit in
     /// that language are kept (empty ones are ignored, a name is cut at the limit); duplicates, the marks for items on the list
     /// and the categories then go by the name that goes on the list.

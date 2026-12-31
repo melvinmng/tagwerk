@@ -84,6 +84,16 @@
         }
       }
     },
+    "Dieser Text ist zum Teilen zu lang. Füge ihn direkt in die Einkaufsliste ein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This text is too long to share. Paste it directly into the shopping list."
+          }
+        }
+      }
+    },
     "Einkauf" : {
       "localizations" : {
         "en" : {
