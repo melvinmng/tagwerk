@@ -431,29 +431,42 @@ public final class GitHubTaskProvider: TaskProvider {
     /// before the issue is created. The returned item carries the assignees GitHub actually set; an issue
     /// that is not visible for the viewer (assigned only to others, or without a project) is returned but not remembered.
     public func create(_ draft: TaskDraft) async throws -> TaskItem {
+        try await create(draft, beforeWrite: {})
+    }
+
+    /// Revalidate the caller's approval after authentication and before each mutation, including retries.
+    public func create(_ draft: TaskDraft, beforeWrite: @escaping @MainActor @Sendable () throws -> Void) async throws -> TaskItem {
         guard let repository = draft.containerID else {
             throw TaskWriteError.failed(String(localized: "Bitte ein Repository wählen.", bundle: .module))
         }
         if let chosen = draft.assignees, chosen.count > AssigneeRules.maximum { throw Self.tooManyAssignees }
         let session = account
         do {
-            let (viewer, available) = try await api.viewerProjects()
+            let tokenSession = await tokens.session
+            let reader = api.inSession(tokenSession)
+            let (viewer, available) = try await reader.viewerProjects()
             guard session == account, login == nil || login == viewer else { throw TaskWriteError.accessDenied }
             login = viewer
             // The creation lookup omits shared boards. It cannot replace a complete task snapshot.
             if projects.isEmpty { projects = available }
             let targets = draft.subContainerIDs.compactMap { id in available.first { $0.id == id } }
             guard targets.count == draft.subContainerIDs.count else { throw TaskWriteError.notFound }
+            guard targets.allSatisfy(\.canWrite) else { throw TaskWriteError.accessDenied }
             let startStatuses = try targets.map { try Self.startStatus(in: $0, requested: draft.startStatus) }
 
-            let writer = GitHubWriter(api: api)
+            let writer = GitHubWriter(api: api.inSession(tokenSession) {
+                try Task.checkCancellation()
+                guard self.account == session, self.login == viewer else { throw TaskWriteError.accessDenied }
+                guard self.offlineSince == nil else { throw TaskWriteError.offline }
+                try beforeWrite()
+            })
             let issueID = try await writer.createIssue(repository: repository, title: draft.title, body: draft.notes,
                                                        assignees: draft.assignees ?? [viewer], labels: draft.labels)
             for (project, status) in zip(targets, startStatuses) {
                 try await addToProject(project, issueID: issueID, draft: draft, status: status, writer: writer)
             }
 
-            guard let fresh = try await api.issue(nodeID: issueID) else { throw TaskWriteError.notFound }
+            guard let fresh = try await reader.issue(nodeID: issueID) else { throw TaskWriteError.notFound }
             guard session == account else { throw CancellationError() }
             if GitHubMapping.isVisible(fresh, login: viewer) {
                 records[fresh.issueID] = fresh

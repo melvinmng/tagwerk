@@ -1039,11 +1039,15 @@ final class TaskListModel {
     func createReturning(_ draft: TaskDraft, in source: TaskSource) async throws -> TaskItem {
         guard let provider = provider(for: source) else { throw TaskWriteError.accessDenied }
         let created = try await provider.create(draft)
-        nextGeneration(for: source)
-        onActivity?([TaskActivityRules.created(created, at: now())])
-        // No capsule and no warning: the assistant reports number, link and dropped people in its answer.
-        await settle(created, provider: provider, announce: false)
+        await didCreateTask(created, provider: provider)
         return created
+    }
+
+    func didCreateTask(_ created: TaskItem, provider: any TaskProvider) async {
+        guard self.provider(for: provider.source) === provider else { return }
+        nextGeneration(for: provider.source)
+        onActivity?([TaskActivityRules.created(created, at: now())])
+        await settle(created, provider: provider, announce: false)
     }
 
     func completeReturning(_ id: TaskID) async throws -> TaskItem {
