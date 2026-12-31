@@ -17925,6 +17925,16 @@
         }
       }
     },
+    "Die Sicherung ist beschädigt. Wähle eine andere Datei. Es wurde nichts geändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup is damaged. Choose another file. Nothing was changed."
+          }
+        }
+      }
+    },
     "Die Sicherung ist eine einzelne Datei mit allen eigenen Daten, auch den Bildern und Dateien in Notizen. Sie ist nicht verschlüsselt und liegt dort, wo du sie speicherst, zum Beispiel in iCloud Drive. Anmeldedaten für GitHub und ChatGPT sind nie darin.": {
       "extractionState": "stale",
       "localizations": {
