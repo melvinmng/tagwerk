@@ -345,11 +345,15 @@ final class ShoppingModel {
     /// Marks the item completed; it is never deleted by this. An item that was open is offered for "Rückgängig" (`onUndoOffered`).
     func checkOff(id: String) async throws {
         var record = try shoppingRecord(id)
-        let wasOpen = !record.isCompleted
+        // The search or list can still show an open row after a write from another surface.
+        guard !record.isCompleted else {
+            await reload()
+            return
+        }
         record.isCompleted = true
         let saved = try store.save(record, recurrence: .unchanged)
         // The write has succeeded, so the offer is made before the list is read again: the capsule does not wait for the reload.
-        if wasOpen { offerUndo(of: saved) }
+        offerUndo(of: saved)
         await reload()
     }
 

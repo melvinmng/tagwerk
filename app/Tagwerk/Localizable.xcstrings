@@ -58917,6 +58917,16 @@
         }
       }
     },
+    "„%@“ konnte nicht abgehakt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t check off “%@”."
+          }
+        }
+      }
+    },
     "„%@“ löschen?": {
       "localizations": {
         "en": {

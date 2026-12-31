@@ -26,7 +26,7 @@ struct SearchSources {
     /// Jira targets are found locally. Issue text leaves the device only on a separate, explicit action.
     var jira: @MainActor () -> JiraTaskProvider? = { nil }
     /// Checks a shopping item off; `nil` while no shopping list is set up.
-    var checkOffShopping: (@MainActor (String) async -> Void)?
+    var checkOffShopping: (@MainActor (String) async throws -> Void)?
     /// GitHub issue search for one text; `nil` while GitHub is not connected.
     var searchOnline: (@MainActor (String) async throws -> [OnlineIssue])?
     /// Capture the source revisions when starting a background match, then verify them before publishing.
@@ -463,11 +463,31 @@ final class SearchModel {
 
     // MARK: Shopping
 
-    /// The circle of a shopping row: the source checks the item off, then the rows are read again.
+    private(set) var isCheckingOffShopping = false
+    private(set) var failedShoppingItem: ShoppingSearchItem?
+
+    func dismissShoppingFailure() {
+        failedShoppingItem = nil
+    }
+
+    /// The list reload suspends after saving. Reject both overlapping actions and queued taps
+    /// that arrive after the reminder has already left the open items.
     func checkOff(_ item: ShoppingSearchItem) async {
-        guard !isClosed, let checkOff = sources.checkOffShopping else { return }
-        await checkOff(item.id)
-        evaluate()
+        guard !isClosed, !isCheckingOffShopping, failedShoppingItem == nil,
+              let checkOff = sources.checkOffShopping else { return }
+        guard sources.remindersAccess(), sources.shopping().contains(where: { $0.id == item.id }) else {
+            evaluate()
+            return
+        }
+        isCheckingOffShopping = true
+        defer { isCheckingOffShopping = false }
+        do {
+            try await checkOff(item.id)
+            evaluate()
+        } catch {
+            guard !isClosed else { return }
+            failedShoppingItem = item
+        }
     }
 
     // MARK: Results
@@ -578,6 +598,7 @@ final class SearchModel {
     /// Stops running work; answers that arrive later change nothing.
     func close() {
         isClosed = true
+        failedShoppingItem = nil
         matchingTask?.cancel()
         matchingTask = nil
         isMatching = false
