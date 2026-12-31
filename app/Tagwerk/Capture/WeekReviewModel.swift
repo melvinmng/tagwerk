@@ -12,6 +12,8 @@ final class WeekReviewModel {
     private(set) var review: WeekReview?
     /// The "Schritte" section appears only after the step sheet was shown.
     private(set) var showsSteps = false
+    private(set) var stepsReadFailed = false
+    private(set) var workoutsReadFailed = false
     /// Phase 7: the habits active in the shown week and the written reflection (empty without a routine store).
     private(set) var habitSummaries: [HabitWeekSummary] = []
     var reflection = WeekReflection()
@@ -136,33 +138,57 @@ final class WeekReviewModel {
         openPlanWeek?(weekStart.adding(days: 7, calendar: calendar))
     }
 
+    func retryHealthReads(for week: PlanDay) async {
+        guard week == weekStart, stepsReadFailed || workoutsReadFailed else { return }
+        await reload(keepingReflection: true)
+    }
+
     func reload() async {
+        await reload(keepingReflection: false)
+    }
+
+    private func reload(keepingReflection: Bool) async {
         let requested = weekStart
         reloadID &+= 1
         let currentReloadID = reloadID
-        loadReflectionSynchronously(for: requested)
+        if review?.weekStart != requested {
+            stepsReadFailed = false
+            workoutsReadFailed = false
+        }
+        // A retry can precede the editor's debounced save.
+        if !keepingReflection { loadReflectionSynchronously(for: requested) }
         let start = requested.startDate(in: calendar)
         let interval = DateInterval(start: start, end: requested.adding(days: 7, calendar: calendar).startDate(in: calendar))
         let days = (0..<7).map { requested.adding(days: $0, calendar: calendar) }
         let meals = store.meals(in: interval)
         let drinks = store.drinks(in: interval)
         var workouts = store.workouts(in: interval)
+        var failedWorkouts = false
         if await health.access().wasAsked {
             guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
-            let foreign = (try? await health.foreignWorkouts(in: interval)) ?? []
-            workouts += foreign.map { workout in
-                WorkoutValue(id: workout.id.uuidString, activity: workout.activity ?? .other, start: workout.start,
-                             minutes: max(0, Int(workout.end.timeIntervalSince(workout.start) / 60)),
-                             kilocalories: workout.kilocalories, sourceName: workout.sourceName, isOwn: false)
+            do {
+                let foreign = try await health.foreignWorkouts(in: interval)
+                workouts += foreign.map { workout in
+                    WorkoutValue(id: workout.id.uuidString, activity: workout.activity ?? .other, start: workout.start,
+                                 minutes: max(0, Int(workout.end.timeIntervalSince(workout.start) / 60)),
+                                 kilocalories: workout.kilocalories, sourceName: workout.sourceName, isOwn: false)
+                }
+            } catch {
+                failedWorkouts = true
             }
         }
         guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
         let stepsAsked = await health.stepsAccess() == .asked
         guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
         var steps: [PlanDay: Int] = [:]
+        var failedSteps = false
         if stepsAsked {
-            let sums = (try? await health.dailySteps(in: interval, calendar: calendar)) ?? []
-            for sum in sums { steps[PlanDay(date: sum.start, calendar: calendar)] = sum.count }
+            do {
+                let sums = try await health.dailySteps(in: interval, calendar: calendar)
+                for sum in sums { steps[PlanDay(date: sum.start, calendar: calendar)] = sum.count }
+            } catch {
+                failedSteps = true
+            }
         }
         guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
         // Active energy and other apps' nutrition of the week go into the store; each day then reads its own figures from there, so a
@@ -195,6 +221,8 @@ final class WeekReviewModel {
         } else {
             goalAge = nil
         }
+        stepsReadFailed = failedSteps
+        workoutsReadFailed = failedWorkouts
         showsSteps = stepsAsked
         loadHabitSummaries(for: requested)
         /// `completedDates` are the completions of reminders, local tasks and (once they arrived) closed GitHub issues.

@@ -44220,6 +44220,16 @@
         }
       }
     },
+    "Schritte konnten nicht aus Health geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load steps from Health."
+          }
+        }
+      }
+    },
     "Schritte pro Tag": {
       "localizations": {
         "en": {
@@ -49264,6 +49274,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change or delete workouts from Health in the Fitness or Health app."
+          }
+        }
+      }
+    },
+    "Trainings aus anderen Apps konnten nicht aus Health geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load other apps’ workouts from Health."
           }
         }
       }

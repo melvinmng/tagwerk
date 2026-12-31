@@ -5845,5 +5845,7 @@
   "Leere Notiz": "Empty note",
   "%lld gelöscht, %lld übersprungen, %lld fehlgeschlagen.": "%lld deleted, %lld skipped, %lld failed.",
   "Der Scan wurde unterbrochen. Die Kamera ist nicht mehr verfügbar.": "Scanning stopped because the camera is no longer available.",
-  "Der Strichcode-Scanner konnte nicht gestartet werden.": "The barcode scanner couldn’t start."
+  "Der Strichcode-Scanner konnte nicht gestartet werden.": "The barcode scanner couldn’t start.",
+  "Schritte konnten nicht aus Health geladen werden.": "Couldn’t load steps from Health.",
+  "Trainings aus anderen Apps konnten nicht aus Health geladen werden.": "Couldn’t load other apps’ workouts from Health."
 }

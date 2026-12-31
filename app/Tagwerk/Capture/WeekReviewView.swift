@@ -53,7 +53,7 @@ struct WeekReviewView: View {
                 Section {
                     header
                 }
-                if let review = model.review {
+                if let review = model.review, review.weekStart == model.weekStart {
                     summary(review, proxy: proxy)
                     if review.daysWithMeals > 0 { caloriesSection(review) }
                     // Steps can be the only recorded values in a week.
@@ -78,7 +78,7 @@ struct WeekReviewView: View {
 
     private func summary(_ review: WeekReview, proxy: ScrollViewProxy) -> some View {
         Section {
-            WeekSummaryRows(review: review, gitHub: model.gitHub, jira: model.jira)
+            WeekSummaryRows(review: review, model: model)
             Button {
                 withAnimation { proxy.scrollTo("week.reflection", anchor: .top) }
             } label: {
@@ -291,9 +291,13 @@ struct WeekReviewView: View {
     /// ST1: mean and goal days, seven bars with a goal line; days without a value are dashed, never 0.
     private func stepsSection(_ review: WeekReview) -> some View {
         Section {
-            Text(IntakeFormat.weekSteps(average: review.averageSteps, goalDays: review.stepGoalDays,
-                                        elapsedDays: review.days.filter { !$0.isFuture }.count, goal: review.goals.stepsPerDay))
-                .accessibilityIdentifier(AccessibilityID.WeekReview.steps)
+            if model.stepsReadFailed {
+                WeekHealthReadWarning(message: "Schritte konnten nicht aus Health geladen werden.", model: model, week: review.weekStart)
+            } else {
+                Text(IntakeFormat.weekSteps(average: review.averageSteps, goalDays: review.stepGoalDays,
+                                            elapsedDays: review.days.filter { !$0.isFuture }.count, goal: review.goals.stepsPerDay))
+                    .accessibilityIdentifier(AccessibilityID.WeekReview.steps)
+            }
             if review.daysWithSteps > 0 {
                 GoalBars(days: review.days, values: review.days.map { $0.steps.map(Double.init) },
                          goals: review.days.map { Double($0.goalSteps) }, calendar: model.calendar,
@@ -315,11 +319,27 @@ struct WeekReviewView: View {
     }
 }
 
+private struct WeekHealthReadWarning: View {
+    let message: LocalizedStringResource
+    let model: WeekReviewModel
+    let week: PlanDay
+
+    var body: some View {
+        Label {
+            Text(message).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle")
+        }
+        Button("Erneut laden") {
+            Task { await model.retryHealthReads(for: week) }
+        }
+    }
+}
+
 /// The review and the first step of weekly planning show the same metrics and empty states.
 struct WeekSummaryRows: View {
     let review: WeekReview
-    let gitHub: RemoteClosed
-    var jira: RemoteClosed = .notConnected
+    let model: WeekReviewModel
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -334,8 +354,12 @@ struct WeekSummaryRows: View {
     private var rows: some View {
         summaryMetric("Erledigt", icon: "checkmark.circle.fill",
                       value: String(localized: "\(review.completedTasks) Aufgaben"),
-                      detail: jira.addingJira(to: WeekReviewModel.completedFooter(gitHub)))
-        if review.workoutMinutes == 0 && review.daysWithWater == 0 && review.daysWithMeals == 0 {
+                      detail: model.jira.addingJira(to: WeekReviewModel.completedFooter(model.gitHub)))
+        if model.workoutsReadFailed {
+            WeekHealthReadWarning(message: "Trainings aus anderen Apps konnten nicht aus Health geladen werden.",
+                                  model: model, week: review.weekStart)
+        }
+        if !model.workoutsReadFailed && review.workoutMinutes == 0 && review.daysWithWater == 0 && review.daysWithMeals == 0 {
             summaryHint(String(localized: "Keine Mahlzeiten, Getränke oder Trainings erfasst."), icon: "list.bullet")
         } else {
             if review.workoutMinutes > 0 {
@@ -343,7 +367,7 @@ struct WeekSummaryRows: View {
                 let duration = IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount, goal: goal)
                 summaryMetric("Training", icon: "figure.run", value: duration,
                               progress: goal > 0 ? min(1, Double(review.workoutMinutes) / Double(goal)) : nil)
-            } else {
+            } else if !model.workoutsReadFailed {
                 summaryHint(IntakeFormat.weekTraining(minutes: 0, count: 0, goal: 0), icon: "figure.run")
             }
             if review.daysWithWater > 0 {
