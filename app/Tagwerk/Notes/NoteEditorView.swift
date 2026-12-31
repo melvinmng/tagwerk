@@ -19,13 +19,18 @@ struct NoteEditorView: View {
 
     enum Mode { case view, edit }
 
-    @State var text = ""
-    /// The text this page wrote to the store last, or loaded when it opened. A stored text that differs came from outside.
-    @State var lastSavedText = ""
+    @State private var editor = NoteEditorSync()
+    var text: String {
+        get { editor.text }
+        nonmutating set { editor.text = newValue }
+    }
+    var lastSavedText: String { editor.lastSaved }
+    var hasConflict: Bool { editor.conflict != nil }
     @State var isLoaded = false
     @State var wasDeleted = false
     @State var selection: TextSelection?
     @State var mode: Mode = .edit
+    @State private var checkedInitialLock = false
     @State private var isFinding = false
     @State private var pendingFind = false
     @FocusState var isTextFocused: Bool
@@ -65,7 +70,7 @@ struct NoteEditorView: View {
         let lock = environment.noteLock
         let isConcealed = note.map { lock.isConcealed($0, in: store) } ?? false
         let isProtected = note.map { lock.isProtected($0, in: store) } ?? false
-        Group {
+        ZStack {
             if isConcealed {
                 // Nothing of the note is loaded while it is hidden: the text only reaches this page after the unlock.
                 LockedContentView(kind: .note) { _ = await lock.unlock(reason: NoteLock.reason) }
@@ -84,25 +89,27 @@ struct NoteEditorView: View {
                 isFinding = false
             }
         }
-        // A hidden note asks once when it appears; a failed or cancelled check leaves the lock screen standing (the system
-        // sheet may move the scene to inactive, so the scene phase is not part of the task id).
-        .task(id: isConcealed) {
-            guard isConcealed else { return }
-            isMovingNote = false
-            guard scenePhase == .active else { return }
+        .onChange(of: isConcealed) { _, concealed in
+            if concealed { synchronize(.refresh) }
+        }
+        // Ask on entry only. Relocking an open editor must not start another authentication prompt.
+        .task {
+            guard !checkedInitialLock else { return }
+            checkedInitialLock = true
+            guard isConcealed, scenePhase == .active else { return }
             _ = await lock.unlock(reason: NoteLock.reason)
         }
         .noteLockIntro(ids: $lockIntroIDs, store: store)
     }
 
-    private func editorBody(_ note: NoteRecord?) -> some View {
+    private func editorContent(_ note: NoteRecord?) -> some View {
         let heading = note.map { NotesListView.editorHeading(for: $0, now: .now, calendar: environment.planning.calendar) }
         return content
             .undoCapsuleHost(.sheet)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let note, mode == .view, isRecipeNote(note) {
                     Button {
-                        saveText()
+                        guard saveIfCurrent() else { return }
                         isAddingToShopping = true
                     } label: {
                         HStack(spacing: 10) {
@@ -129,7 +136,7 @@ struct NoteEditorView: View {
             .navigationSubtitle(heading?.detail ?? "")
             .navigationBarTitleDisplayMode(.inline)
             // The running Bible Study session of this note (BS1b); it takes no space without one.
-            .safeAreaInset(edge: .top, spacing: 0) { BibleSessionBar(noteID: noteID, store: store, saveText: saveText) }
+            .safeAreaInset(edge: .top, spacing: 0) { BibleSessionBar(noteID: noteID, store: store, saveText: saveIfCurrent) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if mode == .edit, isTextFocused, !isFinding { formattingBar(isBibleStudy: note?.kind == .bibleStudy) }
             }
@@ -154,7 +161,7 @@ struct NoteEditorView: View {
                 ToolbarItem(placement: .topBarTrailing) { moreMenu(note) }
             }
             // The page saves first, so the assistant reads what is on the screen.
-            .noteAssistantEntry(.note(noteID), store: store, isEnabled: showsAssistant, beforeOpening: saveText)
+            .noteAssistantEntry(.note(noteID), store: store, isEnabled: showsAssistant, beforeOpening: saveIfCurrent)
             .photosPicker(isPresented: $isChoosingPhotos, selection: $photoItems, matching: .images)
             .onChange(of: photoItems) { _, items in
                 guard !items.isEmpty else { return }
@@ -176,7 +183,6 @@ struct NoteEditorView: View {
                                      actions: NoteInsertActions(onScanFinished: addScan, onDrawingFinished: finishDrawing, onRename: renameAttachment,
                                                                 onTableFinished: finishTable, onEditTableAsText: { beginEditing(atLine: $0) }))
             .checkboxTask($checkboxTask, model: environment.taskList, isCurrent: isCurrentCheckboxTask, onCreated: markCheckboxAsTask)
-            .alert(failureText ?? "", isPresented: failureBinding) { Button("OK", role: .cancel) {} }
             .alert(notice ?? "", isPresented: noticeBinding) { Button("OK", role: .cancel) {} }
             .sheet(isPresented: $isMovingNote) {
                 NoteFolderPickerSheet(store: store, title: "Bewegen nach", currentFolderID: note?.folderID,
@@ -195,15 +201,23 @@ struct NoteEditorView: View {
                     notice = String(localized: "Als „\(shown)“ gesichert.")
                 }
             }
+    }
+
+    private func editorBody(_ note: NoteRecord?) -> some View {
+        return ZStack {
+            if let conflict = editor.conflict {
+                conflictView(conflict).id(conflict)
+            } else {
+                editorContent(note)
+            }
+        }
+            .alert(failureText ?? "", isPresented: failureBinding) { Button("OK", role: .cancel) {} }
             .onAppear {
-                store.registerFlush(id: flushID) {
-                    guard isLoaded, !wasDeleted else { return }
-                    saveText()
-                }
-                guard !isLoaded else { return }
-                text = note?.text ?? ""
-                lastSavedText = text
+                store.registerFlush(id: flushID, noteID: noteID, saveText)
+                let firstLoad = !isLoaded
                 isLoaded = true
+                synchronize(.refresh)
+                guard firstLoad, isLoaded, !wasDeleted else { return }
                 // A new or empty note, a journal entry that is still the template and a running Bible Study session
                 // open for writing; a note with text opens as a page.
                 let isRunningSession = store.openSession(noteID: noteID) != nil
@@ -211,6 +225,7 @@ struct NoteEditorView: View {
                     || (note?.kind == .journal && JournalTemplate.isOnlyTemplate(text))
                     || (note?.kind == .free && RecipeNote.isOnlyTemplate(text))
                 mode = isRunningSession || isUntouched ? .edit : .view
+                guard !hasConflict else { return }
                 // A running Bible Study session starts with the cursor below its new section.
                 if isRunningSession { selection = TextSelection(insertionPoint: text.endIndex) }
                 resumeTextRecognition()
@@ -218,48 +233,57 @@ struct NoteEditorView: View {
             .onChange(of: text) { _, value in inserts.finishAttachmentUndo(environment.undo, unlessUnchanged: value) }
             // Debounced saving: every keystroke restarts the wait.
             .task(id: text) {
-                guard isLoaded, !wasDeleted else { return }
+                guard isLoaded, !wasDeleted, !hasConflict, text != lastSavedText else { return }
                 try? await Task.sleep(for: .milliseconds(500))
                 if !Task.isCancelled { saveText() }
             }
-            // A change of the note from outside (the translation, a confirmed suggestion) replaces the text on this page;
-            // otherwise the delayed save above would write the old text over it.
-            .onChange(of: store.revision) { adoptStoredText() }
+            .onChange(of: store.revision) { synchronize(.refresh) }
+            .onChange(of: note?.text) { synchronize(.refresh) }
             .onDisappear {
                 inserts.finishAttachmentUndo(environment.undo)
                 NotesNavigationLog.editorDisappeared(noteID: noteID, pathHoldsNote: environment.pluginPath.contains(.note(noteID)))
                 store.unregisterFlush(id: flushID)
                 guard isLoaded, !wasDeleted else { return }
-                saveText()
-                let savedText = text
-                // Behind the lock the page keeps no text; it loads the stored text again when it appears, even if a temporary
-                // cover (camera, Quick Look, insert sheet) interrupted disappearance.
-                let isConcealed = store.note(id: noteID).map { environment.noteLock.isConcealed($0, in: store) } ?? false
-                defer {
-                    if isConcealed {
-                        // A running import must not write into the text that is loaded after the unlock.
-                        imports.cancelAll()
-                        text = ""
-                        lastSavedText = ""
-                        selection = nil
-                        isLoaded = false
-                        resetPresentations()
-                    }
-                }
-                // A cover or picker can make the editor disappear briefly. Keep the note and its pending imports intact.
+                let ready = synchronize(.save, leaving: true)
+                // A cover or picker can make the editor disappear briefly.
                 guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting, !isMovingNote else { return }
-                // The page is really going away: an import that still waits would write attachment files for a note that
-                // `deleteIfEmpty` removes now.
                 imports.cancelAll()
-                store.deleteIfEmpty(noteID)
-                // An attachment goes only when its reference is gone from the saved text, not while the user is still writing.
-                if store.note(id: noteID) != nil { store.attachments?.removeUnreferenced(noteID: noteID, text: savedText) }
+                if ready { store.finishEditing(noteID) }
             }
     }
 
-    /// Closes everything the page presents on top of the note (camera, pickers, Quick Look, sheets, alerts). Called when the
-    /// note is locked: the page keeps its state while the lock screen stands in for it, and after the unlock a stale cover would
-    /// show again (Quick Look on a deleted export file, the camera, a sheet about the old text).
+    private func conflictView(_ conflict: NoteEditorSync.Conflict) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Dein Entwurf weicht von der gespeicherten Notiz ab. Wähle eine Fassung aus. Die andere wird verworfen.")
+                if store.editorDrafts.isTemporary(noteID) {
+                    Text("Der Entwurf bleibt nur verfügbar, solange die App läuft.").font(.footnote).foregroundStyle(.secondaryText)
+                }
+                Text("Dein Entwurf").font(.headline).accessibilityAddTraits(.isHeader)
+                versionText(conflict.local)
+                Text("Gespeicherte Fassung").font(.headline).accessibilityAddTraits(.isHeader)
+                versionText(conflict.stored)
+                Button("Entwurf übernehmen") { synchronize(.useDraft(conflict)) }
+                    .secondaryFormAction()
+                Button("Gespeicherte Fassung behalten") { synchronize(.useStored(conflict)) }
+                    .secondaryFormAction()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+        }
+        .navigationTitle("Konflikt")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func versionText(_ value: String) -> some View {
+        Text(verbatim: value.isEmpty ? String(localized: "Leer") : value)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// A lock or conflict replaces the editor. Its old covers and sheets must not reopen over another version.
     private func resetPresentations() {
         previewURL = nil
         isTakingPhoto = false
@@ -291,7 +315,7 @@ struct NoteEditorView: View {
         case .edit:
             VStack(alignment: .leading, spacing: 0) {
                 gratitudeHeader
-                TextEditor(text: $text, selection: $selection)
+                TextEditor(text: $editor.text, selection: $selection)
                     .focused($isTextFocused)
                     .replaceDisabled()
                     .findNavigator(isPresented: $isFinding)
@@ -350,44 +374,42 @@ struct NoteEditorView: View {
 
     // MARK: Actions
 
-    /// Writes the text to the store. Every write of this page goes through here, so `lastSavedText` always names what the
-    /// page stored itself (`NoteEditorSync`).
-    func saveText() {
-        // A page that holds no text (the note is locked or the page is closed) must not write its empty text over the note.
-        guard isLoaded, !wasDeleted else { return }
-        lastSavedText = text
-        store.updateText(noteID, text: text)
-    }
+    func saveText() { _ = saveIfCurrent() }
 
-    /// Follows a change of the stored note that did not come from this page.
-    private func adoptStoredText() {
-        guard isLoaded, !wasDeleted else { return }
-        // A failed read of the store is not a deleted note: the page stays and its own save writes the text again (#305).
-        let note: NoteRecord?
-        switch store.noteState(id: noteID) {
-        case .present(let record): note = record
-        case .absent: note = nil
-        case .unreadable(let error):
-            NotesNavigationLog.noteUnreadable(noteID: noteID, error: String(describing: error))
-            return
-        }
-        switch NoteEditorSync.resolution(local: text, lastSaved: lastSavedText, stored: note?.text, isTrashed: note?.deletedAt != nil) {
-        case .keep: break
-        case .adopt(let stored):
-            // The cursor keeps its place while it still lies inside the new text, otherwise it goes to the end.
-            if mode == .edit {
-                let offset = selection.flatMap { Self.insertionOffset(of: $0, in: text) } ?? stored.count
-                selection = TextSelection(insertionPoint: stored.index(stored.startIndex, offsetBy: min(offset, stored.count)))
-            } else {
-                selection = nil
+    func saveIfCurrent() -> Bool { synchronize(.save) }
+
+    @discardableResult
+    private func synchronize(_ action: NoteEditorSync.Action, leaving: Bool = false) -> Bool {
+        guard isLoaded, !wasDeleted else { return false }
+        let previous = text
+        let result = editor.synchronize(action, noteID: noteID, store: store, lock: environment.noteLock)
+        switch result {
+        case .ready:
+            if text != previous {
+                if mode == .edit {
+                    let offset = selection.flatMap { Self.insertionOffset(of: $0, in: previous) } ?? text.count
+                    selection = TextSelection(insertionPoint: text.index(text.startIndex, offsetBy: min(offset, text.count)))
+                } else {
+                    selection = nil
+                }
             }
-            text = stored
-            lastSavedText = stored
+            return true
+        case .pending, .concealed:
+            if result == .concealed { isLoaded = false }
+            inserts.finishAttachmentUndo(environment.undo)
+            isTextFocused = false
+            selection = nil
+            imports.cancelAll()
+            resetPresentations()
         case .close:
-            NotesNavigationLog.editorClosed(noteID: noteID, reason: note == nil ? "note missing" : "note in the trash")
+            NotesNavigationLog.editorClosed(noteID: noteID, reason: "note missing or in the trash")
+            imports.cancelAll()
             wasDeleted = true
-            dismiss()
+            if !leaving { dismiss() }
+        case .failed:
+            failureText = String(localized: "Die Notiz konnte nicht gelesen oder gesichert werden.")
         }
+        return false
     }
 
     /// The character offset of a cursor (a selection of a range counts by its start), or `nil` without one.
@@ -438,9 +460,9 @@ struct NoteEditorView: View {
         saveText()
     }
 
-    /// "Fertig": saves at once, so the list and the page never show an older text, and shows the page.
+    /// "Fertig" switches to the rendered page only after the save succeeds.
     func finishEditing() {
-        saveText()
+        guard saveIfCurrent() else { return }
         isTextFocused = false
         mode = .view
     }

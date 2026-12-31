@@ -59,7 +59,7 @@
 - Nichts davon steht in Logs, im Chatverlauf oder in `ChatStore`.
 
 **Eingang:**
-- Höchstens 20 offene Einträge; ältere als 14 Tage werden beim Import verworfen.
+- Neue Einträge verdrängen keine älteren. Beim Lesen verfallen Einträge nach 14 Tagen.
 - Dateien bis 25 MB je Eintrag. Größere werden in der Erweiterung abgelehnt, mit dem Hinweis „Zu groß für Tagwerk (höchstens 25 MB)“.
 - Grund: Die Speichergrenze der Erweiterung liegt bei etwa 120 MB. Dateien werden deshalb per `loadFileRepresentation` kopiert, nicht in den Speicher geladen.
 
@@ -215,8 +215,8 @@
 **`ShareTarget`:** `.task`, `.note`, `.shopping`, `.recipe`, `.mailTask`.
 
 **`ShareInbox(directory: URL, now: () -> Date, fileManager:)`** mit diesen Funktionen:
-- `write(_ item:, copying files: [URL])`: kopiert die Dateien nach `<dir>/<id>/`, schreibt `<dir>/<id>.json` atomar und begrenzt den Eingang auf 20 Einträge. Ist er voll, wird der älteste verworfen.
-- `pending() -> [ShareInboxItem]`: Einträge nach `createdAt` sortiert. Älter als 14 Tage, unlesbar oder eine unbekannte Version wird gelöscht.
+- `write(_:copying:)` kopiert die Dateien in einen neuen Ordner `<dir>/<id>/` und veröffentlicht danach `<dir>/<id>.json` atomar. Eine bereits belegte ID wird abgewiesen.
+- `pending() -> [ShareInboxItem]` sortiert nach `createdAt`. Vorübergehend unlesbare Einträge bleiben erhalten. Abgelaufene oder beschädigte Einträge und Einträge mit unbekannter Version werden entfernt.
 - `markOffered(id)` erhöht `offeredCount`.
 - `remove(id)` löscht JSON und Ordner.
 - `fileURL(for:in:)` liefert den Pfad einer Datei.
@@ -227,7 +227,7 @@
   - `pending_sortsByCreation`
   - `oldItems_areDropped`
   - `unknownVersion_isDropped`
-  - `full_dropsOldest`
+  - `brokenSourceRollsBackOnlyTheNewShare`
   - `remove_deletesFiles`
   - `markOffered_increments`
   - `filesAreCopiedNotMoved`

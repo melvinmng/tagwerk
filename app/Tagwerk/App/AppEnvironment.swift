@@ -349,7 +349,9 @@ final class AppEnvironment {
         self.eventSearcher = searcher
         self.remindersProvider = reminders
         let attachments = NoteAttachmentStore(context: context)
-        let noteStore = NoteStore(context: context, attachments: attachments)
+        let draftDirectory = modelContainer.configurations.first?.isStoredInMemoryOnly == false
+            ? URL.applicationSupportDirectory.appending(path: "NoteEditorDrafts", directoryHint: .isDirectory) : nil
+        let noteStore = NoteStore(context: context, attachments: attachments, draftDirectory: draftDirectory)
         // The fixed folders must exist before the first frame; a restore may bring notes without them.
         noteStore.ensureDefaultFolders()
         attachments.purgeOrphans(existingNoteIDs: Set(noteStore.allNotes().map(\.id)))

@@ -70,7 +70,7 @@ private struct NoteAssistantEntryModifier: ViewModifier {
     let store: NoteStore
     let isEnabled: Bool
     /// Runs before the chat opens, e.g. the editor saves its text so the assistant reads what is on the screen.
-    let beforeOpening: () -> Void
+    let beforeOpening: () -> Bool
     @State private var asksConsent = false
 
     func body(content: Content) -> some View {
@@ -97,7 +97,7 @@ private struct NoteAssistantEntryModifier: ViewModifier {
     }
 
     private func open() {
-        beforeOpening()
+        guard beforeOpening() else { return }
         NoteAssistantEntry.open(target, assistant: environment.assistant)
     }
 }
@@ -105,7 +105,7 @@ private struct NoteAssistantEntryModifier: ViewModifier {
 extension View {
     /// The assistant button of the notes for `target`; hidden where the assistant has no access (see `NoteAssistantEntry.isOffered`).
     func noteAssistantEntry(_ target: NoteAssistantEntry.Target, store: NoteStore, isEnabled: Bool = true,
-                            beforeOpening: @escaping () -> Void = {}) -> some View {
+                            beforeOpening: @escaping () -> Bool = { true }) -> some View {
         modifier(NoteAssistantEntryModifier(target: target, store: store, isEnabled: isEnabled, beforeOpening: beforeOpening))
     }
 }

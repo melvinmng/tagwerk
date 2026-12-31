@@ -29,14 +29,14 @@ extension NoteEditorView {
             if let note, isRecipeNote(note) {
                 Button {
                     // The recipe sheet reads the saved text of the note.
-                    saveText()
+                    guard saveIfCurrent() else { return }
                     isAddingToShopping = true
                 } label: { Label("Zutaten auf die Einkaufsliste", systemImage: "cart.badge.plus") }
             }
             if let note, RecipeTranslationModel.isOffered(note, store: store) {
                 Button {
                     // The translation reads the saved text of the note.
-                    saveText()
+                    guard saveIfCurrent() else { return }
                     translation = RecipeTranslationModel(noteID: noteID, store: store, translator: environment.recipeTranslator,
                                                          recipeLanguage: environment.settings.resolvedRecipeLanguage)
                 } label: { Label("Übersetzen …", systemImage: "globe") }
@@ -53,7 +53,7 @@ extension NoteEditorView {
             Section {
                 // The trash is the way back, so deleting does not ask.
                 Button(role: .destructive) {
-                    saveText()
+                    guard saveIfCurrent() else { return }
                     wasDeleted = true
                     store.trash(noteID, undo: environment.undo)
                     dismiss()
@@ -73,13 +73,13 @@ extension NoteEditorView {
         let privateFolders = store.privateFolderIDs()
         if note.isLocked {
             Button {
-                saveText()
+                guard saveIfCurrent() else { return }
                 lock.removeLock([noteID], store: store)
             } label: { Label("Sperre aufheben", systemImage: "lock.open") }
             Text(NoteLock.assistantNotice(isUnlocked: !store.lockHoldsBack(true)))
         } else if lock.canLock(note, privateFolderIDs: privateFolders) {
             Button {
-                saveText()
+                guard saveIfCurrent() else { return }
                 lock.requestLock([noteID], store: store, introFor: { lockIntroIDs = $0 })
                 // Without the explanation the note is locked now: the page closes. With it, the sheet locks later.
                 if !lock.needsIntro { dismiss() }

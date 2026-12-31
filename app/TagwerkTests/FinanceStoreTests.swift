@@ -438,9 +438,103 @@ struct FinanceStoreTests {
         #expect(saving.goalID == goal.id && expense.goalID == nil)
     }
 
-    @Test func plannedItems_areSortedByDay_andSavingReadsAsExpense() {
-        let late = store.addPlannedItem(FinancePlannedItemDraft(title: "Spät", direction: .saving, amountCents: -500, dayKey: "2027-03-01"))
-        let early = store.addPlannedItem(FinancePlannedItemDraft(title: "Früh", direction: .income, amountCents: 700, dayKey: "2026-12-01"))
+    @Test func plannedCreationRetriesOnceAfterFailureAndIgnoresRepeatedSubmissions() throws {
+        let draft = FinancePlannedItemDraft(title: "Refund", direction: .income, amountCents: 500,
+                                            dayKey: "2026-01-01", isIncluded: false, note: "Receipt")
+        let values = FinancePlannedFormValues(draft: draft, amount: "12", date: today.startDate(in: calendar), calendar: calendar)
+        let submission = FinancePlannedSubmission()
+        let mode = FinancePlannedSheet.Mode.template(draft)
+        let otherStore = store
+        var attempts = 0
+        let items = FinanceStore(context: container.mainContext, savePlannedChange: { context in
+            attempts += 1
+            if attempts == 1 { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+            // The context is clean again, but the original submission has not returned yet.
+            #expect(!submission.save(values, mode: mode, store: otherStore))
+        })
+
+        #expect(!submission.save(values, mode: mode, store: items))
+        #expect(submission.showsError)
+        #expect(!container.mainContext.hasChanges)
+        #expect(items.plannedItems().isEmpty)
+        #expect(items.revision == 0)
+        #expect(!submission.save(values, mode: mode, store: items))
+
+        submission.showsError = false
+        #expect(submission.save(values, mode: mode, store: items))
+        #expect(!submission.save(values, mode: mode, store: items))
+        #expect(attempts == 2)
+        #expect(items.revision == 1)
+        var expected = draft
+        expected.amountCents = 1_200
+        expected.dayKey = "2026-11-18"
+        let reader = ModelContext(container)
+        let persisted = try reader.fetch(FetchDescriptor<FinancePlannedItemRecord>())
+        #expect(persisted.map(\.editDraft) == [expected])
+    }
+
+    @Test func plannedEditRestoresOriginalOnFailureAndRetriesInPlace() throws {
+        let original = FinancePlannedItemDraft(title: "Travel", amountCents: 500, dayKey: "2026-12-01")
+        let id = try #require(store.addPlannedItem(original)).id
+        let draft = FinancePlannedItemDraft(title: "Refund", direction: .income, isIncluded: false, note: "Receipt")
+        let values = FinancePlannedFormValues(draft: draft, amount: "12", date: today.startDate(in: calendar), calendar: calendar)
+        let submission = FinancePlannedSubmission()
+        var fail = true
+        let items = FinanceStore(context: container.mainContext, savePlannedChange: { context in
+            if fail { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        })
+        #expect(!submission.save(values, mode: .edit(id), store: items))
+        #expect(submission.showsError)
+        #expect(!container.mainContext.hasChanges)
+        #expect(items.plannedItems().map(\.editDraft) == [original])
+        #expect(items.revision == 0)
+
+        fail = false
+        submission.showsError = false
+        #expect(submission.save(values, mode: .edit(id), store: items))
+        #expect(items.plannedItems().map(\.id) == [id])
+        #expect(items.plannedItems().first?.editDraft == values.saveDraft)
+        #expect(items.revision == 1)
+    }
+
+    @Test func missingPlannedItemKeepsTheEditOpenWithoutCreatingAReplacement() {
+        let draft = FinancePlannedItemDraft(title: "Refund")
+        let values = FinancePlannedFormValues(draft: draft, amount: "12", date: today.startDate(in: calendar), calendar: calendar)
+        let submission = FinancePlannedSubmission()
+        #expect(!submission.save(values, mode: .edit(UUID()), store: store))
+        #expect(submission.showsError)
+        #expect(store.plannedItems().isEmpty)
+        #expect(store.revision == 0)
+    }
+
+    @Test func plannedSavesLeaveUnrelatedPendingChangesUntouched() throws {
+        let original = FinancePlannedItemDraft(title: "Travel", amountCents: 500, dayKey: "2026-12-01")
+        let id = try #require(store.addPlannedItem(original)).id
+        let account = try addAccount("Cash")
+        let revision = store.revision
+        account.name = "Pending"
+        let draft = FinancePlannedItemDraft(title: "Refund")
+        let values = FinancePlannedFormValues(draft: draft, amount: "12", date: today.startDate(in: calendar), calendar: calendar)
+        let submission = FinancePlannedSubmission()
+        #expect(!submission.save(values, mode: .create, store: store))
+        #expect(submission.showsError)
+        #expect(!store.update(plannedItem: id, draft))
+        #expect(store.revision == revision)
+        #expect(store.plannedItems().map(\.editDraft) == [original])
+        #expect(account.name == "Pending")
+        #expect(container.mainContext.hasChanges)
+        let reader = ModelContext(container)
+        let accounts = try reader.fetch(FetchDescriptor<FinanceAccountRecord>())
+        #expect(accounts.map(\.name) == ["Cash"])
+    }
+
+    @Test func plannedItems_areSortedByDay_andSavingReadsAsExpense() throws {
+        let late = try #require(store.addPlannedItem(.init(title: "Spät", direction: .saving, amountCents: -500,
+                                                           dayKey: "2027-03-01")))
+        let early = try #require(store.addPlannedItem(.init(title: "Früh", direction: .income, amountCents: 700,
+                                                            dayKey: "2026-12-01")))
         #expect(store.plannedItems().map(\.title) == ["Früh", "Spät"])
         #expect(late.direction == .expense && late.amountCents == 500 && early.direction == .income)
         store.setIncluded(early.id, false)
@@ -676,7 +770,7 @@ struct FinanceStoreTests {
         store.deleteBalance(balance.id); expectBump("deleteBalance")
         let item = store.addRecurring(FinanceRecurringDraft(title: "R")); expectBump("addRecurring")
         store.setPaused(item.id, true); expectBump("setPaused")
-        let planned = store.addPlannedItem(FinancePlannedItemDraft(title: "P")); expectBump("addPlannedItem")
+        let planned = try #require(store.addPlannedItem(FinancePlannedItemDraft(title: "P"))); expectBump("addPlannedItem")
         store.setIncluded(planned.id, false); expectBump("setIncluded")
         let goal = store.addGoal(FinanceGoalDraft(title: "G")); expectBump("addGoal")
         let deletion = try #require(store.goalDeletion(goal.id))

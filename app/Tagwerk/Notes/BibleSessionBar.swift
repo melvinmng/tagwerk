@@ -8,7 +8,7 @@ struct BibleSessionBar: View {
     let noteID: UUID
     let store: NoteStore
     /// Saves the text of the editor; runs before the session is completed.
-    let saveText: () -> Void
+    let saveText: () -> Bool
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -92,7 +92,8 @@ struct BibleSessionBar: View {
     }
 
     private func complete(_ model: BibleSessionEndModel) {
-        model.complete(beforeCompleting: saveText)
+        guard saveText() else { return }
+        model.complete()
         asking = nil
         showsDone = true
         suggestion = environment.nextBibleStudySuggestionCard()

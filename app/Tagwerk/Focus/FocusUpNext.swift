@@ -23,11 +23,16 @@ struct FocusUpNextRow: Identifiable, Equatable {
     }
 }
 
-enum FocusUpNext {
+struct FocusUpNext {
+    let rows: [FocusUpNextRow]
+    let departure: FocusUpNextRow?
+
+    static let empty = FocusUpNext(rows: [], departure: nil)
+
     /// The next rows of today after `nowMinutes`: the end of the session's block first, then entries and departures
     /// in time order; gaps, the lunch break and past entries are left out. At most `limit` rows.
-    static func rows(timeline: [TimelineRow], blockEventID: String?, nowMinutes: Int, dayStart: Date,
-                     limit: Int = 3) -> [FocusUpNextRow] {
+    static func make(timeline: [TimelineRow], blockEventID: String?, nowMinutes: Int, dayStart: Date,
+                     limit: Int = 3) -> FocusUpNext {
         func minutes(_ date: Date) -> Int { Int((date.timeIntervalSince(dayStart) / 60).rounded(.down)) }
         var blockEnd: FocusUpNextRow?
         var others: [FocusUpNextRow] = []
@@ -51,6 +56,12 @@ enum FocusUpNext {
         }
         // The sort is stable: rows at the same minute keep the order of the timeline.
         let sorted = others.enumerated().sorted { ($0.element.startMinutes, $0.offset) < ($1.element.startMinutes, $1.offset) }.map(\.element)
-        return Array(((blockEnd.map { [$0] } ?? []) + sorted).prefix(limit))
+        // Earlier appointments may fill the preview before the first departure.
+        let departure = sorted.first { row in
+            if case .departure = row.kind { return true }
+            return false
+        }
+        let rows = Array(((blockEnd.map { [$0] } ?? []) + sorted).prefix(limit))
+        return FocusUpNext(rows: rows, departure: departure)
     }
 }

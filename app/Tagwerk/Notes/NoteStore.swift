@@ -39,7 +39,10 @@ final class NoteStore {
     @ObservationIgnored var redistributionUndo: (planID: UUID, noticeID: UUID, dismiss: @MainActor () -> Void)?
     @ObservationIgnored let readingPlansCache = NoteFetchCache<BibleReadingPlanRecord>()
     @ObservationIgnored private var privateFolderIDsCache: Set<UUID>?
-    @ObservationIgnored private var pendingFlushes: [UUID: @MainActor () -> Void] = [:]
+    @ObservationIgnored private var pendingFlushes: [UUID: (noteID: UUID?, flush: @MainActor () -> Void)] = [:]
+    /// Unresolved versions belong to the note across navigation and lock sessions. Keep them out of
+    /// SwiftData, search, backup and cloud sync. Concurrent editors can leave distinct drafts.
+    @ObservationIgnored let editorDrafts: NoteEditorDrafts
     @ObservationIgnored nonisolated(unsafe) private var didSaveObserver: (any NSObjectProtocol)?
 
     /// Called when Bible Study sessions or their availability change: the reminder names the next verse and drops the day of a
@@ -51,7 +54,9 @@ final class NoteStore {
     @ObservationIgnored let attachments: NoteAttachmentStore?
 
     init(context: ModelContext, saveContext: @escaping (ModelContext) throws -> Void = { try $0.save() },
-         now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil) {
+         now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil,
+         draftDirectory: URL? = nil) {
+        editorDrafts = NoteEditorDrafts(directory: draftDirectory)
         self.context = context
         self.saveContext = saveContext
         self.now = now
@@ -79,8 +84,8 @@ final class NoteStore {
         privateFolderIDsCache = nil
     }
 
-    func registerFlush(id: UUID, _ action: @escaping @MainActor () -> Void) {
-        pendingFlushes[id] = action
+    func registerFlush(id: UUID, noteID: UUID? = nil, _ action: @escaping @MainActor () -> Void) {
+        pendingFlushes[id] = (noteID, action)
     }
 
     func unregisterFlush(id: UUID) {
@@ -88,7 +93,7 @@ final class NoteStore {
     }
 
     func flushPendingEdits() {
-        for action in pendingFlushes.values { action() }
+        for entry in pendingFlushes.values { entry.flush() }
     }
 
     func privateFolderIDs() -> Set<UUID> {
@@ -314,11 +319,22 @@ final class NoteStore {
 
     /// Replaces the text; the change date moves only when the text differs.
     func updateText(_ id: UUID, text: String) {
-        guard let record = note(id: id), record.text != text else { return }
+        guard let record = note(id: id) else { return }
+        _ = saveEditorText(text, to: record)
+    }
+
+    func saveEditorText(_ text: String, to record: NoteRecord) -> Bool {
+        guard record.text != text else { return true }
+        let previous = (record.text, record.updatedAt)
         record.text = text
         record.updatedAt = now()
         // The autosave of a free note or a Bible Study note changes nothing the habits read; a journal entry does (written or not).
-        save(affectsHabits: record.kind != .free && record.kind != .bibleStudy)
+        guard save(affectsHabits: record.kind != .free && record.kind != .bibleStudy) else {
+            // The context is shared. Revert only this edit before another writer can persist it.
+            (record.text, record.updatedAt) = previous
+            return false
+        }
+        return true
     }
 
     /// Pinning is not a change of the note: the change date stays.
@@ -353,6 +369,15 @@ final class NoteStore {
     func delete(_ id: UUID) {
         guard let record = note(id: id) else { return }
         deletePermanently([record])
+    }
+
+    /// Never prune files or an empty note while another version may still need them.
+    func finishEditing(_ id: UUID) {
+        guard !pendingFlushes.values.contains(where: { $0.noteID == id }), editorDrafts.canPrune(id),
+              case .present(let note) = noteState(id: id), note.deletedAt == nil else { return }
+        let savedText = note.text
+        deleteIfEmpty(id)
+        if self.note(id: id) != nil { attachments?.removeUnreferenced(noteID: id, text: savedText) }
     }
 
     /// Removes a note that holds only whitespace, e.g. when the editor closes. A journal entry that still holds only
@@ -405,6 +430,7 @@ final class NoteStore {
         deleteOpenSessions(noteIDs: ids)
         for record in records { context.delete(record) }
         guard save(affectsBibleStudy: affectsBibleStudy) else { return [] }
+        for id in ids { editorDrafts.delete(id) }
         attachments?.finishTrashDeletion(at: files)
         return ids
     }
@@ -423,12 +449,15 @@ final class NoteStore {
     private func deletePermanently(_ records: [NoteRecord]) {
         guard !records.isEmpty else { return }
         let affectsBibleStudy = records.contains { $0.deletedAt == nil && $0.kind == .bibleStudy }
-        deleteOpenSessions(noteIDs: Set(records.map(\.id)))
+        let ids = Set(records.map(\.id))
+        deleteOpenSessions(noteIDs: ids)
         for record in records {
             attachments?.deleteAll(of: record.id)
             context.delete(record)
         }
-        save(affectsBibleStudy: affectsBibleStudy)
+        if save(affectsBibleStudy: affectsBibleStudy) {
+            for id in ids { editorDrafts.delete(id) }
+        }
     }
 
     // MARK: Folders
@@ -537,6 +566,7 @@ final class NoteStore {
               acceptsMovedNotes(folderID: folderID) else { return }
         if let folderID, lock.isConcealed(folderID: folderID, privateFolderIDs: privateFolderIDs()) { return }
         beforeMoving()
+        guard editorDrafts.canPrune(id) else { return }
         move(noteIDs: [id], to: folderID)
     }
 
