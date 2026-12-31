@@ -51,7 +51,7 @@ struct TaskEditorView: View {
 
     init(item: TaskItem, provider: any TaskProvider, calendar: Calendar, containers: [TaskContainer],
          addComment: TaskEditorModel.CommentAction? = nil, isReadOnly: Bool = false,
-         inboxIntent: GitHubInboxEdit.Intent = .details,
+         inboxIntent: InboxEdit.Intent = .details,
          onDelete: ((String) -> Void)? = nil, planning: PlanningModel? = nil,
          onShowDay: ((PlanDay) -> Void)? = nil, onSaved: @escaping (TaskItem, [String]) -> Void) {
         let gitHub = provider as? GitHubTaskProvider

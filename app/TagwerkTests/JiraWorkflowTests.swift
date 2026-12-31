@@ -32,6 +32,59 @@ struct JiraWorkflowTests {
         #expect(plan.fields == ["summary": .string("Neue Überschrift")])
     }
 
+    @Test func dateDraftWritesTheNativeFieldAndOnlyAcceptsItsReadback() async throws {
+        let source = DemoJira.provider(transport: network)
+        let items = try await source.openTasks()
+        let item = try #require(items.first)
+        let editor = TaskEditorModel(item: item, provider: source, inboxIntent: .dueDate)
+        await editor.prepareJira()
+        #expect(editor.draft.due != nil)
+        let due = DueDate(year: 2027, month: 1, day: 8)
+        editor.draft.due = due
+        let saved = await editor.save()
+        #expect(saved && editor.saved?.due == due)
+        let calls = await network.writes()
+        #expect(calls.count == 1 && calls.first?.body["fields"]["duedate"] == .string("2027-01-08"))
+        var clear = TaskEdit()
+        clear.due = .set(nil)
+        let result = try await source.apply(clear, to: item.id, expectedVersion: editor.saved?.version)
+        #expect(result.due == nil)
+    }
+
+    @Test func dateDraftDoesNotFollowAChangedAssignment() async throws {
+        let source = DemoJira.provider(transport: network)
+        let items = try await source.openTasks()
+        var stale = try #require(items.first)
+        stale.assignees = ["previous-account"]
+        let editor = TaskEditorModel(item: stale, provider: source, inboxIntent: .dueDate)
+        await editor.prepareJira()
+        #expect(editor.errorMessage != nil)
+        #expect(editor.draft.due == nil)
+        let calls = await network.writes()
+        #expect(calls.isEmpty)
+    }
+
+    @Test func ignoredDateAndRevokedSchedulePermissionKeepTheUndatedIssue() async throws {
+        let source = DemoJira.provider(transport: network)
+        let items = try await source.openTasks()
+        let item = try #require(items.first)
+        var edit = TaskEdit()
+        edit.due = .set(DueDate(year: 2027, month: 1, day: 8))
+        try await network.respond("/mypermissions", .object(["permissions": .object([
+            "EDIT_ISSUES": .object(["havePermission": .bool(true)])
+        ])]))
+        await #expect(throws: TaskWriteError.failed(JiraFailure.readOnly.message)) {
+            try await source.apply(edit, to: item.id, expectedVersion: item.version)
+        }
+        let denied = await network.writes()
+        #expect(denied.isEmpty)
+        try await network.respond("/issue/42", method: "PUT")
+        await #expect(throws: TaskWriteError.failed(JiraFailure.unknownWrite.message)) {
+            try await source.apply(edit, to: item.id, expectedVersion: item.version)
+        }
+        #expect(source.cachedTasks == items)
+    }
+
     @Test func permissionsRestrictOnlyTheAffectedFieldsAndTransitions() throws {
         var record = try JiraRecord(DemoJira.Service.issue(), site: site)
         record.permissions = ["EDIT_ISSUES"]

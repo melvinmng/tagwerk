@@ -77,6 +77,7 @@ struct DestinationPage: View {
         case .note(let id): NoteEditorView(noteID: id, store: environment.notes)
         case .morningDay(let day): MorningDayView(day: day)
         case .projectProgressOverview: ProjectProgressOverviewView()
+        case .undatedInbox: UndatedInboxView()
         case .gitHubInbox:
             if environment.isGitHubActive { GitHubInboxView().id(environment.gitHub.account) }
         case .gitHubPersonalInbox:

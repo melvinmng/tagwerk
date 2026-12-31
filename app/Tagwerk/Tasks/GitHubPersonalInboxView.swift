@@ -5,7 +5,7 @@ import TagwerkCore
 struct GitHubPersonalInboxView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var planning: GitHubInboxIssue?
-    @State private var editing: GitHubInboxEdit?
+    @State private var editing: InboxEdit?
     @State private var justClosed: TaskItem?
     @State private var assignmentWarning: String?
     @State private var plannedOnly = false
@@ -17,16 +17,19 @@ struct GitHubPersonalInboxView: View {
 
     var body: some View {
         let search = GitHubInboxSearch(query)
-        let issues = source.outsideProjects.filter { (!plannedOnly || $0.personalPlan != nil) && search.matches($0.item) }
+        let snapshot = TaskInboxSnapshot(environment: environment)
+        let issues = snapshot.outside.filter { (!plannedOnly || $0.personalPlan != nil) && search.matches($0.item) }
         let groups = Dictionary(grouping: issues, by: { $0.item.container.id })
         List {
-            if offline { Label("Nur lesbar, GitHub offline", systemImage: "icloud.slash") }
+            if let warning = snapshot.warning(.github) {
+                Label(warning, systemImage: "exclamationmark.triangle")
+            }
             if list.loadingSources.contains(.github) { ProgressView() }
             Toggle("Nur persönlich geplant", isOn: $plannedOnly)
             if let justClosed {
-                Button("Geschlossenes Issue öffnen") { editing = GitHubInboxEdit(item: justClosed) }
+                Button("Geschlossenes Issue öffnen") { editing = InboxEdit(item: justClosed) }
             }
-            if issues.isEmpty {
+            if issues.isEmpty && !list.loadingSources.contains(.github) && snapshot.warning(.github) == nil {
                 ContentUnavailableView {
                     Label("Keine passenden Issues", systemImage: search.isEmpty ? "tray" : "magnifyingglass")
                 } actions: {
@@ -78,7 +81,7 @@ struct GitHubPersonalInboxView: View {
 
     private func row(_ issue: GitHubInboxIssue) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button { editing = GitHubInboxEdit(item: issue.item) } label: {
+            Button { editing = InboxEdit(item: issue.item) } label: {
                 Text(verbatim: issue.item.title).font(.headline).multilineTextAlignment(.leading)
             }
             .accessibilityIdentifier("github.personalInbox.edit")

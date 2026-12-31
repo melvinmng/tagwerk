@@ -11,6 +11,10 @@ public enum TaskWriteError: Error, Equatable, Sendable {
     /// The source is only available from its offline cache; writing is blocked.
     case offline
     case failed(String)
+
+    public static var unconfirmedDate: Self {
+        .failed(String(localized: "Das Datum wurde nicht bestätigt. Lade die Aufgabe neu.", bundle: .module))
+    }
 }
 
 /// Why a task that was just written is not part of the user's lists any more.

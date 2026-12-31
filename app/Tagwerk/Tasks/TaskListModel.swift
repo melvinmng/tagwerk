@@ -120,6 +120,8 @@ final class TaskListModel {
     private(set) var lastHandedOver: HandedOverNotice?
     /// Sources whose current load has not finished yet.
     private(set) var loadingSources: Set<TaskSource> = []
+    /// A temporarily removed row cannot establish that its inbox is empty.
+    private(set) var pendingCompletions = Set<TaskID>()
     /// When each source last answered live (state `.loaded`). Cache-only answers, failures and sign-outs clear the entry,
     /// so the app never mistakes old data for a fresh load.
     private(set) var lastLoaded: [TaskSource: Date] = [:]
@@ -487,6 +489,8 @@ final class TaskListModel {
         // Loads that started before this moment must not bring the row back with their older snapshot.
         nextGeneration(for: id.source)
         let token = beginUndoOffer(title: before.title)
+        pendingCompletions.insert(id)
+        defer { pendingCompletions.remove(id) }
         items.removeAll { $0.id == id }
         let previous = completionWrite
         let jira = provider(for: id.source) as? JiraTaskProvider

@@ -300,6 +300,11 @@ struct TaskListView: View {
             // The shopping row's counter follows every reload of the tasks.
             .refreshable {
                 await model.refreshFromTaskList()
+                // Only an explicit pull checks for new unassigned work after a confirmed empty inbox.
+                if environment.modules.isEnabled(.remote), let jira = environment.activeJiraInboxSource,
+                   model.sourceStates[.jira] == .loaded, !jira.inbox.isLoading, !Task.isCancelled {
+                    await jira.inbox.load(jira)
+                }
                 await environment.shopping.reload()
             }
             .task {

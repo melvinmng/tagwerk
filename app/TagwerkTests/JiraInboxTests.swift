@@ -38,6 +38,37 @@ struct JiraInboxTests {
         #expect(TasksDestination.inboxes(github: true, jira: true) == [.gitHubInbox, .jiraInbox])
     }
 
+    @Test func entryDistinguishesInitialFilteredStaleFailedAndCompleteWithoutRequestingData() async throws {
+        let source = DemoJira.provider(transport: network)
+        _ = try await source.openTasks()
+        let inbox = source.inbox
+        let calls = await network.recorded().count
+        #expect(inbox.entry(at: Date(), lastSync: nil, live: true) == .check)
+        #expect(await network.recorded().count == calls)
+        await inbox.load(source)
+        let date = try #require(inbox.fetchedAt)
+        #expect(inbox.entry(at: date, lastSync: nil, live: true) == .hidden)
+        #expect(inbox.entry(at: date.addingTimeInterval(301), lastSync: nil, live: true) == .check)
+        #expect(inbox.entry(at: date, lastSync: date.addingTimeInterval(1), live: true) == .check)
+        #expect(inbox.entry(at: date, lastSync: nil, live: false) == .check)
+        let project = try #require(source.catalog.projects.first)
+        await inbox.load(source, filter: project.id)
+        #expect(inbox.entry(at: Date(), lastSync: nil, live: true) == .check)
+        try await network.respond("/search/jql", .issueList([issue]), method: "POST")
+        await inbox.load(source)
+        #expect(inbox.entry(at: Date(), lastSync: nil, live: true) == .populated(1))
+        await network.disconnect()
+        await inbox.load(source)
+        #expect(inbox.entry(at: Date(), lastSync: nil, live: false) == .populated(nil))
+        await network.disconnect(false)
+        try await network.respond("/search/jql", method: "POST", status: 403)
+        await inbox.load(source)
+        #expect(inbox.failure == .access)
+        #expect(inbox.entry(at: Date(), lastSync: nil, live: true) == .check)
+        await inbox.load(source)
+        #expect(inbox.entry(at: Date(), lastSync: nil, live: true) == .hidden)
+    }
+
     @Test func noImplicitSiteSearchAndNoPersonalTaskChanges() async throws {
         let source = DemoJira.provider(transport: network)
         let mine = try await source.openTasks()
