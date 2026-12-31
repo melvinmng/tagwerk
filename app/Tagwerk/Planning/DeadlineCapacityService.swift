@@ -1,5 +1,6 @@
 import Foundation
 import RemindersKit
+import SwiftData
 import TagwerkCore
 
 /// A read of an inclusive local-day interval, independent of the currently displayed planning page.
@@ -67,25 +68,25 @@ struct DeadlineCapacityService {
     var expectations: ([TaskItem], Date) -> [String: Int] = { _, _ in [:] }
 
     func snapshot(in range: ClosedRange<PlanDay>, asOf observation: Date? = nil) async throws -> DeadlineCapacitySnapshot {
-        let reminders = await planning.planningReminders()
+        let reminders = await planning.planningReminders().filter { !$0.isCompleted }
         let now = observation ?? planning.now()
         let calendar = planning.calendar
         let today = PlanDay(date: now, calendar: calendar)
+        let records = Dictionary(reminders.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var seen = Set<TaskID>()
-        let open = planning.taskList.items.filter { !$0.isCompleted && seen.insert($0.id).inserted }
-        var series = planning.recurringSeries(open: open, reminders: reminders)
-        let known = Set(series.map(\.id))
-        for task in open where !known.contains(task.id) {
-            if let recurrence = task.recurrence {
-                series.append(RecurringSeries(id: task.id, title: task.title, recurrence: recurrence))
-            }
+        let open = planning.taskList.items.compactMap { task -> TaskItem? in
+            guard !task.isCompleted, seen.insert(task.id).inserted else { return nil }
+            guard task.id.source == .reminders else { return task }
+            return currentReminder(records[task.id.rawValue], for: task)
         }
+        let series = planning.recurringSeries(open: open, reminders: reminders)
         let rules = planning.recurrenceRules(for: series)
-        let state = planning.resolvedDayPlans(in: range, series: series)
+        let state = planning.resolvedDayPlans(in: range, series: series, openTasks: open)
         let events = state.plans.flatMap(\.deadlines).filter(\.isEvent)
         let anchors = planning.deadlineAnchors(for: events) { state.links[$0] }
         let ordinaryStart = today.adding(days: -60, calendar: calendar)
-        let windows = sessionStarts(plans: state.plans, series: series, today: today, calendar: calendar)
+        let previous = try previousOccurrences(for: series)
+        let windows = sessionStarts(plans: state.plans, series: series, previous: previous, today: today, calendar: calendar)
         let first = windows.values.compactMap { $0.values.min() }.min() ?? max(today, range.lowerBound)
         let history = workHistory(from: min(first, ordinaryStart).startDate(in: calendar), until: now)
         let worked = open.reduce(into: [TaskID: Int]()) { result, task in
@@ -99,11 +100,14 @@ struct DeadlineCapacityService {
         var plans: [DayPlan] = []
         if prefix < range.lowerBound {
             let before = prefix...range.lowerBound.adding(days: -1, calendar: calendar)
-            plans = planning.resolvedDayPlans(in: before, series: series, withDeadlines: false).plans
+            plans = planning.resolvedDayPlans(in: before, series: series, withDeadlines: false, openTasks: open).plans
         }
         plans += state.plans
+        let closed = Dictionary(grouping: previous, by: \.value)
         let inputs = plans.map { plan in
             var remaining = Dictionary(uniqueKeysWithValues: plan.recurringOccurrenceIDs.map { ($0, 0) })
+            // An early completion also closes the session for blocks still ahead of the observation time.
+            for (id, _) in closed[plan.day] ?? [] { remaining[id] = 0 }
             if range.contains(plan.day), plan.day >= today {
                 for item in plan.recurring where !item.isDone {
                     let start = windows[item.taskID]?[plan.day] ?? plan.day
@@ -135,6 +139,20 @@ struct DeadlineCapacityService {
                                         expectedMinutes: expectations(open, now))
     }
 
+    /// The task list supplies visibility and the local estimate. Only a live record in the same
+    /// selected list can supply reminder fields. A moved task needs a fresh list entry first.
+    func currentReminder(_ record: ReminderRecord?, for task: TaskItem) -> TaskItem? {
+        guard planning.reminderStore.accessState == .fullAccess,
+              let record, record.id == task.id.rawValue, !record.isCompleted,
+              record.listID == task.container.id, record.listID != planning.settings.shoppingListID,
+              planning.settings.selectedReminderListIDs?.contains(record.listID) ?? true else { return nil }
+        let list = ListInfo(id: record.listID, title: task.container.name, colorHex: task.container.colorHex, kind: .other)
+        var current = ReminderMapping.taskItem(record, list: list)
+        current.estimateMinutes = task.estimateMinutes
+        current.editableFields = task.editableFields
+        return current
+    }
+
     /// Treat explicit links as evidence of elapsed work. Matching a title alone in the past is ambiguous.
     private func workHistory(from start: Date, until now: Date) -> DeadlineWorkHistory {
         let raw = planning.readEvents(in: DateInterval(start: start, end: now), hypothetical: [])
@@ -147,7 +165,24 @@ struct DeadlineCapacityService {
         return DeadlineWorkHistory(from: start, until: now, blocks: events, links: ids)
     }
 
-    private func sessionStarts(plans: [DayPlan], series: [RecurringSeries], today: PlanDay,
+    /// Completing a local task advances its stored start. Read the actual due days, so a first
+    /// occurrence still credits preparation and undo immediately removes the boundary.
+    private func previousOccurrences(for series: [RecurringSeries]) throws -> [TaskID: PlanDay] {
+        let starts = Dictionary(uniqueKeysWithValues: series.filter { $0.id.source == .local }.map { ($0.id, $0.recurrence.start) })
+        let ids = starts.keys.compactMap { UUID(uuidString: $0.rawValue) }
+        guard !ids.isEmpty else { return [:] }
+        let descriptor = FetchDescriptor<LocalOccurrenceCompletion>(predicate: #Predicate { ids.contains($0.taskID) })
+        var previous: [TaskID: PlanDay] = [:]
+        for completion in try planning.marks.modelContext.fetch(descriptor) {
+            let id = TaskID(source: .local, rawValue: completion.taskID.uuidString)
+            let day = PlanDay(completion.previousDue)
+            guard let start = starts[id], day < start else { continue }
+            previous[id] = max(previous[id] ?? day, day)
+        }
+        return previous
+    }
+
+    private func sessionStarts(plans: [DayPlan], series: [RecurringSeries], previous: [TaskID: PlanDay], today: PlanDay,
                                calendar: Calendar) -> [TaskID: [PlanDay: PlanDay]] {
         var targets: [TaskID: Set<PlanDay>] = [:]
         for plan in plans where plan.day >= today {
@@ -156,7 +191,8 @@ struct DeadlineCapacityService {
         var result: [TaskID: [PlanDay: PlanDay]] = [:]
         for item in series {
             guard let days = targets[item.id] else { continue }
-            result[item.id] = deadlineSessionStarts(for: item.recurrence, days: days, calendar: calendar)
+            result[item.id] = deadlineSessionStarts(for: item.recurrence, days: days, calendar: calendar,
+                                                    previousOccurrence: previous[item.id])
         }
         return result
     }

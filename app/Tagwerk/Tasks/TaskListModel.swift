@@ -236,7 +236,10 @@ final class TaskListModel {
     }
 
     /// Open tasks without the resting ones: what every "today" place reads. Without waiting marks this is `items`.
-    var activeItems: [TaskItem] {
+    var activeItems: [TaskItem] { activeItems(in: items) }
+
+    /// Apply the same waiting rules when a planning read supplies fresher reminder due dates.
+    func activeItems(in items: [TaskItem]) -> [TaskItem] {
         guard !waitingMarks.isEmpty else { return items }
         let today = waitingToday
         return items.filter { waitingState(of: $0, today: today) != .dormant }

@@ -59,6 +59,17 @@ struct DeadlineWorkHistoryTests {
         #expect(deadlineSessionStarts(for: recurrence, days: [friday], calendar: calendar)[friday] == sessions[friday])
     }
 
+    @Test func advancedSeriesKeepsThePreviousBoundaryButANewSeriesAllowsPreparation() throws {
+        let monday = day.adding(days: -2, calendar: calendar)
+        let rule = Recurrence(rule: .weekly(interval: 1, weekdays: [2, 4]), start: monday, end: nil, count: 2)
+        let due = DueDate(year: monday.year, month: monday.month, day: monday.day, hour: 16)
+        let advanced = try #require(advancedSeries(due: due, recurrence: rule, calendar: calendar))
+        let fresh = deadlineSessionStarts(for: advanced.recurrence, days: [day], calendar: calendar)
+        let continued = deadlineSessionStarts(for: advanced.recurrence, days: [day], calendar: calendar, previousOccurrence: monday)
+        #expect(fresh[day] == day.adding(days: -6, calendar: calendar))
+        #expect(continued[day] == day.adding(days: -1, calendar: calendar))
+    }
+
     @Test func arbitraryIntervalUsesTheForecastCreditsAndChecksCoverageFromItsOwnStart() throws {
         let now = day.startDate(in: calendar)
         let tomorrow = day.adding(days: 1, calendar: calendar)

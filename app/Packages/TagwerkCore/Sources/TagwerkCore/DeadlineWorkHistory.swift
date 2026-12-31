@@ -30,10 +30,15 @@ public struct DeadlineWorkHistory: Sendable {
 
 /// Nominal session windows can overlap (e.g. Mondays and Wednesdays in one weekly rule).
 /// Even a completed occurrence or one outside the requested range ends its own session.
-public func deadlineSessionStarts(for recurrence: Recurrence, days: Set<PlanDay>, calendar: Calendar) -> [PlanDay: PlanDay] {
+/// Advancing a local series removes the previous occurrence from its rule. Its due day still closes the window.
+public func deadlineSessionStarts(for recurrence: Recurrence, days: Set<PlanDay>, calendar: Calendar,
+                                  previousOccurrence: PlanDay? = nil) -> [PlanDay: PlanDay] {
     guard let first = days.min(), let last = days.max() else { return [:] }
     let lower = sessionWindowStart(for: recurrence.rule, today: first, calendar: calendar) ?? first
     var afterPrevious = lower
+    if let previousOccurrence, previousOccurrence < recurrence.start {
+        afterPrevious = max(lower, previousOccurrence.adding(days: 1, calendar: calendar))
+    }
     var result: [PlanDay: PlanDay] = [:]
     for day in occurrences(of: recurrence, in: lower...last, calendar: calendar) {
         if days.contains(day) {
