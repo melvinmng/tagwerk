@@ -329,6 +329,8 @@ struct RootView: View {
                 WeekPlanningSheet(model: environment.makeWeekPlanningModel()).modifier(UITestAppearance())
             case .resumeWeek(let week):
                 WeekPlanningSheet(model: environment.makeWeekPlanningModel(resumeWeek: week)).modifier(UITestAppearance())
+            case .recallStudy:
+                RecallStudyView(fromWidget: true).modifier(UITestAppearance())
             case .advice:
                 // A sheet is a hierarchy of its own, like the wrap-up: the text size of the UI tests has to reach it.
                 AdviceSheet(model: environment.advice).modifier(UITestAppearance())
@@ -434,6 +436,18 @@ struct RootView: View {
         case .planUnplanned:
             environment.planning.showUnplanned()
             selectedTab = 0
+        case .recallStudy:
+            presentRoutine(afterSheetClosed: hadOpenSheet) {
+                guard environment.recallWidget.isAllowed else {
+                    environment.openSettings(SettingsTarget(path: SettingsDestination.modules.path, anchor: nil, focusedModule: .recall))
+                    return
+                }
+                selectedTab = 4
+                environment.pluginPath = [.recall]
+                if let count = environment.recallWidget.refresh(), count > 0 {
+                    environment.routines.sheet = .recallStudy
+                }
+            }
         case .adviceToday:
             if environment.advice.isEnabled, environment.advice.currentCard != nil {
                 showToday()

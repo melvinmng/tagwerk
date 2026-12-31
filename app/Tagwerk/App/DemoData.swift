@@ -83,6 +83,13 @@ enum DemoData {
             if UITestMode.isActive {
                 let planning = environment.planning
                 let today = PlanDay(date: UITestMode.now(), calendar: planning.calendar)
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestRecallDue") {
+                    let deck = try environment.recall.createDeck(name: "Planets")
+                    try environment.recall.createCard(deckID: deck, front: "Red planet", back: "Mars")
+                    if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestRecallConsent") {
+                        environment.recallWidget.setEnabled(true)
+                    }
+                }
                 if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBookGoal") {
                     let file = environment.books.temporary()
                     let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 300, height: 400))

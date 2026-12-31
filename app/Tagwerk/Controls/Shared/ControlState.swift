@@ -82,6 +82,40 @@ struct ControlState {
         return (try? JSONDecoder().decode([ControlHabit].self, from: data)) ?? []
     }
 
+    // MARK: Flashcards
+
+    static let recallConsentKey = "recall.widget.allowed"
+    static let recallSnapshotKey = "recall.widget.counts.v1"
+
+    var allowsRecallWidget: Bool {
+        defaults.object(forKey: Self.recallConsentKey) as? Bool == true
+    }
+
+    var recallSnapshot: RecallWidgetSnapshot? {
+        guard allowsRecallWidget, let data = defaults.data(forKey: Self.recallSnapshotKey) else { return nil }
+        return try? JSONDecoder().decode(RecallWidgetSnapshot.self, from: data)
+    }
+
+    /// Remove the permission first on revocation. A failed read clears the counts even while opted in.
+    @discardableResult
+    func writeRecallWidget(allowed: Bool, snapshot: RecallWidgetSnapshot?) -> Bool {
+        let permissionChanged = allowed != allowsRecallWidget
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let data = allowed ? snapshot.flatMap { try? encoder.encode($0) } : nil
+        let hadValue = defaults.object(forKey: Self.recallSnapshotKey) != nil
+        let changed = data != defaults.data(forKey: Self.recallSnapshotKey) || (hadValue && data == nil)
+        if !allowed && defaults.object(forKey: Self.recallConsentKey) != nil {
+            defaults.removeObject(forKey: Self.recallConsentKey)
+        }
+        if changed {
+            if let data { defaults.set(data, forKey: Self.recallSnapshotKey) }
+            else { defaults.removeObject(forKey: Self.recallSnapshotKey) }
+        }
+        if allowed && permissionChanged { defaults.set(true, forKey: Self.recallConsentKey) }
+        return permissionChanged || changed
+    }
+
     // MARK: Daily advice
 
     /// Remembers the main switch of the daily advice for the widget, which has no access to the app's database. Returns whether

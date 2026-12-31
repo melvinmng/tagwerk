@@ -32,6 +32,7 @@ struct MorningSheet: View {
     @State private var isEnteringWeight = false
     @State private var weight = WeightOverview()
     @State private var isAdviceFlipped = false
+    @State private var isStudying = false
 
     /// The first field, then one more each time the previous one is filled (at most three).
     private var visibleFields: Int {
@@ -49,7 +50,15 @@ struct MorningSheet: View {
             Form {
                 DaylightHeader(title: String(localized: "Guten Morgen"),
                                detail: String(localized: "Alle Angaben sind freiwillig."))
-                if day == model.today { focusSection }
+                if day == model.today {
+                    focusSection
+                    RecallMorningSection(day: day) {
+                        note.flush()
+                        dream.flush()
+                        gratitude.flush()
+                        isStudying = true
+                    }
+                }
                 NoteField(model: dream, session: dreamSession)
                 Section {
                     ForEach(0..<visibleFields, id: \.self) { index in
@@ -94,6 +103,7 @@ struct MorningSheet: View {
                 if phase == .background { gratitude.flush() }
             }
             .onDisappear { gratitude.flush() }
+            .sheet(isPresented: $isStudying) { RecallStudyView().modifier(UITestAppearance()) }
             .sheet(isPresented: $isStartingBibleStudy) {
                 BibleStudyStartSheet(store: environment.notes) { noteID in bibleSheet = JournalSheetTarget(id: noteID) }
             }

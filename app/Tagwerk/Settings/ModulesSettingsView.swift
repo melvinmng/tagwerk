@@ -110,6 +110,8 @@ struct ModulesSettingsView: View {
             }
             .accessibilityIdentifier("settings.module.\(module.rawValue)")
 
+            if module == .recall && isOn { RecallWidgetSetting() }
+
             if let destination = module.settingsDestination, (isOn || module == .finance) {
                 NavigationLink(value: destination) {
                     Text("Einstellungen für \(String(localized: module.title))")

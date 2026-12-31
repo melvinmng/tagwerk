@@ -1,4 +1,5 @@
 import AppIntents
+import Combine
 import HealthBridge
 import SwiftData
 import SwiftUI
@@ -25,15 +26,15 @@ struct TagwerkApp: App {
 
     @MainActor
     private static func bootstrap() -> LaunchState {
+        // Neither hosted tests nor UI tests may touch the real App Group, including on startup failure.
+        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
+        let controlState: ControlState? = isTestHost ? nil : .live()
         do {
             let container = try ModelContainerFactory.make(inMemory: UITestMode.isActive)
             var health: (any HealthStoring)?
             #if DEBUG && targetEnvironment(simulator)
             if DemoData.isRequested { health = DemoHealthStore() }
             #endif
-            // Hosted unit tests never write into the real App Group container.
-            // The UI tests start the app itself, so they get the same protection through their launch argument.
-            let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
             if UITestMode.isActive { UIView.setAnimationsEnabled(false) }
             let freshInstall = try container.mainContext.fetchCount(FetchDescriptor<AppSettings>()) == 0
             let profiles = FocusProfileStore(file: isTestHost ? nil : URL.applicationSupportDirectory.appending(path: "FocusProfiles.json"))
@@ -42,9 +43,9 @@ struct TagwerkApp: App {
                                                  snapshotWriter: isTestHost ? nil : .live(),
                                                  focusShield: isTestHost ? FocusShieldController() : .live(),
                                                  shareInbox: isTestHost ? nil : AppGroup.shareInboxDirectory.map { ShareInbox(directory: $0) },
-                                                 controlState: isTestHost ? nil : .live(),
+                                                 controlState: controlState,
                                                  controlReloader: isTestHost ? nil : SystemControlReloader(),
-                                                 adviceWidgetReloader: isTestHost ? { _ in } : { WidgetCenter.shared.reloadTimelines(ofKind: $0) })
+                                                 widgetReloader: isTestHost ? { _ in } : { WidgetCenter.shared.reloadTimelines(ofKind: $0) })
             if !isTestHost || UITestMode.isActive { WakeStore.shared.sleepSession = environment.sleepSession }
             if !isTestHost, health == nil,
                let identifier = Bundle.main.object(forInfoDictionaryKey: "TagwerkCloudContainer") as? String,
@@ -70,6 +71,9 @@ struct TagwerkApp: App {
             if !isTestHost { SystemNotificationCenter.registerCategories() }
             return .ready(environment)
         } catch {
+            if let controlState, controlState.writeRecallWidget(allowed: controlState.allowsRecallWidget, snapshot: nil) {
+                WidgetCenter.shared.reloadTimelines(ofKind: RecallWidgetSnapshot.kind)
+            }
             return .failed(error: String(describing: error), storeURL: ModelContainerFactory.persistentConfiguration().url)
         }
     }
@@ -105,6 +109,9 @@ struct TagwerkApp: App {
             .environment(environment)
             .modelContainer(environment.modelContainer)
             .modifier(UITestAppearance())
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                environment.recallWidget.refresh()
+            }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase != .inactive { AppTelemetry.client.setActive(phase == .active) }
             }
@@ -166,6 +173,7 @@ struct TagwerkApp: App {
                 case .active:
                     Task { await environment.refreshDeviceSources() }
                     environment.noteLock.refresh()
+                    environment.recallWidget.refresh()
                     environment.financeLock.refresh()
                     // Items shared from other apps; the root view opens their sheets once nothing else is open.
                     environment.shareInbox.appBecameActive()
@@ -194,6 +202,7 @@ struct TagwerkApp: App {
                     environment.notes.flushPendingEdits()
                     // Everything protected is closed again, before anything else runs.
                     environment.noteLock.appDidEnterBackground()
+                    environment.recallWidget.refresh()
                     environment.financeLock.appDidEnterBackground()
                     environment.decisionLock.lockNow()
                     environment.notes.attachments?.cleanupExports()

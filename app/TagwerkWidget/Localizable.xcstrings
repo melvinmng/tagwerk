@@ -339,6 +339,16 @@
         }
       }
     },
+    "Fällig oder neu: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due or new: %lld"
+          }
+        }
+      }
+    },
     "Geschafft" : {
       "localizations" : {
         "en" : {
@@ -435,12 +445,32 @@
         }
       }
     },
+    "In Tagwerk öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Tagwerk"
+          }
+        }
+      }
+    },
     "Jeden Tag eine Karte von Carnegie, Clear oder Greene." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "A daily card from Carnegie, Clear or Greene."
+          }
+        }
+      }
+    },
+    "Keine Karten fällig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cards due"
           }
         }
       }
@@ -461,6 +491,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Long break"
+          }
+        }
+      }
+    },
+    "Lernkarten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcards"
+          }
+        }
+      }
+    },
+    "Lernkarten. Fällig oder neu: %lld. Zwei Minuten üben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcards. Due or new: %lld. Study for two minutes."
+          }
+        }
+      }
+    },
+    "Lernkarten. In Tagwerk öffnen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcards. Open in Tagwerk."
+          }
+        }
+      }
+    },
+    "Lernkarten. Keine Karten fällig." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcards. No cards due."
           }
         }
       }
@@ -547,6 +617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name"
+          }
+        }
+      }
+    },
+    "Neue und fällige Karten zählen und zwei Minuten üben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See how many cards are new or due and study for two minutes."
           }
         }
       }
@@ -1004,6 +1084,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Target"
+          }
+        }
+      }
+    },
+    "Zwei Minuten üben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Study for two minutes"
           }
         }
       }
