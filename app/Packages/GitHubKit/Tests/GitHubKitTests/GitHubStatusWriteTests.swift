@@ -27,7 +27,9 @@ struct GitHubStatusWriteTests {
         transport.enqueueJSON("/graphql", Fixtures.boardIssue(state: state, boards: before))
         if patch { transport.enqueueJSON("/repos/beispiel/app/issues/1", Fixtures.issuePatchOK) }
         for _ in 0..<mutations { transport.enqueueJSON("/graphql", Fixtures.mutationOK) }
-        transport.enqueueJSON("/graphql", Fixtures.boardIssue(state: state, updatedAt: "2026-11-17T14:00:00Z", boards: after))
+        // Every PATCH in these scenarios changes issue state. Return the resulting state on readback.
+        let finalState = patch ? (state == "OPEN" ? "CLOSED" : "OPEN") : state
+        transport.enqueueJSON("/graphql", Fixtures.boardIssue(state: finalState, updatedAt: "2026-11-17T14:00:00Z", boards: after))
     }
 
     /// "PATCH <state>" or "MUTATION <field> <option>" for every write after the initial load, in order.

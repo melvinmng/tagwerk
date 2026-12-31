@@ -35,9 +35,12 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         XCTAssertGreaterThanOrEqual(menu.frame.height, Self.minimumTapTarget)
         let assign = app.buttons["github.inbox.issue.t10"].firstMatch
         XCTAssertEqual(assign.exists, canAssign)
+        let details = app.buttons["github.inbox.details.t10"].firstMatch
+        XCTAssertEqual(details.exists, !canAssign)
         if canAssign {
             XCTAssertLessThanOrEqual(assign.frame.maxX, menu.frame.minX)
         } else {
+            XCTAssertLessThanOrEqual(details.frame.maxY, menu.frame.minY)
             try AuditAllowlist.audit(app, screen: "AX3/dark GitHub › Issue-Link", for: [.textClipped])
         }
         menu.tap()

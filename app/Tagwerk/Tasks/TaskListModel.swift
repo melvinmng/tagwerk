@@ -477,8 +477,9 @@ final class TaskListModel {
     @discardableResult
     func complete(_ id: TaskID) async -> TaskItem? {
         guard provider(for: id.source) != nil, let before = items.first(where: { $0.id == id }) else { return nil }
-        guard id.source != .jira || before.canToggleCompletion else {
-            lastError = String(localized: "Wähle für diesen Vorgang den passenden Status in Jira.")
+        guard before.canToggleCompletion else {
+            lastError = id.source == .jira ? String(localized: "Wähle für diesen Vorgang den passenden Status in Jira.")
+                : Self.message(for: TaskWriteError.accessDenied)
             return nil
         }
         var edit = TaskEdit()
@@ -544,7 +545,7 @@ final class TaskListModel {
     /// Makes `completed` the task "Rückgängig" reopens.
     private func commitUndo(of completed: TaskItem, loggedFrom before: TaskItem?, token: UUID) {
         guard undoToken == token else { return }
-        guard completed.id.source != .jira || completed.canToggleCompletion else {
+        guard completed.canToggleCompletion else {
             onUndoWithdrawn?(token)
             return
         }
@@ -555,7 +556,7 @@ final class TaskListModel {
 
     /// Offers "Rückgängig" for a completion that was written already (editor, status).
     private func offerUndo(of completed: TaskItem, loggedFrom before: TaskItem?) {
-        guard completed.id.source != .jira || completed.canToggleCompletion else { return }
+        guard completed.canToggleCompletion else { return }
         let token = beginUndoOffer(title: completed.title)
         commitUndo(of: completed, loggedFrom: before, token: token)
     }

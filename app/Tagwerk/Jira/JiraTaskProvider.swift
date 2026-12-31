@@ -391,8 +391,24 @@ final class JiraTaskProvider: TaskProvider {
     }
 
     func assignFromInbox(_ row: JiraRecord, to person: String) async throws {
+        guard !person.isEmpty else { throw JiraFailure.invalidInput }
+        var edit = TaskEdit()
+        edit.assignees = .set(AssigneeChange(add: [person]))
+        let actual = try await writeFromInbox(row, edit: edit)
+        guard actual.assignees == [person] else { throw JiraFailure.unknownWrite }
+    }
+
+    func transitionFromInbox(_ row: JiraRecord, action: JiraTransition, inputs: [String: String]) async throws {
+        var edit = TaskEdit()
+        edit.statusChanges[row.project.id] = action.label
+        edit.transitionID = action.id
+        edit.transitionFields = inputs
+        _ = try await writeFromInbox(row, edit: edit, action: action)
+    }
+
+    private func writeFromInbox(_ row: JiraRecord, edit: TaskEdit, action: JiraTransition? = nil) async throws -> TaskItem {
         try checkWritable()
-        guard !person.isEmpty, let scope = row.memberships.first, inbox.contains(row),
+        guard let scope = row.memberships.first, inbox.contains(row),
               writes.insert(row.taskID.rawValue).inserted else { throw JiraFailure.changed }
         defer { writes.remove(row.taskID.rawValue) }
         let revision = inbox.revision
@@ -400,18 +416,19 @@ final class JiraTaskProvider: TaskProvider {
                                         limit: 1, expand: false)
         guard page.issues.first?["id"].numericID == row.id, inbox.revision == revision,
               inbox.contains(row), api.session.active else { throw JiraFailure.changed }
-        let before = try await fresh(row.taskID, transitions: false, resolvingBlockers: false, requireUnassigned: true)
+        let before = try await fresh(row.taskID, transitions: action != nil, resolvingBlockers: false, requireUnassigned: true)
         try Task.checkCancellation()
         try checkWritable()
         guard inbox.revision == revision, inbox.contains(row), before.version == row.version,
               before.assignee == nil, !before.done else { throw JiraFailure.changed }
-        var edit = TaskEdit()
-        edit.assignees = .set(AssigneeChange(add: [person]))
+        if let action {
+            guard action.supportsEditor, before.transitions.contains(action),
+                  before.permissions?.contains("TRANSITION_ISSUES") == true else { throw JiraFailure.changed }
+        }
         let plan = try JiraWrite.edit(edit, current: before, site: account.site, priorities: catalog.priorities)
         // An interrupted write has an unknown outcome. Never offer the stale row for a second attempt.
         defer { inbox.reset() }
-        let actual = try await perform(plan, on: before)
-        guard actual.assignees == [person] else { throw JiraFailure.unknownWrite }
+        return try await perform(plan, on: before)
     }
 
     func apply(_ edit: TaskEdit, to id: TaskID, expectedVersion: String?) async throws -> TaskItem {

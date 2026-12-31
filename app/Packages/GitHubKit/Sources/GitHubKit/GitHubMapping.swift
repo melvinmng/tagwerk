@@ -135,7 +135,8 @@ public enum GitHubMapping {
         if projects.contains(where: { estimateFieldName(in: $0) != nil }) { editable.insert(.estimate) }
         if projects.contains(where: { !statusOptions(in: $0).isEmpty }) { editable.insert(.status) }
 
-        return TaskItem(
+        if record.viewerCanAssign == false { editable.remove(.assignees) }
+        var item = TaskItem(
             id: TaskID(source: .github, rawValue: record.issueID),
             title: record.title,
             notes: record.body,
@@ -163,6 +164,9 @@ public enum GitHubMapping {
             },
             blockerLogins: record.blockerLogins, openBlockerReferences: record.openBlockerReferences
         )
+        item.canToggleCompletion = (record.isOpen ? record.viewerCanClose : record.viewerCanReopen) ?? true
+        item.gitHubCloseReason = record.stateReason.flatMap(GitHubCloseReason.init(rawValue:))
+        return item
     }
 
     /// Changes whenever the issue or any of its project items changes.
@@ -171,7 +175,7 @@ public enum GitHubMapping {
         // GitHub timestamps have second precision. A claim in the same second
         // must still conflict with an assignment from an older inbox row.
         let people = record.assignees.map { $0.lowercased() }.sorted().joined(separator: ",")
-        return ([record.updatedAt.formatted(.iso8601), people] + items).joined(separator: "|")
+        return ([record.updatedAt.formatted(.iso8601), people, record.isOpen ? "open" : "closed", record.stateReason ?? ""] + items).joined(separator: "|")
     }
 
     /// Projects selected by default: those holding at least one visible issue (design §12.1).

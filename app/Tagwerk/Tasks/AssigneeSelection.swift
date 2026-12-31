@@ -159,9 +159,9 @@ enum AssigneeLoad: Equatable {
     case loaded(repository: String, logins: [String])
     case failed(repository: String)
 
-    func offersSearch(candidateCount: Int) -> Bool {
+    func offersSearch(candidateCount: Int, requested: Bool = false) -> Bool {
         guard case .loaded = self else { return false }
-        return candidateCount > AssigneeRules.maximum
+        return requested || candidateCount > AssigneeRules.maximum
     }
 
     /// Adopts a result only when it belongs to the repository that is still selected; a late answer
@@ -199,6 +199,8 @@ struct AssigneeSelectionRow: View {
     var isEnabled = true
     /// Nothing was chosen yet: the draft goes to the signed-in user, even if the login is not known yet.
     var showsDefaultMe = false
+    var openOnLoad = false
+    @State private var opened = false
 
     private var currentSelection: Set<String> {
         AssigneeSelection.canonicalSelection(selection, candidates: candidates)
@@ -215,10 +217,15 @@ struct AssigneeSelectionRow: View {
         let row = FormChoiceLabel(title: String(localized: "Zugewiesen"),
                                   value: showsDefaultMe ? String(localized: "Ich") : AssigneeSelection.value(selected: selected, me: me))
         Group {
-            if load.offersSearch(candidateCount: candidates.count) {
+            if load.offersSearch(candidateCount: candidates.count, requested: openOnLoad) {
                 Button { isPickerShown = true } label: { row }
                     .buttonStyle(.plain)
                     .accessibilityHint("Öffnet die Mehrfachauswahl mit Suche")
+                    .onChange(of: load, initial: true) { _, state in
+                        guard openOnLoad, !opened, case .loaded = state else { return }
+                        opened = true
+                        isPickerShown = true
+                    }
                     .sheet(isPresented: $isPickerShown) {
                         let options = candidates.map { AssigneeSelection.Option(login: $0, label: label($0)) }
                         AssigneePickerSheet(options: options, draft: current) { chosen in
