@@ -8,7 +8,11 @@ struct FocusShieldPlan: Codable, Equatable, Sendable {
     let revision: UUID
     let work: [DateInterval]
 
-    init(work: [DateInterval]) {
+    /// Only a random device-local key is shared with the monitor. Legacy plans use the global preference.
+    let selectionID: UUID?
+
+    init(work: [DateInterval], selectionID: UUID? = nil) {
+        self.selectionID = selectionID
         revision = UUID()
         self.work = work
     }
@@ -92,8 +96,33 @@ struct FocusShieldSettings<Token: Codable & Hashable>: Codable, Equatable {
     }
 
     func activeExceptions(at date: Date) -> Set<Token>? {
-        guard isEnabled, isConfigured, exceptions.count <= Self.maximumExceptions,
+        guard plan?.selectionID == nil, isEnabled, isConfigured, exceptions.count <= Self.maximumExceptions,
               plan?.isWorking(at: date) == true else { return nil }
         return exceptions
+    }
+}
+
+/// A profile can never opt into an empty allowance. Detect a misplaced file or a partial refresh before applying it.
+struct FocusProfileExceptions<Token: Codable & Hashable>: Codable {
+    let id: UUID
+    private let count: Int
+    let tokens: Set<Token>
+
+    init(id: UUID, tokens: Set<Token>) throws {
+        guard (1...FocusShieldSettings<Token>.maximumExceptions).contains(tokens.count) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        self.id = id
+        self.count = tokens.count
+        self.tokens = tokens
+    }
+
+    func refreshed(for expected: UUID, using transform: (Set<Token>) throws -> Set<Token>) throws -> Self {
+        guard id == expected, tokens.count == count, (1...FocusShieldSettings<Token>.maximumExceptions).contains(count) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let updated = try transform(tokens)
+        guard updated.count == count else { throw CocoaError(.fileReadCorruptFile) }
+        return try Self(id: id, tokens: updated)
     }
 }

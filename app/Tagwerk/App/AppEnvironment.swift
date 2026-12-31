@@ -318,6 +318,7 @@ final class AppEnvironment {
 
     init(modelContainer: ModelContainer, freshInstall: Bool = false,
          notificationCenter: (any NotificationCenterClient)? = nil,
+         focusProfiles: FocusProfileStore = FocusProfileStore(),
          health: (any HealthStoring)? = nil, snapshotWriter: WidgetSnapshotWriter? = nil,
          reminderStore: (any ReminderStore)? = nil, eventSearcher: (any EventSearching)? = nil,
          focusNotificationCenter: (any FocusNotificationCenter)? = nil, focusShield: FocusShieldController = FocusShieldController(),
@@ -695,6 +696,10 @@ final class AppEnvironment {
         let focus = FocusTimerModel(store: focusStore, settings: { settings.focusTimerSettings }, activity: FocusActivityController(),
                                     notifications: FocusNotificationScheduler(center: focusNotificationCenter),
                                     controlState: controlState, controlReloader: controlReloader,
+                                    profiles: focusProfiles, taskLoad: { item in
+                                        settings.dayPlannerSettings.rating(inContainer: item.container.id,
+                                                                           stored: planning.taskLoads.stored(for: item.id))?.level
+                                    },
                                     shield: focusShield, asksDurationAtStart: { settings.focusAsksDurationAtStart })
         self.focus = focus
         focus.postponeTask = { key in

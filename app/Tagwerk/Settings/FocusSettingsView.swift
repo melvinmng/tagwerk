@@ -67,7 +67,13 @@ struct FocusSettingsView: View {
                     .foregroundStyle(.secondaryText)
             }
 
-            FocusShieldSection(shield: environment.focus.shield)
+            if environment.focus.shield.usesProfile {
+                Section("App-Sperre") {
+                    Text("Für diese Sitzung gilt nur die App-Auswahl des Fokusprofils.").foregroundStyle(.secondaryText)
+                }
+            } else {
+                FocusShieldSection(shield: environment.focus.shield)
+            }
 
             Section {
                 NavigationLink {

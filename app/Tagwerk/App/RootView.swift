@@ -221,7 +221,7 @@ struct RootView: View {
                               onBegin: { flow.begin(selected: $0, draft: session) }, onCancel: { flow.cancel() })
             }
         }
-        .sheet(item: startRequest) { request in
+        .sheet(item: startRequest, onDismiss: { Task { await environment.focus.startSubmitted() } }) { request in
             FocusStartSheet(request: request, base: environment.settings.focusTimerSettings,
                             lastMinutes: environment.settings.focusLastStartMinutes,
                             suggestion: environment.planning.experiments.focusSuggestion)

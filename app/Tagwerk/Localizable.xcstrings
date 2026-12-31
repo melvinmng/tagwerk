@@ -9510,6 +9510,16 @@
         }
       }
     },
+    "Anspruch · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand · %@"
+          }
+        }
+      }
+    },
     "Anspruch, Aufgaben abwechseln, leicht, stark, Tag planen": {
       "localizations": {
         "en": {
@@ -9749,6 +9759,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show"
+          }
+        }
+      }
+    },
+    "App-Auswahl entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear app selection"
           }
         }
       }
@@ -14380,6 +14400,16 @@
         }
       }
     },
+    "Das Fokusprofil konnte nicht gespeichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The focus profile couldn’t be saved."
+          }
+        }
+      }
+    },
     "Das Foto konnte nicht geladen werden. Wähle es erneut aus oder entferne es.": {
       "localizations": {
         "en": {
@@ -16216,6 +16246,16 @@
         }
       }
     },
+    "Der Standard gilt nur für diese Sitzung und nur, wenn die Aufgabe noch keinen Anspruch hat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This default applies only to this session and only if the task has no demand rating."
+          }
+        }
+      }
+    },
     "Der Status gilt je Project, unabhängig von „Ändern in“.": {
       "extractionState": "stale",
       "localizations": {
@@ -17421,6 +17461,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The finance data on this iPhone will be replaced. The safety copy does not contain them because backup encryption is off."
+          }
+        }
+      }
+    },
+    "Die Fokusprofile konnten nicht geladen werden. Du kannst ohne Profil starten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus profiles couldn’t be loaded. You can start without a profile."
           }
         }
       }
@@ -18731,6 +18781,16 @@
         }
       }
     },
+    "Die ursprüngliche Aufgabe passt nicht zum Profil. Du kannst frei starten oder eine andere Aufgabe wählen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original task doesn’t match this profile. Start without a task or choose another one."
+          }
+        }
+      }
+    },
     "Die ursprüngliche Einkaufsliste ist nicht mehr ausgewählt oder verfügbar.": {
       "localizations": {
         "en": {
@@ -19493,6 +19553,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This Jira project is unavailable."
+          }
+        }
+      }
+    },
+    "Dieses Profil startet ohne App-Sperre.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This profile starts without app blocking."
           }
         }
       }
@@ -22163,6 +22233,16 @@
         }
       }
     },
+    "Erlaubte Apps · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed apps · %lld"
+          }
+        }
+      }
+    },
     "Erledigt": {
       "localizations": {
         "en": {
@@ -23849,6 +23929,46 @@
         }
       }
     },
+    "Fokusprofil": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus profile"
+          }
+        }
+      }
+    },
+    "Fokusprofil löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete focus profile?"
+          }
+        }
+      }
+    },
+    "Fokusprofil wählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose focus profile"
+          }
+        }
+      }
+    },
+    "Fokusprofile": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus profiles"
+          }
+        }
+      }
+    },
     "Fokuszeit": {
       "localizations": {
         "en": {
@@ -25260,6 +25380,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This follow-up needs your consent."
+          }
+        }
+      }
+    },
+    "Für diese Sitzung gilt nur die App-Auswahl des Fokusprofils.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the focus profile’s app selection applies to this session."
           }
         }
       }
@@ -32377,6 +32507,16 @@
         }
       }
     },
+    "Keine Projekte mit offenen Aufgaben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No projects with open tasks."
+          }
+        }
+      }
+    },
     "Keine Quellen gefunden.": {
       "localizations": {
         "en": {
@@ -32773,6 +32913,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No new categories"
+          }
+        }
+      }
+    },
+    "Keine offene Aufgabe passt zu diesem Profil.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No open tasks match this profile."
           }
         }
       }
@@ -33972,6 +34122,16 @@
         }
       }
     },
+    "Label hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add label"
+          }
+        }
+      }
+    },
     "Label im Repository löschen": {
       "localizations": {
         "en": {
@@ -34269,6 +34429,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Empty fields use the latest balance on or before the selected date. Enter debts as negative amounts."
+          }
+        }
+      }
+    },
+    "Leere Gruppen schränken nichts ein. Pro Gruppe muss mindestens eine Auswahl passen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty groups don’t filter tasks. Tasks must match at least one selection in each group you use."
           }
         }
       }
@@ -38383,6 +38553,16 @@
         }
       }
     },
+    "Neues Fokusprofil": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New focus profile"
+          }
+        }
+      }
+    },
     "Neues Konto": {
       "localizations": {
         "en": {
@@ -40021,6 +40201,16 @@
         }
       }
     },
+    "Nur auf diesem Gerät. Ohne gültige Auswahl bleibt die Sperre aus. Mit Auswahl sperrt iOS während der Fokuszeit alle anderen sperrbaren Apps.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this device only. Without a valid selection, apps stay available. With a selection, iOS blocks all other eligible apps during focus time."
+          }
+        }
+      }
+    },
     "Nur auf einen späteren Tag verschiebbar.": {
       "localizations": {
         "en": {
@@ -40877,6 +41067,16 @@
         }
       }
     },
+    "Ohne Aufgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No task"
+          }
+        }
+      }
+    },
     "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lesepläne.": {
       "localizations": {
         "en": {
@@ -41133,6 +41333,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Back up without a password"
+          }
+        }
+      }
+    },
+    "Ohne Profil": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No profile"
           }
         }
       }
@@ -42770,6 +42980,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Product"
+          }
+        }
+      }
+    },
+    "Profil bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit profile"
+          }
+        }
+      }
+    },
+    "Profil löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete profile"
+          }
+        }
+      }
+    },
+    "Profilname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile name"
           }
         }
       }
@@ -46869,6 +47109,16 @@
         }
       }
     },
+    "Standard-Anspruch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default demand"
+          }
+        }
+      }
+    },
     "Standard-Anspruch je Liste": {
       "localizations": {
         "en": {
@@ -50430,6 +50680,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unknown error"
+          }
+        }
+      }
+    },
+    "Unbekanntes Projekt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown project"
           }
         }
       }

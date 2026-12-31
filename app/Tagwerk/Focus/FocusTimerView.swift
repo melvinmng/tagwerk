@@ -61,6 +61,16 @@ struct FocusTimerView: View {
                     Text(session.title.isEmpty ? String(localized: "Fokus") : session.title)
                         .font(.title2.weight(.semibold))
                         .multilineTextAlignment(.center)
+                    if let profile = session.profile, !profile.name.isEmpty {
+                        VStack(spacing: 2) {
+                            Text(verbatim: profile.name)
+                            if let load = profile.load { Text("Anspruch · \(TaskLoadText.choiceName(load))") }
+                        }
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("focus.profile.running")
+                    }
                     Text(FocusTimerText.phaseLine(phase: snapshot.phase, settings: session.state.settings))
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
