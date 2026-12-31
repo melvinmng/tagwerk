@@ -228,8 +228,8 @@ final class CloudSync {
             try await database.publish(snapshot, uploads: uploads, replacing: remote, account: account)
         }
         if merged != original {
-            // A remote-only choice has no conditional publish to detect a changed cloud head.
-            if resolution != nil, snapshot == remote {
+            // Pure imports have no conditional publish to detect changes during downloads or review.
+            if resolution != nil || !downloads.isEmpty, snapshot == remote {
                 guard try await database.load() == remote else { throw CloudFailure.changed }
             }
             guard try await database.account() == account else { throw CloudFailure.accountChanged }

@@ -17,6 +17,7 @@ struct CloudSyncTests {
         var accountChecks = 0
         var writes = 0
         var afterNextLoad: (() -> Void)?
+        var afterNextDownload: (() -> Void)?
 
         func account() async throws -> String {
             accountChecks += 1
@@ -35,6 +36,9 @@ struct CloudSyncTests {
         func download(_ id: UUID, to destination: URL) async throws {
             guard let file = files[id] else { throw CloudFailure.invalidData }
             try file.write(to: destination)
+            let action = afterNextDownload
+            afterNextDownload = nil
+            action?()
         }
 
         func publish(_ value: CloudSnapshot, uploads: [UUID: URL], replacing previous: CloudSnapshot?,
@@ -309,6 +313,71 @@ struct CloudSyncTests {
         db.snapshot = nil
         await existing.sync.sync()
         #expect(existing.sync.failure == .missingSnapshot && db.writes == 1)
+    }
+
+    enum HeadAfterDownload: CaseIterable {
+        case changed, replacedFile, deleted, unchanged
+    }
+
+    @Test(arguments: HeadAfterDownload.allCases)
+    func automaticAttachmentImportRechecksCloudBeforeApplying(head: HeadAfterDownload) async throws {
+        let db = Database()
+        let source = try Device(db)
+        let target = try Device(db)
+        defer { source.cleanUp(); target.cleanUp() }
+        source.settings.bufferMinutes = 12
+        await source.sync.sync()
+        await target.sync.sync()
+        let lastSync = try #require(target.sync.lastSync)
+        let checkpointURL = target.directory.appending(path: "checkpoint")
+        let checkpoint = try Data(contentsOf: checkpointURL)
+
+        let note = NoteRecord(text: "Plan")
+        source.context.insert(note)
+        let bytes = Data([1, 2, 3])
+        let attachment = try source.files.addData(bytes, fileName: "plan.pdf", type: .pdf, role: .plain, to: note.id)
+        source.settings.bufferMinutes = 15
+        await source.sync.sync()
+        try #require(source.sync.failure == nil)
+        let writes = db.writes
+        let updated = try JSONEncoder().encode(25)
+        let fileKey = try #require(db.snapshot?.files.keys.first)
+        db.afterNextDownload = {
+            switch head {
+            case .changed: db.snapshot?.rows["settings/bufferMinutes"] = updated
+            case .replacedFile:
+                let replacement = UUID()
+                db.files[replacement] = bytes
+                db.snapshot?.files[fileKey] = replacement
+            case .deleted: db.snapshot = nil
+            case .unchanged: break
+            }
+        }
+
+        await target.sync.sync()
+        try #require(db.afterNextDownload == nil)
+        #expect(db.writes == writes)
+        if head != .unchanged {
+            #expect(target.settings.bufferMinutes == 12)
+            #expect(try target.context.fetchCount(FetchDescriptor<NoteRecord>()) == 0)
+            #expect(target.files.records().isEmpty)
+            #expect(target.sync.lastSync == lastSync)
+            #expect(try Data(contentsOf: checkpointURL) == checkpoint)
+
+            // Run the next reconciliation explicitly without waiting for the debounce timer.
+            await target.sync.sync()
+            #expect(db.writes == writes)
+            if head == .deleted {
+                #expect(target.sync.failure == .missingSnapshot)
+                #expect(try Data(contentsOf: checkpointURL) == checkpoint)
+                return
+            }
+        }
+        #expect(target.sync.failure == nil)
+        #expect(target.settings.bufferMinutes == (head == .changed ? 25 : 15))
+        #expect(try target.context.fetchCount(FetchDescriptor<NoteRecord>()) == 1)
+        #expect(target.files.data(for: attachment.id) == bytes)
+        #expect(try Data(contentsOf: checkpointURL) != checkpoint)
     }
 
     @Test func unreadableAttachmentAndLockedNotesFailWithoutPartialImport() async throws {
