@@ -37,7 +37,7 @@ public struct RecallSource: Codable, Equatable, Sendable {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(kind: fields.decode(Kind.self, forKey: .kind),
                       id: RecallExchange.identifier(fields.decode(String.self, forKey: .id)),
-                      page: fields.decodeIfPresent(Int.self, forKey: .page))
+                      page: fields.decodeIfPresent(RecallInteger.self, forKey: .page)?.value)
     }
 }
 
@@ -55,7 +55,7 @@ public struct RecallReview: Identifiable, Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(id: RecallExchange.identifier(fields.decode(String.self, forKey: .id)),
-                      day: fields.decode(PlanDay.self, forKey: .day),
+                      day: fields.decode(RecallDay.self, forKey: .day).value,
                       rating: fields.decode(RecallRating.self, forKey: .rating))
     }
 }

@@ -43,7 +43,7 @@ public enum RecallStudyText: Sendable, CaseIterable {
     }
 
     private func valid(_ front: String, _ back: String) -> Bool {
-        guard !front.hasPrefix("#"), !front.utf8.starts(with: [0xEF, 0xBB, 0xBF]) else { return false }
+        guard front.utf8.first != UInt8(ascii: "#"), !front.utf8.starts(with: [0xEF, 0xBB, 0xBF]) else { return false }
         for side in [front, back] {
             guard !side.isEmpty, side == side.trimmingCharacters(in: .whitespacesAndNewlines),
                   side.rangeOfCharacter(from: .newlines) == nil, !side.utf8.contains(where: { $0 < 32 || $0 == 127 }) else { return false }

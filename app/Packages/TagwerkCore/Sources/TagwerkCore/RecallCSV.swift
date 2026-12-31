@@ -15,60 +15,74 @@ enum RecallCSV {
         return result
     }
 
-    static func read(_ text: String) throws -> [RecallRow] {
+    static func read(_ data: Data, consume: (RecallRow, Int) throws -> Void) throws {
         enum State { case start, plain, quoted, closed }
         var state = State.start
-        var rows: [[String]] = []
+        var record = 0
+        var malformed: RecallExchangeError { record == 0 ? .invalidHeader : .invalidRecord(record) }
         var row: [String] = []
         var field: [UInt8] = []
-        var pendingLF = false
 
-        func finishField() {
-            row.append(String(decoding: field, as: UTF8.self))
+        func append(_ byte: UInt8) throws {
+            if record == 0, field.count == header[row.count].utf8.count {
+                throw RecallExchangeError.invalidHeader
+            }
+            field.append(byte)
+        }
+
+        func finishField() throws {
+            guard let value = String(validating: field, as: UTF8.self) else {
+                throw RecallExchangeError.invalidUTF8
+            }
+            if record == 0, value != header[row.count] { throw RecallExchangeError.invalidHeader }
+            row.append(value)
             field.removeAll(keepingCapacity: true)
             state = .start
         }
 
-        func finishRow() {
-            finishField()
-            rows.append(row)
-            row = []
+        func finishRow() throws {
+            try finishField()
+            guard row.count == header.count else {
+                throw malformed
+            }
+            if record > 0 {
+                let value = RecallRow(kind: row[0], id: row[1], deckID: row[2], nameOrFront: row[3],
+                                      back: row[4], source: row[5], reviews: row[6])
+                try consume(value, record)
+            }
+            record += 1
+            row.removeAll(keepingCapacity: true)
         }
 
-        for byte in text.utf8 {
-            if pendingLF {
-                guard byte == 10 else { throw RecallExchangeError.invalidRecord(rows.count) }
-                pendingLF = false
-                continue
-            }
+        // Decode one field at a time so even UTF-8 validation stops at the first invalid record.
+        var bytes = data.dropFirst(data.starts(with: [0xEF, 0xBB, 0xBF]) ? 3 : 0).makeIterator()
+        while let byte = bytes.next() {
             if state == .quoted {
                 if byte == 34 { state = .closed }
-                else { field.append(byte) }
+                else { try append(byte) }
                 continue
             }
             switch byte {
             case 34:
-                guard state != .plain else { throw RecallExchangeError.invalidRecord(rows.count) }
-                if state == .closed { field.append(byte) }
+                guard state != .plain else { throw malformed }
+                if state == .closed { try append(byte) }
                 state = .quoted
             case 44:
-                finishField()
+                guard row.count < header.count - 1 else {
+                    throw malformed
+                }
+                try finishField()
             case 10, 13:
-                finishRow()
-                pendingLF = byte == 13
+                if byte == 13, bytes.next() != 10 { throw malformed }
+                try finishRow()
             default:
-                guard state != .closed else { throw RecallExchangeError.invalidRecord(rows.count) }
-                field.append(byte)
+                guard state != .closed else { throw malformed }
+                try append(byte)
                 state = .plain
             }
         }
-        guard !pendingLF, state != .quoted else { throw RecallExchangeError.invalidRecord(rows.count) }
-        if state != .start || !row.isEmpty { finishRow() }
-        guard rows.first == header else { throw RecallExchangeError.invalidHeader }
-        return try rows.dropFirst().enumerated().map { index, fields in
-            guard fields.count == header.count else { throw RecallExchangeError.invalidRecord(index + 1) }
-            return RecallRow(kind: fields[0], id: fields[1], deckID: fields[2], nameOrFront: fields[3],
-                             back: fields[4], source: fields[5], reviews: fields[6])
-        }
+        guard state != .quoted else { throw malformed }
+        if state != .start || !row.isEmpty { try finishRow() }
+        guard record > 0 else { throw RecallExchangeError.invalidHeader }
     }
 }

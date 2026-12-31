@@ -60,10 +60,30 @@ public enum RecallExchange {
     }
 
     public static func decode(_ data: Data, as format: Format) throws -> RecallLibrary {
-        let text = try utf8(data)
         var library = RecallLibrary()
-        if format == .json {
-            let archive = try parseJSON(Archive.self, text)
+
+        func consume(_ row: RecallRow, record: Int) throws {
+            let error = RecallExchangeError.invalidRecord(record)
+            let id = try identifier(row.id)
+            switch row.kind {
+            case "deck":
+                guard row.deckID.isEmpty, row.back.isEmpty, row.source.isEmpty,
+                      row.reviews.isEmpty else { throw error }
+                try library.addDeck(id: id, name: row.nameOrFront)
+            case "card":
+                let deckID = try identifier(row.deckID)
+                let source = row.source.isEmpty ? nil : try parseJSON(RecallSource.self, row.source)
+                let reviews = try parseJSON([RecallReview].self, row.reviews)
+                try library.addCard(id: id, deckID: deckID, front: row.nameOrFront, back: row.back, source: source)
+                for event in reviews { try library.review(cardID: id, event: event) }
+            default:
+                throw error
+            }
+        }
+
+        switch format {
+        case .json:
+            let archive = try parseJSON(Archive.self, utf8(data))
             guard archive.version == 1 else { throw RecallExchangeError.unsupportedVersion(archive.version) }
             for deck in archive.decks {
                 try library.addDeck(id: identifier(deck.id), name: deck.name)
@@ -74,25 +94,11 @@ public enum RecallExchange {
                                     back: card.back, source: card.source)
                 for event in card.reviews { try library.review(cardID: id, event: event) }
             }
-        } else {
-            let rows = try format == .csv ? RecallCSV.read(text) : RecallMarkdown.read(text)
-            for (index, row) in rows.enumerated() {
-                let error = RecallExchangeError.invalidRecord(index + 1)
-                let id = try identifier(row.id)
-                switch row.kind {
-                case "deck":
-                    guard row.deckID.isEmpty, row.back.isEmpty, row.source.isEmpty,
-                          row.reviews.isEmpty else { throw error }
-                    try library.addDeck(id: id, name: row.nameOrFront)
-                case "card":
-                    let deckID = try identifier(row.deckID)
-                    let source = row.source.isEmpty ? nil : try parseJSON(RecallSource.self, row.source)
-                    let reviews = try parseJSON([RecallReview].self, row.reviews)
-                    try library.addCard(id: id, deckID: deckID, front: row.nameOrFront, back: row.back, source: source)
-                    for event in reviews { try library.review(cardID: id, event: event) }
-                default:
-                    throw error
-                }
+        case .csv:
+            try RecallCSV.read(data, consume: consume)
+        case .markdown:
+            for (index, row) in try RecallMarkdown.read(utf8(data)).enumerated() {
+                try consume(row, record: index + 1)
             }
         }
         return library
@@ -118,38 +124,14 @@ public enum RecallExchange {
     }
 
     private static func parseJSON<T: Codable>(_ type: T.Type, _ text: String) throws -> T {
-        let input = Data(text.utf8)
-        guard !input.contains(0) else { throw RecallExchangeError.invalidJSON }
-        let value = try JSONDecoder().decode(type, from: input)
+        let input = try RecallJSON(Data(text.utf8))
+        let value = try JSONDecoder().decode(type, from: input.data)
         // Every required key is decoded and every optional key is omitted when absent.
         // Unknown, repeated or explicit null members would disappear on re-encoding.
-        guard try memberCount(input) == memberCount(json(value)) else { throw RecallExchangeError.invalidJSON }
-        return value
-    }
-
-    private static func memberCount(_ data: Data) throws -> Int {
-        var count = 0
-        var inString = false
-        var escaped = false
-        var afterComma = false
-        for byte in data {
-            if inString {
-                if escaped { escaped = false }
-                else if byte == 92 { escaped = true }
-                else if byte == 34 { inString = false }
-            } else {
-                switch byte {
-                case 9, 10, 13, 32: continue
-                case 34: inString = true
-                case 58: count += 1
-                case 93, 125:
-                    if afterComma { throw RecallExchangeError.invalidJSON }
-                default: break
-                }
-                afterComma = byte == 44
-            }
+        guard try input.memberCount == RecallJSON(json(value)).memberCount else {
+            throw RecallExchangeError.invalidJSON
         }
-        return count
+        return value
     }
 }
 
