@@ -34,6 +34,7 @@ final class AssistantModel {
         didSet { if !isPresented { sharing.cancel() } }
     }
     var blockedCredential = false
+    private(set) var clearFailed = false
 
     /// Voice hooks (plan voice-chat): when to read new answers automatically, whether to announce action
     /// cards, and the reader itself. Only the view layer sets them.
@@ -210,6 +211,7 @@ final class AssistantModel {
         }
         sharing.cancel()
         protectedHistoryStart = nil
+        clearFailed = false
         key = newKey
         actionTimes = store.actionTimes(for: newKey)
         spokenMarks = store.spokenMarks(for: newKey)
@@ -564,6 +566,13 @@ final class AssistantModel {
     /// "Verlauf löschen".
     func clear() {
         guard conversation?.isBusy != true else { return }
+        do {
+            try store.delete(key)
+        } catch {
+            clearFailed = true
+            return
+        }
+        clearFailed = false
         sharing.cancel()
         protectedHistoryStart = nil
         conversation?.clear()
@@ -571,7 +580,6 @@ final class AssistantModel {
         if key == ChatStore.goalsKey { goalTools?.end() }
         actionTimes = [:]
         spokenMarks = []
-        store.delete(key)
     }
 
     /// Ends the note session (`watchNoteConsent` calls it when the consent "Notizen mit ChatGPT" was withdrawn). The history
