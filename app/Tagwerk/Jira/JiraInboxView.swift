@@ -13,8 +13,11 @@ struct JiraInboxView: View {
     @Environment(AppEnvironment.self) private var environment
     let source: JiraTaskProvider
     @State private var filter: String?
-    @State private var issue: String?
-    @State private var workflow = false
+    private struct Destination: Hashable {
+        let id: String
+        let workflow: Bool
+    }
+    @State private var issue: Destination?
     @State private var claiming = false
     @State private var claimFailure: String?
     @State private var actionFailure: String?
@@ -75,7 +78,7 @@ struct JiraInboxView: View {
                 ForEach(groups.keys.sorted { ($0.title, $0.id) < ($1.title, $1.id) }) { project in
                     Section {
                         ForEach(groups[project] ?? [], id: \.id) { row in
-                            Button { workflow = false; issue = row.id } label: {
+                            Button { issue = Destination(id: row.id, workflow: false) } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(verbatim: row.title).font(.headline)
                                     Text(verbatim: "\(row.key) · \(row.status)").font(.subheadline).foregroundStyle(.secondaryText)
@@ -88,10 +91,9 @@ struct JiraInboxView: View {
                             .contextMenu {
                                 if source.account.site.canWrite && !offline && !claiming && inbox.contains(row) {
                                     Button("Mir zuweisen", systemImage: "person.badge.plus") { claim(row) }
-                                    Button("Zuweisen", systemImage: "person.2") { workflow = false; issue = row.id }
+                                    Button("Zuweisen", systemImage: "person.2") { issue = Destination(id: row.id, workflow: false) }
                                     Button("Status ändern", systemImage: "arrow.triangle.2.circlepath") {
-                                        workflow = true
-                                        issue = row.id
+                                        issue = Destination(id: row.id, workflow: true)
                                     }
                                 }
                                 if let link = TaskIssueLink(source.item(row)) { TaskIssueLinkButtons(link: link) }
@@ -107,9 +109,9 @@ struct JiraInboxView: View {
         }
         .navigationTitle("Jira-Posteingang")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $issue) { id in
-            if let row = inbox.rows.first(where: { $0.id == id }) {
-                JiraInboxDetail(source: source, row: row, offline: offline, workflow: workflow, failure: $actionFailure) {
+        .navigationDestination(item: $issue) { destination in
+            if let row = inbox.rows.first(where: { $0.id == destination.id }) {
+                JiraInboxDetail(source: source, row: row, offline: offline, workflow: destination.workflow, failure: $actionFailure) {
                     issue = nil
                     await environment.taskList.reload(only: [.jira])
                     await reload()

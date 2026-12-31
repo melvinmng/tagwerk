@@ -292,12 +292,12 @@ public final class GitHubTaskProvider: TaskProvider {
         do {
             guard let current = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
             guard startedIn == account else { throw CancellationError() }
+            guard current.issueID == id.rawValue else { throw TaskWriteError.notFound }
             let currentItem = GitHubMapping.taskItem(current)
             if let expectedVersion, expectedVersion != currentItem.version {
                 records[current.issueID] = current
                 throw TaskWriteError.conflict(current: currentItem)
             }
-            guard current.issueID == id.rawValue else { throw TaskWriteError.notFound }
             if case .set(let change) = edit.assignees {
                 guard current.viewerCanAssign != false else { throw TaskWriteError.accessDenied }
                 // The own login decides below whether the issue stays remembered.
@@ -314,7 +314,9 @@ public final class GitHubTaskProvider: TaskProvider {
             guard offlineSince == nil else { throw TaskWriteError.offline }
             try await write(edit, to: current)
             guard startedIn == account else { throw CancellationError() }
-            guard let fresh = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
+            guard let fresh = try await api.issue(nodeID: id.rawValue), fresh.issueID == id.rawValue else {
+                throw TaskWriteError.notFound
+            }
             guard startedIn == account else { throw CancellationError() }
             if let login, !AssigneeRules.belongsInTaskList(fresh.assignees, viewer: login) {
                 // Handed over: the issue no longer belongs to the user's lists. Closed issues stay

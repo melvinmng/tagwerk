@@ -28,10 +28,11 @@ actor DemoPersonalInbox: GitHubKit.HTTPTransport {
         let input = try request.httpBody.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         let output: Any
         if url.path == "/graphql", let query = input?["query"] as? String {
+            let revoked = query.contains("node(id:") && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestRevokeClose")
             let node: [String: Any] = [
                 "__typename": "Issue", "id": "I_701", "number": 701, "title": "Testausgabe prüfen",
                 "state": reason == nil ? "OPEN" : "CLOSED", "stateReason": reason ?? "REOPENED",
-                "viewerCanClose": reason == nil, "viewerCanReopen": reason != nil, "viewerCanAssign": true,
+                "viewerCanClose": reason == nil && !revoked, "viewerCanReopen": reason != nil, "viewerCanAssign": true,
                 "updatedAt": "2026-01-01T10:00:00Z", "url": "https://github.com/example/sample/issues/701",
                 "repository": ["nameWithOwner": "example/sample"], "assignees": ["nodes": people.map { ["login": $0] }],
                 "labels": ["nodes": []], "projectItems": ["nodes": []]

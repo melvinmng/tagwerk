@@ -606,6 +606,18 @@ struct TaskEditorStatusTests {
         TaskEditorModel(item: issue, provider: provider, viewerLogin: "octo")
     }
 
+    @Test func inboxProjectDoneChangesOnlyTheChosenPlacement() async {
+        let model = TaskEditorModel(item: issue, provider: provider, inboxIntent: .done(project: "PVT_1", option: "Done"))
+        #expect(!model.draft.isCompleted)
+        #expect(model.draft.statuses.map(\.current) == ["Done", "Todo"])
+        #expect(provider.appliedEdits.isEmpty)
+        #expect(await model.save())
+        let edit = provider.appliedEdits.first?.edit
+        #expect(edit?.statusChanges == ["PVT_1": "Done"])
+        #expect(edit?.isCompleted == .unchanged)
+        #expect(edit?.gitHubCloseReason == nil)
+    }
+
     @Test func setStatus_changesOnlyThatProject_andSavesAsStatusChange() async {
         let model = makeModel()
         model.setStatus("Doing", in: "PVT_2")

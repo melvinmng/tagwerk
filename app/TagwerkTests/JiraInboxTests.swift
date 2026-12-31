@@ -9,6 +9,28 @@ struct JiraInboxTests {
     private let network = JiraFixture()
     private var issue: JiraJSON { DemoJira.Service.issue(id: "81", changes: ["assignee": .null]) }
 
+    @Test(arguments: [true, false])
+    func simulatorInboxChecksTheRequestedIssueAndConfirmsTheWrite(claim: Bool) async throws {
+        let source = DemoJira.provider(transport: DemoJira.Service(inbox: true))
+        _ = try await source.openTasks()
+        await source.inbox.load(source)
+        let row = try #require(source.inbox.rows.first)
+        #expect(row.id == "81")
+        if claim {
+            try await source.assignFromInbox(row, to: source.account.accountID)
+        } else {
+            let record = try await source.fresh(row.taskID, requireUnassigned: true)
+            let action = try #require(record.transitions.first)
+            try await source.transitionFromInbox(row, action: action, inputs: [:])
+        }
+        let result = try await source.fresh(row.taskID)
+        #expect(result.done == !claim)
+        #expect(result.assignee?.id == (claim ? source.account.accountID : nil))
+        _ = try await source.openTasks()
+        await source.inbox.load(source)
+        #expect(source.inbox.count(at: Date()) == 0)
+    }
+
     @Test func independentSources() {
         #expect(TasksDestination.inboxes(github: false, jira: false).isEmpty)
         #expect(TasksDestination.inboxes(github: true, jira: false) == [.gitHubInbox])

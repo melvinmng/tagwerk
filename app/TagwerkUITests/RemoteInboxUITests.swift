@@ -3,7 +3,9 @@ import XCTest
 /// Enter through Tasks. All writes stay in the simulator's in-memory services.
 final class RemoteInboxUITests: ProjectBoardUITestCase {
     override var extraLaunchArguments: [String] {
-        if name.contains("Personal") { return ["-TagwerkUITestPersonalInbox"] }
+        if name.contains("Personal") {
+            return ["-TagwerkUITestPersonalInbox"] + (name.contains("Revoked") ? ["-TagwerkUITestRevokeClose"] : [])
+        }
         if name.contains("Jira") {
             return ["-TagwerkUITestJiraTasks"] + (name.contains("Empty") ? [] : ["-TagwerkUITestJiraInbox"])
         }
@@ -87,6 +89,19 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         tapButton("Sichern")
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(closed.exists)
+    }
+
+    func testPersonalCloseRevokedAtSaveKeepsTheIssueOpen() {
+        openInbox("github.personalInbox")
+        pressRow("github.personalInbox.edit")
+        onScreen(label: "Als erledigt schließen").tap()
+        tapButton("Sichern")
+        let error = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Kein Zugriff auf diese Quelle."))
+        XCTAssertTrue(error.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Aufgabe"].exists)
+        tapButton("Abbrechen")
+        XCTAssertTrue(app.buttons["github.personalInbox.edit"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["Geschlossenes Issue öffnen"].exists)
     }
 
     func testPersonalMenuClosureRequiresSave() {

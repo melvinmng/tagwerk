@@ -704,6 +704,12 @@ struct TaskEditorView: View {
                 } else {
                     Text("Beim Sichern wird das Issue auf GitHub wieder geöffnet.")
                 }
+            } else if !model.original.isCompleted && model.draft.statuses.contains(where: { row in
+                row.isWritable && GitHubMapping.isDone(row.current) && model.original.statuses.contains {
+                    $0.subContainerID == row.subContainerID && !GitHubMapping.isDone($0.current)
+                }
+            }) {
+                Text("Ist das Issue danach in allen beschreibbaren Projekten erledigt, wird es beim Sichern auch auf GitHub geschlossen.")
             }
         }
         .disabled(isReadOnly || isWriting || !model.original.canToggleCompletion)

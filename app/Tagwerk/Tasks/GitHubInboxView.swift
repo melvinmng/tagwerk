@@ -177,11 +177,15 @@ struct GitHubInboxView: View {
             ForEach(inbox.groups) { group in
                 Section {
                     ForEach(group.issues) { issue in
-                        Button { selected = issue } label: {
+                        let canAssign = !offline && issue.editableFields.contains(.assignees)
+                        Button {
+                            if canAssign { selected = issue }
+                            else { editing = GitHubInboxEdit(item: issue) }
+                        } label: {
                             HStack {
                                 InboxIssueLabel(issue: issue)
                                 Spacer(minLength: 4)
-                                Image(systemName: "person.badge.plus")
+                                Image(systemName: canAssign ? "person.badge.plus" : "doc.text")
                                     .foregroundStyle(.tint)
                                     .padding(9)
                                     .background(Color.accentColor.opacity(0.10), in: Circle())
@@ -191,9 +195,8 @@ struct GitHubInboxView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityHint("Zuweisen")
+                        .accessibilityHint(canAssign ? Text("Zuweisen") : Text("Issue öffnen"))
                         .accessibilityIdentifier("github.inbox.issue.\(issue.id.rawValue)")
-                        .disabled(offline || !issue.editableFields.contains(.assignees))
                         .contextMenu {
                             GitHubInboxMenu(issue: issue, readOnly: offline || claiming || list.loadingSources.contains(.github),
                                             edit: { editing = $0 }, claim: { claim(issue) }, assign: { selected = issue })

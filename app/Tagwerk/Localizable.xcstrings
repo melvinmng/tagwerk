@@ -28621,6 +28621,16 @@
         }
       }
     },
+    "Ist das Issue danach in allen beschreibbaren Projekten erledigt, wird es beim Sichern auch auf GitHub geschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If this marks the issue as done in all writable projects, saving will also close it on GitHub."
+          }
+        }
+      }
+    },
     "JJJJ-MM-TT": {
       "localizations": {
         "en": {
