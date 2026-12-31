@@ -8519,6 +8519,16 @@
         }
       }
     },
+    "Als Lernkarte sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as flashcard"
+          }
+        }
+      }
+    },
     "Als Liste zeigen": {
       "localizations": {
         "en": {
@@ -20615,6 +20625,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This event was cancelled. You can’t add it to your calendar. Existing events remain unchanged."
+          }
+        }
+      }
+    },
+    "Dieser Text kann nicht als Lernkarte übernommen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This text can’t be used for a flashcard."
           }
         }
       }
@@ -49559,6 +49579,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Page %lld"
+          }
+        }
+      }
+    },
+    "Seite %lld verknüpfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link page %lld"
           }
         }
       }

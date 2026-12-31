@@ -194,17 +194,24 @@ struct RecallStoreTests {
         #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.library() }
         modules.setEnabled(true, for: .recall)
         let note = try #require(notes.create(text: "Unrelated note content"))
+        let proposal = try #require(RecallNoteProposal.make(noteID: note.id, notes: notes, recall: store))
+        #expect(proposal.isCurrent(notes: notes, recall: store))
+        notes.updateText(note.id, text: "Revised")
+        #expect(!proposal.isCurrent(notes: notes, recall: store))
+        notes.updateText(note.id, text: "Unrelated note content")
         let source = try RecallSource(kind: .note, id: note.id)
         let deck = try store.createDeck(name: "Synthetic")
         let id = try store.createCard(deckID: deck, front: "Front", back: "Back", source: source)
         let card = try #require(try store.library().card(id: id))
         #expect(try store.exportArchive(as: .json).range(of: Data(note.text.utf8)) == nil)
         modules.setEnabled(false, for: .notes)
+        #expect(!proposal.isCurrent(notes: notes, recall: store))
         #expect(try store.target(for: source) == nil)
         #expect(try store.library().cards.isEmpty)
         #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportSides(deckID: deck, as: .anki) }
         modules.setEnabled(true, for: .notes)
         modules.setEnabled(false, for: .recall)
+        #expect(!proposal.isCurrent(notes: notes, recall: store))
         #expect(modules.hasData(for: .recall))
         #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportArchive(as: .json) }
         #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.deleteCard(card) }
@@ -219,6 +226,12 @@ struct RecallStoreTests {
         #expect(try store.target(for: source) == .note(note.id))
         #expect(throws: RecallStore.Failure.sourceUnavailable) { try store.exportArchive(as: .csv) }
         #expect(!store.canDetach(source))
+        #expect(!proposal.isCurrent(notes: notes, recall: store))
+        #expect(RecallNoteProposal.make(noteID: note.id, notes: notes, recall: store) == nil)
+        let sensitive = try #require(notes.create(text: "Password: sample"))
+        #expect(RecallNoteProposal.make(noteID: sensitive.id, notes: notes, recall: store) == nil)
+        let privateNote = try #require(notes.create(text: "Private", kind: .dream))
+        #expect(RecallNoteProposal.make(noteID: privateNote.id, notes: notes, recall: store) == nil)
         #expect(throws: RecallStore.Failure.sourceUnavailable) {
             try store.editCard(card, deckID: deck, front: card.front, back: card.back, source: nil)
         }
@@ -238,8 +251,17 @@ struct RecallStoreTests {
         try books.install(book, copy: file)
         let link = try book.recallSource(page: 8)
         #expect(try store.target(for: link) == nil)
+        let excerpt = BookExcerpt(book: book, pages: 8...8)
+        #expect(excerpt.cardSource(books: books, recall: store) == nil)
         modules.setEnabled(true, for: .books)
+        #expect(excerpt.cardSource(books: books, recall: store) == link)
+        let wrongPage = BookExcerpt(book: book, pages: 9...9)
+        #expect(wrongPage.cardSource(books: books, recall: store) == nil)
+        modules.setEnabled(false, for: .recall)
+        #expect(excerpt.cardSource(books: books, recall: store) == nil)
+        modules.setEnabled(true, for: .recall)
         try books.saveUpdate(book) { $0.title = "Renamed" }
+        #expect(excerpt.cardSource(books: books, recall: store) == nil)
         #expect(try store.target(for: link) == .book(id: book.id, page: 8))
         try store.createCard(deckID: deck, front: "Test", back: "Example", source: link)
         #expect(try store.library().cards.map(\.source) == [link])
