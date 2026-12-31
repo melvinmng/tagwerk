@@ -20,7 +20,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     func testInboxLinkMenuKeepsAssignmentSeparate() throws {
         try copyInboxLink(canAssign: true)
         app.buttons["github.inbox.issue.t10"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["github.inbox.claim"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["github.inbox.claim"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     private func copyInboxLink(canAssign: Bool) throws {
@@ -35,9 +35,12 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         XCTAssertGreaterThanOrEqual(menu.frame.height, Self.minimumTapTarget)
         let assign = app.buttons["github.inbox.issue.t10"].firstMatch
         XCTAssertEqual(assign.exists, canAssign)
+        let details = app.buttons["github.inbox.details.t10"].firstMatch
+        XCTAssertEqual(details.exists, !canAssign)
         if canAssign {
             XCTAssertLessThanOrEqual(assign.frame.maxX, menu.frame.minX)
         } else {
+            XCTAssertLessThanOrEqual(details.frame.maxY, menu.frame.minY)
             try AuditAllowlist.audit(app, screen: "AX3/dark GitHub › Issue-Link", for: [.textClipped])
         }
         menu.tap()
@@ -56,7 +59,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         inbox.tap()
         let project = app.descendants(matching: .any)["github.inbox.project"].firstMatch
         let repository = app.descendants(matching: .any)["github.inbox.repository"].firstMatch
-        XCTAssertTrue(repository.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(repository.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(project.isHittable && repository.isHittable)
         XCTAssertLessThanOrEqual(project.frame.maxY, repository.frame.minY)
         let issue = app.buttons["github.inbox.issue.t10"].firstMatch
@@ -65,7 +68,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         issue.tap()
         let claim = app.buttons["github.inbox.claim"].firstMatch
         let person = app.buttons["github.inbox.assign.lea-m"].firstMatch
-        XCTAssertTrue(claim.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(claim.fastWaitForExistence(timeout: Self.timeout))
         scrollTo(person)
         XCTAssertLessThanOrEqual(claim.frame.maxY, person.frame.minY)
         XCTAssertGreaterThanOrEqual(person.frame.height, Self.minimumTapTarget)
@@ -83,26 +86,26 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         XCTAssertTrue(entry.isHittable)
         entry.tap()
         let row = app.buttons["github.inbox.issue.t10"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "GitHub › Posteingang")
         for (filter, title) in [("project", "Beispiel-Projekt"), ("repository", "melvinmng/tagwerk-beispiel")] {
             let picker = app.descendants(matching: .any)["github.inbox.\(filter)"].firstMatch
-            XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(picker.fastWaitForExistence(timeout: Self.timeout))
             picker.tap()
             let choice = app.buttons[title].firstMatch
-            XCTAssertTrue(choice.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(choice.fastWaitForExistence(timeout: Self.timeout))
             choice.tap()
             eventually("The issue must remain accessible under both filters") { row.isHittable }
         }
         try Self.exportLayout(app, screen: "GitHub › Posteingang gefiltert")
         row.tap()
         let claim = app.buttons["github.inbox.claim"].firstMatch
-        XCTAssertTrue(claim.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(claim.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["github.inbox.assign.lea-m"].exists)
         try Self.exportLayout(app, screen: "GitHub › Zuweisen")
         claim.tap()
         let reset = app.buttons["github.inbox.reset"].firstMatch
-        XCTAssertTrue(reset.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(reset.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.descendants(matching: .any)["github.inbox.repository"].firstMatch.exists)
         XCTAssertTrue(app.descendants(matching: .any)["github.inbox.project"].firstMatch.exists)
         XCTAssertFalse(row.exists)
@@ -118,38 +121,38 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         inbox.tap()
 
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         field.tap()
         field.typeText("#34")
         let empty = app.descendants(matching: .any)["github.inbox.empty"].firstMatch
         let issue = app.buttons["github.inbox.issue.t10"].firstMatch
-        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(empty.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(issue.exists)
 
         field.typeText("1")
-        XCTAssertTrue(issue.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(issue.fastWaitForExistence(timeout: Self.timeout))
         issue.tap()
-        XCTAssertTrue(app.navigationBars["Zuweisen"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["github.inbox.claim"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Zuweisen"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["github.inbox.claim"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     private func openInboxIssue() {
         tab("Aufgaben")
         let inbox = app.buttons["github.inbox"].firstMatch
-        XCTAssertTrue(inbox.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(inbox.fastWaitForExistence(timeout: Self.timeout))
         inbox.tap()
         let row = app.buttons["github.inbox.issue.t10"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         row.tap()
-        XCTAssertTrue(app.navigationBars["Zuweisen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Zuweisen"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testClaimFromInboxKeepsTheTaskWithoutItsBadge() {
         openInboxIssue()
         let claim = app.buttons["github.inbox.claim"].firstMatch
-        XCTAssertTrue(claim.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(claim.fastWaitForExistence(timeout: Self.timeout))
         claim.tap()
-        XCTAssertTrue(app.navigationBars["GitHub-Posteingang"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["GitHub-Posteingang"].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["github.inbox.issue.t10"].exists)
         app.navigationBars.buttons.firstMatch.tap()
         let row = app.buttons[AccessibilityID.Tasks.row("Widget-Größen prüfen")].firstMatch
@@ -160,14 +163,14 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     func testInboxAssignmentToAnotherPersonCanBeUndone() {
         openInboxIssue()
         let person = app.buttons["github.inbox.assign.lea-m"].firstMatch
-        XCTAssertTrue(person.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(person.fastWaitForExistence(timeout: Self.timeout))
         person.tap()
-        XCTAssertTrue(app.navigationBars["GitHub-Posteingang"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["GitHub-Posteingang"].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["github.inbox.issue.t10"].exists)
         let undo = undoButtons.firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
         undo.tap()
-        XCTAssertTrue(app.buttons["github.inbox.issue.t10"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["github.inbox.issue.t10"].fastWaitForExistence(timeout: Self.timeout))
         app.navigationBars.buttons.firstMatch.tap()
         let row = app.buttons[AccessibilityID.Tasks.row("Widget-Größen prüfen")].firstMatch
         scrollTo(row)
@@ -183,11 +186,11 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     /// Taps a card and waits until the editor of its task is open.
     private func openEditor(of title: String, file: StaticString = #filePath, line: UInt = #line) {
         let target = card(title)
-        XCTAssertTrue(target.waitForExistence(timeout: Self.timeout), "The card \(title) is not on the board", file: file, line: line)
+        XCTAssertTrue(target.fastWaitForExistence(timeout: Self.timeout), "The card \(title) is not on the board", file: file, line: line)
         target.tap()
-        XCTAssertTrue(editorTitle.waitForExistence(timeout: Self.timeout), "The editor of \(title) did not open\n\(app.debugDescription)",
+        XCTAssertTrue(editorTitle.fastWaitForExistence(timeout: Self.timeout), "The editor of \(title) did not open\n\(app.debugDescription)",
                       file: file, line: line)
-        XCTAssertTrue(completedSwitch.waitForExistence(timeout: Self.timeout), "The editor has no switch Erledigt", file: file, line: line)
+        XCTAssertTrue(completedSwitch.fastWaitForExistence(timeout: Self.timeout), "The editor has no switch Erledigt", file: file, line: line)
     }
 
     private func isOn(_ toggle: XCUIElement) -> Bool {
@@ -199,20 +202,20 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         let search = adaptiveListSearchField
         let languageModel = card("Sprachmodell wechseln")
         let widgets = card("Widget-Größen prüfen")
-        XCTAssertTrue(widgets.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(widgets.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout))
         search.tap()
         search.typeText("sprachmodell")
-        XCTAssertTrue(languageModel.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(languageModel.fastWaitForExistence(timeout: Self.timeout))
         waitUntilGone(widgets)
         XCTAssertTrue(count(of: ready).contains("2"))
 
         replaceText(of: search, with: "319")
-        XCTAssertTrue(app.staticTexts["Keine Karten gefunden."].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Keine Karten gefunden."].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(card("Strichcode-Scan").exists)
 
         search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
-        XCTAssertTrue(languageModel.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(languageModel.fastWaitForExistence(timeout: Self.timeout))
         scrollTo(widgets)
     }
 
@@ -220,9 +223,9 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         openBoard("Beispiel-Projekt")
         choose(done)
         let otherIssue = card("Wochenrückblick")
-        XCTAssertTrue(otherIssue.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(otherIssue.fastWaitForExistence(timeout: Self.timeout))
         let search = adaptiveListSearchField
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout))
         search.tap()
         search.typeText("#319")
         waitUntilGone(otherIssue)
@@ -246,7 +249,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         }
         XCTAssertNotEqual(isOn(completedSwitch), wasOn, "The switch Erledigt did not change", file: file, line: line)
         let save = app.buttons["Sichern"].firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout), "The editor has no Sichern", file: file, line: line)
+        XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout), "The editor has no Sichern", file: file, line: line)
         save.tap()
         waitUntilGone(editorTitle, file: file, line: line)
     }
@@ -270,16 +273,16 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         openEditor(of: "Sprachmodell wechseln")
         XCTAssertFalse(isOn(completedSwitch), "The editor of an open issue shows it as completed")
         toggleCompletedAndSave()
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after completing the issue")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after completing the issue")
         // The board is read again when the editor closes: the card is in Done now.
         waitUntilGone(card("Sprachmodell wechseln"))
         eventually("The entry Ready does not show 1 card") { self.count(of: self.ready).contains("1") }
         eventually("The entry Done does not show 5 cards") { self.count(of: self.done).contains("5") }
         undoButtons.firstMatch.tap()
-        XCTAssertTrue(card("Sprachmodell wechseln").waitForExistence(timeout: Self.timeout), "The card did not come back to Ready")
+        XCTAssertTrue(card("Sprachmodell wechseln").fastWaitForExistence(timeout: Self.timeout), "The card did not come back to Ready")
         eventually("The entry Ready does not show 2 cards again") { self.count(of: self.ready).contains("2") }
         eventually("The entry Done does not show 4 cards again") { self.count(of: self.done).contains("4") }
-        XCTAssertTrue(undoButtons.firstMatch.waitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
         XCTAssertFalse(card("Sprachmodell wechseln").label.contains("erledigt"), "The card is still marked as done: \(card("Sprachmodell wechseln").label)")
     }
 
@@ -295,7 +298,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         eventually("The entry Ready does not show 3 cards") { self.count(of: self.ready).contains("3") }
         choose(ready)
         let reopened = card("Strichcode-Scan")
-        XCTAssertTrue(reopened.waitForExistence(timeout: Self.timeout), "The reopened card is not in Ready")
+        XCTAssertTrue(reopened.fastWaitForExistence(timeout: Self.timeout), "The reopened card is not in Ready")
         XCTAssertFalse(reopened.label.contains("erledigt"), "The reopened issue is still marked as done: \(reopened.label)")
     }
 
@@ -304,21 +307,21 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     private func leaveTheBoardToTheTaskList(file: StaticString = #filePath, line: UInt = #line) {
         for (current, previous) in [("Board", "Beispiel-Projekt"), ("Beispiel-Projekt", "Projektfortschritt")] {
             let bar = app.navigationBars[current]
-            XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "The page \(current) is not open", file: file, line: line)
+            XCTAssertTrue(bar.fastWaitForExistence(timeout: Self.timeout), "The page \(current) is not open", file: file, line: line)
             bar.buttons.element(boundBy: 0).tap()
-            XCTAssertTrue(app.navigationBars[previous].waitForExistence(timeout: Self.timeout), "The page \(previous) did not come back",
+            XCTAssertTrue(app.navigationBars[previous].fastWaitForExistence(timeout: Self.timeout), "The page \(previous) did not come back",
                           file: file, line: line)
         }
         app.navigationBars["Projektfortschritt"].buttons.element(boundBy: 0).tap()
         let entry = app.buttons[AccessibilityID.ProjectProgress.entryRow].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The list of tasks did not come back\n\(app.debugDescription)", file: file, line: line)
+        XCTAssertTrue(entry.fastWaitForExistence(timeout: Self.timeout), "The list of tasks did not come back\n\(app.debugDescription)", file: file, line: line)
     }
 
     /// A board that was open and is opened again shows what happened to its issues meanwhile, without the minutes the project waits
     /// before it reads again: completing the issue in the list of tasks (swipe) moves its card to Done.
     func testCompletingAnIssueInTheTaskListMovesItsCardWhenTheBoardIsOpenedAgain() {
         openBoard("Beispiel-Projekt")
-        XCTAssertTrue(card("Sprachmodell wechseln").waitForExistence(timeout: Self.timeout), "The card is not in Ready")
+        XCTAssertTrue(card("Sprachmodell wechseln").fastWaitForExistence(timeout: Self.timeout), "The card is not in Ready")
         XCTAssertTrue(count(of: ready).contains("2"), "The entry Ready does not show 2 cards: \(count(of: ready))")
         leaveTheBoardToTheTaskList()
 
@@ -328,14 +331,14 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         row.swipeRight()
         tapButton("Erledigt")
         waitUntilGone(row)
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after completing the issue")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after completing the issue")
 
         openBoard("Beispiel-Projekt")
         eventually("The entry Done does not show 5 cards: \(count(of: done))") { self.count(of: self.done).contains("5") }
         eventually("The entry Ready does not show 1 card: \(count(of: ready))") { self.count(of: self.ready).contains("1") }
         choose(done)
         let completed = card("Sprachmodell wechseln")
-        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout), "The completed issue is not in Done")
+        XCTAssertTrue(completed.fastWaitForExistence(timeout: Self.timeout), "The completed issue is not in Done")
         XCTAssertTrue(completed.label.contains("erledigt"), "The card is not marked as done: \(completed.label)")
     }
 }

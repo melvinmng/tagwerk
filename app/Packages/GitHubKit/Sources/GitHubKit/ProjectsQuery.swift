@@ -4,13 +4,15 @@ import TagwerkCore
 /// GraphQL documents and response shapes for reading projects and issues.
 enum ProjectsQuery {
     static let fieldsSelection = """
+    dueField: field(name: "\(GitHubMapping.dueField)") { ... on ProjectV2FieldCommon { id name dataType } }
     fields(first: 30) { nodes {
-      ... on ProjectV2FieldCommon { id name }
+      ... on ProjectV2FieldCommon { id name dataType }
       ... on ProjectV2SingleSelectField { options { id name } }
     } }
     """
 
     static let fieldValuesSelection = """
+    dueValue: fieldValueByName(name: "\(GitHubMapping.dueField)") { ... on ProjectV2ItemFieldDateValue { date } }
     fieldValues(first: 20) { nodes {
       ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { name } } }
       ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
@@ -21,6 +23,7 @@ enum ProjectsQuery {
     /// The field values of the items of a project as the board reads them (#355): every field type of the project with the IDs and the
     /// colour of the option. Used by `projectItems` only; the task list keeps the cheaper `fieldValuesSelection`.
     static let boardFieldValuesSelection = """
+    dueValue: fieldValueByName(name: "\(GitHubMapping.dueField)") { ... on ProjectV2ItemFieldDateValue { date } }
     fieldValues(first: 50) { nodes {
       ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }
       ... on ProjectV2ItemFieldSingleSelectValue { name optionId color field { ... on ProjectV2FieldCommon { id name } } }
@@ -31,7 +34,7 @@ enum ProjectsQuery {
     """
 
     private static let issueFields = """
-    id number title body state updatedAt url
+    id number title body state updatedAt url stateReason viewerCanClose viewerCanReopen viewerCanAssign
     repository { nameWithOwner }
     assignees(first: 10) { nodes { login } }
     issueDependenciesSummary { blockedBy }
@@ -164,6 +167,7 @@ enum ProjectsQuery {
         let id: String?
         let name: String?
         let options: [Option]?
+        let dataType: String?
     }
 
     struct ProjectNode: Decodable {
@@ -173,13 +177,19 @@ enum ProjectsQuery {
         let closed: Bool
         let viewerCanUpdate: Bool?
         let fields: Nodes<FieldNode>
+        let dueField: FieldNode?
         let repositories: Nodes<IssueContent.Repository>?
 
         var info: ProjectInfo {
-            ProjectInfo(
+            var available = fields.nodes
+            if let dueField, !available.contains(where: { $0.name == GitHubMapping.dueField }) {
+                available.append(dueField)
+            }
+            return ProjectInfo(
                 id: id, number: number, title: title,
-                fields: fields.nodes.compactMap { node in
+                fields: available.compactMap { node in
                     guard let id = node.id, let name = node.name else { return nil }
+                    if name == GitHubMapping.dueField && (node.dataType != "DATE" || viewerCanUpdate != true) { return nil }
                     return ProjectField(id: id, name: name,
                                         orderedOptions: (node.options ?? []).map { ProjectFieldOption(id: $0.id, name: $0.name) })
                 },
@@ -261,6 +271,7 @@ enum ProjectsQuery {
         }
 
         enum CodingKeys: String, CodingKey {
+            case stateReason, viewerCanClose, viewerCanReopen, viewerCanAssign
             case __typename, id, number, title, body, state, updatedAt, url, repository, assignees, labels, parent, blockedBy, issueDependenciesSummary
         }
 
@@ -274,6 +285,10 @@ enum ProjectsQuery {
             title = try container.decodeIfPresent(String.self, forKey: .title)
             body = try container.decodeIfPresent(String.self, forKey: .body)
             state = try container.decodeIfPresent(String.self, forKey: .state)
+            stateReason = try container.decodeIfPresent(String.self, forKey: .stateReason)
+            viewerCanClose = try container.decodeIfPresent(Bool.self, forKey: .viewerCanClose)
+            viewerCanReopen = try container.decodeIfPresent(Bool.self, forKey: .viewerCanReopen)
+            viewerCanAssign = try container.decodeIfPresent(Bool.self, forKey: .viewerCanAssign)
             updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
             url = try container.decodeIfPresent(URL.self, forKey: .url)
             repository = try container.decodeIfPresent(Repository.self, forKey: .repository)
@@ -298,6 +313,10 @@ enum ProjectsQuery {
         let title: String?
         let body: String?
         let state: String?
+        let stateReason: String?
+        let viewerCanClose: Bool?
+        let viewerCanReopen: Bool?
+        let viewerCanAssign: Bool?
         let updatedAt: Date?
         let url: URL?
         let repository: Repository?
@@ -308,12 +327,17 @@ enum ProjectsQuery {
         func record(placements: [ProjectPlacement]) -> GitHubIssueRecord? {
             guard __typename == "Issue", let id, let number, let title, let state, let updatedAt, let url,
                   let repository else { return nil }
-            return GitHubIssueRecord(
+            var record = GitHubIssueRecord(
                 issueID: id, number: number, repository: repository.nameWithOwner, title: title,
                 body: body.flatMap { $0.isEmpty ? nil : $0 }, isOpen: state == "OPEN", url: url, updatedAt: updatedAt,
                 labels: labels?.nodes.map(\.name) ?? [], assignees: assignees?.nodes.map(\.login) ?? [],
                 placements: placements, parent: parent?.parent, blockerLogins: blockerLogins, openBlockerReferences: openBlockerReferences
             )
+            record.stateReason = stateReason
+            record.viewerCanClose = viewerCanClose ?? false
+            record.viewerCanReopen = viewerCanReopen ?? false
+            record.viewerCanAssign = viewerCanAssign ?? false
+            return record
         }
     }
 
@@ -322,6 +346,7 @@ enum ProjectsQuery {
         let updatedAt: Date
         let isArchived: Bool
         let fieldValues: Nodes<FieldValueNode>
+        let dueValue: FieldValueNode?
         let content: IssueContent?
         let project: ProjectReference?
 
@@ -340,6 +365,8 @@ enum ProjectsQuery {
                 default: break
                 }
             }
+            // The named field may be beyond the first page of populated field values.
+            if let date = dueValue?.date { placement.due = ProjectsQuery.dueDate(date) }
             return placement
         }
     }

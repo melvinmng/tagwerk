@@ -275,7 +275,8 @@ struct ShoppingTranslationModelTests {
         responder.enqueue(answer(english))
         await model.translate()
         _ = await model.apply(try #require(model.preview).changes)
-        await model.undoLast()
+        let line = await model.undoLast(try #require(model.undoNoticeID))
+        #expect(line == nil)
         #expect(store.records["a"]?.title == "Äpfel" && store.records["b"]?.title == "Karotten" && store.records["c"]?.title == "Milch")
         #expect(model.undo.isEmpty && settings.shoppingItemsLanguage == "de-DE")
         #expect(model.offer?.language == .english, "the card is back")
@@ -287,9 +288,11 @@ struct ShoppingTranslationModelTests {
         responder.enqueue(answer(english))
         await model.translate()
         _ = await model.apply(try #require(model.preview).changes)
+        let expired = try #require(model.undoNoticeID)
         model.capsuleExpired()
         #expect(model.undo.isEmpty)
-        await model.undoLast()
+        let line = await model.undoLast(expired)
+        #expect(line == nil)
         #expect(store.records["a"]?.title == "Apples", "after the capsule the rename stays")
     }
 
@@ -314,8 +317,66 @@ struct ShoppingTranslationModelTests {
         responder.enqueue(answer(english))
         await model.translate()
         _ = await model.apply(try #require(model.preview).changes)
-        await model.undoLast()
+        let line = await model.undoLast(try #require(model.undoNoticeID))
+        #expect(line == nil)
         #expect(model.undoNoticeID == nil)
+    }
+
+    private func translatedList() async throws -> (ShoppingTranslationModel, UUID) {
+        let model = await model()
+        responder.enqueue(answer(english))
+        await model.translate()
+        _ = await model.apply(try #require(model.preview).changes)
+        return (model, try #require(model.undoNoticeID))
+    }
+
+    @Test func undoLast_reportsAllThreeCountsAndRestoresLanguageOnPartialSuccess() async throws {
+        let (model, id) = try await translatedList()
+        store.records["b"]?.title = "CARROTS"
+        store.failingSaveIDs = ["c"]
+        let line = await model.undoLast(id)
+        #expect(line == "1 zurückgesetzt, 1 übersprungen, 1 fehlgeschlagen.")
+        #expect(store.records["a"]?.title == "Äpfel" && store.records["b"]?.title == "CARROTS" && store.records["c"]?.title == "Milk")
+        #expect(settings.shoppingItemsLanguage == "de-DE" && model.offer?.language == .english)
+        #expect(model.undoNoticeID == nil && model.undo.isEmpty)
+    }
+
+    @Test func undoLast_allSkippedKeepsLanguage() async throws {
+        let (model, id) = try await translatedList()
+        store.records.removeAll()
+        let line = await model.undoLast(id)
+        #expect(line == "0 zurückgesetzt, 3 übersprungen, 0 fehlgeschlagen.")
+        #expect(settings.shoppingItemsLanguage == "en-US" && model.offer == nil)
+    }
+
+    @Test func undoLast_allWritesFailKeepsLanguageAndReportsEveryFailure() async throws {
+        let (model, id) = try await translatedList()
+        store.failingSaveIDs = ["a", "b", "c"]
+        let line = await model.undoLast(id)
+        #expect(line == "0 zurückgesetzt, 0 übersprungen, 3 fehlgeschlagen.")
+        #expect(settings.shoppingItemsLanguage == "en-US" && model.offer == nil)
+        #expect(store.records["a"]?.title == "Apples" && store.records["b"]?.title == "Carrots" && store.records["c"]?.title == "Milk")
+    }
+
+    @Test func undoLast_noAccessReportsTotalFailureAndKeepsLanguage() async throws {
+        let (model, id) = try await translatedList()
+        store.accessState = .denied
+        let line = await model.undoLast(id)
+        #expect(line == "0 zurückgesetzt, 0 übersprungen, 3 fehlgeschlagen.")
+        #expect(settings.shoppingItemsLanguage == "en-US" && model.offer == nil)
+        #expect(store.saveCount == 3 && model.undoNoticeID == nil)
+    }
+
+    @Test func undoLast_replacedActionCannotConsumeTheNewTranslation() async throws {
+        let (model, oldID) = try await translatedList()
+        responder.enqueue(answer(["Milk": "Oat milk"]))
+        await model.translate()
+        _ = await model.apply(try #require(model.preview).changes)
+        let newID = try #require(model.undoNoticeID)
+        let stale = await model.undoLast(oldID)
+        #expect(stale == nil && model.undoNoticeID == newID && store.records["c"]?.title == "Oat milk")
+        let current = await model.undoLast(newID)
+        #expect(current == nil && store.records["c"]?.title == "Milk" && settings.shoppingItemsLanguage == "en-US")
     }
 
     @Test func reportLine_namesFailuresAndSkips() {

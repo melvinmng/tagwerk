@@ -6,6 +6,17 @@ import XCTest
 /// The simulator needs calendar and reminder access before the run (`app/test-all.sh` grants it with `simctl privacy`).
 @MainActor
 class UITestCase: XCTestCase {
+    func assertChatGPTPlanNotice() {
+        let notice = app.staticTexts["chatGPT.planNotice"].firstMatch
+        guard notice.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing plan notice") }
+        for phrase in ["Plus", "Pro", "ChatGPT Free", "Kalender", "ohne ChatGPT"] {
+            XCTAssertTrue(notice.label.contains(phrase), "Missing information: \(phrase)")
+        }
+        let login = app.buttons["Mit ChatGPT anmelden"].firstMatch
+        XCTAssertTrue(login.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertLessThanOrEqual(notice.frame.maxY, login.frame.minY)
+    }
+
     private(set) var app: XCUIApplication!
 
     /// Optional manual CI artifact. Never capture a live account, another app or system UI.
@@ -98,7 +109,7 @@ class UITestCase: XCTestCase {
         for attempt in 1...Self.launchAttempts {
             app.launch()
             let isLastAttempt = attempt == Self.launchAttempts
-            if ready.waitForExistence(timeout: isLastAttempt ? Self.demoDataTimeout : Self.demoDataStallTimeout) { return }
+            if ready.fastWaitForExistence(timeout: isLastAttempt ? Self.demoDataTimeout : Self.demoDataStallTimeout) { return }
             if isLastAttempt { break }
             print("The demo data was not ready \(Int(Self.demoDataStallTimeout)) s after the launch (attempt \(attempt) of \(Self.launchAttempts), "
                 + "\(Self.hostLoad()), setup page showing: \(Self.isShowingSetupPage(app))), starting the app again")
@@ -142,7 +153,7 @@ class UITestCase: XCTestCase {
     /// Taps a tab of the tab bar by its title.
     func tab(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.tabBars.buttons[title]
-        XCTAssertTrue(button.waitForExistence(timeout: Self.timeout), "Tab \(title) missing", file: file, line: line)
+        XCTAssertTrue(button.fastWaitForExistence(timeout: Self.timeout), "Tab \(title) missing", file: file, line: line)
         button.tap()
     }
 
@@ -183,7 +194,7 @@ class UITestCase: XCTestCase {
     /// Start inside the visible rows, away from the clipped edge and the due-date submenu.
     func dragTaskMenuUp(containing label: String) {
         let menu = app.collectionViews.containing(NSPredicate(format: "label == %@", label)).firstMatch
-        guard menu.waitForExistence(timeout: Self.timeout) else {
+        guard menu.fastWaitForExistence(timeout: Self.timeout) else {
             XCTFail("The task menu containing \(label) is missing")
             return
         }
@@ -204,12 +215,14 @@ class UITestCase: XCTestCase {
     /// Scrolls a list or form up until the element exists and is hittable.
     func scrollTo(_ element: XCUIElement, maxSwipes: Int = 8, file: StaticString = #filePath, line: UInt = #line) {
         var swipes = 0
+        var reachable = element.exists && element.isHittable
         // A drag of a fixed length: a swipe keeps scrolling by inertia while the next query or tap already runs.
-        while !(element.exists && element.isHittable), swipes < maxSwipes {
+        while !reachable, swipes < maxSwipes {
             dragPage(towardsTop: false)
             swipes += 1
+            reachable = element.exists && element.isHittable
         }
-        XCTAssertTrue(element.exists && element.isHittable, "\(element) is not reachable by scrolling", file: file, line: line)
+        XCTAssertTrue(reachable, "\(element) is not reachable by scrolling", file: file, line: line)
     }
 
     /// The day switch belongs to the pinned controls. It must work at the
@@ -241,7 +254,7 @@ class UITestCase: XCTestCase {
     /// native controls before checking the date pickers, independently of the app's animation state.
     func waitForSystemEventEditor(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let cancel = app.buttons["cancel-button"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 30), "The system calendar editor did not load", file: file, line: line)
+        XCTAssertTrue(cancel.fastWaitForExistence(timeout: 30), "The system calendar editor did not load", file: file, line: line)
         return cancel
     }
 
@@ -261,17 +274,22 @@ class UITestCase: XCTestCase {
                              file: StaticString = #filePath, line: UInt = #line) -> XCUICoordinate {
         let bottom: CGFloat
         if let footer {
-            XCTAssertTrue(footer.waitForExistence(timeout: Self.timeout), "Missing list footer", file: file, line: line)
+            XCTAssertTrue(footer.fastWaitForExistence(timeout: Self.timeout), "Missing list footer", file: file, line: line)
             bottom = footer.frame.minY - 16
         } else {
             bottom = app.tabBars.firstMatch.frame.minY
         }
+        func isClear() -> Bool {
+            row.exists && row.isHittable && row.frame.maxY < bottom
+        }
         var swipes = 0
-        while !(row.exists && row.isHittable && row.frame.maxY < bottom), swipes < maxSwipes {
+        var reached = isClear()
+        while !reached, swipes < maxSwipes {
             dragPage(towardsTop: false, inUpperHalf: footer != nil)
             swipes += 1
+            reached = isClear()
         }
-        XCTAssertTrue(row.exists && row.isHittable && row.frame.maxY < bottom,
+        XCTAssertTrue(reached,
                       "\(row) is not reachable above the bottom controls by scrolling", file: file, line: line)
         return row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     }
@@ -284,7 +302,7 @@ class UITestCase: XCTestCase {
     func setSwitchByDragging(_ row: XCUIElement, to isOn: Bool, file: StaticString = #filePath, line: UInt = #line) {
         waitUntilScreenIsStable(file: file, line: line)
         let control = row.descendants(matching: .switch).firstMatch
-        guard control.waitForExistence(timeout: Self.timeout), control.isHittable else {
+        guard control.fastWaitForExistence(timeout: Self.timeout), control.isHittable else {
             XCTFail("The switch thumb is not reachable", file: file, line: line)
             return
         }
@@ -299,7 +317,7 @@ class UITestCase: XCTestCase {
 
     /// SwiftUI exposes both the settings row and its smaller switch. Target the thumb after navigation settles.
     func tapSettingsSwitch(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        guard row.waitForExistence(timeout: Self.timeout) else {
+        guard row.fastWaitForExistence(timeout: Self.timeout) else {
             XCTFail("The settings switch is missing", file: file, line: line)
             return
         }
@@ -321,7 +339,7 @@ class UITestCase: XCTestCase {
     @discardableResult
     func tapButton(_ title: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let button = app.buttons[title].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: Self.timeout), "Button \(title) missing", file: file, line: line)
+        XCTAssertTrue(button.fastWaitForExistence(timeout: Self.timeout), "Button \(title) missing", file: file, line: line)
         button.tap()
         return button
     }
@@ -330,7 +348,7 @@ class UITestCase: XCTestCase {
     /// text field on its own). `KeyboardDismissalUITests` covers the keyboard case.
     func selectSegment(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let segment = app.buttons[title].firstMatch
-        XCTAssertTrue(segment.waitForExistence(timeout: Self.timeout), "Segment \(title) missing", file: file, line: line)
+        XCTAssertTrue(segment.fastWaitForExistence(timeout: Self.timeout), "Segment \(title) missing", file: file, line: line)
         segment.tap()
         eventually("Segment \(title) did not get selected", file: file, line: line) { segment.isSelected }
     }
@@ -339,7 +357,7 @@ class UITestCase: XCTestCase {
     func typeIn(_ identifier: String, text: String, file: StaticString = #filePath, line: UInt = #line) {
         let field = app.textFields[identifier].firstMatch.exists ? app.textFields[identifier].firstMatch
             : app.textViews[identifier].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "Field \(identifier) missing", file: file, line: line)
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout), "Field \(identifier) missing", file: file, line: line)
         field.tap()
         field.typeText(text)
     }
@@ -348,7 +366,7 @@ class UITestCase: XCTestCase {
     /// the text by a tap at its right end, then the old text is deleted. The first tap goes to the middle of the field, which gives it the
     /// focus without touching the clear button at the right end; only then the right end is tapped.
     func replaceText(of field: XCUIElement, with text: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "Field missing", file: file, line: line)
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout), "Field missing", file: file, line: line)
         let current = (field.value as? String) ?? ""
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let clearButton = field.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch
@@ -447,7 +465,7 @@ class UITestCase: XCTestCase {
     /// Waits until the element is gone.
     func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = UITestCase.timeout,
                        file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForNonExistence(timeout: timeout), "\(element) did not disappear", file: file, line: line)
+        XCTAssertTrue(element.fastWaitForNonExistence(timeout: timeout), "\(element) did not disappear", file: file, line: line)
     }
 
     /// Waits until the element is gone and stays gone for `seconds`. A notice that is replaced by the next one (the shopping list
@@ -472,7 +490,7 @@ class UITestCase: XCTestCase {
     func waitFor(_ text: String, timeout: TimeInterval = UITestCase.timeout,
                  file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let element = app.descendants(matching: .any)[text].firstMatch
-        XCTAssertTrue(element.waitForExistence(timeout: timeout), "\(text) did not appear", file: file, line: line)
+        XCTAssertTrue(element.fastWaitForExistence(timeout: timeout), "\(text) did not appear", file: file, line: line)
         return element
     }
 }
@@ -486,7 +504,7 @@ extension UITestCase {
     func systemEventTimeButton(in row: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let controls = app.buttons.matching(identifier: row)
         let time = controls.element(boundBy: 1)
-        XCTAssertTrue(time.waitForExistence(timeout: 30), "EventKit did not load \(row)", file: file, line: line)
+        XCTAssertTrue(time.fastWaitForExistence(timeout: 30), "EventKit did not load \(row)", file: file, line: line)
         XCTAssertTrue(controls.element(boundBy: 0).isHittable, file: file, line: line)
         XCTAssertTrue(time.isHittable, file: file, line: line)
         return time
@@ -504,11 +522,11 @@ extension UITestCase {
         var swipesUp = 0
         var swipesDown = 0
         var isScrollingUp = true
+        let window = app.windows.firstMatch.frame
         while swipesUp < maxSwipesUp || swipesDown < maxSwipesDown {
             let matches = query.allElementsBoundByIndex.filter { $0.exists }
             if let found = matches.first(where: { $0.isHittable }) { return found }
             // A match above the top edge of the window: scroll back.
-            let window = app.windows.firstMatch.frame
             if matches.contains(where: { $0.frame.maxY <= window.minY && window.minX <= $0.frame.midX && $0.frame.midX <= window.maxX }) {
                 isScrollingUp = false
             }
@@ -527,13 +545,25 @@ extension UITestCase {
         return query.firstMatch
     }
 
+    func verifyShoppingPreview(count: Int, containing items: [String]) {
+        tapButton("Mehr")
+        let share = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Offene Artikel teilen")).firstMatch
+        XCTAssertTrue(share.fastWaitForExistence(timeout: Self.timeout))
+        share.tap()
+        let preview = app.staticTexts["shopping.sharePreview"].firstMatch
+        XCTAssertTrue(preview.fastWaitForExistence(timeout: Self.timeout))
+        let rows = preview.label.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("• ") }
+        XCTAssertEqual(rows.count, count)
+        for item in items { XCTAssertTrue(rows.contains { $0 == "• " + item }, item) }
+    }
+
     /// Plugins › Einkaufsliste.
     func openShoppingList(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Einkaufsliste")).firstMatch
         scrollClearOfNotice(entry, file: file, line: line)
         entry.tap()
-        XCTAssertTrue(app.textFields["Artikel hinzufügen"].waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.textFields["Artikel hinzufügen"].fastWaitForExistence(timeout: Self.timeout),
                       "Shopping list did not open", file: file, line: line)
     }
 
@@ -541,7 +571,7 @@ extension UITestCase {
     func openSearch(typing text: String, file: StaticString = #filePath, line: UInt = #line) {
         app.buttons["Suchen"].firstMatch.tap()
         let field = app.textFields["Suchen"]
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "Search field missing", file: file, line: line)
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout), "Search field missing", file: file, line: line)
         field.tap()
         field.typeText(text)
     }
@@ -552,8 +582,14 @@ extension UITestCase {
     func openSettingsRow(_ title: String, fromTop: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         // Only rows of the list: the tab bar has a button "Erfassen" as well.
         let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label != %@", title, "Routinen und Module")).firstMatch
-        if fromTop { for _ in 0..<4 { app.swipeDown() } }
-        let groups = ["Tagesplaner": "Planung und Zeiten", "Einkaufsliste": "Quellen und Zugriff",
+        if fromTop {
+            let topAnchor = app.buttons["Planung und Zeiten"].firstMatch
+            for _ in 0..<4 {
+                if topAnchor.exists && topAnchor.isHittable { break }
+                app.swipeDown()
+            }
+        }
+        let groups = ["KI": "Routinen und Module", "Tagesplaner": "Planung und Zeiten", "Einkaufsliste": "Quellen und Zugriff",
                       "Erfassen": "Routinen und Module", "Notizen": "Routinen und Module", "Routinen": "Routinen und Module",
                       "Freunde": "Routinen und Module", "Finanzen": "Routinen und Module"]
         if let group = groups[title] {
@@ -591,13 +627,21 @@ extension UITestCase {
             // A notice from the previous tab can cover the centre even if a sliver of the row is hittable.
             return !undo.exists || row.frame.maxY <= undo.frame.minY - 8
         }
+        var didScroll = false
+        var isReachable = reachable()
         for _ in 0..<20 {
-            if reachable() { break }
+            if isReachable { break }
             // In a medium-height sheet the upper drag starts on the navigation bar instead of the form.
+            // dragPage has no inertia, so settle once after the row becomes reachable instead of snapshotting every step.
             dragPage(towardsTop: false, inUpperHalf: !inHalfSheet)
-            waitUntilScreenIsStable(file: file, line: line)
+            didScroll = true
+            isReachable = reachable()
         }
-        guard reachable() else {
+        if didScroll && isReachable {
+            waitUntilScreenIsStable(file: file, line: line)
+            isReachable = reachable()
+        }
+        guard isReachable else {
             return XCTFail("Row \(row) is not reachable above the undo notice", file: file, line: line)
         }
     }
@@ -605,7 +649,7 @@ extension UITestCase {
     /// The accessibility frame may include text behind a fixed bar. Audit the entire control after scrolling it into view.
     func reveal(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line,
                 bounds: () -> (CGFloat, CGFloat)) -> Bool {
-        guard target.waitForExistence(timeout: Self.timeout) else {
+        guard target.fastWaitForExistence(timeout: Self.timeout) else {
             XCTFail("Missing control: \(target)", file: file, line: line)
             return false
         }
@@ -631,7 +675,7 @@ extension UITestCase {
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen")).firstMatch
         scrollClearOfNotice(entry, file: file, line: line)
         entry.tap()
-        XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout), "Notes did not open", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["Notizen"].fastWaitForExistence(timeout: Self.timeout), "Notes did not open", file: file, line: line)
     }
 }
 
@@ -640,7 +684,7 @@ extension UITestCase {
     func replaceStepperValue(_ row: XCUIElement, text: String, file: StaticString = #filePath, line: UInt = #line) {
         row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -137, dy: 0)).tap()
         let field = app.textFields.matching(NSPredicate(format: "value MATCHES %@", "[0-9]+")).firstMatch
-        guard field.waitForExistence(timeout: Self.timeout) else {
+        guard field.fastWaitForExistence(timeout: Self.timeout) else {
             return XCTFail("The numeric field did not open", file: file, line: line)
         }
         let count = (field.value as? String)?.count ?? 0

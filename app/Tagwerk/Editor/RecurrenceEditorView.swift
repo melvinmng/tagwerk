@@ -171,8 +171,7 @@ struct RecurrenceEditorView: View {
     }
 
     private var previewSection: some View {
-        let dates = model.nextOccurrences(5)
-        return Section {
+        Section {
             if let suggested = model.suggestedDue {
                 Label("Das Fälligkeitsdatum ist kein Termin dieser Regel.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orangeText)
@@ -191,7 +190,21 @@ struct RecurrenceEditorView: View {
                           systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
                 }
             }
-            if !dates.isEmpty {
+            switch model.preview {
+            case .hidden:
+                EmptyView()
+            case .empty(let suggestedEnd):
+                if let suggestedEnd {
+                    Label("Der erste passende Termin liegt nach dem Enddatum.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orangeText)
+                    Button("Enddatum auf \(longDay(suggestedEnd, includeYear: true)) verlängern") {
+                        model.setEndDate(suggestedEnd)
+                    }
+                } else {
+                    Label("Im gewählten Zeitraum gibt es keinen passenden Termin.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orangeText)
+                }
+            case .dates(let dates):
                 DisclosureGroup {
                     ForEach(dates, id: \.self) { day in Text(longDay(day)) }
                 } label: {
@@ -204,7 +217,7 @@ struct RecurrenceEditorView: View {
             }
         } footer: {
             if dueDay == nil {
-                Text("Fällig am \(longDay(model.start, inSentence: true)). Eine Serie braucht ein Fälligkeitsdatum. Es ist der erste Termin.")
+                Text("Fällig am \(longDay(model.start, inSentence: true)). Eine Serie braucht ein Fälligkeitsdatum.")
                     .foregroundStyle(.secondaryText)
             } else {
                 Text("Gilt ab \(longDay(model.start, inSentence: true)).").foregroundStyle(.secondaryText)
@@ -270,9 +283,10 @@ struct RecurrenceEditorView: View {
         return localized.standaloneWeekdaySymbols[(weekday - 1) % 7]
     }
 
-    private func longDay(_ day: PlanDay, inSentence: Bool = false) -> String {
-        day.startDate(in: calendar).formatted(
-            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(inSentence ? .wide : .abbreviated))
+    private func longDay(_ day: PlanDay, inSentence: Bool = false, includeYear: Bool = false) -> String {
+        let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+            .weekday(.abbreviated).day().month(inSentence ? .wide : .abbreviated)
+        return day.startDate(in: calendar).formatted(includeYear ? style.year() : style)
     }
 
     static func title(of preset: RecurrencePreset) -> String {

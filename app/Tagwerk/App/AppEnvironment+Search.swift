@@ -319,8 +319,18 @@ extension AppEnvironment {
             }
         }
         if settings.shoppingListID != nil {
-            // A failed write leaves the item on the list; the model reads the rows again either way.
-            sources.checkOffShopping = { id in try? await shopping.checkOff(id: id) }
+            #if DEBUG && targetEnvironment(simulator)
+            var failNextWrite = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFailFirstSearchCheckOff")
+            #endif
+            sources.checkOffShopping = { id in
+                #if DEBUG && targetEnvironment(simulator)
+                if failNextWrite {
+                    failNextWrite = false
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                #endif
+                try await shopping.checkOff(id: id)
+            }
         }
         return SearchModel(sources: sources, calendar: planning.calendar)
     }

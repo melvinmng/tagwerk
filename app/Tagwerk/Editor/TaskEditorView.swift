@@ -14,6 +14,15 @@ struct TaskEditorView: View {
     /// The reminders of the task (plan P4); created when the editor appears.
     @State private var reminders: TaskReminderModel?
 
+    private var measuresUsage = false
+
+    /// Only reviewed general-purpose entry points may count edits, label actions and reminders.
+    func measureTaskUsage(_ enabled: Bool) -> Self {
+        var editor = self
+        editor.measuresUsage = enabled
+        return editor
+    }
+
     let isReadOnly: Bool
     let onDelete: ((String) -> Void)?
     let planning: PlanningModel?
@@ -35,16 +44,19 @@ struct TaskEditorView: View {
     @State private var confirmsDelete = false
     /// Source of the assignable people; `nil` for tasks that are no GitHub issues.
     private let gitHub: GitHubTaskProvider?
+    private let opensPeople: Bool
     private let jira: JiraTaskProvider?
     @State private var assignable: [String]?
     @State private var assigneeLoad: AssigneeLoad = .idle
 
     init(item: TaskItem, provider: any TaskProvider, calendar: Calendar, containers: [TaskContainer],
          addComment: TaskEditorModel.CommentAction? = nil, isReadOnly: Bool = false,
+         inboxIntent: InboxEdit.Intent = .details,
          onDelete: ((String) -> Void)? = nil, planning: PlanningModel? = nil,
          onShowDay: ((PlanDay) -> Void)? = nil, onSaved: @escaping (TaskItem, [String]) -> Void) {
         let gitHub = provider as? GitHubTaskProvider
         self.gitHub = gitHub
+        if case .people = inboxIntent { opensPeople = true } else { opensPeople = false }
         let jira = provider as? JiraTaskProvider
         self.jira = jira
         self.onDelete = item.id.source == .jira ? nil : onDelete
@@ -55,7 +67,7 @@ struct TaskEditorView: View {
         self.onShowDay = onShowDay
         _model = State(initialValue: TaskEditorModel(item: item, provider: provider,
             addComment: addComment ?? (jira == nil ? nil : AppTaskEditorSheet.commentAction(for: provider)),
-            viewerLogin: gitHub?.login ?? jira?.account.accountID))
+            viewerLogin: gitHub?.login ?? jira?.account.accountID, inboxIntent: inboxIntent))
         self.calendar = calendar
         self.containers = containers
         self.isReadOnly = isReadOnly || jira?.offlineSince != nil
@@ -116,6 +128,7 @@ struct TaskEditorView: View {
                         GitHubLabelPicker(source: gitHub, repository: model.original.container.id,
                                           selection: model.draft.labels ?? [], creating: false,
                                           readOnly: isReadOnly || !model.isVisible(.labels),
+                                          measuresUsage: measuresUsage,
                                           toggle: { try await model.toggleLabel($0, selected: $1, session: $2) },
                                           deleted: { try await model.reloadDeletedLabel($0) })
                     } else if model.isVisible(.labels) {
@@ -145,6 +158,8 @@ struct TaskEditorView: View {
                         Text(issueTitle).foregroundStyle(.secondaryText)
                     }
                 }
+
+                if model.original.id.source == .github { gitHubIssueState }
 
                 Section {
                     if model.original.id.source == .github, model.original.subContainers.count > 1 {
@@ -192,7 +207,7 @@ struct TaskEditorView: View {
                     }
                 }
 
-                if jira == nil {
+                if jira == nil && model.original.id.source != .github {
                     Section {
                         Toggle("Erledigt", isOn: $model.draft.isCompleted)
                     }
@@ -416,9 +431,11 @@ struct TaskEditorView: View {
         switch exit {
         case .save:
             guard canSave else { return }
+            if measuresUsage { AppTelemetry.client.record(.tasksEdit) }
             Task { await finish(model.save(discardingComment: discardingComment)) }
         case .saveAnyway:
             guard canSave else { return }
+            if measuresUsage { AppTelemetry.client.record(.tasksEdit) }
             Task { await finish(model.saveAnyway(discardingComment: discardingComment)) }
         case .close:
             dismiss()
@@ -469,7 +486,7 @@ struct TaskEditorView: View {
                     .accessibilityElement(children: .combine)
             } else {
                 NavigationLink {
-                    ReminderSelectionPage(model: reminders.list, subject: .task, calendar: calendar,
+                    ReminderSelectionPage(model: reminders.list, subject: .task, measuresUsage: measuresUsage, calendar: calendar,
                                           footer: remindersFooter(reminders), quietContext: quietContext(reminders))
                 } label: {
                     LabeledContent("Erinnerungen") {
@@ -654,12 +671,77 @@ struct TaskEditorView: View {
             Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.wide))
     }
 
+    private var gitHubIssueState: some View {
+        Section {
+            if model.original.statuses.isEmpty {
+                Picker("Issue-Status", selection: Binding(
+                    get: { model.draft.isCompleted ? (model.draft.gitHubCloseReason ?? .completed) : nil },
+                    set: { (reason: GitHubCloseReason?) in
+                        model.draft.gitHubCloseReason = reason
+                        model.draft.isCompleted = reason != nil
+                    }
+                )) {
+                    if model.original.isCompleted {
+                        Text("Wieder öffnen").tag(GitHubCloseReason?.none)
+                    } else {
+                        Text("Offen").tag(GitHubCloseReason?.none)
+                    }
+                    if model.original.isCompleted {
+                        Text(closedTitle).tag(Optional(model.original.gitHubCloseReason ?? .completed))
+                    } else {
+                        Text("Als erledigt schließen").tag(Optional(GitHubCloseReason.completed))
+                        Text("Als nicht geplant schließen").tag(Optional(GitHubCloseReason.notPlanned))
+                    }
+                }
+                .accessibilityIdentifier("github.issue.state")
+            } else {
+                Toggle("Erledigt", isOn: $model.draft.isCompleted)
+                if model.draft.isCompleted && !model.original.isCompleted {
+                    Picker("Schließgrund", selection: Binding(
+                        get: { model.draft.gitHubCloseReason ?? .completed },
+                        set: { model.draft.gitHubCloseReason = $0 }
+                    )) {
+                        Text("Erledigt").tag(GitHubCloseReason.completed)
+                        Text("Nicht geplant").tag(GitHubCloseReason.notPlanned)
+                    }
+                }
+            }
+        } footer: {
+            if model.draft.isCompleted != model.original.isCompleted {
+                if model.draft.isCompleted {
+                    if model.original.statuses.isEmpty {
+                        Text("Beim Sichern wird das Issue auf GitHub geschlossen.")
+                    } else {
+                        Text("Beim Sichern wird das Issue auf GitHub geschlossen und in beschreibbaren Projekten auf „Done“ gesetzt.")
+                    }
+                } else {
+                    Text("Beim Sichern wird das Issue auf GitHub wieder geöffnet.")
+                }
+            } else if !model.original.isCompleted && model.draft.statuses.contains(where: { row in
+                row.isWritable && GitHubMapping.isDone(row.current) && model.original.statuses.contains {
+                    $0.subContainerID == row.subContainerID && !GitHubMapping.isDone($0.current)
+                }
+            }) {
+                Text("Ist das Issue danach in allen beschreibbaren Projekten erledigt, wird es beim Sichern auch auf GitHub geschlossen.")
+            }
+        }
+        .disabled(isReadOnly || isWriting || !model.original.canToggleCompletion)
+    }
+
+    private var closedTitle: LocalizedStringKey {
+        switch model.original.gitHubCloseReason {
+        case .completed: "Erledigt"
+        case .notPlanned: "Nicht geplant"
+        case nil: "Geschlossen"
+        }
+    }
+
     // MARK: Assignees
 
     /// "Zugewiesen" for every issue: a menu of the assignable and the assigned people; a fixed value offline.
     @ViewBuilder private var assigneeRow: some View {
         let candidates = model.assigneeCandidates(assignable: assignable)
-        if isReadOnly {
+        if isReadOnly || !model.isVisible(.assignees) {
             LabeledContent("Zugewiesen") {
                 Text(verbatim: AssigneeSelection.value(selected: model.draft.assignees ?? [], me: model.viewerLogin))
                     .foregroundStyle(.secondaryText)
@@ -667,14 +749,15 @@ struct TaskEditorView: View {
         } else {
             AssigneeSelectionRow(candidates: candidates, me: model.viewerLogin, load: assigneeLoad,
                                  selection: Binding(get: { Set(model.draft.assignees ?? []) },
-                                                    set: { model.setAssignees($0, candidates: candidates) }))
+                                                    set: { model.setAssignees($0, candidates: candidates) }),
+                                 openOnLoad: opensPeople)
         }
     }
 
     /// Loads the assignable people of the issue's repository when the editor opens. Until then and after
     /// a failed load the menu offers only the assigned people (removing works, adding does not).
     private func loadAssignable() async {
-        guard let gitHub, model.original.id.source == .github, !isReadOnly else { return }
+        guard let gitHub, model.original.id.source == .github, model.isVisible(.assignees), !isReadOnly else { return }
         let repository = model.original.container.id
         assigneeLoad = .loading(repository: repository)
         assignable = await gitHub.assignableUsers(in: repository, maxAge: AppEnvironment.catalogMaxAge)

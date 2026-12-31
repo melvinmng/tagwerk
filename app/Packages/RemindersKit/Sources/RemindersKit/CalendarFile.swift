@@ -2,7 +2,7 @@ import Foundation
 
 /// A portable snapshot of one occurrence. Never export private metadata, alarms or links.
 public enum CalendarFile {
-    public enum Failure: Error { case unsupported }
+    public enum Failure: Error, Equatable { case unsupported, cancelled }
 
     private static func formatter(allDay: Bool, zone: TimeZone) -> DateFormatter {
         let format = DateFormatter()
@@ -72,28 +72,42 @@ public enum CalendarFile {
         var fields: [String: (String, String)] = [:]
         var stack: [String] = []
         var count = 0
+        var hasUnsupportedSchedule = false
         for line in text.split(separator: "\n") {
-            guard let colon = line.firstIndex(of: ":") else { throw Failure.unsupported }
+            // Quoted property parameters can contain colons.
+            var quoted = false
+            guard let colon = line.firstIndex(where: { character in
+                if character == "\"" { quoted.toggle() }
+                return character == ":" && !quoted
+            }) else { throw Failure.unsupported }
             let key = String(line[..<colon])
             let name = key.prefix { $0 != ";" }.uppercased()
             let value = String(line[line.index(after: colon)...])
             if name == "BEGIN" {
-                if value == "VEVENT" {
+                if value.uppercased() == "VEVENT" {
                     guard stack == ["VCALENDAR"] else { throw Failure.unsupported }
                     count += 1
                 }
-                stack.append(value)
+                stack.append(value.uppercased())
             } else if name == "END" {
-                guard stack.popLast() == value else { throw Failure.unsupported }
+                guard stack.popLast() == value.uppercased() else { throw Failure.unsupported }
+            } else if stack == ["VCALENDAR"], name == "METHOD",
+                      value.trimmingCharacters(in: .whitespaces).uppercased() == "CANCEL" {
+                throw Failure.cancelled
             } else if stack == ["VCALENDAR", "VEVENT"] {
-                guard !["RRULE", "RDATE", "DURATION"].contains(name) else { throw Failure.unsupported }
+                if name == "STATUS", value.trimmingCharacters(in: .whitespaces).uppercased() == "CANCELLED" {
+                    throw Failure.cancelled
+                }
+                // A cancellation can follow a recurrence rule or duration.
+                if ["RRULE", "RDATE", "DURATION"].contains(name) { hasUnsupportedSchedule = true }
                 if ["SUMMARY", "LOCATION", "DTSTART", "DTEND"].contains(name) {
                     guard fields[name] == nil else { throw Failure.unsupported }
                     fields[name] = (key, value)
                 }
             }
         }
-        guard count == 1, stack.isEmpty, let title = fields["SUMMARY"]?.1, !title.isEmpty else { throw Failure.unsupported }
+        guard !hasUnsupportedSchedule, count == 1, stack.isEmpty,
+              let title = fields["SUMMARY"]?.1, !title.isEmpty else { throw Failure.unsupported }
         let allDay = fields["DTSTART"]?.1.count == 8
         func date(_ field: String) throws -> Date {
             guard let (key, value) = fields[field] else { throw Failure.unsupported }

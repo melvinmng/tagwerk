@@ -107,7 +107,7 @@ class RepositoryTests(unittest.TestCase):
     def test_theShardsTogetherAreTheWholeSet_withoutOverlap(self):
         for test_set in ("pr", "full"):
             classes = shards.selected_classes(shards.read_classes(TESTS_DIR), test_set, shards.read_entries(TESTS_DIR / "nightly-only.txt"))
-            for count in (1, 2, 3, 4):
+            for count in (1, 2, 3, 4, 5):
                 with self.subTest(test_set=test_set, count=count):
                     result, _, _ = self.plan(count, test_set)
                     self.assertEqual(sorted(name for shard in result for name in shard), sorted(classes))
@@ -147,6 +147,20 @@ class RepositoryTests(unittest.TestCase):
         result, weights, _ = self.plan(2, "pr")
         totals = [sum(weights[name] for name in shard) for shard in result]
         self.assertLess(max(totals) / min(totals), 1.1, totals)
+
+    def test_onlyFivePrShardsAccountForTheDelayedStart(self):
+        for count, test_set in [(4, "pr"), (4, "full"), (5, "full")]:
+            plan, weights, _ = self.plan(count, test_set)
+            self.assertEqual(plan, shards.partition(weights, count))
+        plan, weights, _ = self.plan(5, "pr")
+        self.assertEqual(weights, self.plan(4, "pr")[1])
+        totals = [sum(weights[name] for name in shard) for shard in plan]
+        self.assertLess(totals[-1], min(totals[:-1]))
+        for minutes in (789, 792):
+            for delay in (36, 42):
+                finish = [minutes * weight / sum(totals) for weight in totals]
+                finish[-1] += delay
+                self.assertLess(max(finish) - min(finish), 6, finish)
 
     def test_everyClassHasADuration(self):
         _, _, unlisted = self.plan(2, "full")

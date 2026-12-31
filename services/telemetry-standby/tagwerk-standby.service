@@ -1,0 +1,28 @@
+[Unit]
+Description=Tagwerk public telemetry standby (reject all)
+Requires=docker.service tailscaled.service
+After=docker.service tailscaled.service network-online.target
+Wants=network-online.target
+RequiresMountsFor=/data/tagwerk-telemetry
+ConditionPathExists=!/etc/tagwerk-telemetry/approved.env
+ConditionPathExists=/etc/tagwerk-telemetry/production.pending
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+WorkingDirectory=/opt/tagwerk-telemetry/current
+EnvironmentFile=/etc/tagwerk-telemetry/production.pending
+ExecStart=/usr/bin/python3 -B /opt/tagwerk-standby/standby.py
+ExecStopPost=/usr/bin/python3 -B /opt/tagwerk-standby/standby.py stop
+Restart=always
+RestartSec=45
+TimeoutStartSec=420
+TimeoutStopSec=100
+WatchdogSec=180
+UMask=0077
+LimitCORE=0
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target

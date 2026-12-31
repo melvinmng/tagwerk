@@ -21,7 +21,12 @@ struct FocusAccessoryBar: View {
         }
     }
 
+    static func openTimer(_ focus: FocusTimerModel) {
+        focus.isPresented = true
+    }
+
     private func bar(session: FocusTimerModel.Session, snapshot: FocusTimerSnapshot) -> some View {
+        let timer = FocusTimerPresentation(title: session.title, snapshot: snapshot)
         let isBreak = snapshot.phase.isBreak
         let tint: Color = isBreak ? .greenText : .accentColor
         let isCompact = placement == .inline
@@ -39,17 +44,15 @@ struct FocusAccessoryBar: View {
                 Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 8)
             }
-            Text(snapshot.phase == .finished ? FocusTimerText.phaseName(.finished) : FocusTimerText.clock(snapshot.remainingSeconds))
+            Text(verbatim: timer.clock ?? FocusTimerText.phaseName(.finished))
                 .font(.subheadline.monospacedDigit().weight(.semibold))
                 .foregroundStyle(tint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .layoutPriority(1)
-            if !isCompact && snapshot.phase != .finished {
-                Button {
-                    Task { await snapshot.isPaused ? focus.resume() : focus.pause() }
-                } label: {
-                    Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
+            if !isCompact, let action = timer.barAction {
+                Button { Task { await action.perform(on: focus) } } label: {
+                    Image(systemName: action == .resume ? "play.fill" : "pause.fill")
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -58,15 +61,37 @@ struct FocusAccessoryBar: View {
         }
         .padding(.horizontal, 14)
         .contentShape(Rectangle())
-        .onTapGesture { focus.isPresented = true }
-        // One element for VoiceOver: the state as a sentence, pausing as an action.
+        .onTapGesture { Self.openTimer(focus) }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier(AccessibilityID.Focus.bar)
-        .accessibilityLabel(Text(FocusTimerText.barAccessibility(title: isBreak ? "" : session.title,
-                                                                 remainingSeconds: snapshot.remainingSeconds, phase: snapshot.phase)))
+        .accessibilityLabel(Text(verbatim: timer.title))
+        .accessibilityValue(Text(verbatim: timer.accessibilityValue))
+        .accessibilityHint(Text(verbatim: timer.barHint))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: Text(snapshot.isPaused ? "Fortsetzen" : "Pausieren")) {
-            Task { await snapshot.isPaused ? focus.resume() : focus.pause() }
+        .accessibilityAction(.default) { Self.openTimer(focus) }
+        .accessibilityActions {
+            if let action = timer.barAction {
+                Button(action.title) { Task { await action.perform(on: focus) } }
+            }
+        }
+        .onChange(of: snapshot.phase == .finished) { _, finished in
+            if finished && !focus.isPresented {
+                AccessibilityNotification.Announcement(String(localized: "Fokuszeit vorbei")).post()
+            }
+        }
+    }
+}
+
+extension FocusTimerPresentation.BarAction {
+    @MainActor
+    func perform(on focus: FocusTimerModel) async {
+        switch self {
+        case .pause:
+            AppTelemetry.client.record(.focusPause)
+            await focus.pause()
+        case .resume:
+            AppTelemetry.client.record(.focusResume)
+            await focus.resume()
         }
     }
 }

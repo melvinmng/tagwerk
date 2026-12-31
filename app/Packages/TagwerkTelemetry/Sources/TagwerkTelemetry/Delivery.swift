@@ -17,10 +17,16 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
-/// For a private test deployment only. The admission key is shared by the whole deployment and is not an identity.
+/// The test service uses HMAC. The public intake requires a fresh, single-use ticket per attempt.
 public struct PrivateTelemetryTransport: TelemetryTransport {
     private let endpoint: URL
-    private let key: SymmetricKey
+    private let key: SymmetricKey?
+
+    public init?(pilot: TelemetryPilot) {
+        guard let url = URL(string: pilot.origin) else { return nil }
+        endpoint = url.appending(path: "v1/events")
+        key = nil
+    }
 
     public init?(origin: String, admissionKey: Data) {
         guard let parts = URLComponents(string: origin), parts.scheme == "https",
@@ -32,18 +38,33 @@ public struct PrivateTelemetryTransport: TelemetryTransport {
     }
 
     func request(_ body: Data, day: Int) -> URLRequest {
-        // The verifier accepts today and yesterday. No clock value or additional ID travels on the wire.
-        let message = Data("tagwerk-v1/\(day)\n".utf8) + body
-        let signature = HMAC<SHA256>.authenticationCode(for: message, using: key)
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.httpBody = body
         request.httpShouldHandleCookies = false
-        request.setValue(Data(signature).base64EncodedString(), forHTTPHeaderField: "X-Tagwerk-Signature")
+        if let key {
+            // The verifier accepts today and yesterday. No clock value or additional ID travels on the wire.
+            let message = Data("tagwerk-v1/\(day)\n".utf8) + body
+            let signature = HMAC<SHA256>.authenticationCode(for: message, using: key)
+            request.setValue(Data(signature).base64EncodedString(), forHTTPHeaderField: "X-Tagwerk-Signature")
+        }
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Tagwerk", forHTTPHeaderField: "User-Agent")
         request.setValue("*", forHTTPHeaderField: "Accept-Language")
         return request
+    }
+
+    func ticketRequest() -> URLRequest {
+        var request = request(Data("{}".utf8), day: 0)
+        request.setValue("request", forHTTPHeaderField: "X-Tagwerk-Ticket")
+        return request
+    }
+
+    static func ticket(from response: URLResponse) -> String? {
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let value = http.value(forHTTPHeaderField: "X-Tagwerk-Ticket"),
+              value.wholeMatch(of: /[0-9a-f]{48}/) != nil else { return nil }
+        return value
     }
 
     public func deliver(_ body: Data) async -> DeliveryResult {
@@ -60,10 +81,17 @@ public struct PrivateTelemetryTransport: TelemetryTransport {
         defer { session.invalidateAndCancel() }
         do {
             let day = Int(Date.now.timeIntervalSince1970 / 86400)
-            let (_, response) = try await session.data(for: request(body, day: day))
+            var submission = request(body, day: day)
+            if key == nil {
+                let (_, challenge) = try await session.data(for: ticketRequest())
+                guard let ticket = Self.ticket(from: challenge), !Task.isCancelled else { return .retry }
+                submission.setValue(ticket, forHTTPHeaderField: "X-Tagwerk-Ticket")
+            }
+            let (_, response) = try await session.data(for: submission)
             guard let http = response as? HTTPURLResponse else { return .retry }
             switch http.statusCode {
             case 204: return .accepted
+            case 409 where key == nil: return .retry
             case 408, 425, 429, 500...599: return .retry
             default: return .rejected
             }

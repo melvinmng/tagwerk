@@ -11,7 +11,7 @@ struct FocusCaptureSection: View {
             if let session = focus.session {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     if let snapshot = focus.snapshot(at: context.date) {
-                        let row = FocusCaptureTimerRow(title: session.title, snapshot: snapshot)
+                        let row = FocusTimerPresentation(title: session.title, snapshot: snapshot)
                         Button { focus.isPresented = true } label: {
                             AdaptiveValueRow {
                                 Label {
@@ -54,46 +54,5 @@ struct FocusCaptureSection: View {
 
     private var summary: FocusCollectionSummary {
         FocusReward.summary(of: environment.focusStore.finishedSessions().compactMap(\.piece))
-    }
-}
-
-/// Presentation of one timer snapshot in Capture.
-struct FocusCaptureTimerRow {
-    let title: String
-    private let snapshot: FocusTimerSnapshot
-
-    init(title: String, snapshot: FocusTimerSnapshot) {
-        self.title = title.isEmpty ? String(localized: "Freier Fokus") : title
-        self.snapshot = snapshot
-    }
-
-    var symbol: String {
-        if snapshot.isPaused { return "pause.circle" }
-        return switch snapshot.phase {
-        case .work: "timer"
-        case .shortBreak: "cup.and.saucer"
-        case .longBreak: "figure.walk"
-        case .finished: "checkmark.circle"
-        }
-    }
-
-    private var statusParts: [String] {
-        let phase = FocusTimerText.phaseName(snapshot.phase)
-        return snapshot.isPaused ? [phase, String(localized: "Pausiert")] : [phase]
-    }
-
-    var status: String { statusParts.joined(separator: " · ") }
-
-    var clock: String? {
-        guard snapshot.phase != .finished else { return nil }
-        return FocusTimerText.clock(snapshot.remainingSeconds)
-    }
-
-    var accessibilityValue: String {
-        var parts = statusParts
-        if snapshot.phase != .finished {
-            parts.append(String(localized: "noch \(FocusTimerText.spoken(snapshot.remainingSeconds))"))
-        }
-        return parts.joined(separator: ", ")
     }
 }

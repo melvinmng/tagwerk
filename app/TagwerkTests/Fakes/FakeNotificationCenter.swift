@@ -13,6 +13,8 @@ final class FakeNotificationCenter: NotificationCenterClient {
     private(set) var added: [PlannedNotification] = []
     /// Holds every `add` until the gate opens, so overlapping runs can be tested deterministically.
     var addGate: Gate?
+    var failingIDs: Set<String> = []
+    private(set) var attempts: [String] = []
 
     func authorization() async -> NotificationAuthorization { status }
 
@@ -26,6 +28,8 @@ final class FakeNotificationCenter: NotificationCenterClient {
 
     func add(_ notification: PlannedNotification) async throws {
         if let addGate { await addGate.wait() }
+        attempts.append(notification.id)
+        if failingIDs.contains(notification.id) { throw CocoaError(.fileWriteUnknown) }
         added.append(notification)
         pending[notification.id] = PendingNotification(id: notification.id, fireDate: notification.fireDate)
     }

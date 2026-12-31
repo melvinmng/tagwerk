@@ -27,7 +27,7 @@ final class WaitingManageUITests: WaitingUITestCase {
     /// Opens the editor of a task of the list.
     private func openEditor(of title: String) {
         scrollClearOfTabBar(row(title)).tap()
-        XCTAssertTrue(app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch.waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch.fastWaitForExistence(timeout: Self.timeout),
                       "The editor of \(title) did not open")
     }
 
@@ -63,7 +63,7 @@ final class WaitingManageUITests: WaitingUITestCase {
         scrollClearOfTabBar(row(title)).press(forDuration: 1.0)
         menuButton("Warte auf …").tap()
         let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
-        XCTAssertTrue(person.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(person.fastWaitForExistence(timeout: Self.timeout))
         person.tap()
         person.typeText("Sam")
         tapButton(AccessibilityID.Waiting.sheetSave)
@@ -84,7 +84,7 @@ final class WaitingManageUITests: WaitingUITestCase {
         _ = scrollClearOfTabBar(row(title))
         XCTAssertTrue(label(of: title).contains("Alex Weber"))
         openEditor(of: title)
-        XCTAssertTrue(waitingToggle.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(waitingToggle.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(waitingToggle.value as? String, "1")
         let person = app.staticTexts[AccessibilityID.Waiting.sheetPerson].firstMatch
         scrollTo(person)
@@ -129,14 +129,14 @@ final class WaitingManageUITests: WaitingUITestCase {
         openEditor(of: "Bericht überarbeiten")
         turnWaitingSwitchOn()
         tapButton("Abbrechen")
-        XCTAssertTrue(row("Bericht überarbeiten").waitForExistence(timeout: Self.timeout), "The task is gone after cancelling")
+        XCTAssertTrue(row("Bericht überarbeiten").fastWaitForExistence(timeout: Self.timeout), "The task is gone after cancelling")
         XCTAssertFalse(label(of: "Bericht überarbeiten").contains("wartet"), "Cancelling set the mark: \(label(of: "Bericht überarbeiten"))")
         XCTAssertFalse(undoButtons.firstMatch.exists, "Cancelling showed a capsule")
 
         openEditor(of: "Bericht überarbeiten")
         turnWaitingSwitchOn()
         tapButton("Sichern")
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "Saving did not set the mark")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "Saving did not set the mark")
     }
 
     func testEditorOfDormantTaskHidesPlanning() {
@@ -170,7 +170,7 @@ final class WaitingManageUITests: WaitingUITestCase {
         menuButton("Warte auf …").tap()
         tapButton(AccessibilityID.Waiting.sheetSave)
         eventually("The sheet did not close") { !self.app.buttons[AccessibilityID.Waiting.sheetSave].exists }
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after the mark for two tasks")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule after the mark for two tasks")
         expandWaiting()
         scrollTo(row("Einkaufen"), maxSwipes: 8)
         XCTAssertTrue(label(of: "Einkaufen").contains("wartet"), "Unexpected row: \(label(of: "Einkaufen"))")
@@ -178,7 +178,7 @@ final class WaitingManageUITests: WaitingUITestCase {
 
     private func selectedCount() -> Int? {
         let summary = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
-        guard summary.waitForExistence(timeout: Self.timeout) else { return nil }
+        guard summary.fastWaitForExistence(timeout: Self.timeout) else { return nil }
         return Int(summary.label.prefix { $0.isNumber })
     }
 
@@ -244,7 +244,7 @@ final class WaitingManageUITests: WaitingUITestCase {
         _ = scrollClearOfTabBar(remove)
         remove.tap()
         waitUntilGone(detached("Steuerbescheid abwarten"))
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after removing the mark")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule after removing the mark")
         undoButtons.firstMatch.tap()
         eventually("The hint row did not come back") { self.detached("Steuerbescheid abwarten").exists }
     }
@@ -264,7 +264,7 @@ final class WaitingManageUITests: WaitingUITestCase {
         openTasks()
         openSearch(typing: "Logo-Varianten")
         let hit = row("Logo-Varianten")
-        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The resting task is not found")
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout), "The resting task is not found")
         XCTAssertTrue(hit.label.contains("wartet auf Mira"), "The hit has no badge: \(hit.label)")
         hit.press(forDuration: 1.0)
         let edit = onScreen(label: "Vermerk bearbeiten …")
@@ -275,7 +275,7 @@ final class WaitingManageUITests: WaitingUITestCase {
         }
         edit.tap()
         // The search closes first, then the sheet of the mark opens.
-        XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout + 5),
+        XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].fastWaitForExistence(timeout: Self.timeout + 5),
                       "The waiting sheet did not open")
     }
 

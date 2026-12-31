@@ -62,21 +62,22 @@ struct WeekPagePreview: View {
         let content = model.weekContent(for: plan)
         let marks = DayPageExtras(deadlineEventIDs: Set(content.timed.compactMap { $0.deadline?.eventID }))
         Group(subviews: Group {
-            ForEach(content.allDay) { event in
-                TimelineLine(allDay: event, source: plan.copySources[event.id],
-                             reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
-            }
-            ForEach(content.timed) { entry in
-                if let taskID = entry.taskID {
-                    BlockEntryRow(model: model, plan: plan, event: entry.event, taskID: taskID, marks: marks, trips: entry.trips) {}
-                } else {
-                    EventEntryRow(model: model, plan: plan, event: entry.event, marks: marks, trips: entry.trips) {}
+            ForEach(content.weekRows) { row in
+                switch row {
+                case .deadline(let deadline):
+                    WeekDeadlineLine(deadline: deadline, calendar: model.calendar)
+                case .allDay(let event):
+                    TimelineLine(allDay: event, source: plan.copySources[event.id],
+                                 reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
+                case .timed(let entry):
+                    if let taskID = entry.taskID {
+                        BlockEntryRow(model: model, plan: plan, event: entry.event, taskID: taskID, marks: marks, trips: entry.trips) {}
+                    } else {
+                        EventEntryRow(model: model, plan: plan, event: entry.event, marks: marks, trips: entry.trips) {}
+                    }
                 }
             }
             ForEach(plan.assigned) { task in Text(task.title).font(.subheadline).lineLimit(1) }
-            ForEach(content.deadlines) { deadline in
-                Text(deadline.title).font(.subheadline).foregroundStyle(.redText).lineLimit(1)
-            }
         }) { rows in
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(rows) { row in

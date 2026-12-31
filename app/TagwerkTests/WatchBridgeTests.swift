@@ -59,10 +59,10 @@ struct WatchBridgeTests {
 
     // MARK: Real models
 
-    private func makeEnvironment() throws -> (AppEnvironment, IntentServices) {
+    private func makeEnvironment(health: FakeHealthStore = FakeHealthStore()) throws -> (AppEnvironment, IntentServices) {
         let container = try ModelContainerFactory.make(inMemory: true)
         let environment = try AppEnvironment(modelContainer: container, notificationCenter: FakeNotificationCenter(),
-                                             health: FakeHealthStore(), focusNotificationCenter: FakeFocusNotificationCenter())
+                                             health: health, focusNotificationCenter: FakeFocusNotificationCenter())
         environment.settings.setupCompleted = true
         return (environment, IntentServices(environment: environment))
     }
@@ -210,6 +210,33 @@ struct WatchBridgeTests {
         _ = await bridge.handle(undo)
         #expect(environment.taskList.items.contains { $0.id == first.id && !$0.isCompleted })
         #expect(!environment.taskList.items.contains { $0.id == second.id })
+    }
+
+    @Test func logWater_receivedAfterMidnight_keepsHistoryAndHealthTimeAndUndoesByID() async throws {
+        let health = FakeHealthStore()
+        let (environment, services) = try makeEnvironment(health: health)
+        let executor = WatchActionExecutor(environment: environment, services: services)
+        let bridge = makeBridge(session: FakeWatchSession(), executor: executor)
+        let calendar = environment.capture.calendar
+        let today = PlanDay(date: .now, calendar: calendar)
+        let yesterday = today.adding(days: -1, calendar: calendar)
+        let captured = today.startDate(in: calendar).addingTimeInterval(-1)
+        let entryID = UUID(), keptID = UUID()
+        let delayed = WatchAction(createdAt: captured, kind: .logWater(milliliters: 250, entryID: entryID))
+        _ = await bridge.handle(try data(.logWater(milliliters: 250, entryID: keptID)).1)
+        let payload = try delayed.encoded()
+        #expect(await bridge.handle(payload) == .done)
+
+        let drinks = environment.intake.drinks(on: yesterday, calendar: calendar)
+        #expect(drinks.map(\.id) == [entryID])
+        #expect(drinks.first?.date == captured)
+        #expect(environment.capture.todayIntake.waterMilliliters == 250)
+        #expect(health.drinks.first { $0.id == entryID }?.date == captured)
+
+        _ = await bridge.handle(try data(.undo(of: delayed.id)).1)
+        #expect(environment.intake.drinks(on: yesterday, calendar: calendar).isEmpty)
+        #expect(environment.intake.drinks(on: today, calendar: calendar).map(\.id) == [keptID])
+        #expect(health.deleted == [entryID])
     }
 
     @Test func logWater_undo_deletesThatEntry() async throws {

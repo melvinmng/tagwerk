@@ -36,7 +36,7 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
         openTasks()
         openMenu(of: "Einkaufen")
         menuButton("Warte auf …").tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].fastWaitForExistence(timeout: Self.timeout))
         try audit("Warte auf … (Sheet)")
     }
 
@@ -44,7 +44,7 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
         openTasks()
         openMenu(of: "Angebot Druckerei prüfen")
         menuButton("Antwort erhalten").tap()
-        XCTAssertTrue(app.buttons["Heute einplanen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Heute einplanen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         try audit("Antwort erhalten (Dialog)")
         let unplanned = app.buttons["Ohne Einplanung"].firstMatch
         // The tab bar belongs to the task list underneath this modal. Measure
@@ -66,7 +66,7 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
         unplanned.tap()
         waitUntilGone(navigation)
         let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "Resolving the reply must offer undo")
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout), "Resolving the reply must offer undo")
     }
 
     func testAuditDetachedRowsLargestTextAndDark() throws {

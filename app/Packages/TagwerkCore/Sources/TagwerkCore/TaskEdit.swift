@@ -23,6 +23,7 @@ public struct TaskEdit: Sendable, Equatable {
     public var boardEstimates: [BoardEstimate] = []
     public var containerID: FieldChange<String> = .unchanged
     public var isCompleted: FieldChange<Bool> = .unchanged
+    public var gitHubCloseReason: GitHubCloseReason?
     public var labels: FieldChange<[String]> = .unchanged
     /// Written only when `.set`; `.set(nil)` removes the repetition. Sources never rewrite an unchanged rule.
     public var recurrence: FieldChange<Recurrence?> = .unchanged
@@ -42,7 +43,7 @@ public struct TaskEdit: Sendable, Equatable {
     public var isEmpty: Bool {
         title.isUnchanged && notes.isUnchanged && due.isUnchanged && priority.isUnchanged
             && priorityID.isUnchanged && parentKey.isUnchanged && estimateMinutes.isUnchanged && boardEstimates.isEmpty
-            && containerID.isUnchanged && isCompleted.isUnchanged
+            && containerID.isUnchanged && isCompleted.isUnchanged && gitHubCloseReason == nil
             && labels.isUnchanged && recurrence.isUnchanged && assignees.isUnchanged && statusChanges.isEmpty
             && transitionID == nil && transitionFields.isEmpty
     }
@@ -62,7 +63,10 @@ public struct TaskEdit: Sendable, Equatable {
             return value.value != before.value
         }
         if edited.container.id != original.container.id { edit.containerID = .set(edited.container.id) }
-        if edited.isCompleted != original.isCompleted { edit.isCompleted = .set(edited.isCompleted) }
+        if edited.isCompleted != original.isCompleted {
+            edit.isCompleted = .set(edited.isCompleted)
+            if original.id.source == .github && edited.isCompleted { edit.gitHubCloseReason = edited.gitHubCloseReason }
+        }
         if edited.labels != original.labels { edit.labels = .set(edited.labels ?? []) }
         if !sameSeries(original.recurrence, edited.recurrence) { edit.recurrence = .set(edited.recurrence) }
         if original.id.source == .jira, original.assignees != edited.assignees {

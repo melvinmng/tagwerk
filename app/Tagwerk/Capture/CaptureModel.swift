@@ -583,14 +583,19 @@ final class CaptureModel {
         await saveMeal(copy, estimatedAt: nil, isNew: true)
     }
 
-    func saveWorkout(_ workout: WorkoutValue, isNew: Bool) async {
-        if isNew {
+    @discardableResult
+    func saveWorkout(_ workout: WorkoutValue, original: WorkoutValue?) async -> Bool {
+        if let original {
+            guard store.updateWorkout(workout, original: original) else {
+                refreshLocal()
+                return false
+            }
+        } else {
             store.addWorkout(workout)
             offer(UndoNotice(text: String(localized: "\(workout.displayName) erfasst"), action: .remove(UUID(uuidString: workout.id) ?? UUID())))
-        } else {
-            store.updateWorkout(workout)
         }
         await changed()
+        return true
     }
 
     /// A weight: new entries offer "Widerrufen". The first one asks for the Health group "body" (a user tap started this call), after the

@@ -8,8 +8,9 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # only the fast stages and the UI test classes a change touches are run (see README, "Tests auf GitHub Actions").
 # Jobs (the names in quotes are the required checks of main, see "Required checks" below):
 #   changes         decides from the changed files which of the jobs below run (scripts/ci-changes.py)
-#   fast            package tests, app unit tests and String Catalog check (UI tests skipped)
-#   ui              UI tests including the accessibility audits (the slow stage), split into UI_SHARD_COUNT shards: one job
+#   fast            package tests, app unit tests and String Catalog check after scripts (UI tests skipped)
+#   ui, ui-late     UI tests including the accessibility audits. Up to four shards start immediately. On a PR the fifth
+#                   follows fast on the slot shared with scripts. Both dependencies order work even on failure. One job
 #                   "UI shard (n/N)" per shard, all from the same build (scripts/ui-test-shards.py balances the test classes by
 #                   their measured durations, app/TagwerkUITests/ui-test-durations.txt)
 #   scripts         "Script tests": the tests of the helper scripts (scripts/run-script-tests.sh), no build, a few minutes
@@ -62,7 +63,8 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # repository gets at the same time are the limit, further jobs queue.
 # What runs for a pull request (scripts/ci-changes.py, tested by scripts/tests/test_ci_changes.py):
 #   documentation or website only (docs/**, *.md, website/**)     nothing; the gates still start and finish green
-#   app/**, .github/**, scripts of the test run     fast, ui, script tests (the scripts of the test run are test-env.sh,
+#   app sources and package sources only            fast and ui, no script tests
+#   UI tests, .github/**, scripts of the test run   fast, ui, script tests (the scripts of the test run are test-env.sh,
 #                                                   ui-hang-sampler.py, ui-test-log.py, ui-test-shards.py, ui-watchdog.py,
 #                                                   ci-restore-mtimes.py, ci-collect-artifacts.sh, ci-shard-gate.py, ...)
 #   scripts of the String Catalog stage only        fast and script tests, no UI tests (check-strings.py, check-colors.py, ...)
@@ -110,7 +112,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # Durations and the timeouts derived from them (runner xcode-27 with 3 cores and 7 GB RAM):
 #   fast  37 min in total (first run, cold build): packages 4.5 + 5.4 + 5.0 + 3.7 + 6.5 min (almost only compiling), app scheme
 #         about 10 min -> job 55 min, test step 45 min
-#   ui    scripts/ui-test-shards.py plan 4 --set pr / --set full peaks at 8699 / 11354 s.
+#   ui    scripts/ui-test-shards.py plan 5 --set pr / plan 4 --set full. Keep the existing timeout margins:
 #         In run 52681946642 the slowest PR shard hit 12137 s of test time against an 8384 s plan,
 #         with five tests and retries left. After rebalancing, allow 1.55 times the PR plan for runner
 #         load plus 300 s build, 600 s boot and 600 s retry, rounded up to 300 s. Silence limits and
@@ -192,7 +194,7 @@ env:
   SIMULATOR_RUNTIME: iOS 27.2
   XCODEGEN_VERSION: 2.46.0
   XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
-  # Number of UI test shards (one macOS job each). The shards are balanced by app/TagwerkUITests/ui-test-durations.txt.
+  # Immediate UI shards only. A PR adds one deferred shard. Manual runs keep this limit, including repetitions.
   UI_SHARD_COUNT: "4"
 
 jobs:
@@ -298,6 +300,10 @@ jobs:
           else
             ui_shards=$(python3 -I -c 'import json, os; print(json.dumps(list(range(1, int(os.environ["UI_SHARD_COUNT"]) + 1))))')
             ui_shard_total="$UI_SHARD_COUNT"
+            if [[ "$EVENT_NAME" == "pull_request" && "$run_ui" == "true" ]]; then
+              # Keep the initial matrix at four. All five jobs must compute the same partition.
+              ui_shard_total=$((UI_SHARD_COUNT + 1))
+            fi
           fi
 
           # A manual run decides from its inputs (scripts/ci-dispatch-plan.py, tested by scripts/tests/test_ci_dispatch_plan.py). Without
@@ -358,8 +364,9 @@ jobs:
   fast:
     # A push to main only builds; its name says so.
     name: ${{ github.event_name == 'push' && 'Build cache (fast)' || 'Fast tests' }}
-    needs: changes
-    if: ${{ needs.changes.outputs.run_fast == 'true' }}
+    # Scripts can fail or be filtered out. Their verdict belongs to gate-fast, not to the start condition.
+    needs: [changes, scripts]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.run_fast == 'true' }}
     # Xcode-based runner image: macOS 27, Xcode 27.x, Apple silicon only (3 cores, 7 GB RAM on public repositories).
     runs-on: xcode-27
     # Limits from the measured cold run, see the header. The job limit is 10 minutes above the step limit.
@@ -500,8 +507,8 @@ jobs:
     runs-on: xcode-27
     # Limits from the measured runs, see the header. Full suites and manual selections have separate budgets. The build-only
     # run after a merge has no test time, so its limit only has to cover a cold build.
-    timeout-minutes: ${{ github.event_name == 'push' && 55 || github.event_name == 'pull_request' && 265 || needs.changes.outputs.ui_mode == 'repeat' && 125 || 290 }}
-    env:
+    timeout-minutes: &ui_timeout ${{ github.event_name == 'push' && 55 || github.event_name == 'pull_request' && 265 || needs.changes.outputs.ui_mode == 'repeat' && 125 || 290 }}
+    env: &ui_env
       TZ: Europe/Berlin
       TEST_RUNNER_TZ: Europe/Berlin
       TAGWERK_BUILD_ONLY: ${{ github.event_name == 'push' && '1' || '' }}
@@ -510,7 +517,7 @@ jobs:
       matrix:
         # [1] for a push, [1, 2, ..., UI_SHARD_COUNT] otherwise; computed by the changes job.
         shard: ${{ fromJSON(needs.changes.outputs.ui_shards) }}
-    steps:
+    steps: &ui_steps
       - name: Check out the repository
         uses: actions/checkout@v7
         with:
@@ -723,6 +730,20 @@ jobs:
             ~/Library/Developer/Xcode/DerivedData
           key: derived-ui-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-${{ hashFiles('app/project.yml', 'app/Packages/*/Package.swift', 'app/Packages/*/Package.resolved') }}-${{ github.sha }}
 
+  ui-late:
+    # Only PRs have a fifth shard. Keep the skipped job out of the jobs API prefix on all other events.
+    name: ${{ github.event_name == 'pull_request' && format('UI shard ({0}/{1})', matrix.shard, needs.changes.outputs.ui_shard_total) || 'Deferred UI shard' }}
+    needs: [changes, fast]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.run_ui == 'true' }}
+    runs-on: xcode-27
+    timeout-minutes: *ui_timeout
+    env: *ui_env
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [5]
+    steps: *ui_steps
+
   scripts:
     name: Script tests
     needs: changes
@@ -859,7 +880,7 @@ jobs:
   gate-ui:
     # The required check "Tests (ui)": green when every UI shard is green, or none was meant to run.
     name: Tests (ui)
-    needs: [changes, ui]
+    needs: [changes, ui, ui-late]
     if: ${{ always() && github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -881,10 +902,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
+          EVENT_NAME: ${{ github.event_name }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           REASON: ${{ needs.changes.outputs.reason }}
           UI_RUNS: ${{ needs.changes.outputs.run_ui }}
           UI_RESULT: ${{ needs.ui.result }}
+          LATE_RESULT: ${{ needs.ui-late.result }}
           SHARDS: ${{ needs.changes.outputs.ui_shard_total }}
         run: |
           failed=0
@@ -892,7 +915,20 @@ jobs:
             echo "::error::The job Changes did not succeed (result: $CHANGES_RESULT), so nothing is known about the tests."
             failed=1
           fi
-          # The result of a matrix job is "success" only when every shard succeeded.
+          # A successful initial matrix alone is insufficient on a PR.
+          listing_options=()
+          if [[ "$EVENT_NAME" == "pull_request" && "$UI_RUNS" == "true" ]]; then
+            if [[ "$SHARDS" != "5" || "$LATE_RESULT" != "success" ]]; then
+              echo "::error::Expected five PR shards including a successful fifth shard, total=$SHARDS, fifth=$LATE_RESULT"
+              failed=1
+            fi
+          elif [[ "$LATE_RESULT" != "skipped" ]]; then
+            echo "::error::Unexpected deferred UI shard, result: $LATE_RESULT"
+            failed=1
+          else
+            # Preserve the matrix fallback for manual and nightly runs.
+            listing_options+=(--allow-listing-error)
+          fi
           if [[ "$UI_RUNS" == "true" && "$UI_RESULT" != "success" ]]; then
             echo "::error::The UI shards should have run, result: $UI_RESULT (see the jobs \"UI shard (n/$SHARDS)\")"
             failed=1
@@ -906,18 +942,18 @@ jobs:
           # succeeded (nightly run 47511504141: all shards green, the listing showed "UI shard (4/4)" without a conclusion). The
           # script therefore lists again, up to 6 times 10 s apart, while a conclusion is missing; a real failure or cancellation,
           # a wrong number of shard jobs, or a conclusion that is still missing after the last listing fails the gate (the wait
-          # stays far below the 5 minutes of the job). If the jobs cannot be listed at all it warns and the matrix result counts.
+          # stays far below the 5 minutes of the job). PRs require positive evidence for each distinct shard.
           if [[ "$UI_RUNS" == "true" ]]; then
             python3 -I scripts/ci-shard-gate.py --repository "$REPOSITORY" --run-id "$RUN_ID" --expected "$SHARDS" \
-              --attempts 6 --delay 10 || failed=1
+              --attempts 6 --delay 10 "${listing_options[@]}" || failed=1
           fi
           {
             echo "### Tests (ui)"
             echo "$REASON"
             echo
-            echo "- UI shards ($SHARDS): runs=$UI_RUNS, result=$UI_RESULT"
+            echo "- UI shards ($SHARDS): runs=$UI_RUNS, initial=$UI_RESULT, deferred=$LATE_RESULT"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "UI shards: runs=$UI_RUNS, result=$UI_RESULT"
+          echo "UI shards: runs=$UI_RUNS, initial=$UI_RESULT, deferred=$LATE_RESULT"
           exit "$failed"
 
   prune-caches:

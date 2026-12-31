@@ -27,7 +27,28 @@ struct GitHubSettingsSection: View {
                 Button("Abmelden", role: .destructive) {
                     Task { await (loginModel ?? environment.makeGitHubLoginModel()).signOut() }
                 }
+                .accessibilityIdentifier("github.signOut")
             } else if let loginModel {
+                let session = environment.gitHubSession
+                if let deletion = session.pendingDeletion {
+                    let warning = String(localized: "Lokal abgemeldet. GitHub-Zugangsdaten sind möglicherweise noch im Schlüsselbund gespeichert.")
+                    Text(verbatim: warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("github.deletionWarning")
+                        .onAppear { AccessibilityNotification.Announcement(warning).post() }
+                    if session.retryFailed {
+                        let failure = String(localized: "Die Zugangsdaten konnten erneut nicht gelöscht werden. Versuche es später noch einmal.")
+                        Text(verbatim: failure)
+                            .foregroundStyle(.redText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .onAppear { AccessibilityNotification.Announcement(failure).post() }
+                    }
+                    Button("GitHub-Zugangsdaten erneut löschen") {
+                        Task { await session.retryDeletion(deletion) }
+                    }
+                    .disabled(session.isRetrying)
+                    .accessibilityIdentifier("github.retryDeletion")
+                }
                 GitHubLoginView(model: loginModel)
             }
         } header: {
@@ -64,6 +85,7 @@ struct GitHubProjectsPage: View {
                       settings.selectedProjectIDs.map(Set.init) == original.active else { return }
                 if let key { settings.rememberSelection(draft.manual, for: key) }
                 guard draft.active != original.active else { return }
+                AppTelemetry.client.record(.sourcesGithub)
                 settings.selectedProjectIDs = draft.active?.sorted()
                 Task {
                     await environment.taskList.reload(only: [.github])

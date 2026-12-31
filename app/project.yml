@@ -4,6 +4,7 @@ include:
   - path: project-watch.yml
     enable: ${TAGWERK_WATCH}
 options:
+  preGenCommand: /usr/bin/python3 -I telemetry_config.py generate
   bundleIdPrefix: local.tagwerk
   developmentLanguage: de
   deploymentTarget:
@@ -43,6 +44,8 @@ targets:
         excludes:
           - Jira/Tagwerk-Jira.zip
       - path: Tagwerk/Jira/Tagwerk-Jira.zip
+        buildPhase: resources
+      - path: build/TelemetryTarget.plist
         buildPhase: resources
       - Design/Colors.xcassets
       # The simulator can exercise the extension's real form without reading an extension context.

@@ -856,6 +856,8 @@ else
   build_for_testing "${APP_ARGS[@]}" || stage_failed
   verify_embedded_resource_bundles "$DERIVED/Build/Products" || { FAILED_PHASE="build"; stage_failed; }
   if [[ -z "${TAGWERK_BUILD_ONLY:-}" ]]; then
+    echo "    preparing the simulator for the app unit tests"
+    tagwerk_prepare_unit_simulator "$DESTINATION" || stage_failed
     run_tests test-without-building "${APP_ARGS[@]}" || stage_failed
   fi
 fi

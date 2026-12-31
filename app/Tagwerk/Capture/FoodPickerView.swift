@@ -80,6 +80,24 @@ private struct FoodSheetsModifier: ViewModifier {
     }
 }
 
+/// A button or navigation link can otherwise constrain the whole label, including the nutritional details.
+struct FoodResultLabel<Details: View>: View {
+    let name: String
+    @ViewBuilder let details: () -> Details
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+            details().font(.caption)
+        }
+        .lineLimit(nil)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.leading)
+    }
+}
+
 /// The rows of "Meine Lebensmittel" in a form: the foods that match `query`, a button for a new food.
 struct FoodPickerSection: View {
     let query: String
@@ -112,11 +130,9 @@ struct FoodPickerSection: View {
             ForEach(results) { food in
                 Button { coordinator.amountFood = food } label: {
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(food.name).lineLimit(2)
-                            Text(food.summary()).font(.caption).foregroundStyle(.secondaryText)
+                        FoodResultLabel(name: food.name) {
+                            Text(food.summary()).foregroundStyle(.secondaryText)
                         }
-                        Spacer()
                         Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondaryText)
                     }
                 }

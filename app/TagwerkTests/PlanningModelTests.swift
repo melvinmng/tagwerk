@@ -991,7 +991,8 @@ struct PlanningModelTests {
         let model = await model()
         let original = try #require(calendarStore.event(id: block.id))
         #expect(model.duplicateTarget(for: original) == 900..<1020)
-        await model.duplicateBlock(original)
+        let target = try #require(model.duplicateTarget(for: original))
+        try await model.duplicateBlock(original, target: target)
         let copies = calendarStore.storedEvents.filter { $0.id != block.id }
         #expect(copies.map(\.start) == [at(18, 15)])
         #expect(copies.first?.end == at(18, 17))
@@ -1019,7 +1020,7 @@ struct PlanningModelTests {
         let target = try #require(planner.duplicateTarget(for: original))
         #expect(target.count == 30)
 
-        await planner.duplicateBlock(original)
+        try await planner.duplicateBlock(original, target: target)
         let copy = try #require(copies(of: original).first)
         #expect(copy.start == day.date(wallMinutes: 15 * 60, calendar: calendar))
         #expect(copy.end.timeIntervalSince(copy.start) == 30 * 60)
@@ -1046,9 +1047,79 @@ struct PlanningModelTests {
         calendarStore.storedEvents.filter { $0.id != original.id }
     }
 
+    @Test func duplicateSheet_retriesWriteFailureOnceAndKeepsUndoThroughDismissal() async throws {
+        let (model, original) = try await blockWithAlarms([])
+        let target = try #require(model.duplicateTarget(for: original))
+        let action = BlockDuplication()
+        var dismissals = 0
+        calendarStore.createBlockError = TaskWriteError.failed("Calendar unavailable")
+        let attempt = action.submit(original, target: target, model: model) { dismissals += 1 }
+        await attempt?.value
+        #expect(dismissals == 0)
+        #expect(!action.isSubmitting)
+        #expect(action.errorMessage?.contains("Calendar unavailable") == true)
+        #expect(model.lastError == nil)
+        #expect(model.lastDuplicate == nil)
+        #expect(copies(of: original).isEmpty)
+
+        calendarStore.createBlockError = nil
+        let retry = action.submit(original, target: target, model: model) { dismissals += 1 }
+        #expect(action.errorMessage == nil)
+        let secondTap = action.submit(original, target: target, model: model) { dismissals += 1 }
+        #expect(secondTap == nil)
+        await retry?.value
+        let lateTap = action.submit(original, target: target, model: model) { dismissals += 1 }
+        #expect(lateTap == nil)
+        #expect(dismissals == 1)
+        #expect(calendarStore.writes == [.createBlock, .createBlock, .createBlock])
+        let copy = try #require(model.lastDuplicate)
+        #expect(copies(of: original).map(\.id) == [copy.id])
+        await model.undoDuplicate()
+        #expect(calendarStore.storedEvents.map(\.id) == [original.id])
+    }
+
+    @Test(arguments: [16, 23])
+    func duplicateSheet_rechecksPreviewBeforeWritingAndAllowsRetry(busyUntil: Int) async throws {
+        let (model, original) = try await blockWithAlarms([])
+        let preview = try #require(model.duplicateTarget(for: original))
+        let action = BlockDuplication()
+        var dismissals = 0
+        calendarStore.storedEvents.append(event("busy", "Meeting", day: 18, (15, 0), (busyUntil, 0)))
+        await action.submit(original, target: preview, model: model) { dismissals += 1 }?.value
+        #expect(dismissals == 0)
+        #expect(action.errorMessage?.isEmpty == false)
+        #expect(!action.isSubmitting)
+        #expect(model.lastError == nil)
+        #expect(model.lastDuplicate == nil)
+        #expect(calendarStore.writes == [.createBlock])
+        if busyUntil == 23 {
+            #expect(model.duplicateTarget(for: original) == nil)
+            calendarStore.storedEvents.removeAll { $0.id == "busy" }
+            await model.reload()
+        }
+        let updated = try #require(model.duplicateTarget(for: original))
+        await action.submit(original, target: updated, model: model) { dismissals += 1 }?.value
+        #expect(dismissals == 1)
+        #expect(action.errorMessage == nil)
+        #expect(model.lastDuplicate?.start == at(18, busyUntil == 16 ? 16 : 15))
+    }
+
+    @Test func duplicateSheet_missingSourceDoesNotDismissOrWrite() async throws {
+        let (model, original) = try await blockWithAlarms([])
+        let preview = try #require(model.duplicateTarget(for: original))
+        calendarStore.storedEvents.removeAll()
+        let action = BlockDuplication()
+        await action.submit(original, target: preview, model: model) { Issue.record("Unexpected dismissal") }?.value
+        #expect(action.errorMessage?.isEmpty == false)
+        #expect(!action.isSubmitting)
+        #expect(model.lastError == nil)
+        #expect(calendarStore.writes == [.createBlock])
+    }
+
     @Test func duplicate_copiesTheAlarmsOfTheOriginal() async throws {
         let (model, original) = try await blockWithAlarms([.before(amount: 15, unit: .minutes), .before(amount: 0, unit: .minutes)])
-        await model.duplicateBlock(original)
+        let target = try #require(model.duplicateTarget(for: original))
+        try await model.duplicateBlock(original, target: target)
         let copy = try #require(copies(of: original).first)
         #expect(Set(calendarStore.alarms(ofEvent: copy.id)) == [.before(amount: 15, unit: .minutes), .before(amount: 0, unit: .minutes)])
         // The original keeps its alarms.
@@ -1061,7 +1132,8 @@ struct PlanningModelTests {
         settings.reminderDefaults = defaults
         let (model, original) = try await blockWithAlarms([])
         #expect(calendarStore.alarms(ofEvent: original.id).isEmpty)
-        await model.duplicateBlock(original)
+        let target = try #require(model.duplicateTarget(for: original))
+        try await model.duplicateBlock(original, target: target)
         let copy = try #require(copies(of: original).first)
         #expect(calendarStore.alarms(ofEvent: copy.id).isEmpty)
     }
@@ -1070,14 +1142,16 @@ struct PlanningModelTests {
         let (model, original) = try await blockWithAlarms([.before(amount: 15, unit: .minutes)])
         // A fixed moment as the calendar app can set it; it would fire at the time of the original on the copy as well.
         calendarStore.alarmsByEvent[original.id] = [.before(amount: 15, unit: .minutes), .absolute(at(18, 13, 30))]
-        await model.duplicateBlock(original)
+        let target = try #require(model.duplicateTarget(for: original))
+        try await model.duplicateBlock(original, target: target)
         let copy = try #require(copies(of: original).first)
         #expect(calendarStore.alarms(ofEvent: copy.id) == [.before(amount: 15, unit: .minutes)])
     }
 
     @Test func duplicate_keepsRelativeDistances_atTheNewStart() async throws {
         let (model, original) = try await blockWithAlarms([.before(amount: 15, unit: .minutes)])
-        await model.duplicateBlock(original)
+        let target = try #require(model.duplicateTarget(for: original))
+        try await model.duplicateBlock(original, target: target)
         let copy = try #require(copies(of: original).first)
         #expect(copy.start != original.start)
         #expect(calendarStore.alarms(ofEvent: copy.id) == [.before(amount: 15, unit: .minutes)])
@@ -2334,6 +2408,43 @@ struct PlanningModelTests {
         let sections = model.unplannedSections(search: "fahr")
         #expect(sections.dueInRange.isEmpty)
         #expect(sections.other.map(\.title) == ["Fahrrad"])
+    }
+
+    @Test(arguments: [PlanScope.week, .month])
+    func unplannedSections_distinguishesEqualTitlesByPathAndRestoresOrder(scope: PlanScope) async {
+        var seminar = makeTask("seminar-id", source: .local, due: DueDate(year: 2026, month: 11, day: 18))
+        var lab = makeTask("lab-id", source: .local)
+        seminar.title = "Protokoll prüfen"
+        lab.title = seminar.title
+        seminar.container = TaskContainer(id: "study", name: "Studium", colorHex: nil)
+        lab.container = seminar.container
+        seminar.subContainers = [TaskContainer(id: "course", name: "Seminar", colorHex: nil),
+                                 TaskContainer(id: "group", name: "Gruppe Süd", colorHex: nil)]
+        lab.subContainers = [TaskContainer(id: "lab", name: "Labor", colorHex: nil)]
+        local.tasks += [lab, seminar]
+        let model = await model()
+        model.scope = scope
+        await model.reload()
+
+        let original = model.unplannedSections(search: "")
+        let both = model.unplannedSections(search: " STUDIUM ")
+        #expect(both.dueInRange.map(\.id) == [seminar.id])
+        #expect(both.other.map(\.id) == [lab.id])
+        let selected = model.unplannedSections(search: "studium · seminar · gruppe süd")
+        #expect(selected.dueInRange.map(\.id) == [seminar.id])
+        #expect(selected.other.isEmpty)
+        let mixed = model.unplannedSections(search: "Protokoll Studium Labor")
+        #expect(mixed.dueInRange.isEmpty)
+        #expect(mixed.other.map(\.id) == [lab.id])
+        let missing = model.unplannedSections(search: "Seminar Labor")
+        #expect(missing.dueInRange.isEmpty && missing.other.isEmpty)
+        let cleared = model.unplannedSections(search: "  \n")
+        #expect(cleared.dueInRange.map(\.id) == original.dueInRange.map(\.id))
+        #expect(cleared.other.map(\.id) == original.other.map(\.id))
+
+        await model.assign(lab.id, to: today)
+        #expect(model.unplannedSections(search: "Labor").other.isEmpty)
+        #expect(model.unplannedSections(search: "Protokoll").dueInRange.map(\.id) == [seminar.id])
     }
 
     @Test(arguments: [PlanScope.week, .month])
@@ -4195,6 +4306,76 @@ struct PlanningModelTests {
         #expect(model.dayOpeningToken == 0)
     }
 
+    @Test(arguments: [0, 10], [false, true])
+    func zoneChangeRefreshesListGridAndNeighboursOnce(hour: Int, returning: Bool) async throws {
+        let early = timedEvent("early", at(18, 1), at(18, 2))
+        let late = timedEvent("late", at(19, 1), at(19, 2))
+        calendarStore.storedEvents = [early, late]
+        let planner = await model(at: hour, 30)
+        await planner.loadNeighbours()
+        let oldRead = await planner.neighbourRead()
+        let initial = planner.pageRequest
+        let west = try #require(TimeZone(secondsFromGMT: -5 * 3600))
+        let now = planner.now()
+        if returning {
+            planner.planBecameHidden(at: now)
+            planner.planBecameVisible(at: now, timeZone: west, becameActive: true)
+        } else {
+            planner.refreshLocalDay(at: now, timeZone: west)
+        }
+        let request = planner.pageRequest
+        #expect(request.revision == initial.revision + 1)
+        #expect(planner.nowAlignmentToken == 1)
+        #expect(planner.neighbourPlans.isEmpty && planner.neighbourExtras.isEmpty)
+        await planner.loadNeighbours(using: oldRead)
+        #expect(planner.neighbourPlans.isEmpty && planner.neighbourExtras.isEmpty)
+        planner.refreshLocalDay(at: now, timeZone: west)
+        #expect(planner.pageRequest == request)
+        #expect(planner.nowAlignmentToken == 1)
+
+        await planner.reload()
+        await planner.loadNeighbours()
+        let day = hour == 0 ? today.adding(days: -1, calendar: calendar) : today
+        let event = hour == 0 ? early : late
+        let plan = try #require(planner.days.first)
+        #expect(planner.anchor == day && plan.day == day)
+        #expect(planner.gridEntries(for: plan).compactMap(\.calendarEvent) == [event])
+        let row = try #require(planner.timelineWithGaps(for: plan).first { $0.label == event.title })
+        #expect(planner.startMinutes(of: row, on: day) == 19 * 60)
+        let neighbour = hour == 0 ? today : today.adding(days: -1, calendar: calendar)
+        #expect(planner.neighbourPlans[neighbour]?.events == [hour == 0 ? late : early])
+        #expect(planner.neighbourExtras[neighbour] != nil)
+
+        planner.refreshLocalDay(at: now, timeZone: calendar.timeZone)
+        #expect(planner.anchor == today)
+        #expect(planner.pageRequest.revision == request.revision + 1)
+        await planner.reload()
+        #expect(planner.days.first?.events == [early])
+        #expect(calendarStore.storedEvents == [early, late])
+        #expect(calendarStore.writes.isEmpty)
+        #expect(local.appliedEdits.isEmpty && github.appliedEdits.isEmpty)
+    }
+
+    @Test func zoneChangePreservesHandledJumpsAndPagingUntilTodayIsRequested() async throws {
+        let planner = await model(at: 0, 30)
+        let now = planner.now()
+        let west = try #require(TimeZone(secondsFromGMT: -5 * 3600))
+        planner.planBecameHidden(at: now)
+        planner.jump(to: today)
+        planner.openingHandled()
+        planner.planBecameVisible(at: now, timeZone: west, becameActive: true)
+        #expect(planner.anchor == today)
+        planner.step(-1)
+        planner.step(1)
+        planner.refreshLocalDay(at: now, timeZone: calendar.timeZone)
+        planner.refreshLocalDay(at: now, timeZone: west)
+        #expect(planner.anchor == today)
+        planner.showToday()
+        #expect(planner.anchor == today.adding(days: -1, calendar: calendar))
+        planner.refreshLocalDay(at: now, timeZone: calendar.timeZone)
+        #expect(planner.anchor == today)
+    }
+
     @Test func planBecameVisible_after31Minutes_bumps() async {
         let model = await model()
         let hidden = testNow()
@@ -4433,6 +4614,39 @@ struct PlanningModelTests {
         // The all-day deadline is no all-day entry; it stays a deadline line, the timed one does not repeat.
         #expect(content.allDay.isEmpty)
         #expect(content.deadlines.map(\.title) == ["Anmeldung"])
+    }
+
+    @Test func weekRows_keepDeadlineOrderAndSeparateDays() async throws {
+        settings.deadlineCalendarIDs = ["uni"]
+        local.tasks.append(TaskItem(id: id("Report"), title: "Report", notes: nil,
+                                    due: DueDate(year: 2026, month: 11, day: 18, hour: 12), priority: .p1,
+                                    estimateMinutes: nil, isCompleted: false, container: TaskContainer(id: "local", name: "Local", colorHex: nil),
+                                    url: nil, version: "1", editableFields: []))
+        calendarStore.storedEvents = [
+            timedEvent("morning", at(18, 9), at(18, 10)),
+            CalendarEvent(id: "exam", externalID: nil, calendarID: "uni", title: "Exam", start: at(18, 16), end: at(18, 17),
+                          isAllDay: false, url: nil, isBusy: true, version: "1"),
+            CalendarEvent(id: "trip", externalID: nil, calendarID: "work", title: "Trip", start: at(18, 0), end: at(19, 0),
+                          isAllDay: true, url: nil, isBusy: true, version: "1"),
+            CalendarEvent(id: "due", externalID: nil, calendarID: "uni", title: "Due", start: at(18, 0), end: at(19, 0),
+                          isAllDay: true, url: nil, isBusy: true, version: "1"),
+            timedEvent("next", at(19, 11), at(19, 12)),
+        ]
+        let model = await weekModel()
+        let plan = try weekPlan(model, day: 18)
+        let content = model.weekContent(for: plan)
+        let due = try #require(content.deadlines.first { $0.eventID == "due" })
+        let report = try #require(content.deadlines.first { $0.title == "Report" })
+        let exam = try #require(content.timed.first { $0.event.id == "exam" })
+        let trip = try #require(content.allDay.first)
+        let morning = try #require(content.timed.first { $0.event.id == "morning" })
+        #expect(content.weekRows == [.deadline(due), .allDay(trip), .timed(morning), .deadline(report), .timed(exam)])
+
+        let next = try weekPlan(model, day: 19)
+        let following = model.weekContent(for: next)
+        #expect(following.weekRows.map(\.id) == ["timed:next"])
+        let empty = try weekPlan(model, day: 20)
+        #expect(model.weekContent(for: empty).weekRows.isEmpty)
     }
 
     @Test func weekContent_emptyDayHasNoEntries() async throws {

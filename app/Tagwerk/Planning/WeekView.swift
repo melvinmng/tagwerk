@@ -2,7 +2,7 @@ import SwiftUI
 import TagwerkCore
 
 /// Week view (mockup b-A, #259): the days as sections with capacity, then everything the day list shows in the same rows:
-/// all-day events on top, the timed events and time blocks in order, planned tasks without a time and deadlines; drop targets.
+/// date-only deadlines, all-day events, the timeline and planned tasks without a time; drop targets.
 struct WeekView: View {
     @Environment(AppEnvironment.self) private var environment
     @Bindable var model: PlanningModel
@@ -61,8 +61,18 @@ struct WeekView: View {
             ForEach(model.days) { plan in
                 let content = model.weekContent(for: plan)
                 Section {
-                    ForEach(content.allDay) { event in allDayRow(event, plan: plan).planningListRow() }
-                    ForEach(content.timed) { entry in entryRow(entry, plan: plan, marks: marks).planningListRow() }
+                    ForEach(content.weekRows) { row in
+                        switch row {
+                        case .deadline(let deadline):
+                            WeekDeadlineLine(deadline: deadline, calendar: model.calendar)
+                                .deadlineInteractions(deadline, model: model, actions: deadlineActions)
+                                .planningListRow()
+                        case .allDay(let event):
+                            allDayRow(event, plan: plan).planningListRow()
+                        case .timed(let entry):
+                            entryRow(entry, plan: plan, marks: marks).planningListRow()
+                        }
+                    }
                     ForEach(plan.suggestions.filter { $0.kind != .move }) { suggestion in
                         SuggestionRow(suggestion: suggestion)
                             .listRowInsets(.vertical, 4)
@@ -93,11 +103,6 @@ struct WeekView: View {
                                 .planningListRow()
                         }
                     }
-                    ForEach(content.deadlines) { deadline in
-                        DeadlineLine(deadline: deadline)
-                            .deadlineInteractions(deadline, model: model, actions: deadlineActions)
-                            .planningListRow()
-                    }
                     if !content.hasEntries && plan.assigned.isEmpty && content.deadlines.isEmpty && plan.suggestions.isEmpty
                         && incomingMoves(to: plan.day).isEmpty {
                         Text(targetedDay == plan.day ? "Hier ablegen" : "Nichts geplant")
@@ -109,6 +114,7 @@ struct WeekView: View {
                 }
                 .dropDestination(for: String.self) { keys, _ in
                     let ids = keys.compactMap(TaskID.init(key:))
+                    AppTelemetry.client.record(.planningAssign)
                     Task { await model.moveTasks(ids, to: plan.day) }
                     return !ids.isEmpty
                 } isTargeted: { targeted in
@@ -167,6 +173,23 @@ struct WeekView: View {
         if let deadline {
             Button("Zum Tag springen", systemImage: "arrow.right") { deadlineActions.showDay(deadline.day) }
             Button("Termin zuordnen …", systemImage: "link") { deadlineActions.prepare(deadline) }
+        }
+    }
+}
+
+/// A task or epic with a due time shares the timeline clock column without inventing an end time.
+struct WeekDeadlineLine: View {
+    let deadline: ImportantDeadline
+    let calendar: Calendar
+
+    var body: some View {
+        if let time = deadline.time {
+            TimelineLine(time: DateText.time(time, calendar: calendar), title: "⚑ " + deadline.title,
+                         detail: DeadlineText(calendar: calendar).timelineMark(isMarked: deadline.kind == .markedEvent),
+                         color: .red)
+                .frame(minHeight: 44)
+        } else {
+            DeadlineLine(deadline: deadline)
         }
     }
 }

@@ -6,13 +6,13 @@ final class WakeHandoffUITests: UITestCase {
     func testFiveSecondPauseResumesWithoutLosingAnOpenDraft() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.wakeConfirmation"])
         let field = app.textFields["Titel"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         replaceText(of: field, with: "Test")
         tapButton("Ablauf testen")
         let confirmation = app.buttons["Ich bin wach"].firstMatch
         let control = app.buttons["wake.sound.pause"].firstMatch
         let status = app.staticTexts["wake.sound.status"].firstMatch
-        XCTAssertTrue(confirmation.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(confirmation.fastWaitForExistence(timeout: Self.timeout))
         let clock = app.staticTexts["wake.confirm.time"].firstMatch
         XCTAssertTrue(clock.exists)
         XCTAssertLessThanOrEqual(clock.frame.maxY, confirmation.frame.minY)
@@ -44,7 +44,7 @@ final class WakeHandoffUITests: UITestCase {
         let answer = app.textFields["Antwort"].firstMatch
         let control = app.buttons["wake.sound.pause"].firstMatch
         let status = app.staticTexts["wake.sound.status"].firstMatch
-        XCTAssertTrue(answer.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(answer.fastWaitForExistence(timeout: Self.timeout))
         eventually(timeout: 12, "Waiting for playback after the system handoff") {
             control.label == "5 s Ruhe" && status.label.contains("Tonstufe")
         }
@@ -64,7 +64,7 @@ final class WakeHandoffUITests: UITestCase {
         answer.typeText("uten Morgen")
         tapButton("Prüfen")
         waitUntilGone(control)
-        XCTAssertTrue(app.buttons["Ablauf testen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Ablauf testen"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testMutedOutputKeepsTheAlarmUntilConfirmationAndCancelsRecovery() throws {
@@ -72,7 +72,7 @@ final class WakeHandoffUITests: UITestCase {
         tapButton("Ohne Medienlautstärke testen")
         let warnings = app.descendants(matching: .any).matching(identifier: "wake.volume.warning")
         let warning = warnings.firstMatch
-        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(warning.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(warnings.count, 1)
         XCTAssertEqual(warning.label, "Medienlautstärke auf null. Bitte lauter stellen.")
         let pause = app.buttons["wake.sound.pause"].firstMatch
@@ -85,7 +85,7 @@ final class WakeHandoffUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "Wecker › Medienlautstärke null", for: [.textClipped, .contrast])
         confirmation.tap()
         waitUntilGone(confirmation)
-        XCTAssertTrue(app.staticTexts["Ersatzalarm aufgehoben"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Ersatzalarm aufgehoben"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testLargeTextKeepsQuietAndEmergencyControlsAvailable() throws {
@@ -93,7 +93,7 @@ final class WakeHandoffUITests: UITestCase {
                                    "-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
         tapButton("Ablauf testen")
         let pause = app.buttons["wake.sound.pause"].firstMatch
-        XCTAssertTrue(pause.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(pause.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(pause.isHittable)
         let exit = app.buttons["Notausstieg"].firstMatch
         XCTAssertTrue(exit.isHittable)
@@ -105,6 +105,6 @@ final class WakeHandoffUITests: UITestCase {
         exit.tap()
         tapButton("Beenden")
         waitUntilGone(exit)
-        XCTAssertTrue(app.buttons["Ablauf testen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Ablauf testen"].fastWaitForExistence(timeout: Self.timeout))
     }
 }

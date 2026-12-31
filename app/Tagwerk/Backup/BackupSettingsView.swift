@@ -236,6 +236,7 @@ struct BackupSettingsView: View {
     // MARK: Actions
 
     private func makeBackup(_ service: BackupService) {
+        AppTelemetry.client.record(.backupExport)
         do {
             let file = try service.makeBackupFile()
             document = BackupDocument(data: file.data, encrypted: BackupCrypto.isEncrypted(file.data))
@@ -296,6 +297,7 @@ struct BackupSettingsView: View {
     /// A copy of the current state goes into the app documents first, then the data is replaced.
     private func restore(_ service: BackupService) {
         guard let inspection = pendingRestore else { return }
+        AppTelemetry.client.record(.backupRestore)
         pendingRestore = nil
         let safetyCopy: Data
         do {

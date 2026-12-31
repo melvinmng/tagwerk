@@ -41,9 +41,9 @@ final class BackupUITests: UITestCase {
     func testBackupPagesAudit() throws {
         tab("Einstellungen")
         openSettingsRow("Datensicherung")
-        XCTAssertTrue(app.navigationBars["Datensicherung"].waitForExistence(timeout: Self.timeout), "The backup page did not open")
+        XCTAssertTrue(app.navigationBars["Datensicherung"].fastWaitForExistence(timeout: Self.timeout), "The backup page did not open")
         // Without a backup folder the automatic backup is off: the card says so and the page names the actions.
-        XCTAssertTrue(app.descendants(matching: .any)["backup.statusCard"].waitForExistence(timeout: Self.timeout), "The status card is missing")
+        XCTAssertTrue(app.descendants(matching: .any)["backup.statusCard"].fastWaitForExistence(timeout: Self.timeout), "The status card is missing")
         XCTAssertTrue(app.buttons["Jetzt sichern"].exists)
         let restore = app.buttons["Wiederherstellen"].firstMatch
         XCTAssertTrue(restore.isHittable)
@@ -54,22 +54,22 @@ final class BackupUITests: UITestCase {
         try audit("Einstellungen › Datensicherung")
 
         openRow("Was wird gesichert?", in: "Datensicherung")
-        XCTAssertTrue(app.navigationBars["Was wird gesichert?"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Was wird gesichert?"].fastWaitForExistence(timeout: Self.timeout))
         try audit("Einstellungen › Datensicherung › Was wird gesichert?")
         try auditRemoteBackupRows()
         app.navigationBars.buttons.firstMatch.tap()
 
         app.swipeDown()
         openRow("Mit Passwort verschlüsseln", in: "Datensicherung")
-        XCTAssertTrue(app.navigationBars["Verschlüsselung"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Verschlüsselung"].fastWaitForExistence(timeout: Self.timeout))
         // The warning stands on the page before the switch can be turned on.
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Passwort lässt sich eine verschlüsselte Sicherung nicht öffnen")).firstMatch
-            .waitForExistence(timeout: Self.timeout), "The warning is missing")
+            .fastWaitForExistence(timeout: Self.timeout), "The warning is missing")
         try audit("Einstellungen › Datensicherung › Verschlüsselung")
         app.navigationBars.buttons.firstMatch.tap()
 
         openRow("Sicherheitskopien", in: "Datensicherung")
-        XCTAssertTrue(app.navigationBars["Sicherheitskopien"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Sicherheitskopien"].fastWaitForExistence(timeout: Self.timeout))
         try audit("Einstellungen › Datensicherung › Sicherheitskopien")
     }
 

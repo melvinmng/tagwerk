@@ -16,6 +16,7 @@ enum TasksDestination: Hashable {
     case projectProgressOverview
     case gitHubInbox
     case gitHubPersonalInbox
+    case undatedInbox
     case jiraInbox
 
     static func inboxes(github: Bool, jira: Bool) -> [Self] {

@@ -237,6 +237,18 @@ final class RoutineStore {
         return true
     }
 
+    /// Reclaim available reminder slots in checklist order. Return only items that lost their reminder.
+    func restoreItems(_ items: [ChecklistItem]) -> [ChecklistItem] {
+        var withoutReminder: [ChecklistItem] = []
+        for var item in items {
+            if saveItem(item) { continue }
+            item.offsetMinutes = nil
+            saveItem(item)
+            withoutReminder.append(item)
+        }
+        return withoutReminder
+    }
+
     func deleteItem(_ id: UUID) {
         if let record = itemRecord(id) { context.delete(record) }
         save()

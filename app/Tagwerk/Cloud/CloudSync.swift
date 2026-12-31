@@ -15,7 +15,7 @@ final class CloudSync {
     private(set) var running = false
     private(set) var lastSync: Date?
     private(set) var failure: CloudFailure?
-    private(set) var conflicts: [CloudConflictItem] = []
+    private(set) var review: CloudConflictReview?
     @ObservationIgnored private let local: CloudLocalStore
     @ObservationIgnored private let database: any CloudDatabase
     @ObservationIgnored private let defaults: UserDefaults
@@ -92,7 +92,7 @@ final class CloudSync {
         enabled = value
         if !value { books?.stopSync() }
         failure = nil
-        conflicts = []
+        review = nil
         scheduled?.cancel()
         if value {
             local.markAllDirty()
@@ -125,7 +125,7 @@ final class CloudSync {
         lastSync = checkpoint.date
     }
 
-    func sync(choice: CloudChoice? = nil) async {
+    func sync(resolution: CloudResolution? = nil) async {
         guard enabled else { return }
         guard !running else { requested = true; return }
         running = true
@@ -134,25 +134,30 @@ final class CloudSync {
             if requested { requested = false; schedule() }
         }
         do {
-            try await reconcile(choice: choice)
+            do {
+                try await reconcile(resolution: resolution)
+            } catch CloudFailure.changed where resolution != nil {
+                // A concurrent write invalidated the attempt. Never replay a destructive choice.
+                try await reconcile(resolution: nil)
+            }
             books?.requestSync()
             failure = nil
-            conflicts = []
+            review = nil
         } catch CloudFailure.changed {
             requested = true
         } catch let error as CloudFailure {
             failure = error
-            if error != .conflict { conflicts = [] }
+            if error != .conflict { review = nil }
         } catch is DecodingError {
             failure = .invalidData
-            conflicts = []
+            review = nil
         } catch {
             failure = .unavailable
-            conflicts = []
+            review = nil
         }
     }
 
-    private func reconcile(choice: CloudChoice?) async throws {
+    private func reconcile(resolution: CloudResolution?) async throws {
         var state = try checkpoint()
         if resetHistory {
             state?.hashes = nil
@@ -168,20 +173,23 @@ final class CloudSync {
         if remote == nil, state?.hashes != nil { throw CloudFailure.missingSnapshot }
         if state == nil { try save(Checkpoint(account: account)) }
         flush()
-        if choice == nil, !local.hasPendingLocalChanges, let remote, remote == lastSyncedRemote, state?.hashes != nil {
+        let checkingConflicts = review != nil || resolution != nil
+        if !checkingConflicts, !local.hasPendingLocalChanges, let remote, remote == lastSyncedRemote, state?.hashes != nil {
             return
         }
-        let original = try local.read()
+        let original = try local.read(forceFullRefresh: checkingConflicts)
         let merged: CloudRows
         if let remote {
             let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
-            do {
-                merged = try CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes, defaults: initial, choice: choice)
-            } catch CloudFailure.conflict {
-                let keys = CloudMerge.conflictKeys(local: here, remote: remote.rows, baseline: state?.hashes, defaults: initial)
-                conflicts = CloudConflictDescriber.describe(keys: keys, local: here, remote: remote.rows)
+            switch CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes,
+                                    defaults: initial, resolution: resolution) {
+            case .merged(let rows):
+                merged = rows
+            case .needsReview(let current):
+                review = current
+                lastSyncedRemote = nil
                 throw CloudFailure.conflict
             }
         } else {
@@ -218,14 +226,23 @@ final class CloudSync {
             }
         }
         try Task.checkCancellation()
+        // Downloads may have suspended this attempt since the reviewed rows were read.
+        if resolution != nil, snapshot != remote, !downloads.isEmpty {
+            flush()
+            guard try local.read(forceFullRefresh: true) == original else { throw CloudFailure.changed }
+        }
         if snapshot != remote {
             try await database.publish(snapshot, uploads: uploads, replacing: remote, account: account)
         }
         if merged != original {
+            // A remote-only choice has no conditional publish to detect a changed cloud head.
+            if resolution != nil, snapshot == remote {
+                guard try await database.load() == remote else { throw CloudFailure.changed }
+            }
             guard try await database.account() == account else { throw CloudFailure.accountChanged }
             try Task.checkCancellation()
             flush()
-            guard try local.read() == original else { throw CloudFailure.changed }
+            guard try local.read(forceFullRefresh: checkingConflicts) == original else { throw CloudFailure.changed }
             try local.apply(merged, downloads: downloads)
         }
         try save(Checkpoint(account: account, hashes: merged.mapValues(CloudSnapshot.digest), date: Date()))

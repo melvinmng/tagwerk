@@ -9,8 +9,8 @@ final class KeyboardDismissalUITests: UITestCase {
         tab("Erfassen")
         onScreen(label: "Essen").tap()
         let segment = app.buttons["Meine Lebensmittel"].firstMatch
-        XCTAssertTrue(segment.waitForExistence(timeout: Self.timeout), "The segment is missing")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout), "The text field did not take the focus")
+        XCTAssertTrue(segment.fastWaitForExistence(timeout: Self.timeout), "The segment is missing")
+        XCTAssertTrue(app.keyboards.firstMatch.fastWaitForExistence(timeout: Self.timeout), "The text field did not take the focus")
 
         segment.tap()
 
@@ -22,7 +22,7 @@ final class KeyboardDismissalUITests: UITestCase {
     func testTapOnSheetTitle_closesKeyboard() {
         tab("Erfassen")
         onScreen(label: "Essen").tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout), "The text field did not take the focus")
+        XCTAssertTrue(app.keyboards.firstMatch.fastWaitForExistence(timeout: Self.timeout), "The text field did not take the focus")
 
         app.navigationBars["Essen"].staticTexts["Essen"].firstMatch.tap()
 
@@ -51,7 +51,7 @@ final class KeyboardDismissalUITests: UITestCase {
         scrollTo(row)
         row.tap()
         let field = app.textFields[AccessibilityID.FoodLookup.manualField].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         field.tap()
         field.typeText("4000000000006")
         dismissNumberKeyboard()
@@ -61,7 +61,7 @@ final class KeyboardDismissalUITests: UITestCase {
 
     private func dismissNumberKeyboard(file: StaticString = #filePath, line: UInt = #line) {
         let buttons = app.buttons.matching(identifier: AccessibilityID.Common.hideKeyboard)
-        XCTAssertTrue(buttons.firstMatch.waitForExistence(timeout: Self.timeout), "Keyboard dismissal button missing", file: file, line: line)
+        XCTAssertTrue(buttons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "Keyboard dismissal button missing", file: file, line: line)
         XCTAssertEqual(buttons.count, 1, "Expected one keyboard dismissal button", file: file, line: line)
         buttons.firstMatch.tap()
         waitUntilGone(app.keyboards.firstMatch)

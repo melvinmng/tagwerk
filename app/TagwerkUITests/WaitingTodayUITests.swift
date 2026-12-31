@@ -67,7 +67,7 @@ class WaitingTodayUITestCase: WaitingUITestCase {
     /// Opens the panel "Ohne Uhrzeit" of the grid.
     func openPanel(file: StaticString = #filePath, line: UInt = #line) {
         let header = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ohne Uhrzeit")).firstMatch
-        XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "The panel \"Ohne Uhrzeit\" is missing", file: file, line: line)
+        XCTAssertTrue(header.fastWaitForExistence(timeout: Self.timeout), "The panel \"Ohne Uhrzeit\" is missing", file: file, line: line)
         header.tap()
         eventually("The panel did not open", file: file, line: line) { self.followUpHeader.exists }
     }
@@ -77,7 +77,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
     func testDayPageShowsFollowUpSection() {
         showDayList()
         scrollThroughList(to: followUpHeader)
-        XCTAssertTrue(app.staticTexts["Rückruf Steuerberater"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Rückruf Steuerberater"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.staticTexts["Angebot Druckerei prüfen"].firstMatch.exists, "\"Angebot Druckerei prüfen\" is not in \"Nachfassen\"")
         XCTAssertTrue(text(beginningWith: "Anna Weber · Nachfassen").exists, "The follow-up line of the first row is missing")
         XCTAssertTrue(text(beginningWith: "Hr. Brandt · Nachfassen seit").exists, "The follow-up line of the overdue row is missing")
@@ -105,9 +105,9 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         let show = app.buttons[AccessibilityID.PlanWaiting.hintShow].firstMatch
         XCTAssertTrue(show.isHittable, "The button \"Anzeigen\" is not on screen")
         show.tap()
-        XCTAssertTrue(app.navigationBars["Aufgaben"].waitForExistence(timeout: Self.timeout), "The tab \"Aufgaben\" did not open")
+        XCTAssertTrue(app.navigationBars["Aufgaben"].fastWaitForExistence(timeout: Self.timeout), "The tab \"Aufgaben\" did not open")
         eventually("The waiting section did not open") { (self.waitingHeader.value as? String) == "aufgeklappt" }
-        XCTAssertTrue(row("Logo-Varianten").waitForExistence(timeout: Self.timeout), "The resting task is not visible after opening the section")
+        XCTAssertTrue(row("Logo-Varianten").fastWaitForExistence(timeout: Self.timeout), "The resting task is not visible after opening the section")
     }
 
     func testFollowUpRowMenuOffersWaitingActions() {
@@ -115,7 +115,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         let menu = app.buttons[AccessibilityID.PlanWaiting.actions("Angebot Druckerei prüfen")].firstMatch
         scrollThroughList(to: menu)
         menu.tap()
-        XCTAssertTrue(app.buttons["Nachfassen verschieben"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Nachfassen verschieben"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Zurück in den Ablauf"].firstMatch.exists)
         XCTAssertTrue(app.buttons["Vermerk bearbeiten …"].firstMatch.exists)
         let answer = app.buttons["Antwort erhalten"].firstMatch
@@ -123,7 +123,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(answer.isHittable)
         answer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         waitUntilGone(answer)
-        XCTAssertTrue(app.buttons["Heute einplanen"].firstMatch.waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.buttons["Heute einplanen"].firstMatch.fastWaitForExistence(timeout: Self.timeout),
                       "The day page did not ask how to continue")
         app.buttons["Ohne Einplanung"].firstMatch.tap()
         eventually("The follow-up remained on the day page") { !menu.exists }
@@ -157,7 +157,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         waitFor("Sprechstunde")
         alignDayGridToNow()
         let header = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2 nachfassen")).firstMatch
-        XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "The closed panel does not name the follow-ups")
+        XCTAssertTrue(header.fastWaitForExistence(timeout: Self.timeout), "The closed panel does not name the follow-ups")
         openPanel()
         XCTAssertTrue(followUpHeader.exists)
         XCTAssertTrue(app.staticTexts["Angebot Druckerei prüfen"].firstMatch.exists)
@@ -168,11 +168,11 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
 
     func testDormantTasksAreMissingInTheUnplannedDrawer() {
         let search = app.textFields["Ungeplante suchen"].firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "The drawer \"Ungeplant\" did not appear")
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout), "The drawer \"Ungeplant\" did not appear")
         eventually("The drawer stayed collapsed") { search.isHittable }
         search.tap()
         search.typeText("Literatur")
-        XCTAssertTrue(app.staticTexts["Literatur sichten"].firstMatch.waitForExistence(timeout: Self.timeout), "A task without a mark is missing")
+        XCTAssertTrue(app.staticTexts["Literatur sichten"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "A task without a mark is missing")
         for title in ["Logo", "Kaution", "Folien"] {
             replaceText(of: search, with: title)
             // The drawer answers within a moment; a resting task never turns up.
@@ -186,18 +186,18 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
     private func openSettingsHit(_ query: String, title: String) {
         tab("Einstellungen")
         let field = adaptiveListSearchField
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field")
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout), "The settings have no search field")
         field.tap()
         field.typeText(query)
         let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
-        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The settings search has no hit \"\(title)\"")
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout), "The settings search has no hit \"\(title)\"")
         hit.tap()
     }
 
     func testFollowUpSwitchIsInNotificationSettings() {
         openSettingsHit("Wiedervorlage", title: "Wiedervorlagen")
         let toggle = app.switches[AccessibilityID.SettingsWaiting.followUpSwitch].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: Self.timeout), "The switch \"Wiedervorlagen\" is not in the settings")
+        XCTAssertTrue(toggle.fastWaitForExistence(timeout: Self.timeout), "The switch \"Wiedervorlagen\" is not in the settings")
         eventually("The switch \"Wiedervorlagen\" is not on screen") { toggle.isHittable }
         XCTAssertEqual(toggle.value as? String, "1", "The switch \"Wiedervorlagen\" is not on by default")
     }
@@ -205,13 +205,13 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
     func testDefaultFollowUpIsAdjustable() {
         openSettingsHit("Nachfassen", title: "Nachfassen vorausgewählt")
         let picker = app.descendants(matching: .any)[AccessibilityID.SettingsWaiting.defaultFollowUp].firstMatch
-        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout), "The picker \"Nachfassen vorausgewählt\" is not in the settings")
+        XCTAssertTrue(picker.fastWaitForExistence(timeout: Self.timeout), "The picker \"Nachfassen vorausgewählt\" is not in the settings")
         eventually("The picker is not on screen") { picker.isHittable }
         XCTAssertTrue(picker.label.contains("3 Tage vorher") || (picker.value as? String) == "3 Tage vorher",
                       "The default is not three days: \(picker.label) / \(String(describing: picker.value))")
         picker.tap()
         let week = app.buttons["7 Tage vorher"].firstMatch
-        XCTAssertTrue(week.waitForExistence(timeout: Self.timeout), "The menu does not offer \"7 Tage vorher\"")
+        XCTAssertTrue(week.fastWaitForExistence(timeout: Self.timeout), "The menu does not offer \"7 Tage vorher\"")
         XCTAssertTrue(app.buttons["Ohne"].firstMatch.exists, "The menu does not offer \"Ohne\"")
         week.tap()
         eventually("The picker did not take the choice") { picker.label.contains("7 Tage vorher") || (picker.value as? String) == "7 Tage vorher" }
@@ -219,7 +219,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         scrollClearOfTabBar(row("Literatur sichten")).press(forDuration: 1.0)
         menuButton("Warte auf …").tap()
         let weekChoice = app.buttons[AccessibilityID.Waiting.followUpChoice("before-7")].firstMatch
-        XCTAssertTrue(weekChoice.waitForExistence(timeout: Self.timeout), "The waiting sheet did not open")
+        XCTAssertTrue(weekChoice.fastWaitForExistence(timeout: Self.timeout), "The waiting sheet did not open")
         XCTAssertTrue(weekChoice.isSelected, "The waiting sheet did not use the saved default")
     }
 
@@ -300,7 +300,7 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
         let waitingBadge = app.staticTexts["wartet auf Kanzlei Brandt"].firstMatch
         dragUntilClearOfBars(waitingBadge, towardsTopWhileAbsent: false, what: "The waiting badge")
         let title = app.staticTexts["Vertrag zurückschicken"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         // The tall title precedes the badge. Keep both within the visible list, below the day switch.
         for _ in 0..<4 {
             let delta = controlRowBottom + 18 - title.frame.minY

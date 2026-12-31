@@ -44,36 +44,57 @@ struct CloudConflictItem: Identifiable, Equatable, Sendable {
     var id: String { key }
 }
 
+/// Keep only fingerprints alongside the display labels. A missing digest represents a deletion.
+struct CloudConflictReview: Identifiable {
+    fileprivate struct Versions: Equatable {
+        let local: Data?
+        let remote: Data?
+    }
+
+    let id = UUID()
+    let items: [CloudConflictItem]
+    fileprivate let versions: [String: Versions]
+
+    func matches(_ other: CloudConflictReview) -> Bool {
+        versions == other.versions
+    }
+}
+
+struct CloudResolution {
+    let review: CloudConflictReview
+    let choice: CloudChoice
+}
+
 /// Missing keys are deletions only relative to the last successful sync of this installation.
 /// A fresh device has no such history. Only its initial preferences have a known baseline.
 enum CloudMerge {
-    static func conflictKeys(local: CloudRows, remote: CloudRows, baseline: CloudRows?, defaults: CloudRows) -> [String] {
-        let base = baseline ?? defaults.mapValues(CloudSnapshot.digest)
-        var result: [String] = []
-        for key in Set(local.keys).union(remote.keys) where local[key] != remote[key] {
-            let here = local[key].map(CloudSnapshot.digest)
-            let there = remote[key].map(CloudSnapshot.digest)
-            if here == base[key] || there == base[key] { continue }
-            result.append(key)
-        }
-        return result.sorted()
-    }
+    case merged(CloudRows)
+    case needsReview(CloudConflictReview)
 
     static func merge(local: CloudRows, remote: CloudRows, baseline: CloudRows?, defaults: CloudRows,
-                      choice: CloudChoice? = nil) throws -> CloudRows {
+                      resolution: CloudResolution? = nil) -> CloudMerge {
         let base = baseline ?? defaults.mapValues(CloudSnapshot.digest)
         var merged = remote
+        var conflicts: [String: CloudConflictReview.Versions] = [:]
         for key in Set(local.keys).union(remote.keys) where local[key] != remote[key] {
             let here = local[key].map(CloudSnapshot.digest)
             let there = remote[key].map(CloudSnapshot.digest)
             if here == base[key] { continue }
-            if there == base[key] || choice == .local {
+            if there == base[key] {
                 merged[key] = local[key]
-            } else if choice == nil {
-                throw CloudFailure.conflict
+            } else {
+                conflicts[key] = .init(local: here, remote: there)
             }
         }
-        return merged
+        guard !conflicts.isEmpty else { return .merged(merged) }
+        guard let resolution, resolution.review.versions == conflicts else {
+            let items = CloudConflictDescriber.describe(keys: conflicts.keys.sorted(), local: local, remote: remote)
+            return .needsReview(CloudConflictReview(items: items, versions: conflicts))
+        }
+        if resolution.choice == .local {
+            for key in conflicts.keys { merged[key] = local[key] }
+        }
+        return .merged(merged)
     }
 }
 
@@ -130,32 +151,16 @@ enum CloudConflictDescriber {
         if prefix == "settings" || prefix == "protection" {
             return settingTitle(for: suffix)
         }
-        // Keep financial balances and calculations free of amounts in conflict summaries.
-        if prefix == "FinanceBalanceRecord" || prefix == "FinanceCalculationRecord" {
-            if let date = firstString(in: [localData, remoteData], keys: ["dayKey", "date"]) {
-                return date
-            }
-            return String(localized: "Finanzeintrag")
+        // A row alone cannot establish folder protection or whether finance access is unlocked.
+        if prefix == "NoteRecord", isLocked(localData) || isLocked(remoteData) {
+            return String(localized: "Gesperrte Notiz")
         }
-        if prefix == "NoteRecord" {
-            if isLocked(localData) || isLocked(remoteData) {
-                return String(localized: "Gesperrte Notiz")
-            }
-            if let text = firstString(in: [localData, remoteData], keys: ["text"]) {
-                let firstLine = text.split(whereSeparator: \.isNewline)
-                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .first { !$0.isEmpty }
-                if let firstLine {
-                    return String(firstLine.trimmingCharacters(in: CharacterSet(charactersIn: "# ")).prefix(60))
-                }
-            }
-            return String(localized: "Ohne Titel")
+        if prefix.hasPrefix("Finance") { return String(localized: "Finanzeintrag") }
+        if prefix.hasPrefix("Note") {
+            return categoryName(for: prefix)
         }
         if let label = firstString(in: [localData, remoteData], keys: ["title", "name", "filename", "book", "person", "dayKey", "weekKey"]) {
             return String(label.prefix(60))
-        }
-        if !suffix.isEmpty, UUID(uuidString: suffix) == nil {
-            return String(suffix.prefix(60))
         }
         return categoryName(for: prefix)
     }

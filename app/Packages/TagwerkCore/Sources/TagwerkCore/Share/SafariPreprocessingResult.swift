@@ -5,8 +5,6 @@ import Foundation
 /// `NSExtensionJavaScriptPreprocessingResultsKey`. Pure rules, so they are tested in the package.
 public struct SafariPreprocessingResult: Sendable, Equatable {
     public static let resultsKey = "NSExtensionJavaScriptPreprocessingResultsKey"
-    /// The selection is cut here; a note holds more, but a share that large is no selection.
-    public static let maximumSelectionLength = 100_000
 
     public var url: URL?
     public var title: String?
@@ -32,8 +30,9 @@ public struct SafariPreprocessingResult: Sendable, Equatable {
             let scheme = value.scheme?.lowercased()
             return (scheme == "http" || scheme == "https") && value.host(percentEncoded: false) != nil ? value : nil
         }
-        let parsed = SafariPreprocessingResult(url: url, title: string("title"),
-                                               selection: string("selection").map { String($0.prefix(maximumSelectionLength)) })
+        // Apply the shared text budget only once all providers are known. A prefix here
+        // would look like a complete shopping list to the receiving app.
+        let parsed = SafariPreprocessingResult(url: url, title: string("title"), selection: string("selection"))
         return parsed.parts.isEmpty ? nil : parsed
     }
 

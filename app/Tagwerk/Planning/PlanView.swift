@@ -168,11 +168,6 @@ struct PlanView: View {
 
     private var livePage: some View {
         page
-            .task(id: "\(model.scope)-\(model.anchor)") {
-                // The page previews and the travel times load in the background once the tab is on screen.
-                model.runsBackgroundLoads = true
-                await model.reload()
-            }
             // The seeded calendar and its task blocks are installed after the first appearance of the tab.
             .task(id: environment.isDemoDataReady) {
                 guard environment.isDemoDataReady, let name = UITestMode.probeScenario, !openedProbeScenario else { return }
@@ -199,18 +194,18 @@ struct PlanView: View {
                 .confirmationDialog(deleting.map(TaskListView.deleteQuestion) ?? "", isPresented: isDeleting,
                                     titleVisibility: .visible, presenting: deleting) { item in
                     Button(TaskListView.deleteTitle(for: item), role: .destructive) {
-                        Task { await model.taskList.delete(item.id); await model.reload() }
+                        AppTelemetry.client.record(.tasksDelete); Task { await model.taskList.delete(item.id); await model.reload() }
                     }
                 }
                 .sheet(item: $planningDateFor) { item in
                     RescheduleDateSheet(item: item, planning: true, plannedDay: model.plannedDay(of: item.id),
                                         calendar: model.calendar, now: model.now()) { day in
-                        Task { await model.assign(item.id, to: PlanDay(day)) }
+                        AppTelemetry.client.record(.planningAssign); Task { await model.assign(item.id, to: PlanDay(day)) }
                     }
                 }
                 .sheet(item: $dueDateFor) { item in
                     RescheduleDateSheet(item: item, calendar: model.calendar, now: model.now()) { day in
-                        Task { await model.taskList.reschedule(item.id, option: .date(day)) }
+                        AppTelemetry.client.record(.tasksPostpone); Task { await model.taskList.reschedule(item.id, option: .date(day)) }
                     }
                 }
                 .sheet(isPresented: $creatingEvent) { NewEventSheet(model: model, day: model.anchor) }
@@ -237,11 +232,11 @@ struct PlanView: View {
     private func menuActions(for item: TaskItem) -> TaskMenuActions {
         let writable = model.taskList.sourceStates[item.id.source]?.isOffline != true
         return TaskMenuActions(
-            plan: { option in Task { await model.plan(item.id, option: option) } },
+            plan: { option in AppTelemetry.client.record(.planningAssign); Task { await model.plan(item.id, option: option) } },
             planOnDate: { planningDateFor = item },
-            moveDue: { option in Task { await model.taskList.reschedule(item.id, option: option) } },
+            moveDue: { option in AppTelemetry.client.record(.tasksPostpone); Task { await model.taskList.reschedule(item.id, option: option) } },
             moveDueOnDate: { dueDateFor = item },
-            complete: { Task { await model.taskList.complete(item.id); await model.reload() } },
+            complete: { AppTelemetry.client.record(.tasksComplete); Task { await model.taskList.complete(item.id); await model.reload() } },
             delete: { deleting = item },
             editEffort: model.recurringItem(for: item, on: model.anchor).map { recurring in
                 { onEditRecurring(recurring, model.anchor) }

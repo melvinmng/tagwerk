@@ -17,15 +17,15 @@ final class IntentServices {
     /// Records water now (not on the day the tab shows), mirrors it to Health and updates the widget.
     /// The reply names no daily total: Siri may speak it on a locked device.
     func logWater(milliliters: Int?) async -> LocalizedStringResource {
-        await logWater(milliliters: milliliters, entryID: UUID())
+        await logWater(milliliters: milliliters, entryID: UUID(), at: nil)
     }
 
-    /// The same with the ID of the new entry chosen by the caller, so an undo can delete exactly this entry.
-    func logWater(milliliters: Int?, entryID: UUID) async -> LocalizedStringResource {
+    /// Watch actions keep their original time and entry ID across delayed delivery. Siri uses the time after reload.
+    func logWater(milliliters: Int?, entryID: UUID, at date: Date?) async -> LocalizedStringResource {
         let amount = min(max(milliliters ?? Self.defaultWaterMilliliters, Self.waterRange.lowerBound), Self.waterRange.upperBound)
         let capture = environment.capture
         await capture.reload()
-        await capture.addWater(amount, at: .now, offersUndo: false, entryID: entryID)
+        await capture.addWater(amount, at: date ?? .now, offersUndo: false, entryID: entryID)
         await capture.waitForHealth()
         environment.writeSnapshot()
         markTipDone(\.siriTipWaterDone)
@@ -142,12 +142,11 @@ final class IntentServices {
         case .noList, .listMissing: return "Wähle zuerst in Tagwerk unter Einstellungen › Einkaufsliste eine Liste."
         case .ready: break
         }
-        let parsed = ShoppingInputParser.parseAll(text)
-        let items = parsed.items
+        let items = ShoppingInputParser.parse(text)
         guard !items.isEmpty else { return "Ich habe keinen Artikel verstanden." }
         // The list was just loaded above.
         let report = await shopping.add(items, reloadFirst: false)
-        return LocalizedStringResource(stringLiteral: Self.shoppingReply(report, droppedCount: parsed.droppedCount))
+        return LocalizedStringResource(stringLiteral: Self.shoppingReply(report))
     }
 
     /// "Füge Milch zur Einkaufsliste hinzu": adds the chosen article through the same path as the text shortcut.
@@ -179,35 +178,35 @@ final class IntentServices {
         let matches = ShoppingSuggestions.matching(text, in: await shoppingArticleNames(preferEnglish: preferEnglish))
         guard matches.isEmpty else { return matches }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !ShoppingInputParser.parseAll(trimmed).items.isEmpty else { return [] }
-        return [String(trimmed.prefix(Self.maxArticleTextLength))]
+        guard !ShoppingInputParser.parse(trimmed).isEmpty else { return [] }
+        return [trimmed]
     }
-
-    /// Longest free-typed article text that is accepted as one entity.
-    static let maxArticleTextLength = 200
 
     /// Whether the app currently runs in English; decides which common terms come first.
     static var prefersEnglish: Bool { Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true }
 
     /// One sentence per group; reopened items count as added.
-    static func shoppingReply(_ report: ShoppingModel.AddReport, droppedCount: Int = 0) -> String {
+    static func shoppingReply(_ report: ShoppingModel.AddReport) -> String {
         var sentences: [String] = []
         let added = report.added + report.reopened
-        if !added.isEmpty {
+        if added.count > 5 {
+            sentences.append(String(localized: "\(added.count) hinzugefügt") + ".")
+        } else if !added.isEmpty {
             sentences.append(String(localized: "\(added.count) Artikel hinzugefügt:") + " " + added.joined(separator: ", ") + ".")
         }
         sentences.append(contentsOf: report.quantityChanges.map { $0.feedback + "." })
         let unchanged = report.unchanged
-        if unchanged.count == 1 {
+        if unchanged.count > 5 {
+            sentences.append(String(localized: "Schon auf der Liste: \(unchanged.count)") + ".")
+        } else if unchanged.count == 1 {
             sentences.append(String(localized: "\(unchanged[0]) steht schon auf der Liste."))
         } else if !unchanged.isEmpty {
             sentences.append(String(localized: "\(unchanged.joined(separator: ", ")) stehen schon auf der Liste."))
         }
         if !report.failed.isEmpty {
-            sentences.append(String(localized: "Das hat nicht geklappt: \(report.errorMessage ?? report.failed.joined(separator: ", "))"))
-        }
-        if droppedCount > 0 {
-            sentences.append(String(localized: "\(droppedCount) Artikel ausgelassen. Höchstens 20 Artikel auf einmal."))
+            let reason = report.errorMessage.map { " " + $0 } ?? ""
+            let failures = report.failed.count > 5 ? String(report.failed.count) : report.failed.joined(separator: ", ")
+            sentences.append(String(localized: "Das hat nicht geklappt: \(failures)") + "." + reason)
         }
         return sentences.joined(separator: " ")
     }

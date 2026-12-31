@@ -48,6 +48,9 @@ final class DemoGitHubIssues {
             if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubNoAssignment") {
                 item.editableFields.remove(.assignees)
             }
+            if fact.id == "t8", ProcessInfo.processInfo.arguments.contains("-TagwerkUITestUnplannedPath") {
+                item.subContainers = [TaskContainer(id: DemoGitHubTaskProvider.projectID, name: "Beispiel-Projekt", colorHex: nil)]
+            }
             if fact.id == "t8", ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubWaiting") {
                 item.blockerLogins = ["alex"]
                 item.openBlockerReferences = ["demo/app#42 · Referenzlauf"]

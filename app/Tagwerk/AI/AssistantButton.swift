@@ -23,7 +23,14 @@ struct AssistantButton: View {
     let context: () -> AssistantModel.Context
 
     var body: some View {
-        AssistantControl { environment.assistant.open(context: context()) }
+        AssistantControl {
+            let destination = context()
+            switch destination {
+            case .planning, .tasks, .settings: AppTelemetry.client.record(.assistantOpen)
+            case .capture, .task, .notes, .note, .goals: break
+            }
+            environment.assistant.open(context: destination)
+        }
             .accessibilityHint("Öffnet ChatGPT mit dem Kontext dieses Bildschirms")
     }
 }

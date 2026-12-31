@@ -41,7 +41,7 @@ class TaskLoadUITestCase: UITestCase {
     func waitForEditorRow() {
         // The row lies below the fields of the task; the form builds it only when it scrolls in.
         let row = app.descendants(matching: .any)[AccessibilityID.TaskLoad.row].firstMatch
-        if !row.waitForExistence(timeout: Self.timeout) { scrollTo(row) }
+        if !row.fastWaitForExistence(timeout: Self.timeout) { scrollTo(row) }
         XCTAssertTrue(row.exists, "The row \"Anspruch\" is not in the editor")
     }
 
@@ -55,7 +55,7 @@ class TaskLoadUITestCase: UITestCase {
     func openDayPlannerSettings() {
         tab("Einstellungen")
         openSettingsRow("Tagesplaner", fromTop: false)
-        XCTAssertTrue(app.navigationBars["Tagesplaner"].waitForExistence(timeout: Self.timeout), "The page \"Tagesplaner\" did not open")
+        XCTAssertTrue(app.navigationBars["Tagesplaner"].fastWaitForExistence(timeout: Self.timeout), "The page \"Tagesplaner\" did not open")
     }
 }
 
@@ -154,7 +154,7 @@ final class TaskLoadUITests: TaskLoadUITestCase {
         scrollClearOfTabBar(row).press(forDuration: 1.0)
         // Entries of a context menu carry no identifier; the submenu is found by its label ("Anspruch, <value>").
         let menu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Anspruch")).firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The context menu has no \"Anspruch\"")
+        XCTAssertTrue(menu.fastWaitForExistence(timeout: Self.timeout), "The context menu has no \"Anspruch\"")
         menu.tap()
         onScreen(label: "Mittel").tap()
         openEditor()
@@ -167,7 +167,7 @@ final class TaskLoadUITests: TaskLoadUITestCase {
     func testSettingsPageChangesVarietyAndFocusLength() {
         openDayPlannerSettings()
         let variety = app.segmentedControls[AccessibilityID.TaskLoad.settingsVariety].firstMatch
-        XCTAssertTrue(variety.waitForExistence(timeout: Self.timeout), "The choice of the variety is missing")
+        XCTAssertTrue(variety.fastWaitForExistence(timeout: Self.timeout), "The choice of the variety is missing")
         XCTAssertTrue(variety.buttons["Leicht"].isSelected, "The standard variety is not \"Leicht\"")
         variety.buttons["Stark"].tap()
         eventually("\"Stark\" is not selected") { variety.buttons["Stark"].isSelected }
@@ -189,10 +189,10 @@ final class TaskLoadUITests: TaskLoadUITestCase {
         // Back to the list: the row shows the variety, and the page shows the values again.
         app.navigationBars.buttons.firstMatch.tap()
         let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagesplaner")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The row \"Tagesplaner\" is not in the list")
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout), "The row \"Tagesplaner\" is not in the list")
         XCTAssertTrue(row.label.contains("Stark"), "The row does not show the variety: \(row.label)")
         row.tap()
-        XCTAssertTrue(app.segmentedControls[AccessibilityID.TaskLoad.settingsVariety].firstMatch.buttons["Stark"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.segmentedControls[AccessibilityID.TaskLoad.settingsVariety].firstMatch.buttons["Stark"].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(focus.value as? String, "120 min")
         XCTAssertEqual(recovery.value as? String, "15 min")
     }
@@ -200,12 +200,12 @@ final class TaskLoadUITests: TaskLoadUITestCase {
     func testSettingsSearchFindsTheDayPlanner() {
         tab("Einstellungen")
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field")
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout), "The settings have no search field")
         field.tap()
         field.typeText("Tagesplaner")
         let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagesplaner")).firstMatch
-        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The page is not among the hits")
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout), "The page is not among the hits")
         hit.tap()
-        XCTAssertTrue(app.navigationBars["Tagesplaner"].waitForExistence(timeout: Self.timeout), "The page did not open from the hit")
+        XCTAssertTrue(app.navigationBars["Tagesplaner"].fastWaitForExistence(timeout: Self.timeout), "The page did not open from the hit")
     }
 }

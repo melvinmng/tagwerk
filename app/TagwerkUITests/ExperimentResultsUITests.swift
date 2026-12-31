@@ -10,7 +10,7 @@ final class ExperimentResultsUITests: UITestCase {
         let appearance = largest ? ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] : []
         launchApp(extraArguments: ["-TagwerkUITestScreen", screen] + appearance)
         let coverage = app.staticTexts["experiment.coverage"].firstMatch
-        XCTAssertTrue(coverage.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(coverage.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(coverage.label, "11 von 12 Tagen bewertet")
     }
 
@@ -60,7 +60,7 @@ final class ExperimentResultsUITests: UITestCase {
         dragUntilClearOfBars(filter, towardsTopWhileAbsent: false, what: "Comparison filter")
         XCTAssertFalse(message.exists)
         setSwitchByDragging(filter, to: true)
-        XCTAssertTrue(message.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(message.fastWaitForExistence(timeout: Self.timeout))
         dragUntilClearOfBars(message, towardsTopWhileAbsent: false, what: "All marked pairs message")
         XCTAssertEqual(message.label, "Alle vollständigen Paare haben eine Markierung.")
         XCTAssertFalse(higherA.exists)
@@ -69,7 +69,7 @@ final class ExperimentResultsUITests: UITestCase {
         try Self.exportLayout(app, screen: "Experiment › Alle markiert")
         dragUntilClearOfBars(filter, towardsTopWhileAbsent: true, what: "Active comparison filter")
         setSwitchByDragging(filter, to: false)
-        XCTAssertTrue(higherA.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(higherA.fastWaitForExistence(timeout: Self.timeout))
         dragUntilClearOfBars(higherA, towardsTopWhileAbsent: false, what: "Restored comparison")
         XCTAssertEqual(higherA.value as? String, "3 von 5")
         XCTAssertEqual(ratings("2027-01-11").label, "A, 30 Min. freihalten, 4. B, Wie üblich planen, 3. Besonderheit")

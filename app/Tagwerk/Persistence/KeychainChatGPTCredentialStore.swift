@@ -8,24 +8,37 @@ struct KeychainChatGPTCredentialStore: ChatGPTCredentialStore {
     static let tokensAccount = "chatgpt.tokens"
     static let clientIDAccount = "chatgpt.client-id"
     static let hostIDAccount = "chatgpt.host-id"
+    let tokenCleanup: ChatGPTTokenCleanup
     private let secureStore: SecureStore
 
-    init(secureStore: SecureStore = SecureStore()) {
+    init() {
+        secureStore = SecureStore()
+        tokenCleanup = ChatGPTTokenCleanup(defaultsKey: "chatgpt.pendingTokenDeletion")
+    }
+
+    init(secureStore: SecureStore, tokenCleanup: ChatGPTTokenCleanup = ChatGPTTokenCleanup()) {
+        self.tokenCleanup = tokenCleanup
         self.secureStore = secureStore
     }
 
     func loadTokens() throws -> ChatGPTTokens? {
-        guard let json = try secureStore.string(for: Self.tokensAccount) else { return nil }
-        return try JSONDecoder().decode(ChatGPTTokens.self, from: Data(json.utf8))
+        try tokenCleanup.load {
+            guard let json = try secureStore.string(for: Self.tokensAccount) else { return nil }
+            return try JSONDecoder().decode(ChatGPTTokens.self, from: Data(json.utf8))
+        }
     }
 
     func saveTokens(_ tokens: ChatGPTTokens) throws {
         let data = try JSONEncoder().encode(tokens)
-        try secureStore.set(String(decoding: data, as: UTF8.self), for: Self.tokensAccount)
+        try tokenCleanup.save {
+            try secureStore.set(String(decoding: data, as: UTF8.self), for: Self.tokensAccount)
+        }
     }
 
-    func deleteTokens() throws {
-        try secureStore.remove(Self.tokensAccount)
+    func deleteTokens(retrying request: UUID?) throws {
+        try tokenCleanup.delete(retrying: request) {
+            try secureStore.remove(Self.tokensAccount)
+        }
     }
 
     func loadClientID() throws -> String? { try secureStore.string(for: Self.clientIDAccount) }

@@ -17,6 +17,7 @@ struct CloudSyncTests {
         var offline = false
         var accountChecks = 0
         var writes = 0
+        var afterNextLoad: (() -> Void)?
 
         func account() async throws -> String {
             accountChecks += 1
@@ -24,7 +25,13 @@ struct CloudSyncTests {
             return owner
         }
 
-        func load() async throws -> CloudSnapshot? { snapshot }
+        func load() async throws -> CloudSnapshot? {
+            let loaded = snapshot
+            let action = afterNextLoad
+            afterNextLoad = nil
+            action?()
+            return loaded
+        }
 
         func removeAsset(_ id: UUID, account: String) async throws {
             guard owner == account else { throw CloudFailure.accountChanged }
@@ -73,6 +80,44 @@ struct CloudSyncTests {
             UserDefaults.standard.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: directory)
         }
+    }
+
+    @Test func staleBookResolutionCannotOverwriteNewerProgress() async throws {
+        let db = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let source = BookLibrary(folder: first.directory.appending(path: "library"))
+        let target = BookLibrary(folder: second.directory.appending(path: "library"))
+        source.connect(db, cloud: first.sync)
+        target.connect(db, cloud: second.sync)
+        let file = source.temporary()
+        try Data("Synthetic chapter".utf8).write(to: file)
+        let day = PlanDay(year: 2026, month: 12, day: 31)
+        let item = ReadingBook(id: try BookPDF.digest(file), title: "Test", pages: 48, last: 48,
+                               chapters: [.init(title: "Test", start: 1)], position: .init(read: 0, next: day))
+        try source.install(item, copy: file)
+        await source.waitForSync()
+        target.requestSync()
+        await target.waitForSync()
+        source.update(item) { $0.position.read = 4 }
+        await source.waitForSync()
+        target.update(item) { $0.position.read = 8 }
+        await target.waitForSync()
+        let oldReview = try #require(target.review)
+        let firstEdit = try #require(source.active)
+        source.update(firstEdit) { $0.position.read = 12 }
+        await source.waitForSync()
+        let writes = db.writes
+        target.requestSync(CloudResolution(review: oldReview, choice: .local))
+        await target.waitForSync()
+        #expect(db.writes == writes)
+        #expect(target.active?.position.read == 8)
+        let refreshed = try #require(target.review)
+        #expect(!refreshed.matches(oldReview))
+        target.requestSync(CloudResolution(review: refreshed, choice: .remote))
+        await target.waitForSync()
+        #expect(target.active?.position.read == 12)
     }
 
     @Test func privateBooksDownloadOnDemandAndRetainProgress() async throws {
@@ -323,7 +368,8 @@ struct CloudSyncTests {
         await b.sync.sync()
         #expect(b.sync.failure == .conflict)
         #expect(task.title == "Offline edit")
-        await b.sync.sync(choice: .remote)
+        let review = try #require(b.sync.review)
+        await b.sync.sync(resolution: CloudResolution(review: review, choice: .remote))
         #expect(b.sync.failure == nil)
         #expect(try b.context.fetchCount(FetchDescriptor<LocalTask>()) == 0)
     }
@@ -398,14 +444,189 @@ struct CloudSyncTests {
         await second.sync.sync()
 
         #expect(second.sync.failure == .conflict)
-        #expect(second.sync.conflicts.count == 2)
-        #expect(second.sync.conflicts.contains { $0.title.contains("Steuererklärung") })
-        let noteConflict = try #require(second.sync.conflicts.first { $0.key.hasPrefix("NoteRecord/") })
+        let review = try #require(second.sync.review)
+        #expect(review.items.count == 2)
+        #expect(review.items.contains { $0.title.contains("Steuererklärung") })
+        let noteConflict = try #require(review.items.first { $0.key.hasPrefix("NoteRecord/") })
         #expect(!noteConflict.title.contains("geheim"))
 
-        await second.sync.sync(choice: .local)
+        await second.sync.sync(resolution: CloudResolution(review: review, choice: .local))
         #expect(second.sync.failure == nil)
-        #expect(second.sync.conflicts.isEmpty)
+        #expect(second.sync.review == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func changedValuesRequireAnotherReviewEvenWhenLabelsMatch(automaticSync: Bool) async throws {
+        let db = Database()
+        let a = try Device(db)
+        let b = try Device(db)
+        defer { a.cleanUp(); b.cleanUp() }
+        a.settings.bufferMinutes = 12
+        await a.sync.sync()
+        await b.sync.sync()
+        a.settings.bufferMinutes = 15
+        b.settings.bufferMinutes = 20
+        await a.sync.sync()
+        await b.sync.sync()
+        let displayed = try #require(b.sync.review)
+        if automaticSync {
+            a.settings.bufferMinutes = 25
+            await a.sync.sync()
+            await b.sync.sync()
+            let refreshed = try #require(b.sync.review)
+            #expect(!displayed.matches(refreshed))
+        } else {
+            b.settings.bufferMinutes = 30
+        }
+
+        let writes = db.writes
+        let choice: CloudChoice = automaticSync ? .local : .remote
+        await b.sync.sync(resolution: CloudResolution(review: displayed, choice: choice))
+        let current = try #require(b.sync.review)
+        #expect(b.sync.failure == .conflict && db.writes == writes)
+        #expect(b.settings.bufferMinutes == (automaticSync ? 20 : 30))
+        #expect(current.items == displayed.items)
+        #expect(!displayed.matches(current))
+
+        // New edits outside the reviewed keys must neither invalidate consent nor be lost.
+        a.settings.focusWorkMinutes = 45
+        b.settings.leadTimeMinutes = 23
+        await a.sync.sync()
+        await b.sync.sync(resolution: CloudResolution(review: current, choice: choice))
+        #expect(b.sync.failure == nil && b.sync.review == nil)
+        await a.sync.sync()
+        #expect(a.settings.bufferMinutes == (automaticSync ? 20 : 15))
+        #expect(b.settings.bufferMinutes == a.settings.bufferMinutes)
+        #expect(a.settings.leadTimeMinutes == 23 && b.settings.focusWorkMinutes == 45)
+    }
+
+    @Test func addedAndRemovedConflictsInvalidateTheWholeChoiceUntilConvergence() async throws {
+        let db = Database()
+        let a = try Device(db)
+        let b = try Device(db)
+        defer { a.cleanUp(); b.cleanUp() }
+        a.settings.bufferMinutes = 12
+        a.settings.focusWorkMinutes = 40
+        await a.sync.sync()
+        await b.sync.sync()
+        a.settings.bufferMinutes = 15
+        b.settings.bufferMinutes = 20
+        await a.sync.sync()
+        await b.sync.sync()
+        let one = try #require(b.sync.review)
+        a.settings.focusWorkMinutes = 45
+        b.settings.focusWorkMinutes = 50
+        await a.sync.sync()
+        let writes = db.writes
+        await b.sync.sync(resolution: CloudResolution(review: one, choice: .local))
+        let two = try #require(b.sync.review)
+        #expect(two.items.count == 2 && db.writes == writes)
+
+        b.settings.focusWorkMinutes = 45
+        await b.sync.sync(resolution: CloudResolution(review: two, choice: .remote))
+        let remaining = try #require(b.sync.review)
+        #expect(remaining.matches(one) && b.settings.bufferMinutes == 20)
+        #expect(db.writes == writes)
+        b.settings.bufferMinutes = 15
+        b.settings.leadTimeMinutes = 23
+        await b.sync.sync(resolution: CloudResolution(review: remaining, choice: .remote))
+        #expect(b.sync.review == nil && b.sync.failure == nil)
+        await a.sync.sync()
+        #expect(a.settings.leadTimeMinutes == 23)
+    }
+
+    @Test func remoteChangeDuringResolutionTriggersReviewBeforeLocalReplacement() async throws {
+        let db = Database()
+        let a = try Device(db)
+        let b = try Device(db)
+        defer { a.cleanUp(); b.cleanUp() }
+        a.settings.bufferMinutes = 12
+        await a.sync.sync()
+        await b.sync.sync()
+        a.settings.bufferMinutes = 15
+        b.settings.bufferMinutes = 20
+        await a.sync.sync()
+        await b.sync.sync()
+        let displayed = try #require(b.sync.review)
+        let writes = db.writes
+        let changed = try JSONEncoder().encode(25)
+        db.afterNextLoad = { db.snapshot?.rows["settings/bufferMinutes"] = changed }
+        await b.sync.sync(resolution: CloudResolution(review: displayed, choice: .remote))
+        let current = try #require(b.sync.review)
+        #expect(!current.matches(displayed))
+        #expect(b.settings.bufferMinutes == 20 && db.writes == writes)
+    }
+
+    @Test func automaticSyncClearsReviewWhenCloudReturnsToBaseline() async throws {
+        let db = Database()
+        let a = try Device(db)
+        let b = try Device(db)
+        defer { a.cleanUp(); b.cleanUp() }
+        a.settings.bufferMinutes = 12
+        await a.sync.sync()
+        await b.sync.sync()
+        b.store.enableChangeTracking()
+        a.settings.bufferMinutes = 15
+        b.settings.bufferMinutes = 20
+        await a.sync.sync()
+        await b.sync.sync()
+        try #require(b.sync.review != nil)
+        a.settings.bufferMinutes = 12
+        await a.sync.sync()
+        await b.sync.sync()
+        #expect(b.sync.review == nil && b.sync.failure == nil)
+        await a.sync.sync()
+        #expect(a.settings.bufferMinutes == 20)
+    }
+
+    @Test func conflictLabelsExcludePrivateDetailsAndEqualLabelsDoNotIdentifyRows() {
+        let local = Data(#"{"text":"Private text","name":"Secret","filename":"Secret","title":"Secret"}"#.utf8)
+        let remote = Data(#"{"text":"Changed","name":"Other"}"#.utf8)
+        let keys = ["NoteRecord/1", "NoteFolderRecord/1", "NoteAttachmentRecord/1", "FinanceAccountRecord/1"]
+        for key in keys {
+            guard case .needsReview(let review) = CloudMerge.merge(local: [key: local], remote: [key: remote],
+                                                                   baseline: nil, defaults: [:]) else {
+                Issue.record("Expected a conflict")
+                return
+            }
+            let expected = key.hasPrefix("Finance") ? String(localized: "Finanzeintrag") : review.items.first?.category
+            #expect(review.items.first?.title == expected)
+            let other = key + "2"
+            let resolution = CloudResolution(review: review, choice: .remote)
+            guard case .needsReview(let changed) = CloudMerge.merge(local: [other: local], remote: [other: remote],
+                                                                     baseline: nil, defaults: [:], resolution: resolution) else {
+                Issue.record("A different key accepted the previous choice")
+                return
+            }
+            #expect(!review.matches(changed))
+        }
+    }
+
+    @Test func deletionAndEmptyValueAreDifferentConflictVersions() {
+        let key = "NoteRecord/private"
+        let baseline = [key: CloudSnapshot.digest(Data([1]))]
+        let modified = [key: Data([2])]
+        let empty = [key: Data()]
+        guard case .needsReview(let deletion) = CloudMerge.merge(local: [:], remote: modified,
+                                                                 baseline: baseline, defaults: [:]) else {
+            Issue.record("Expected a deletion conflict")
+            return
+        }
+        let resolution = CloudResolution(review: deletion, choice: .local)
+        for (local, remote) in [(empty, modified), (modified, [:]), ([:], empty)] {
+            guard case .needsReview(let changed) = CloudMerge.merge(local: local, remote: remote,
+                                                                     baseline: baseline, defaults: [:], resolution: resolution) else {
+                Issue.record("A changed conflict accepted the stale deletion")
+                return
+            }
+            #expect(!changed.matches(deletion))
+        }
+        guard case .merged(let rows) = CloudMerge.merge(local: [:], remote: modified, baseline: baseline,
+                                                         defaults: [:], resolution: resolution) else {
+            Issue.record("Expected the reviewed deletion to apply")
+            return
+        }
+        #expect(rows.isEmpty)
     }
 
     @Test func observedStorePerformsIncrementalReadsOnlyForDirtyTables() async throws {

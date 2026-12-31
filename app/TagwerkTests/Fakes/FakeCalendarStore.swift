@@ -21,6 +21,7 @@ final class FakeCalendarStore: CalendarStore {
     private(set) var writes: [Write] = []
     /// Makes `createEvent` throw this error (after it was counted), to test a failing write.
     var createEventError: Error?
+    var createBlockError: Error?
     /// How often events were read with `events(in:calendarIDs:)`.
     private(set) var readCount = 0
 
@@ -55,6 +56,7 @@ final class FakeCalendarStore: CalendarStore {
 
     func createBlock(_ draft: BlockDraft, in calendarID: String) throws -> CalendarEvent {
         writes.append(.createBlock)
+        if let createBlockError { throw createBlockError }
         counter += 1
         let event = CalendarEvent(id: "block-\(counter)", externalID: nil, calendarID: calendarID, title: draft.title,
                                   start: draft.start, end: draft.end, isAllDay: false, url: TaskLinkURL.make(draft.taskID),

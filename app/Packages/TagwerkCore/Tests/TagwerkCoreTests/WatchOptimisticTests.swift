@@ -26,9 +26,18 @@ struct WatchOptimisticTests {
 
     @Test func pendingActionsShowAsDone() {
         let result = snapshot().applying([action(.completeTask(key: "local:A", version: "1")), action(.checkHabit(id: readingHabit, on: true)),
-                                          action(.logWater(milliliters: 250, entryID: UUID()))])
+                                          action(.logWater(milliliters: 250, entryID: UUID()))], calendar: calendar)
         #expect(result.tasks.map(\.title) == ["B"])
         #expect(result.habits[0].done)
+        #expect(result.water?.milliliters == 750)
+    }
+
+    @Test func pendingWater_countsOnlyTheSnapshotDayAcrossMidnight() {
+        let original = snapshot()
+        let midnight = original.day.startDate(in: calendar)
+        let yesterday = WatchAction(createdAt: midnight.addingTimeInterval(-1), kind: .logWater(milliliters: 330, entryID: UUID()))
+        let today = WatchAction(createdAt: midnight, kind: .logWater(milliliters: 250, entryID: UUID()))
+        let result = original.applying([yesterday, today], calendar: calendar)
         #expect(result.water?.milliliters == 750)
     }
 
@@ -40,7 +49,7 @@ struct WatchOptimisticTests {
     @Test func undoneAndAppliedActionsAreSkipped() {
         let undone = action(.completeTask(key: "local:A", version: "1"))
         let appliedAlready = action(.logWater(milliliters: 250, entryID: UUID()))
-        let result = snapshot(applied: [appliedAlready.id]).applying([undone, action(.undo(of: undone.id), at: 2), appliedAlready])
+        let result = snapshot(applied: [appliedAlready.id]).applying([undone, action(.undo(of: undone.id), at: 2), appliedAlready], calendar: calendar)
         #expect(result.tasks.map(\.title) == ["A", "B"])
         #expect(result.water?.milliliters == 500)
     }

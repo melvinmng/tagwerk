@@ -34,10 +34,21 @@ public struct WatchState: Sendable, Equatable {
     // MARK: From the phone
 
     /// A snapshot arrived: keeps the newest one and removes the actions the phone reports as applied.
-    public mutating func receive(_ incoming: WatchSnapshot) {
-        if let current = snapshot, incoming.createdAt < current.createdAt { return }
+    @discardableResult
+    public mutating func receive(_ incoming: WatchSnapshot) -> Bool {
+        if let current = snapshot, incoming.createdAt < current.createdAt { return false }
         snapshot = incoming
         queue.acknowledge(incoming.appliedActionIDs)
+        return true
+    }
+
+    /// Only accepted snapshots may update the files shared with complications.
+    /// The result reports acceptance even if storage is unavailable.
+    public mutating func receive(_ incoming: WatchSnapshot, persistingTo directory: URL?) -> Bool {
+        guard receive(incoming) else { return false }
+        try? incoming.write(to: directory)
+        try? queue.write(to: directory)
+        return true
     }
 
     /// The phone answered a direct message: the action is done.

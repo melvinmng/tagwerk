@@ -118,6 +118,7 @@ struct JiraSelectionView: View {
                   provider.selection == original.active else { return }
             environment.settings.rememberSelection(draft.manual, for: key)
             JiraSelectionCommit.apply(draft.active, to: provider) {
+                AppTelemetry.client.record(.sourcesJira)
                 Task {
                     await environment.taskList.reload(only: [.jira])
                     await environment.projectProgress.reloadCatalog()

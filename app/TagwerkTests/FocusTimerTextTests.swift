@@ -158,11 +158,12 @@ struct FocusTimerTextTests {
         #expect(FocusTimerText.pomodoroSummary(FocusTimerSettings(workMinutes: 50, shortBreakMinutes: 10, rounds: 3)) == "3 × 50 / 10")
     }
 
-    @Test func barAccessibility_inBothLanguages() {
-        #expect(FocusTimerText.barAccessibility(title: "Bericht schreiben", remainingSeconds: 18 * 60 + 42, phase: .work(round: 1))
-                == "Bericht schreiben, noch 18 Minuten und 42 Sekunden, Fokus")
-        #expect(FocusTimerText.barAccessibility(title: "", remainingSeconds: 5 * 60, phase: .shortBreak(round: 1))
-                == "noch 5 Minuten, Kurze Pause")
+    @Test func barAccessibility_englishActionsAndCompletion() {
+        #expect(Localized.string("Pausieren", in: .english, bundle: .main) == "Pause")
+        #expect(Localized.string("Fortsetzen", in: .english, bundle: .main) == "Resume")
+        #expect(Localized.string("Pausiert", in: .english, bundle: .main) == "Paused")
+        #expect(Localized.string("Fokuszeit vorbei", in: .english, bundle: .main) == "Focus time over")
+        #expect(Localized.string("Öffnet die Abschlussauswahl", in: .english, bundle: .main) == "Opens the end-of-session options")
         #expect(Localized.string("noch \("18 minutes")", in: .english, bundle: .main) == "18 minutes left")
     }
 
@@ -178,11 +179,12 @@ struct FocusTimerTextTests {
         var symbols: Set<String> = []
         for phase in phases {
             let snapshot = FocusTimerRules.snapshot(of: state, at: start.addingTimeInterval(phase.minutes * 60))
-            let row = FocusCaptureTimerRow(title: "Bericht schreiben", snapshot: snapshot)
+            let row = FocusTimerPresentation(title: "Bericht schreiben", snapshot: snapshot)
             #expect(row.title == "Bericht schreiben")
             #expect(row.status == phase.status)
             #expect(row.clock == phase.clock)
             #expect(row.accessibilityValue == phase.spoken)
+            #expect(row.barAction == (phase.clock == nil ? nil : .pause))
             symbols.insert(row.symbol)
         }
         #expect(symbols.count == phases.count)
@@ -195,15 +197,16 @@ struct FocusTimerTextTests {
         let paused = FocusTimerState(start: start, settings: settings, pausedSince: pausedAt)
         let running = FocusTimerState(start: start, settings: settings)
         let runningSnapshot = FocusTimerRules.snapshot(of: running, at: pausedAt)
-        let runningRow = FocusCaptureTimerRow(title: "", snapshot: runningSnapshot)
+        let runningRow = FocusTimerPresentation(title: "", snapshot: runningSnapshot)
 
         for date in [pausedAt, pausedAt.addingTimeInterval(60 * 60)] {
             let snapshot = FocusTimerRules.snapshot(of: paused, at: date)
-            let row = FocusCaptureTimerRow(title: "", snapshot: snapshot)
+            let row = FocusTimerPresentation(title: "", snapshot: snapshot)
             #expect(row.title == "Freier Fokus")
             #expect(row.status == "Kurze Pause · Pausiert")
             #expect(row.clock == "03:00")
             #expect(row.accessibilityValue == "Kurze Pause, Pausiert, noch 3 Minuten")
+            #expect(row.barAction == .resume)
             #expect(row.symbol != runningRow.symbol)
         }
         #expect(Localized.string("Freier Fokus", in: .english, bundle: .main) == "Free focus")

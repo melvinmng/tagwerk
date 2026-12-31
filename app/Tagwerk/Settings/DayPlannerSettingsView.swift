@@ -8,7 +8,6 @@ import TagwerkCore
 struct DayPlannerSettingsView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var reminderLists: [TaskContainer] = []
 
     /// The lengths of a stretch of demanding work to choose from: 45 to 180 minutes in steps of 15.
     static let focusChoices = Array(stride(from: 45, through: 180, by: 15))
@@ -78,7 +77,6 @@ struct DayPlannerSettingsView: View {
             }
         }
         .navigationTitle("Tagesplaner")
-        .task { loadReminderLists() }
     }
 
     // MARK: Rows
@@ -200,15 +198,10 @@ struct DayPlannerSettingsView: View {
 
     /// The lists that can carry a default: the Reminders lists, "Lokal" and the lists of the loaded tasks (repositories).
     private var lists: [TaskContainer] {
-        TaskLoadLists.containers(reminderLists: reminderLists,
-                                 loaded: [LocalTaskProvider.container] + environment.taskList.items.map(\.container),
-                                 withDefaults: environment.settings.loadDefaults)
-    }
-
-    /// Reads the Reminders lists from the store; nothing is fetched from the network.
-    private func loadReminderLists() {
-        guard environment.reminderStore.accessState == .fullAccess else { reminderLists = []; return }
-        reminderLists = environment.reminderStore.lists().map { TaskContainer(id: $0.id, name: $0.title, colorHex: nil) }
+        let reminderLists = environment.deviceSources.reminderLists.map { TaskContainer(id: $0.id, name: $0.title, colorHex: nil) }
+        return TaskLoadLists.containers(reminderLists: reminderLists,
+                                        loaded: [LocalTaskProvider.container] + environment.taskList.items.map(\.container),
+                                        withDefaults: environment.settings.loadDefaults)
     }
 }
 

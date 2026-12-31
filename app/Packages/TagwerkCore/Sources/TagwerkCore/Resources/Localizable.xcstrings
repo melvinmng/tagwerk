@@ -1278,6 +1278,16 @@
         }
       }
     },
+    "Das Datum wurde nicht bestätigt. Lade die Aufgabe neu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The date wasn’t confirmed. Reload the task."
+          }
+        }
+      }
+    },
     "Das Eiweißziel liegt unter %lld g, dem Richtwert von %@ g je Kilogramm Referenzgewicht.": {
       "localizations": {
         "de": {

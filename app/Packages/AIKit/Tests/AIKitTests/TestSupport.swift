@@ -108,10 +108,11 @@ final class Gate: Sendable {
 
 /// Credential store that can be told to fail writes.
 final class FailingTokenWriteStore: ChatGPTCredentialStore {
+    var tokenCleanup: ChatGPTTokenCleanup { inner.tokenCleanup }
     let inner = InMemoryChatGPTCredentialStore()
     func loadTokens() throws -> ChatGPTTokens? { try inner.loadTokens() }
     func saveTokens(_ tokens: ChatGPTTokens) throws { throw URLError(.cannotWriteToFile) }
-    func deleteTokens() throws { try inner.deleteTokens() }
+    func deleteTokens(retrying request: UUID?) throws { try inner.deleteTokens(retrying: request) }
     func loadClientID() throws -> String? { try inner.loadClientID() }
     func saveClientID(_ clientID: String) throws { try inner.saveClientID(clientID) }
     func loadHostID() throws -> String? { try inner.loadHostID() }

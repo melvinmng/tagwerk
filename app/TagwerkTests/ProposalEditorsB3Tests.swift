@@ -50,7 +50,7 @@ struct ProposalEditorsB3Tests {
         #expect(result["check_off"] as? [String] == ["item-1"])
     }
 
-    @Test func shoppingEditor_addAndRemoveRows_andLimit() throws {
+    @Test func shoppingEditor_addAndRemoveRowsBeyondThirty() throws {
         let editor = try #require(ShoppingProposalEditor(call: call("update_shopping", #"{"add":[{"name":"Milch","quantity":null}],"check_off":[]}"#), context: context()))
         editor.addItem()
         editor.additions[1].name = "  Käse "
@@ -61,7 +61,7 @@ struct ProposalEditorsB3Tests {
         #expect(add.first?["quantity"] as? String == "200 g")
 
         for _ in 0..<40 { editor.addItem() }
-        #expect(editor.additions.count == ShoppingProposalEditor.maximum)
+        #expect(editor.additions.count == 41 && editor.isValid)
     }
 
     @Test func shoppingEditor_needsSomethingToDo() throws {

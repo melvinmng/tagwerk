@@ -38,9 +38,35 @@ struct SafariPreprocessingResultTests {
         #expect(SafariPreprocessingResult.parse(["title": "Nur Titel", "url": "https://example.com"]) == nil)
     }
 
-    @Test func parse_cutsAVeryLongSelection() throws {
-        let parsed = try #require(SafariPreprocessingResult.parse(results(["selection": String(repeating: "a", count: 150_000)])))
-        #expect(parsed.selection?.count == SafariPreprocessingResult.maximumSelectionLength)
+    @Test func shoppingRetainsTheCompleteSelectionAndOtherTargetsKeepTheirExcerpt() throws {
+        let text = String(repeating: "Haferflocken\n", count: 10_000) + "1,5 kg Mehl\n2 Dosen Tomaten"
+        let parsed = try #require(SafariPreprocessingResult.parse(results(["url": "https://example.com", "selection": text])))
+        let budget = SharePayload.textBudget(availableBytes: 32_000_000)
+        for parts in [parsed.parts, [.text(text)]] {
+            let prepared = SharePayload.classifyForInbox(parts, budget: budget)
+            let payload = try #require(prepared.payload)
+            #expect(payload.availableTargets.contains(.shopping))
+            let complete = try payload.inboxText(for: .shopping, shortened: prepared.shortened, budget: budget)
+            #expect(complete == text)
+            #expect(try payload.inboxText(for: .note, shortened: false, budget: budget)?.count == 100_000)
+        }
+    }
+
+    @Test func oversizedSelectionCannotBecomeAPartialShoppingDraft() throws {
+        let text = String(repeating: "ü", count: 150_000)
+        let parsed = try #require(SafariPreprocessingResult.parse(results(["selection": text])))
+        let budget = SharePayload.textBudget(availableBytes: 4_000_000)
+        for parts in [parsed.parts, [.text(text)]] {
+            let prepared = SharePayload.classifyForInbox(parts, budget: budget)
+            let payload = try #require(prepared.payload)
+            #expect(prepared.shortened && payload.text?.count == 100_000)
+            #expect(throws: SharePayload.InboxError.self) {
+                try payload.inboxText(for: .shopping, shortened: prepared.shortened, budget: budget)
+            }
+            #expect(throws: SharePayload.InboxError.self) {
+                try payload.inboxText(for: .shopping, shortened: false, budget: 1)
+            }
+        }
     }
 
     @Test func parts_feedTheClassification() throws {

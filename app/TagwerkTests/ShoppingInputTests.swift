@@ -13,17 +13,15 @@ struct ShoppingInputTests {
         #expect(!ShoppingInput.needsPreview(items: [], wasDictated: true))
     }
 
-    @Test func draft_keepsOnlyTheThreeUnsubmittedSourcesAndAllowsEditing() {
+    @Test func draft_keepsOnlyTheThreeFailedSourcesAndAllowsEditing() {
         let first = (1...20).map { "Artikel\($0)" }
         let submitted = ShoppingInput.Draft(first.joined(separator: ",") + "; zwei kg Mehl und 1 l Milch, three cans beans")
-        #expect(submitted.items.map(\.name) == first)
-        #expect(submitted.hasOverflow)
+        #expect(submitted.items.map(\.name) == first + ["Mehl", "Milch", "Beans"])
         var draft = submitted
-        let remaining = draft.finish(submitted, report: .init(added: first))
+        let remaining = draft.finish(submitted, report: .init(added: first, failed: ["Mehl", "Milch", "Beans"], failedIndices: [20, 21, 22]))
         #expect(remaining == 3)
         #expect(draft.text == "zwei kg Mehl, 1 l Milch, three cans beans")
         #expect(draft.items.map(\.quantity) == ["2 kg", "1 l", "3 cans"])
-        #expect(!draft.hasOverflow)
         draft.edit("4 kg Mehl, 1 l Milch, three cans beans")
         #expect(draft.items.first?.quantity == "4 kg")
         let retry = draft
@@ -31,16 +29,16 @@ struct ShoppingInputTests {
         #expect(left == 0 && draft.text.isEmpty && draft.items.isEmpty)
     }
 
-    @Test func draft_mapsFailuresAfterChipRemovalAndKeepsOverflowLast() {
+    @Test func draft_mapsFailuresAfterChipRemovalIncludingLaterFailures() {
         let rest = (6...20).map { "Artikel\($0)" }
         let first = ["2 Milch", "zwei Milch", "3 Milch", "Eier", "Salz"] + rest
         var draft = ShoppingInput.Draft(first.joined(separator: ", ") + ", 5 Milch, 2 kg Reis")
         draft.removeChip(at: 0)
-        #expect(draft.items.count == 19)
+        #expect(draft.items.count == 21)
         #expect(draft.text.hasPrefix("zwei Milch, 3 Milch"))
         let submitted = draft
         let report = ShoppingModel.AddReport(added: rest, reopened: ["Eier"], alreadyOnList: ["Milch"],
-                                             failed: ["Milch", "Salz"], failedIndices: [0, 3], errorMessage: "Fehler")
+                                             failed: ["Milch", "Salz", "Milch", "Reis"], failedIndices: [0, 3, 19, 20], errorMessage: "Fehler")
         let remaining = draft.finish(submitted, report: report)
         #expect(remaining == 4)
         #expect(draft.text == "zwei Milch, Salz, 5 Milch, 2 kg Reis")

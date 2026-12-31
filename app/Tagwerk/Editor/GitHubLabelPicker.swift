@@ -1,12 +1,24 @@
 import GitHubKit
 import SwiftUI
 
+@MainActor
+protocol LabelPickerSource: AnyObject {
+    var account: UUID { get }
+    var offlineSince: Date? { get }
+    var login: String? { get }
+    func repositoryLabels(_ repository: String, session: UUID, refresh: Bool) async throws -> [RepositoryLabel]
+    func changeRepositoryLabel(_ change: RepositoryLabelChange, repository: String, session: UUID) async throws -> [RepositoryLabel]
+}
+
+extension GitHubTaskProvider: LabelPickerSource {}
+
 struct GitHubLabelPicker: View {
-    let source: GitHubTaskProvider
+    let source: any LabelPickerSource
     let repository: String
     let selection: [String]
     let creating: Bool
     let readOnly: Bool
+    let measuresUsage: Bool
     let toggle: @MainActor (RepositoryLabel, Bool, UUID) async throws -> Void
     let deleted: @MainActor (RepositoryLabel) async throws -> Void
     @State private var session: UUID?
@@ -20,7 +32,10 @@ struct GitHubLabelPicker: View {
     private var writable: Bool { !readOnly && source.offlineSince == nil && source.account == session && source.login != nil }
 
     var body: some View {
-        Button { presented = true } label: {
+        Button {
+            if measuresUsage { AppTelemetry.client.record(.labelsOpen) }
+            presented = true
+        } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Labels")
@@ -60,6 +75,7 @@ struct GitHubLabelPicker: View {
                             let selected = selection.contains(label.name)
                             Button {
                                 guard let session, writable, !writing else { return }
+                                if measuresUsage { AppTelemetry.client.record(selected ? .labelsRemove : .labelsAssign) }
                                 writing = true
                                 Task {
                                     defer { writing = false }
@@ -117,6 +133,13 @@ struct GitHubLabelPicker: View {
             guard let session, writable, !writing else { throw CancellationError() }
             writing = true
             defer { writing = false }
+            if measuresUsage {
+                switch change {
+                case .create: AppTelemetry.client.record(.labelsCreate)
+                case .recolor: AppTelemetry.client.record(.labelsEdit)
+                case .delete: AppTelemetry.client.record(.labelsDelete)
+                }
+            }
             labels = try await source.changeRepositoryLabel(change, repository: repository, session: session)
             if case .delete(let removed) = change, selection.contains(removed.name) {
                 try await deleted(removed)

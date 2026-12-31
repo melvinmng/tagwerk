@@ -24,7 +24,7 @@ final class BookLibrary {
     private var generation = 0
     private var localIDs = Set<String>()
     private(set) var busy = false
-    private(set) var conflict = false
+    private(set) var review: CloudConflictReview?
     private(set) var syncError: String?
     var error: String?
     var books: [ReadingBook] { state.books.values.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
@@ -145,14 +145,16 @@ final class BookLibrary {
     }
 
     func stopSync() {
+        review = nil
         generation += 1
         syncing?.cancel()
         retry = false
     }
 
-    func requestSync(_ choice: CloudChoice? = nil) {
+    func requestSync(_ resolution: CloudResolution? = nil) {
         guard readable, enabled, let database else { return }
         guard syncing == nil else { retry = true; return }
+        review = nil
         let token = generation
         busy = true
         syncing = Task {
@@ -162,11 +164,10 @@ final class BookLibrary {
                 if retry { retry = false; requestSync() }
             }
             do {
-                try await reconcile(database, choice: choice)
+                try await reconcile(database, resolution: resolution)
                 syncError = nil
-                conflict = false
+                review = nil
             } catch CloudFailure.conflict {
-                conflict = true
                 syncError = String(localized: "Bücher wurden auf beiden Geräten geändert. Welche Änderungen sollen bei Konflikten gelten?")
             } catch CloudFailure.changed {
                 retry = true
@@ -180,7 +181,7 @@ final class BookLibrary {
         }
     }
 
-    private func reconcile(_ database: any CloudDatabase, choice: CloudChoice?) async throws {
+    private func reconcile(_ database: any CloudDatabase, resolution: CloudResolution?) async throws {
         let owner = try await database.account()
         if let previous = state.owner, previous != owner { throw CloudFailure.accountChanged }
         try cloud?.verifyAccount(owner)
@@ -210,8 +211,15 @@ final class BookLibrary {
         guard remote == nil || remote?.rows["library/version"] == Data([1]) else { throw CloudFailure.newerVersion }
         let original = state
         let here = try rows(original)
-        let merged = try CloudMerge.merge(local: here, remote: remote?.rows ?? [:],
-                                          baseline: original.baseline, defaults: [:], choice: choice)
+        let merged: CloudRows
+        switch CloudMerge.merge(local: here, remote: remote?.rows ?? [:], baseline: original.baseline,
+                                defaults: [:], resolution: resolution) {
+        case .merged(let rows):
+            merged = rows
+        case .needsReview(let current):
+            review = current
+            throw CloudFailure.conflict
+        }
         guard merged["library/version"] == Data([1]) else { throw CloudFailure.newerVersion }
         var next = original
         next.owner = owner
@@ -247,8 +255,12 @@ final class BookLibrary {
             if journal != original { try persist(journal) }
             try await database.publish(snapshot, uploads: uploads, replacing: remote, account: owner)
         }
+        if resolution != nil, snapshot == remote {
+            guard try await database.load() == remote else { throw CloudFailure.changed }
+        }
         try Task.checkCancellation()
         guard try await database.account() == owner else { throw CloudFailure.accountChanged }
+        try Task.checkCancellation()
         next.cleanup = state.cleanup.subtracting(snapshot.files.values)
         next.files = snapshot.files
         next.baseline = snapshot.rows.mapValues(CloudSnapshot.digest)

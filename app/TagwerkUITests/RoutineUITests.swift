@@ -18,9 +18,9 @@ final class RoutineUITests: UITestCase {
     func testMorningAndEveningSheets() {
         tab("Erfassen")
         captureButton("Tagesstart").tap()
-        XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
+        XCTAssertTrue(app.navigationBars["Tagesstart"].fastWaitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let brainDump = app.textFields["Brain Dump"]
-        XCTAssertTrue(brainDump.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(brainDump.fastWaitForExistence(timeout: Self.timeout))
         scrollTo(brainDump)
         brainDump.tap()
         brainDump.typeText("UI-Test")
@@ -28,7 +28,7 @@ final class RoutineUITests: UITestCase {
         waitUntilGone(app.navigationBars["Tagesstart"])
 
         captureButton("Tagesabschluss").tap()
-        XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout), "The evening sheet did not open")
+        XCTAssertTrue(app.navigationBars["Tagesabschluss"].fastWaitForExistence(timeout: Self.timeout), "The evening sheet did not open")
         waitFor("Bible Study starten")
     }
 
@@ -42,7 +42,7 @@ final class RoutineUITests: UITestCase {
             scrollTo(add)
             XCTAssertTrue(add.isEnabled, "Item \(number) should be addable")
             add.tap()
-            XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
             typeIn("Name", text: "Check \(number)")
             // The keyboard also exposes a Done button that only dismisses the keyboard.
             let save = editor.buttons["Fertig"]
@@ -53,7 +53,7 @@ final class RoutineUITests: UITestCase {
 
         tab("Erfassen")
         captureButton("Tagesabschluss").tap()
-        XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Tagesabschluss"].fastWaitForExistence(timeout: Self.timeout))
         let tenth = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Check 10")).firstMatch
         scrollTo(tenth)
         XCTAssertEqual(tenth.value as? String, "offen")
@@ -65,7 +65,7 @@ final class RoutineUITests: UITestCase {
     func testEveningShowsTimeWithGodWithState() throws {
         tab("Erfassen")
         captureButton("Tagesabschluss").tap()
-        XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout), "The evening sheet did not open")
+        XCTAssertTrue(app.navigationBars["Tagesabschluss"].fastWaitForExistence(timeout: Self.timeout), "The evening sheet did not open")
         let heading = app.staticTexts["Zeit mit Gott"].firstMatch
         scrollTo(heading)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagebuch schreiben")).firstMatch.exists)
@@ -92,7 +92,7 @@ final class RoutineUITests: UITestCase {
         tapButton("In beiden")
         tab("Erfassen")
         captureButton("Tagesstart").tap()
-        XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
+        XCTAssertTrue(app.navigationBars["Tagesstart"].fastWaitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let bible = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bible Study starten")).firstMatch
         scrollTo(bible)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagebuch")).firstMatch.exists,
@@ -103,11 +103,11 @@ final class RoutineUITests: UITestCase {
     func testMorningSheetOrder() {
         tab("Erfassen")
         captureButton("Tagesstart").tap()
-        XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
+        XCTAssertTrue(app.navigationBars["Tagesstart"].fastWaitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let dream = app.staticTexts["Dream Log"].firstMatch
         let gratitude = app.staticTexts["Dankbar für"].firstMatch
         let brainDump = app.staticTexts["Brain Dump"].firstMatch
-        XCTAssertTrue(dream.waitForExistence(timeout: Self.timeout), "Dream Log heading missing")
+        XCTAssertTrue(dream.fastWaitForExistence(timeout: Self.timeout), "Dream Log heading missing")
         XCTAssertTrue(gratitude.exists && brainDump.exists, "Headings of the morning sheet missing")
         XCTAssertLessThan(dream.frame.minY, gratitude.frame.minY, "The dream log comes first")
         XCTAssertLessThan(gratitude.frame.minY, brainDump.frame.minY, "The gratitude comes before the brain dump")
@@ -117,7 +117,7 @@ final class RoutineUITests: UITestCase {
     func testFocusHintOpensPlanWithoutCompleting() {
         tab("Erfassen")
         captureButton("Tagesstart").tap()
-        XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
+        XCTAssertTrue(app.navigationBars["Tagesstart"].fastWaitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let row = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Fokus für heute.*")).firstMatch
         scrollTo(row)
         row.tap()
@@ -132,7 +132,7 @@ final class RoutineUITests: UITestCase {
     func testChangeCardAppearsWithText() {
         tab("Erfassen")
         captureButton("Tagesstart").tap()
-        XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
+        XCTAssertTrue(app.navigationBars["Tagesstart"].fastWaitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let brainDump = app.textFields["Brain Dump"]
         scrollTo(brainDump)
         XCTAssertFalse(app.staticTexts["Willst du etwas ändern?"].exists, "The card shows before there is any text")
@@ -144,7 +144,7 @@ final class RoutineUITests: UITestCase {
         // `tap` scrolls the button into view itself. `scrollTo` only drags towards the end of the form, so it carries a button that is
         // not hittable yet (the keyboard is still up) out of the screen and never finds it again.
         tapButton("Als Aufgabe anlegen")
-        XCTAssertTrue(app.navigationBars["Neue Aufgabe"].waitForExistence(timeout: Self.timeout), "The new task sheet did not open")
+        XCTAssertTrue(app.navigationBars["Neue Aufgabe"].fastWaitForExistence(timeout: Self.timeout), "The new task sheet did not open")
         tapButton("Abbrechen")
         waitUntilGone(app.navigationBars["Neue Aufgabe"])
     }
@@ -153,7 +153,7 @@ final class RoutineUITests: UITestCase {
     func testReflectionQuestionsStayVisibleWithAnswer() {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick", matching: true).tap()
-        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         let question = app.staticTexts["Was lief gut?"].firstMatch
         let shortcut = app.buttons["Woche reflektieren"].firstMatch
@@ -163,8 +163,8 @@ final class RoutineUITests: UITestCase {
         waitUntilScreenIsStable()
         // A multi-line field shows up as a text view or as a text field, depending on the system version.
         let asField = app.textFields["Was lief gut?"].firstMatch
-        let field = asField.waitForExistence(timeout: 2) ? asField : app.textViews["Was lief gut?"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The field of the first question is missing")
+        let field = asField.fastWaitForExistence(timeout: 2) ? asField : app.textViews["Was lief gut?"].firstMatch
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout), "The field of the first question is missing")
         field.tap()
         field.typeText("Kapitel 2 fertig")
         XCTAssertTrue(app.staticTexts["Was lief gut?"].firstMatch.exists, "The question disappeared with the answer")
@@ -174,7 +174,7 @@ final class RoutineUITests: UITestCase {
     private func openWeeklyPlanning(reviewing week: String) {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick", matching: true).tap()
-        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         let shortcut = app.buttons["Woche reflektieren"].firstMatch
         scrollTo(shortcut)
@@ -185,11 +185,11 @@ final class RoutineUITests: UITestCase {
         let start = app.buttons["Wochenplanung starten"].firstMatch
         dragUntilClearOfBars(start, towardsTopWhileAbsent: false, what: "Weekly planning action")
         start.tap()
-        XCTAssertTrue(app.navigationBars["Wochenplanung"].waitForExistence(timeout: Self.timeout), "The weekly planning did not open")
+        XCTAssertTrue(app.navigationBars["Wochenplanung"].fastWaitForExistence(timeout: Self.timeout), "The weekly planning did not open")
         let heading = app.descendants(matching: .any).matching(
             NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", week, "Schritt 1 von 5")
         ).firstMatch
-        XCTAssertTrue(heading.waitForExistence(timeout: Self.timeout), "The planner should review \(week)")
+        XCTAssertTrue(heading.fastWaitForExistence(timeout: Self.timeout), "The planner should review \(week)")
     }
 
     private func planningLabel(_ text: String) -> XCUIElement {
@@ -200,7 +200,7 @@ final class RoutineUITests: UITestCase {
         tab("Erfassen")
         captureButton("Tagesstart").tap()
         let field = app.textFields["Brain Dump"]
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         scrollTo(field)
         let microphones = app.buttons.matching(NSPredicate(format: "label == %@", "Sprechen")).allElementsBoundByIndex.filter { $0.isHittable }
         guard let microphone = microphones.min(by: { abs($0.frame.midY - field.frame.midY) < abs($1.frame.midY - field.frame.midY) }) else {
@@ -208,39 +208,39 @@ final class RoutineUITests: UITestCase {
         }
         microphone.tap()
         let next = app.buttons["Weiter"].firstMatch
-        if next.waitForExistence(timeout: 2) { next.tap() }
+        if next.fastWaitForExistence(timeout: 2) { next.tap() }
         let done = app.buttons["Aufnahme beenden"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(done.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Aufnahme verwerfen"].exists)
         XCTAssertFalse(app.buttons["Senden"].exists)
         done.tap()
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testWeeklyPlanningOnSundayReviewsTheRunningWeek() {
         openWeeklyPlanning(reviewing: "KW 52")
-        XCTAssertTrue(planningLabel("1 Training").waitForExistence(timeout: Self.timeout), "The current week should include the demo run")
+        XCTAssertTrue(planningLabel("1 Training").fastWaitForExistence(timeout: Self.timeout), "The current week should include the demo run")
         XCTAssertFalse(planningLabel("Keine Mahlzeiten, Getränke oder Trainings erfasst.").exists)
     }
 
     func testWeeklyPlanningHasOneForwardAction() throws {
         openWeeklyPlanning(reviewing: "KW 51")
-        XCTAssertTrue(planningLabel("Keine Mahlzeiten, Getränke oder Trainings erfasst.").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(planningLabel("Keine Mahlzeiten, Getränke oder Trainings erfasst.").fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(planningLabel("Kein Training").exists)
         XCTAssertFalse(planningLabel("Kein Wasser erfasst").exists)
         try Self.exportLayout(app, screen: "Wochenplanung › Schritt 1")
         XCTAssertFalse(app.buttons["Überspringen"].exists)
         tapButton("Weiter")
-        XCTAssertTrue(planningLabel("Schritt 2 von 5 · danach: Fälligkeiten der neuen Woche").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(planningLabel("Schritt 2 von 5 · danach: Fälligkeiten der neuen Woche").fastWaitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Wochenplanung › Schritt 2")
         for number in 3...5 {
             tapButton("Weiter")
-            XCTAssertTrue(planningLabel("Schritt \(number) von 5").waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(planningLabel("Schritt \(number) von 5").fastWaitForExistence(timeout: Self.timeout))
             try Self.exportLayout(app, screen: "Wochenplanung › Schritt \(number)")
         }
         XCTAssertFalse(app.buttons["Weiter"].exists)
         XCTAssertTrue(app.buttons["Fertig"].isHittable)
         tapButton("Zurück")
-        XCTAssertTrue(planningLabel("Schritt 4 von 5").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(planningLabel("Schritt 4 von 5").fastWaitForExistence(timeout: Self.timeout))
     }
 }

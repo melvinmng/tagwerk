@@ -7,32 +7,33 @@ struct HabitSheet: View {
     let model: HabitsModel
     let habit: Habit?
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var symbol = HabitText.symbols[0]
-    @State private var source = HabitSource.manual
-    @State private var daysPerWeek = 7
-    @State private var start = Date()
-    @State private var isPaused = false
+    @State private var draft: HabitSheetDraft
     @State private var confirmsDeletion = false
-    @State private var isLoaded = false
+    @State private var confirmsDiscard = false
+    @State private var conflictingOwner: Habit?
 
-    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    init(model: HabitsModel, habit: Habit?) {
+        self.model = model
+        self.habit = habit
+        _draft = State(initialValue: HabitSheetDraft(habit: habit, today: model.today, calendar: model.calendar))
+    }
+
     private var sources: [HabitSource] { [.manual, .movement, .water, .workout, .steps, .eveningClosed, .journal, .bibleStudy] }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(form: "Name", text: $name)
-                        .onChange(of: name) { _, value in
-                            if value.count > HabitRules.nameLimit { name = String(value.prefix(HabitRules.nameLimit)) }
+                    TextField(form: "Name", text: $draft.values.name)
+                        .onChange(of: draft.values.name) { _, value in
+                            if value.count > HabitRules.nameLimit { draft.values.name = String(value.prefix(HabitRules.nameLimit)) }
                         }
                 } header: {
                     Text("Name").foregroundStyle(.secondaryText)
                 }
                 Section {
-                    ValueStepper("Tage pro Woche", value: $daysPerWeek, in: 1...7) { "\($0)" }
-                    DatePicker("Zählt ab", selection: $start, in: startRange, displayedComponents: .date)
+                    ValueStepper("Tage pro Woche", value: $draft.values.daysPerWeek, in: 1...7) { "\($0)" }
+                    DatePicker("Zählt ab", selection: $draft.startDate, in: startRange, displayedComponents: .date)
                 } footer: {
                     Text("7 bedeutet täglich. Quote: erfüllte Tage ÷ Zieltage, höchstens 100 %. Serie bei weniger als 7: Wochen in Folge mit erreichtem Ziel.")
                         .foregroundStyle(.secondaryText)
@@ -43,7 +44,7 @@ struct HabitSheet: View {
                         let title = HabitText.sourceTitle(candidate)
                         let owner = owners[candidate]
                         let subtitle = HabitText.sourceSubtitle(candidate, owner: owner)
-                        FormSelectionButton(isSelected: source == candidate, action: { source = candidate }) {
+                        FormSelectionButton(isSelected: draft.values.source == candidate, action: { draft.values.source = candidate }) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(title).fixedSize(horizontal: false, vertical: true)
                                 if let subtitle {
@@ -66,15 +67,15 @@ struct HabitSheet: View {
                 Section {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], spacing: 8) {
                         ForEach(HabitText.symbols, id: \.self) { candidate in
-                            Button { symbol = candidate } label: {
+                            Button { draft.values.symbol = candidate } label: {
                                 Image(systemName: candidate)
                                     .font(.title3)
                                     .frame(width: 44, height: 44)
-                                    .background(symbol == candidate ? Color.accentColor.opacity(0.2) : Color.clear, in: .rect(cornerRadius: 10))
+                                    .background(draft.values.symbol == candidate ? Color.accentColor.opacity(0.2) : Color.clear, in: .rect(cornerRadius: 10))
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(HabitText.symbolName(candidate))
-                            .accessibilityAddTraits(symbol == candidate ? .isSelected : [])
+                            .accessibilityAddTraits(draft.values.symbol == candidate ? .isSelected : [])
                         }
                     }
                 } header: {
@@ -82,7 +83,7 @@ struct HabitSheet: View {
                 }
                 if habit != nil {
                     Section {
-                        Toggle("Pausieren", isOn: $isPaused)
+                        Toggle("Pausieren", isOn: $draft.values.isPaused)
                             .accessibilityIdentifier("habit.pause")
                         Button("Gewohnheit löschen", role: .destructive) { confirmsDeletion = true }
                     } footer: {
@@ -95,8 +96,20 @@ struct HabitSheet: View {
             .navigationTitle(habit == nil ? "Neue Gewohnheit" : "Gewohnheit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done, action: save).disabled(trimmedName.isEmpty) }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) {
+                        if draft.hasChanges { confirmsDiscard = true } else { dismiss() }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done, action: save).disabled(draft.trimmedName.isEmpty) }
+            }
+            .alert("Erfüllt durch", isPresented: Binding(
+                get: { conflictingOwner != nil },
+                set: { if !$0 { conflictingOwner = nil } }
+            ), presenting: conflictingOwner) { _ in
+                Button("Weiterbearbeiten", role: .cancel) {}
+            } message: { owner in
+                Text(HabitText.sourceTitle(owner.source) + "\n" + HabitText.sourceReservation(owner))
             }
             .confirmationDialog("Gewohnheit löschen?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {
@@ -106,7 +119,11 @@ struct HabitSheet: View {
             } message: {
                 Text("Die Gewohnheit und ihre Häkchen werden gelöscht.")
             }
-            .onAppear(perform: load)
+        }
+        .interactiveDismissDisabled(draft.hasChanges)
+        .alert("Änderungen verwerfen?", isPresented: $confirmsDiscard) {
+            Button("Weiterbearbeiten", role: .cancel) {}
+            Button("Verwerfen", role: .destructive) { dismiss() }
         }
         .presentationDetents([.large])
     }
@@ -115,39 +132,63 @@ struct HabitSheet: View {
         HabitStartDateSelection.range(existing: habit?.start, today: model.today, calendar: model.calendar)
     }
 
-    private func load() {
-        guard !isLoaded else { return }
-        isLoaded = true
-        let calendar = model.calendar
-        start = HabitStartDateSelection.initial(existing: habit?.start, today: model.today, calendar: calendar)
-        guard let habit else { return }
-        name = habit.name
-        symbol = habit.symbol
-        source = habit.source
-        daysPerWeek = habit.daysPerWeek
-        isPaused = habit.pausedSince != nil
+    private func save() {
+        switch draft.save(habit: habit, in: model) {
+        case .saved: dismiss()
+        case .sourceTaken(let owner): conflictingOwner = owner
+        }
+    }
+}
+
+struct HabitSheetDraft {
+    struct Values: Equatable {
+        var name: String
+        var symbol: String
+        var source: HabitSource
+        var daysPerWeek: Int
+        var start: PlanDay
+        var isPaused: Bool
     }
 
-    private func save() {
-        let day = PlanDay(date: start, calendar: model.calendar)
-        var value = habit ?? Habit(name: trimmedName, symbol: symbol, order: model.habits.count, start: day)
+    private let calendar: Calendar
+    private let initial: Values
+    var values: Values
+
+    init(habit: Habit?, today: PlanDay, calendar: Calendar) {
+        self.calendar = calendar
+        initial = Values(name: habit?.name ?? "", symbol: habit?.symbol ?? HabitText.symbols[0],
+                         source: habit?.source ?? .manual, daysPerWeek: habit?.daysPerWeek ?? 7,
+                         start: habit?.start ?? today, isPaused: habit?.pausedSince != nil)
+        values = initial
+    }
+
+    var hasChanges: Bool { values != initial }
+
+    var trimmedName: String { values.name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    @MainActor
+    func save(habit: Habit?, in model: HabitsModel) -> HabitsModel.SaveResult {
+        var value = habit ?? Habit(name: trimmedName, symbol: values.symbol, order: model.habits.count, start: values.start)
         value.name = trimmedName
-        value.symbol = symbol
-        value.source = source
-        value.daysPerWeek = daysPerWeek
-        value.start = day
-        model.save(value)
-        if habit != nil, isPaused != (habit?.pausedSince != nil) { model.setPaused(value.id, isPaused) }
-        dismiss()
+        value.symbol = values.symbol
+        value.source = values.source
+        value.daysPerWeek = values.daysPerWeek
+        value.start = values.start
+        let result = model.save(value)
+        guard result == .saved else { return result }
+        if let habit, values.isPaused != (habit.pausedSince != nil) { model.setPaused(value.id, values.isPaused) }
+        return .saved
+    }
+
+    // Only the calendar day is editable, regardless of the time the picker supplies.
+    var startDate: Date {
+        get { values.start.startDate(in: calendar) }
+        set { values.start = PlanDay(date: newValue, calendar: calendar) }
     }
 }
 
 /// Keeps an existing start selectable even when it lies outside the current evaluation window.
 enum HabitStartDateSelection {
-    static func initial(existing: PlanDay?, today: PlanDay, calendar: Calendar) -> Date {
-        (existing ?? today).startDate(in: calendar)
-    }
-
     static func range(existing: PlanDay?, today: PlanDay, calendar: Calendar) -> ClosedRange<Date> {
         let windowStart = HabitRules.window(today: today, calendar: calendar).lowerBound
         let lower = min(existing ?? windowStart, windowStart)

@@ -81,6 +81,19 @@ public enum FocusCollection {
         }
     }
 
+    public enum SearchPeriod: Sendable, Hashable {
+        case all, thisWeek, lastWeek
+
+        /// Empty weeks are absent from the collection, so resolve the actual calendar week before matching.
+        public func weeks(in collection: [FocusCollectionWeek], now: Date, calendar: Calendar) -> [FocusCollectionWeek] {
+            guard self != .all else { return collection }
+            let offset = self == .thisWeek ? 0 : -1
+            guard let date = calendar.date(byAdding: .weekOfYear, value: offset, to: now),
+                  let start = calendar.dateInterval(of: .weekOfYear, for: date)?.start else { return [] }
+            return collection.filter { $0.start == start }
+        }
+    }
+
     /// A blank query leaves the weekly collection visible. Search the displayed titles, newest session first.
     public static func search(in weeks: [FocusCollectionWeek], query: String, title: (FocusBrick) -> String) -> [FocusBrick]? {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)

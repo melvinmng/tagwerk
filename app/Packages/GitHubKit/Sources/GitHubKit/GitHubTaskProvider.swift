@@ -31,7 +31,16 @@ public final class GitHubTaskProvider: TaskProvider {
     @ObservationIgnored private let personalStore: (any PersonalIssuePlanStore)?
     public private(set) var viewerID: String?
     private var personalPlans: [String: PersonalIssuePlan] = [:]
+    public private(set) var personalPlansUnavailable = false
     private var assignedIDs = Set<String>()
+    @ObservationIgnored private var writes = Set<String>()
+
+    private func beginWrite(_ id: String) throws {
+        guard offlineSince == nil else { throw TaskWriteError.offline }
+        guard writes.insert(id).inserted else {
+            throw TaskWriteError.failed(String(localized: "Dieses Issue wird gerade geändert.", bundle: .module))
+        }
+    }
 
     public init(api: GitHubAPI, tokens: TokenManager, cache: GitHubCache, catalogStore: GitHubCatalogStore? = nil,
                 personalStore: (any PersonalIssuePlanStore)? = nil,
@@ -68,6 +77,7 @@ public final class GitHubTaskProvider: TaskProvider {
         labelCatalogs.removeAll()
         viewerID = nil
         personalPlans.removeAll()
+        personalPlansUnavailable = false
         assignedIDs.removeAll()
         currentRead = nil
         for task in backgroundSettles { task.cancel() }
@@ -98,11 +108,19 @@ public final class GitHubTaskProvider: TaskProvider {
             login = result.login
             viewerID = result.viewerID
             projects = result.projects
-            personalPlans = result.viewerID.flatMap { try? personalStore?.plans(viewerID: $0) } ?? [:]
-            assignedIDs = Set((visible + result.unplaced).filter {
+            do {
+                personalPlans = try result.viewerID.flatMap { try personalStore?.plans(viewerID: $0) } ?? [:]
+                personalPlansUnavailable = false
+            } catch {
+                // A failed local read is not proof that a personal issue has no due date.
+                personalPlans = [:]
+                personalPlansUnavailable = true
+            }
+            let available = personalPlansUnavailable ? visible : visible + result.unplaced
+            assignedIDs = Set(available.filter {
                 AssigneeRules.contains($0.assignees, result.login)
             }.map(\.issueID))
-            remember(visible + result.unplaced)
+            remember(available)
             cache.store(visible, fetchedAt: now())
             offlineSince = nil
             offlineReason = nil
@@ -161,12 +179,17 @@ public final class GitHubTaskProvider: TaskProvider {
             throw TaskWriteError.accessDenied
         }
         try personalStore.set(plan, viewerID: viewerID, issueID: issue.id)
+        guard try personalStore.plans(viewerID: viewerID)[issue.id] == plan else {
+            throw TaskWriteError.unconfirmedDate
+        }
         personalPlans[issue.id] = plan
         return displayedItem(record, selection: selectedProjectIDs() ?? defaultSelectedProjectIDs)
     }
 
     /// Change one label atomically; another person's concurrent labels must survive.
     public func toggleLabel(_ label: RepositoryLabel, on issue: TaskItem, selected: Bool, session: UUID) async throws -> TaskItem {
+        try beginWrite(issue.id.rawValue)
+        defer { writes.remove(issue.id.rawValue) }
         guard issue.id.source == .github, issue.editableFields.contains(.labels), session == account,
               let login, offlineSince == nil else { throw TaskWriteError.accessDenied }
         let viewer = (id: viewerID, login: login)
@@ -261,6 +284,8 @@ public final class GitHubTaskProvider: TaskProvider {
     }
 
     public func addComment(_ body: String, to id: TaskID) async throws {
+        try beginWrite(id.rawValue)
+        defer { writes.remove(id.rawValue) }
         guard let record = records[id.rawValue] else { throw TaskWriteError.notFound }
         struct Comment: Encodable, Sendable { let body: String }
         do {
@@ -276,16 +301,20 @@ public final class GitHubTaskProvider: TaskProvider {
     }
 
     public func apply(_ edit: TaskEdit, to id: TaskID, expectedVersion: String?) async throws -> TaskItem {
+        try beginWrite(id.rawValue)
+        defer { writes.remove(id.rawValue) }
         let startedIn = account
         do {
             guard let current = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
             guard startedIn == account else { throw CancellationError() }
+            guard current.issueID == id.rawValue else { throw TaskWriteError.notFound }
             let currentItem = GitHubMapping.taskItem(current)
             if let expectedVersion, expectedVersion != currentItem.version {
                 records[current.issueID] = current
                 throw TaskWriteError.conflict(current: currentItem)
             }
             if case .set(let change) = edit.assignees {
+                guard current.viewerCanAssign != false else { throw TaskWriteError.accessDenied }
                 // The own login decides below whether the issue stays remembered.
                 if login == nil {
                     let viewer = try await api.viewerProjects(maxPages: 1).login
@@ -296,9 +325,24 @@ public final class GitHubTaskProvider: TaskProvider {
                     throw Self.tooManyAssignees
                 }
             }
-            try await write(edit, to: current)
-            guard let fresh = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
+            try Task.checkCancellation()
+            guard offlineSince == nil else { throw TaskWriteError.offline }
+            let dueTargets = try duePlacements(for: edit, in: current)
+            try await write(edit, to: current, dueTargets: dueTargets)
             guard startedIn == account else { throw CancellationError() }
+            guard let fresh = try await api.issue(nodeID: id.rawValue), fresh.issueID == id.rawValue else {
+                throw TaskWriteError.notFound
+            }
+            guard startedIn == account else { throw CancellationError() }
+            if case .set(let requested) = edit.due {
+                for target in dueTargets {
+                    guard let actual = fresh.placements.first(where: { $0.itemID == target.itemID && $0.project.id == target.project.id }),
+                          actual.project.field(named: GitHubMapping.dueField)?.id == target.project.field(named: GitHubMapping.dueField)?.id,
+                          actual.due.map(PlanDay.init) == requested.map(PlanDay.init) else {
+                        throw TaskWriteError.unconfirmedDate
+                    }
+                }
+            }
             if let login, !AssigneeRules.belongsInTaskList(fresh.assignees, viewer: login) {
                 // Handed over: the issue no longer belongs to the user's lists. Closed issues stay
                 // remembered as before, because completing and undoing build on the record.
@@ -306,7 +350,13 @@ public final class GitHubTaskProvider: TaskProvider {
             } else {
                 records[fresh.issueID] = fresh
             }
-            if case .set = edit.assignees, let login { updateCachedAssignment(fresh, viewer: login) }
+            if let login, !edit.assignees.isUnchanged || !edit.isCompleted.isUnchanged || !edit.statusChanges.isEmpty || !edit.due.isUnchanged {
+                updateCachedAssignment(fresh, viewer: login)
+            }
+            if case .set(let closed) = edit.isCompleted, fresh.isOpen == closed ||
+                (edit.gitHubCloseReason != nil && edit.gitHubCloseReason?.rawValue != fresh.stateReason) {
+                throw TaskWriteError.failed(String(localized: "GitHub hat den gewählten Issue-Status nicht bestätigt. Lade das Issue neu.", bundle: .module))
+            }
             offlineSince = nil
             offlineReason = nil
             let full = GitHubMapping.taskItem(fresh)
@@ -326,12 +376,15 @@ public final class GitHubTaskProvider: TaskProvider {
     /// Issues are never deleted on GitHub: "delete" closes the issue as not planned and sets
     /// "Done" in all its projects, after the usual version check.
     public func delete(_ id: TaskID, expectedVersion: String?) async throws {
+        try beginWrite(id.rawValue)
+        defer { writes.remove(id.rawValue) }
         do {
             guard let current = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
             let currentItem = GitHubMapping.taskItem(current)
             if let expectedVersion, expectedVersion != currentItem.version {
                 throw TaskWriteError.conflict(current: currentItem)
             }
+            guard current.viewerCanClose != false else { throw TaskWriteError.accessDenied }
             let writer = GitHubWriter(api: api)
             try await writer.updateIssue(current, title: nil, body: nil, labels: nil, state: .closeNotPlanned)
             for placement in current.placements where placement.project.canWrite {
@@ -352,6 +405,8 @@ public final class GitHubTaskProvider: TaskProvider {
     /// the issue was unchanged before posting; callers adopt its version to avoid a false conflict.
     /// Returns `nil` when the issue had changed meanwhile or could not be refreshed after posting.
     public func addComment(to id: TaskID, body: String, expectedVersion: String) async throws -> TaskItem? {
+        try beginWrite(id.rawValue)
+        defer { writes.remove(id.rawValue) }
         do {
             guard let before = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
             let unchanged = GitHubMapping.taskItem(before).version == expectedVersion
@@ -541,7 +596,22 @@ public final class GitHubTaskProvider: TaskProvider {
 
     // MARK: Helpers
 
-    private func write(_ edit: TaskEdit, to record: GitHubIssueRecord) async throws {
+    /// The full issue read also contains placements outside the user's selection.
+    /// Resolve date targets before any REST write and confirm each item independently.
+    private func duePlacements(for edit: TaskEdit, in record: GitHubIssueRecord) throws -> [ProjectPlacement] {
+        guard !edit.due.isUnchanged else { return [] }
+        let selection = selectedProjectIDs()
+        let targets = record.placements.filter { placement in
+            let project = placement.project
+            return project.canWrite && project.field(named: GitHubMapping.dueField) != nil
+                && (selection?.contains(project.id) ?? true)
+                && (edit.targetSubContainerIDs?.contains(project.id) ?? true)
+        }
+        guard !targets.isEmpty else { throw TaskWriteError.accessDenied }
+        return targets
+    }
+
+    private func write(_ edit: TaskEdit, to record: GitHubIssueRecord, dueTargets: [ProjectPlacement]) async throws {
         let writer = GitHubWriter(api: api)
         if record.placements.isEmpty && (!edit.due.isUnchanged || !edit.priority.isUnchanged || !edit.estimateMinutes.isUnchanged) {
             throw TaskWriteError.accessDenied
@@ -554,7 +624,7 @@ public final class GitHubTaskProvider: TaskProvider {
         var completion: Bool?
         if case .set(let completed) = edit.isCompleted {
             completion = completed
-            state = completed ? .close : .reopen
+            state = completed ? (edit.gitHubCloseReason == .notPlanned ? .closeNotPlanned : .close) : .reopen
         }
         // A status change can finish or reopen the issue on its own (design rules 3 and 4).
         var reopensAfterStatus = false
@@ -570,6 +640,11 @@ public final class GitHubTaskProvider: TaskProvider {
             }
         }
 
+        guard edit.gitHubCloseReason == nil || edit.isCompleted == .set(true),
+              state != .reopen || record.viewerCanReopen != false,
+              (state != .close && state != .closeNotPlanned) || record.viewerCanClose != false else {
+            throw TaskWriteError.accessDenied
+        }
         var title: String?
         if case .set(let value) = edit.title { title = value }
         var body: String??
@@ -580,7 +655,7 @@ public final class GitHubTaskProvider: TaskProvider {
 
         let targets = writable.filter { edit.targetSubContainerIDs?.contains($0.project.id) ?? true }
         for placement in targets {
-            if case .set(let due) = edit.due {
+            if case .set(let due) = edit.due, dueTargets.contains(where: { $0.itemID == placement.itemID }) {
                 try await writer.setField(placement, fieldName: GitHubMapping.dueField, value: due.map { .date($0) })
             }
             if case .set(let priority) = edit.priority {
@@ -777,6 +852,8 @@ extension GitHubTaskProvider {
     /// writes the chosen value again when the workflow replaced it (`settle`), so the call returns up to
     /// `settling.maxChecks * settling.interval` later (usually right after the correction); the caller keeps the card locked until then. Throws `TaskWriteError`, or `ProjectItemMoveError` when taking the move back failed as well.
     public func moveProjectItem(_ move: ProjectItemMove) async throws {
+        try beginWrite(move.issueID)
+        defer { writes.remove(move.issueID) }
         let writer = GitHubWriter(api: api)
         func writeField(_ value: ProjectItemMove.Value?) async throws {
             if let value {

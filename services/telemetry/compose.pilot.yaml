@@ -1,0 +1,54 @@
+# Separate project, separate credentials. Requires Compose >= 2.24.4 and a verified private Linux host.
+name: tagwerk-pilot
+x-pilot: &pilot
+  restart: "no"
+  ulimits:
+    core: {soft: 0, hard: 0}
+
+services:
+  db:
+    <<: *pilot
+    mem_limit: 1152m
+    volumes: !override
+      - type: bind
+        source: /run/tagwerk-pilot/storage/pgdata
+        target: /var/lib/postgresql/data
+        bind: {create_host_path: false}
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./bootstrap.sql:/docker-entrypoint-initdb.d/02-credentials.sql:ro
+      - ./usage-v2.sql:/docker-entrypoint-initdb.d/03-usage-v2.sql:ro
+  ingest:
+    <<: *pilot
+    environment:
+      DATASET: approved-pilot
+      RELEASES: ${PILOT_RELEASES:?Set the reviewed pilot release allowlist}
+    secrets: !override [db_ingest]
+  maintenance:
+    <<: *pilot
+    environment:
+      RELEASE_AGGREGATES: ${PILOT_REPORTS:-held}
+  report:
+    <<: *pilot
+    environment:
+      DATASET: approved-pilot
+      RELEASE_AGGREGATES: ${PILOT_REPORTS:-held}
+  watchdog:
+    <<: *pilot
+  edge:
+    <<: *pilot
+    ports: !override ["127.0.0.1:19443:9443"]
+    volumes:
+      - ./pilot-nginx.conf:/etc/nginx/tagwerk-pilot.conf:ro
+      - type: bind
+        source: /run/tagwerk-pilot/socket
+        target: /run/pilot
+        bind: {create_host_path: false}
+
+secrets:
+  db_admin: {file: /run/tagwerk-pilot/secrets/db_admin}
+  db_ingest: {file: /run/tagwerk-pilot/secrets/db_ingest}
+  db_report: {file: /run/tagwerk-pilot/secrets/db_report}
+  db_maintenance: {file: /run/tagwerk-pilot/secrets/db_maintenance}
+  dashboard: {file: /run/tagwerk-pilot/secrets/dashboard}
+  tls_key: {file: /run/tagwerk-pilot/secrets/tls_key}
+  tls_cert: {file: /run/tagwerk-pilot/secrets/tls_cert}

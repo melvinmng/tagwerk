@@ -36,6 +36,7 @@ struct FollowUpSection: View {
                 .contextMenu { TaskContextMenu(item: task, actions: menuActions(task)) }
             HStack {
                 Button(DayPanelText.commitTitle(day: model.today, today: model.today, calendar: model.calendar)) {
+                    AppTelemetry.client.record(.planningAssign)
                     Task { await model.commitToShownDay(task.id) }
                 }
                 .buttonStyle(.bordered).tint(.primary)

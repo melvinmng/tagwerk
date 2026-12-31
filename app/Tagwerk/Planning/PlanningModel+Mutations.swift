@@ -217,11 +217,15 @@ extension PlanningModel {
 
     /// Sets the work day by dragging (user rule 2026-11-18): only the blocks on the former day that still lie
     /// ahead move along, at the same time, or into the next free stretch of the new day if that time is taken.
-    func moveTask(_ id: TaskID, to day: PlanDay) async {
+    /// Returns whether the assignment was accepted, independently of later changes to the undo offer.
+    @discardableResult
+    func moveTask(_ id: TaskID, to day: PlanDay) async -> Bool {
         var taken: [Range<Int>] = []
         var inputs: [PlanDay: PlanInputDay?] = [:]
-        lastMove = await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
+        let move = await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
+        lastMove = move
         await reload()
+        return move != nil
     }
 
     /// The plan of the target day for the collision check. The shown range may not contain it (the day view holds only its
@@ -495,8 +499,17 @@ extension PlanningModel {
                             fromMinutes: day == today ? minutes(now(), from: dayStart) : nil)
     }
 
-    func duplicateBlock(_ block: CalendarEvent) async {
-        guard let task = linkedTask(eventID: block.id), let target = duplicateTarget(for: block) else { return }
+    /// Recheck the displayed slot against the current calendar before committing the copy.
+    func duplicateBlock(_ block: CalendarEvent, target: Range<Int>) async throws {
+        await reload()
+        guard let task = linkedTask(eventID: block.id), let current = event(id: block.id),
+              current.start == block.start, current.end == block.end, current.url == block.url,
+              canEditAsBlock(current) else {
+            throw TaskWriteError.failed(String(localized: "Der Zeitblock oder seine Aufgabe ist nicht mehr verfügbar oder wurde geändert."))
+        }
+        guard duplicateTarget(for: current) == target else {
+            throw TaskWriteError.failed(String(localized: "Der angezeigte Zeitraum ist nicht mehr verfügbar. Prüfe den freien Platz und versuche es erneut."))
+        }
         let dayStart = PlanDay(date: block.start, calendar: calendar).startDate(in: calendar)
         // The copy inherits the alarms of the original, also an empty list (a block without an alarm stays without one, whatever
         // the default for time blocks says). Fixed moments are left out: on a copy at another time they make no sense.
@@ -508,7 +521,8 @@ extension PlanningModel {
             lastDuplicate = try blocks.createBlock(for: task, start: dayStart.addingTimeInterval(TimeInterval(target.lowerBound * 60)),
                                                    minutes: target.count, alarms: inheritedAlarms)
         } catch {
-            lastError = TaskListModel.message(for: error)
+            let reason = TaskListModel.message(for: error)
+            throw TaskWriteError.failed(String(localized: "Die Kopie konnte nicht gesichert werden. \(reason)"))
         }
         await reload()
     }
@@ -544,7 +558,7 @@ extension PlanningModel {
         let hours = elapsedWorkHours(wallHours, on: plan.day)
         let busy = busyIntervals(events: plan.events + plan.blocks, on: plan.day, calendar: calendar, excluding: [])
             + plan.travel.map(\.range)
-        let lunch = lunch(on: plan.day).flatMap { elapsedRange($0, on: plan.day) }
+        let lunch = elapsedLunch(on: plan.day)
         let from = plan.day == today ? minutes(now(), from: plan.day.startDate(in: calendar)) : nil
         return freeGaps(hours: hours, busy: busy, lunch: lunch, buffer: settings.bufferMinutes, from: from)
     }

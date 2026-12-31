@@ -8,10 +8,13 @@ struct DemoProductTransport: HTTPTransport {
     static let launchArgument = "-TagwerkDemoFoodLookup"
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
 
+    static let longNamePrefix = "Demo Skyr mit feinen Haferflocken und gerösteten Mandeln in der Sorte"
+    static var usesLongNames: Bool { ProcessInfo.processInfo.arguments.contains("-TagwerkUITestLongFoodNames") }
+
     static let searchBody = """
     {"count":2,"page":1,"page_size":20,"products":[\
-    {"code":"4000000000001","product_name":"Demo Skyr natur","brands":"Demomolkerei","quantity":"450 g","nutriments":{"energy-kj_100g":260,"proteins_100g":11.37,"carbohydrates_100g":4,"fat_100g":0.2,"sugars_100g":4,"salt_100g":0.15}},\
-    {"code":"4000000000002","product_name":"Demo Skyr Vanille","brands":"Demomolkerei","quantity":"150 g","nutriments":{"proteins_100g":9}}]}
+    {"code":"4000000000001","product_name":"\(usesLongNames ? longNamePrefix + " Natur" : "Demo Skyr natur")","brands":"Demomolkerei","quantity":"450 g","nutriments":{"energy-kj_100g":260,"proteins_100g":11.37,"carbohydrates_100g":4,"fat_100g":0.2,"sugars_100g":4,"salt_100g":0.15}},\
+    {"code":"4000000000002","product_name":"\(usesLongNames ? longNamePrefix + " Vanille" : "Demo Skyr Vanille")","brands":"Demomolkerei","quantity":"150 g","nutriments":{"proteins_100g":9}}]}
     """
 
     /// The barcodes the scan answers (valid check digits): a complete product, a product without energy, and the "unknown" answer for

@@ -51,6 +51,44 @@ final class ShareInboxImporterTests {
         #expect(inbox.pending().isEmpty)
     }
 
+    @Test func temporarilyUnreadableShareIsOfferedOnceAfterAccessReturns() throws {
+        let model = makeModel()
+        let source = root.appending(path: "note.txt")
+        let bytes = Data("Shared text".utf8)
+        try bytes.write(to: source)
+        let stored = try inbox.write(ShareInboxItem(createdAt: Date(), target: .note, title: "Test"), copying: [
+            ShareInboxSource(url: source, name: "note.txt", typeIdentifier: "public.plain-text")
+        ])
+        let file = try #require(stored.files.first)
+        let copy = try #require(inbox.fileURL(for: file, in: stored))
+        let folder = copy.deletingLastPathComponent()
+        let manifest = folder.deletingLastPathComponent().appending(path: "\(stored.id.uuidString).json")
+        let original = try Data(contentsOf: manifest)
+        let manager = FileManager.default
+        try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: manifest.path)
+        #expect(throws: (any Error).self) { try Data(contentsOf: manifest) }
+        model.refresh()
+        #expect(model.current == nil)
+        #expect(try Data(contentsOf: copy) == bytes)
+
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: manifest.path)
+        #expect(try Data(contentsOf: manifest) == original)
+        model.appBecameActive()
+        model.refresh()
+        let offered = try #require(model.current)
+        #expect(offered.id == stored.id)
+        #expect(offered.offeredCount == 0)
+        #expect(offered.files == [file])
+        model.refresh()
+        #expect(model.current == offered)
+        model.finish(offered.id)
+        model.appBecameActive()
+        model.refresh()
+        #expect(model.current == nil)
+        #expect(inbox.pending().isEmpty)
+        #expect(!manager.fileExists(atPath: copy.path))
+    }
+
     @Test func reactivation_doesNotOfferTheSameItemTwice() throws {
         let model = makeModel()
         try put("eins")
@@ -98,17 +136,18 @@ final class ShareInboxImporterTests {
         #expect(model.current?.title == "neu")
     }
 
-    @Test func savedShoppingDraftReopensWithOnlyCorrectedAndWaitingLines() throws {
+    @Test func savedShoppingDraftReopensWithOnlyCorrectedAndFailedLines() throws {
         let model = makeModel()
-        let lines = (1...ShoppingInputParser.maxItems).map { "Artikel \($0)" } + ["Brot", "Tee"]
+        let lines = (1...26).map { "Artikel \($0)" } + ["Brot", "Tee"]
         let item = try inbox.write(ShareInboxItem(createdAt: .now, target: .shopping, title: "Einkauf",
                                                   text: lines.joined(separator: "\n")))
         model.refresh()
         var draft = ShareShoppingDraft(text: try #require(model.current?.text))
         func persist(_ lines: [String]) throws { try model.retainShoppingLines(lines, for: item.id) }
         _ = draft.beginAdding(hasList: true)
-        _ = draft.completeAddition(failedIndices: [1], errorMessage: "Failed", using: persist)
-        draft.text = "1,5 l Milch"
+        _ = draft.completeAddition(failedIndices: [1, 26, 27], errorMessage: "Failed", using: persist)
+        #expect(draft.text == "Artikel 2\nBrot\nTee")
+        draft.text = "1,5 l Milch\nBrot\nTee"
         let saved = draft.save(.forLater, using: persist)
         #expect(saved)
         model.dismissCurrent()

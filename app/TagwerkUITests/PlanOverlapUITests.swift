@@ -51,7 +51,7 @@ final class PlanOverlapUITests: UITestCase {
         try Self.exportLayout(app, screen: "overlap-timeline-large")
         block.tap()
         let list = app.navigationBars["3 Termine"]
-        XCTAssertTrue(list.waitForExistence(timeout: Self.timeout), "The list does not open")
+        XCTAssertTrue(list.fastWaitForExistence(timeout: Self.timeout), "The list does not open")
         // The original group is also a button and its label contains all three titles.
         for title in titles {
             scrollTo(button(startingWith: title + ", "))
@@ -62,7 +62,7 @@ final class PlanOverlapUITests: UITestCase {
         // A row closes the list and opens the entry (after the sheet has gone).
         button(startingWith: "Zahnarzt Kontrolle, ").tap()
         waitUntilGone(list)
-        XCTAssertTrue(app.textFields["Zahnarzt Kontrolle"].waitForExistence(timeout: Self.timeout)
-                      || app.staticTexts["Zahnarzt Kontrolle"].waitForExistence(timeout: Self.timeout), "The entry does not open")
+        XCTAssertTrue(app.textFields["Zahnarzt Kontrolle"].fastWaitForExistence(timeout: Self.timeout)
+                      || app.staticTexts["Zahnarzt Kontrolle"].fastWaitForExistence(timeout: Self.timeout), "The entry does not open")
     }
 }

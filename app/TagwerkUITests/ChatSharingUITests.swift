@@ -20,12 +20,12 @@ final class ChatSharingUITests: AssistantCardUITestCase {
         tab(tabName)
         onScreen(label: "Assistent").tap()
         let field = app.textFields["Nachricht …"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         field.tap()
         field.typeText(question)
         tapButton("Senden")
         for label in ["Ablehnen", "Einmal erlauben", "Immer erlauben"] {
-            guard app.buttons[label].firstMatch.waitForExistence(timeout: 5) else {
+            guard app.buttons[label].firstMatch.fastWaitForExistence(timeout: 5) else {
                 XCTFail("Missing data sharing choice: \(label)")
                 return
             }
@@ -33,7 +33,7 @@ final class ChatSharingUITests: AssistantCardUITestCase {
         if weekly {
             for phrase in ["Ernährungsbilanz", "laut gespeichertem Plan", "höchstens 31 Tage"] {
                 let match = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", phrase)).firstMatch
-                XCTAssertTrue(match.waitForExistence(timeout: 5), "Missing disclosure: \(phrase)")
+                XCTAssertTrue(match.fastWaitForExistence(timeout: 5), "Missing disclosure: \(phrase)")
             }
         }
         let attachment = XCTAttachment(screenshot: app.screenshot())

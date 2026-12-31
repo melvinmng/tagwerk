@@ -26,7 +26,7 @@ struct UITestModeTests {
         #expect(Set(names).isSubset(of: Set(allNames)))
         let destinations = SettingsDestination.allCases.count + ShareTarget.allCases.count
             + WakeChallenge.allCases.count + UITestLayoutPage.allCases.count
-        #expect(Set(allNames).count == destinations + 2)
+        #expect(Set(allNames).count == destinations + 3)
         for kind in WakeChallenge.allCases {
             let screen = UITestScreen.challenge(kind)
             #expect(screen.isSheet && screen.settingsPath.isEmpty)
@@ -57,6 +57,7 @@ struct UITestModeTests {
 
     @Test func pickerScreens_areSheetsWithoutASettingsPage() {
         #expect(UITestScreen.githubRepositoryPicker.isSheet && UITestScreen.githubProjectPicker.isSheet)
+        #expect(UITestScreen.githubLabelPicker.isSheet && UITestScreen.githubLabelPicker.settingsPath.isEmpty)
         #expect(UITestScreen.githubRepositoryPicker.settingsPath.isEmpty)
         #expect(!UITestScreen.settings(.siri).isSheet)
     }

@@ -55,7 +55,7 @@ struct ProjectBoardView: View {
                 if let editingMark { await store.reloadAfterEditing(reference, since: editingMark) } else { await store.load(reference, force: true) }
             }
         }) { item in
-            AppTaskEditorSheet(item: item, containers: editingContainers, allowsComments: true, respectsOffline: true)
+            AppTaskEditorSheet(item: item, measuresUsage: true, containers: editingContainers, allowsComments: true, respectsOffline: true)
         }
         .alert(ProjectBoardTexts.moveFailedTitle, isPresented: Binding(get: { failureText != nil }, set: { if !$0 { failureText = nil } })) {
             Button("OK", role: .cancel) {}
@@ -240,6 +240,7 @@ struct ProjectBoardView: View {
         let from = title(ProjectBoardRules.key(of: fact, layout: layout))
         let to = title(key)
         let stateChange = (try? ProjectBoardRules.move(fact, to: key, layout: layout))?.stateChange
+        AppTelemetry.client.record(.projectsMove)
         let repository = fact.repository
         Task {
             if let failure = await store.move(fact, in: reference, to: key) {

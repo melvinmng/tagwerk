@@ -6,12 +6,14 @@ import TagwerkCore
 /// its own with a few more parameters.
 struct AppTaskEditorSheet: View {
     let item: TaskItem
+    var measuresUsage = false
     /// Containers the editor offers for a move; the search reads them like the task list does.
     var containers: [TaskContainer] = []
     /// GitHub issues can be commented from the search, as from the task list.
     var allowsComments = false
     /// Offline GitHub tasks are read-only in the editor.
     var respectsOffline = false
+    var inboxIntent: InboxEdit.Intent = .details
     var onShowDay: ((PlanDay) -> Void)?
     @Environment(AppEnvironment.self) private var environment
 
@@ -20,12 +22,14 @@ struct AppTaskEditorSheet: View {
             TaskEditorView(item: item, provider: provider, calendar: environment.taskList.calendar, containers: containers,
                            addComment: allowsComments ? Self.commentAction(for: provider) : nil,
                            isReadOnly: respectsOffline && environment.taskList.sourceStates[item.id.source]?.isOffline == true,
+                           inboxIntent: inboxIntent,
                            onDelete: { version in Task { await environment.taskList.delete(item.id, version: version) } },
                            planning: environment.planning,
                            onShowDay: onShowDay) { saved, requested in
                 // A completed task is not in the list; reopening it must still reach the plan.
                 environment.taskList.didSave(saved, requestedAssignees: requested, wasCompleted: item.isCompleted)
             }
+            .measureTaskUsage(measuresUsage)
         }
     }
 

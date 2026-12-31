@@ -36,6 +36,14 @@ struct TaskListView: View {
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
 
+    // Observe only writes from the controls, never restored or synchronized model values.
+    private func filterSelection<Value: Equatable>(_ selection: Binding<Value>) -> Binding<Value> {
+        Binding(get: { selection.wrappedValue }, set: { value in
+            if value != selection.wrappedValue { AppTelemetry.client.record(.tasksFilter) }
+            selection.wrappedValue = value
+        })
+    }
+
     var body: some View {
         let sections = model.sections
         let followUps = model.followUpItems
@@ -62,11 +70,11 @@ struct TaskListView: View {
                 if model.availableFilters.count > 2 {
                     Section {
                         if typeSize.isAccessibilitySize {
-                            FormChoiceRow(title: "Quelle", selection: $model.filter, options: model.availableFilters,
+                            FormChoiceRow(title: "Quelle", selection: filterSelection($model.filter), options: model.availableFilters,
                                           name: { $0.title })
                                 .accessibilityIdentifier(AccessibilityID.Tasks.sourceFilter)
                         } else {
-                            Picker("Filter", selection: $model.filter) {
+                            Picker("Filter", selection: filterSelection($model.filter)) {
                                 ForEach(model.availableFilters, id: \.self) { Text($0.title).tag($0) }
                             }
                             .pickerStyle(.segmented)
@@ -78,7 +86,7 @@ struct TaskListView: View {
                 }
 
                 if model.filter == .remote, model.remoteSources.count > 1 {
-                    Picker("Dienst", selection: $model.remoteFilter) {
+                    Picker("Dienst", selection: filterSelection($model.remoteFilter)) {
                         Text("Beide Dienste").tag(TaskSource?.none)
                         Text("GitHub").tag(Optional(TaskSource.github))
                         Text("Jira").tag(Optional(TaskSource.jira))
@@ -292,13 +300,18 @@ struct TaskListView: View {
             // The shopping row's counter follows every reload of the tasks.
             .refreshable {
                 await model.refreshFromTaskList()
+                // Only an explicit pull checks for new unassigned work after a confirmed empty inbox.
+                if environment.modules.isEnabled(.remote), let jira = environment.activeJiraInboxSource,
+                   model.sourceStates[.jira] == .loaded, !jira.inbox.isLoading, !Task.isCancelled {
+                    await jira.inbox.load(jira)
+                }
                 await environment.shopping.reload()
             }
             .task {
                 await model.reload()
                 await environment.shopping.reload()
             }
-            .sheet(isPresented: $isCreating) { NewTaskSheet(model: model, fromTaskList: true) }
+            .sheet(isPresented: $isCreating) { NewTaskSheet(model: model, usageSource: .taskList) }
             .sheet(isPresented: $showsParkedShares, onDismiss: { environment.shareInbox.requestRefresh() }) { ParkedShareSheet() }
             .sheet(item: $clipboardMail) { mail in
                 MailTaskFlow(model: environment.makeMailTaskModel(text: mail.text), onFinished: {})
@@ -310,11 +323,12 @@ struct TaskListView: View {
                                    containers: editingContainers,
                                    addComment: commentAction(for: provider),
                                    isReadOnly: model.sourceStates[item.id.source]?.isOffline == true,
-                                   onDelete: { version in Task { await model.delete(item.id, version: version) } },
+                                   onDelete: { version in AppTelemetry.client.record(.tasksDelete); Task { await model.delete(item.id, version: version) } },
                                    planning: environment.planning,
                                    onShowDay: onShowDay) { saved, requested in
                         model.didSave(saved, requestedAssignees: requested)
                     }
+                    .measureTaskUsage(true)
                 }
             }
             .sheet(isPresented: $showsJiraLogin) {
@@ -340,12 +354,12 @@ struct TaskListView: View {
             .sheet(item: $planningDateFor) { item in
                 RescheduleDateSheet(item: item, planning: true, plannedDay: environment.planning.plannedDay(of: item.id),
                                     calendar: model.calendar, now: model.now()) { day in
-                    Task { await environment.planning.assign(item.id, to: PlanDay(day)) }
+                    AppTelemetry.client.record(.planningAssign); Task { await environment.planning.assign(item.id, to: PlanDay(day)) }
                 }
             }
             .sheet(item: $pickingDateFor) { item in
                 RescheduleDateSheet(item: item, calendar: model.calendar, now: model.now()) { day in
-                    Task { await model.reschedule(item.id, option: .date(day)) }
+                    AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: .date(day)) }
                 }
             }
             .confirmationDialog("Zeitblöcke mitverschieben?", isPresented: hasPendingBlockDecision, titleVisibility: .visible) {
@@ -401,7 +415,7 @@ struct TaskListView: View {
                 reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
                 waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), issueLink: TaskIssueLink(item),
                 onOpen: { openOrSelect(item) }) {
-            if model.isWritable(item) { Task { await model.complete(item.id) } }
+            if model.isWritable(item) { AppTelemetry.client.record(.tasksComplete); Task { await model.complete(item.id) } }
             else if item.id.source == .jira { openOrSelect(item) }
             else { showsOfflineInfo = true }
         }
@@ -414,10 +428,10 @@ struct TaskListView: View {
         }
         // Dialogs hang on the row, so iOS shows them next to the affected task (above or below it).
         .confirmationDialog("Verschieben", isPresented: dialogBinding($reschedulingItem, for: item)) {
-            Button("Heute") { Task { await model.reschedule(item.id, option: .today) } }
-            Button("Morgen") { Task { await model.reschedule(item.id, option: .tomorrow) } }
-            Button("Wochenende (Sa)") { Task { await model.reschedule(item.id, option: .weekend) } }
-            Button("Nächste Woche (Mo)") { Task { await model.reschedule(item.id, option: .nextMonday) } }
+            Button("Heute") { AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: .today) } }
+            Button("Morgen") { AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: .tomorrow) } }
+            Button("Wochenende (Sa)") { AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: .weekend) } }
+            Button("Nächste Woche (Mo)") { AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: .nextMonday) } }
             Button("Datum wählen …") { pickingDateFor = item }
         }
         .confirmationDialog("Nachfassen", isPresented: dialogBinding($movingFollowUp, for: item)) {
@@ -428,11 +442,11 @@ struct TaskListView: View {
         }
         .confirmationDialog(Self.deleteQuestion(for: item), isPresented: dialogBinding($deleting, for: item),
                             titleVisibility: .visible) {
-            Button(Self.deleteTitle(for: item), role: .destructive) { Task { await model.delete(item.id) } }
+            Button(Self.deleteTitle(for: item), role: .destructive) { AppTelemetry.client.record(.tasksDelete); Task { await model.delete(item.id) } }
         }
         .swipeActions(edge: .leading) {
             if model.isWritable(item), item.canToggleCompletion {
-                Button { Task { await model.complete(item.id) } } label: {
+                Button { AppTelemetry.client.record(.tasksComplete); Task { await model.complete(item.id) } } label: {
                     Label("Erledigt", systemImage: "checkmark")
                 }
                 .tint(.green)
@@ -444,7 +458,7 @@ struct TaskListView: View {
                 }
                 .tint(.indigo)
             } else {
-                Button { Task { await environment.planning.plan(item.id, option: .today) } } label: {
+                Button { AppTelemetry.client.record(.planningAssign); Task { await environment.planning.plan(item.id, option: .today) } } label: {
                     Label("Heute", systemImage: "sun.max")
                 }
                 .tint(.orange)
@@ -604,6 +618,7 @@ struct TaskListView: View {
     private func runBulk(_ target: TaskListModel.BulkTarget = .planOrWait, _ action: @escaping ([TaskID]) async -> Void) {
         let ids = model.bulkTaskIDs(in: selection, waitingExpanded: environment.settings.waitingSectionExpanded, for: target)
         guard !ids.isEmpty else { return }
+        AppTelemetry.client.record(.tasksBulk)
         selection.removeAll()
         isSelecting = false
         Task { await action(ids) }
@@ -666,11 +681,11 @@ struct TaskListView: View {
 
     private func menuActions(for item: TaskItem) -> TaskMenuActions {
         TaskMenuActions(
-            plan: { option in Task { await environment.planning.plan(item.id, option: option) } },
+            plan: { option in AppTelemetry.client.record(.planningAssign); Task { await environment.planning.plan(item.id, option: option) } },
             planOnDate: { planningDateFor = item },
-            moveDue: { option in Task { await model.reschedule(item.id, option: option) } },
+            moveDue: { option in AppTelemetry.client.record(.tasksPostpone); Task { await model.reschedule(item.id, option: option) } },
             moveDueOnDate: { pickingDateFor = item },
-            complete: { Task { await model.complete(item.id) } },
+            complete: { AppTelemetry.client.record(.tasksComplete); Task { await model.complete(item.id) } },
             delete: { deleting = item },
             editEffort: onEditRecurring.flatMap { open in
                 let today = environment.planning.today

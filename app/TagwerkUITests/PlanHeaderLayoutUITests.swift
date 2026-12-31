@@ -51,13 +51,13 @@ final class PlanHeaderLayoutUITests: UITestCase {
                 launchApp()
             }
             let bar = app.navigationBars.firstMatch
-            XCTAssertTrue(bar.exists || bar.waitForExistence(timeout: Self.timeout), "\(variant.name): no navigation bar")
+            XCTAssertTrue(bar.exists || bar.fastWaitForExistence(timeout: Self.timeout), "\(variant.name): no navigation bar")
             // `waitForExistence` first looks after a second, so the button is only waited for when it is not there yet.
             let nextDay = app.buttons[variant.language == Self.english ? "Next day" : "Nächster Tag"].firstMatch
             for day in 0...5 {
                 if day > 0 {
                     let previousTitle = titleLabel(in: bar)
-                    XCTAssertTrue(nextDay.exists || nextDay.waitForExistence(timeout: Self.timeout), "\(variant.name): no next day button")
+                    XCTAssertTrue(nextDay.exists || nextDay.fastWaitForExistence(timeout: Self.timeout), "\(variant.name): no next day button")
                     nextDay.tap()
                     // The page change is finished when the title of the bar names another day than before.
                     eventually("\(variant.name) day+\(day): the title did not change from \(previousTitle ?? "none")") {
@@ -75,7 +75,7 @@ final class PlanHeaderLayoutUITests: UITestCase {
         var elements = flattened(bar)
         if title(in: elements) == nil {
             XCTAssertTrue(bar.staticTexts.matching(NSPredicate(format: "value != nil AND value != ''")).firstMatch
-                .waitForExistence(timeout: Self.timeout), "\(variant.name) day+\(day): no date title in the bar")
+                .fastWaitForExistence(timeout: Self.timeout), "\(variant.name) day+\(day): no date title in the bar")
             elements = flattened(bar)
         }
         guard let title = title(in: elements) else {

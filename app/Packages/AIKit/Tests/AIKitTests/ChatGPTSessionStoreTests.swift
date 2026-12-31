@@ -151,6 +151,65 @@ struct ChatGPTSessionStoreTests {
         #expect(await session.isSignedIn == false)
     }
 
+    @Test func failedDeletion_survivesReopeningUntilRetrySucceeds() async throws {
+        let key = "test.chatgpt.cleanup.\(UUID())"
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        let store = InMemoryChatGPTCredentialStore(tokens: valid, tokenCleanup: .init(defaultsKey: key))
+        let session = makeSession(store)
+        store.failNextDeletion()
+        await #expect(throws: URLError.self) { try await session.signOut() }
+        let request = try #require(await session.pendingTokenDeletion)
+        #expect(store.tokens == valid)
+        #expect(await session.isSignedIn == false)
+
+        let reopened = InMemoryChatGPTCredentialStore(tokens: store.tokens, tokenCleanup: .init(defaultsKey: key))
+        let next = makeSession(reopened)
+        #expect(await next.pendingTokenDeletion == request)
+        await #expect(throws: ChatGPTError.notSignedIn) { try await next.validAccessToken() }
+        reopened.failNextDeletion()
+        await #expect(throws: URLError.self) { try await next.retryTokenDeletion(request) }
+        #expect(await next.pendingTokenDeletion == request)
+        try await next.retryTokenDeletion(request)
+        #expect(reopened.tokens == nil)
+        #expect(await makeSession(reopened).isSignedIn == false)
+        #expect(UserDefaults.standard.object(forKey: key) == nil)
+        #expect(transport.requests.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func staleRetry_cannotDeleteNewLoginEvenWhenConcurrent(concurrent: Bool) async throws {
+        let store = InMemoryChatGPTCredentialStore(tokens: valid)
+        let previous = makeSession(store)
+        store.failNextDeletion()
+        await #expect(throws: URLError.self) { try await previous.signOut() }
+        let request = try #require(await previous.pendingTokenDeletion)
+        let next = makeSession(store)
+        let attempt = try await next.beginLogin()
+        transport.enqueueJSON(Self.tokenPath, loginReply(nonce: attempt.nonce))
+        let callback = callbackURL(attempt)
+        async let login: Void = next.completeLogin(callback: callback, attempt: attempt)
+        if concurrent { try await previous.retryTokenDeletion(request) }
+        try await login
+        try await previous.retryTokenDeletion(request)
+        #expect(await next.pendingTokenDeletion == nil)
+        #expect(try await makeSession(store).validAccessToken() == "at_login")
+    }
+
+    @Test func staleRetry_afterReopeningCannotRemoveReplacement() throws {
+        let key = "test.chatgpt.cleanup.\(UUID())"
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        let old = ChatGPTTokenCleanup(defaultsKey: key)
+        #expect(throws: URLError.self) {
+            try old.delete(retrying: nil) { throw URLError(.cannotRemoveFile) }
+        }
+        let request = try #require(old.id)
+        let reopened = ChatGPTTokenCleanup(defaultsKey: key)
+        #expect(reopened.id == request)
+        reopened.save {}
+        try old.delete(retrying: request) { Issue.record("Stale deletion reached the keychain") }
+        #expect(old.id == nil)
+    }
+
     @Test func signOut_keepsClientIDAndHostID() async throws {
         let store = InMemoryChatGPTCredentialStore(tokens: valid, clientID: "oaiapp_1", hostID: "urn:uuid:h")
         try await makeSession(store).signOut()

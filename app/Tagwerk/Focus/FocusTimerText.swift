@@ -155,11 +155,65 @@ enum FocusTimerText {
     static func settingsSummary(_ settings: FocusTimerSettings) -> String {
         settings.isPomodoro ? pomodoroSummary(settings) : String(localized: "\(settings.workMinutes) min · Pomodoro aus")
     }
+}
 
-    /// "Bericht schreiben, noch 18 Minuten 42 Sekunden, Fokus" for VoiceOver; without a title "noch 18 Minuten, Fokus".
-    static func barAccessibility(title: String, remainingSeconds: Int, phase: FocusPhase) -> String {
-        let remaining = String(localized: "noch \(spoken(remainingSeconds))")
-        let parts = [title.isEmpty ? nil : title, remaining, phaseName(phase)].compactMap { $0 }
+/// Shared by Capture and both placements of the tab bar accessory.
+struct FocusTimerPresentation {
+    let title: String
+    private let snapshot: FocusTimerSnapshot
+
+    init(title: String, snapshot: FocusTimerSnapshot) {
+        self.title = title.isEmpty ? String(localized: "Freier Fokus") : title
+        self.snapshot = snapshot
+    }
+
+    var symbol: String {
+        if snapshot.isPaused { return "pause.circle" }
+        return switch snapshot.phase {
+        case .work: "timer"
+        case .shortBreak: "cup.and.saucer"
+        case .longBreak: "figure.walk"
+        case .finished: "checkmark.circle"
+        }
+    }
+
+    private var statusParts: [String] {
+        let phase = FocusTimerText.phaseName(snapshot.phase)
+        return snapshot.isPaused ? [phase, String(localized: "Pausiert")] : [phase]
+    }
+
+    var status: String { statusParts.joined(separator: " · ") }
+
+    var clock: String? {
+        guard snapshot.phase != .finished else { return nil }
+        return FocusTimerText.clock(snapshot.remainingSeconds)
+    }
+
+    var accessibilityValue: String {
+        var parts = statusParts
+        if snapshot.phase != .finished {
+            parts.append(String(localized: "noch \(FocusTimerText.spoken(snapshot.remainingSeconds))"))
+        }
         return parts.joined(separator: ", ")
+    }
+
+    enum BarAction {
+        case pause, resume
+
+        var title: String {
+            switch self {
+            case .pause: String(localized: "Pausieren")
+            case .resume: String(localized: "Fortsetzen")
+            }
+        }
+    }
+
+    var barAction: BarAction? {
+        guard snapshot.phase != .finished else { return nil }
+        return snapshot.isPaused ? .resume : .pause
+    }
+
+    var barHint: String {
+        snapshot.phase == .finished ? String(localized: "Öffnet die Abschlussauswahl") : String(localized: "Fokus öffnen")
     }
 }

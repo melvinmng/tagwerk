@@ -135,9 +135,9 @@ struct BooksPage: View {
                 if let failure = library.syncError { Text(failure) }
                 else if library.pending { Text("Abgleich ausstehend") }
                 else { Text("Mit iCloud abgeglichen") }
-                if library.conflict {
-                    Button("Lokale Änderungen übernehmen") { library.requestSync(.local) }
-                    Button("iCloud-Änderungen übernehmen") { library.requestSync(.remote) }
+                if let review = library.review {
+                    Button("Lokale Änderungen übernehmen") { library.requestSync(CloudResolution(review: review, choice: .local)) }
+                    Button("iCloud-Änderungen übernehmen") { library.requestSync(CloudResolution(review: review, choice: .remote)) }
                 } else { Button("Jetzt abgleichen") { library.requestSync() } }
             }
         } header: {

@@ -78,6 +78,7 @@ final class AIPlanner {
         guard !isPlanning, activeRunToken == nil else { return }
         // Conversation tools and single-task shortcuts never enter the day-planning sample.
         let measurement = fromPlanningUI && scope == .day && taskID == nil ? telemetry.begin() : nil
+        if fromPlanningUI && (scope != .day || taskID != nil) { telemetry.record(.planningAssisted) }
         var outcome = TelemetryOutcome.assistedCancelled
         defer { measurement?.finish(outcome) }
         let token = UUID()

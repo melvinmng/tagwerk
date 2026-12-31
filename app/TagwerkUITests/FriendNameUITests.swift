@@ -8,7 +8,7 @@ final class FriendNameUITests: FriendsUITestCase {
         let given = app.textFields[AccessibilityID.Friends.renameGivenName]
         let family = app.textFields[AccessibilityID.Friends.renameFamilyName]
         let save = app.buttons[AccessibilityID.Friends.renameSave]
-        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(given.value as? String, "Jonas")
         XCTAssertEqual(family.value as? String, "Weber")
         XCTAssertFalse(save.isEnabled)
@@ -20,27 +20,27 @@ final class FriendNameUITests: FriendsUITestCase {
         eventually("A last name alone must enable saving") { save.isEnabled }
         tapButton(AccessibilityID.Friends.renameCancel)
         waitUntilGone(save)
-        XCTAssertTrue(app.navigationBars["Jonas Weber"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Jonas Weber"].fastWaitForExistence(timeout: Self.timeout))
 
         tapButton(AccessibilityID.Friends.detailRename)
-        XCTAssertTrue(given.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(given.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(given.value as? String, "Jonas")
         XCTAssertEqual(family.value as? String, "Weber")
         replaceText(of: given, with: "Jona")
         replaceText(of: family, with: "Winter")
         save.tap()
         waitUntilGone(save)
-        XCTAssertTrue(app.navigationBars["Jona Winter"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Jona Winter"].fastWaitForExistence(timeout: Self.timeout))
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(row("Jona").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row("Jona").fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(row("Jonas").exists)
         let search = adaptiveListSearchField
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout))
         search.tap()
         search.typeText("weber")
         waitUntilGone(row("Jona"))
         replaceText(of: search, with: "winter")
-        XCTAssertTrue(row("Jona").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row("Jona").fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(row("Jona").label.hasPrefix("Jona Winter"))
     }
 

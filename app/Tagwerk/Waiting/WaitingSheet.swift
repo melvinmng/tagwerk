@@ -44,6 +44,7 @@ struct WaitingSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
                         let model = self.model
+                        AppTelemetry.client.record(.tasksWait)
                         Task { await environment.waiting.save(model.draft, for: model.tasks, deleteFutureBlocks: model.deletesBlocks) }
                     }
                     .accessibilityIdentifier(AccessibilityID.Waiting.sheetSave)

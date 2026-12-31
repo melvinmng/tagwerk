@@ -35,14 +35,14 @@ class DayPlannerUITestCase: UITestCase {
         tab(english ? "Plan" : "Planen")
         waitForDayCaption(english ? "Today" : "Heute")
         waitUntilScreenIsStable()
-        XCTAssertTrue(planButton.waitForExistence(timeout: Self.timeout), "The button \"Tag planen\" is not on the card of the day")
+        XCTAssertTrue(planButton.fastWaitForExistence(timeout: Self.timeout), "The button \"Tag planen\" is not on the card of the day")
     }
 
     /// Taps "Tag planen" and waits for the preview.
     func planTheDay() {
         guard revealInDayView(planButton) else { return }
         planButton.tap()
-        XCTAssertTrue(element(AccessibilityID.DayPlanner.preview).waitForExistence(timeout: Self.timeout), "No preview after \"Tag planen\"")
+        XCTAssertTrue(element(AccessibilityID.DayPlanner.preview).fastWaitForExistence(timeout: Self.timeout), "No preview after \"Tag planen\"")
         waitUntilScreenIsStable()
     }
 
@@ -50,7 +50,7 @@ class DayPlannerUITestCase: UITestCase {
     func applyThePlan() {
         guard revealInDayView(applyButton) else { return }
         applyButton.tap()
-        XCTAssertTrue(element(AccessibilityID.DayPlanner.applied).waitForExistence(timeout: Self.timeout), "The plan was not applied")
+        XCTAssertTrue(element(AccessibilityID.DayPlanner.applied).fastWaitForExistence(timeout: Self.timeout), "The plan was not applied")
         waitUntilScreenIsStable()
     }
 }
@@ -67,8 +67,8 @@ final class DayWaitingPreviewUITests: DayPlannerUITestCase {
         planTheDay()
         let reason = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
                                  "Angebot Müller prüfen", "Anna", "12:00")
-        XCTAssertTrue(app.descendants(matching: .any).matching(reason).firstMatch.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(alternatives.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.descendants(matching: .any).matching(reason).firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alternatives.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(placement("Angebot Müller prüfen").exists)
         XCTAssertFalse(block("Angebot Müller prüfen").exists)
     }
@@ -151,7 +151,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertTrue(movement.label.contains("Bewegung nach deiner Regel"))
         movement.tap()
         let reject = app.buttons[AccessibilityID.DayPlanner.detailReject].firstMatch
-        XCTAssertTrue(reject.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(reject.fastWaitForExistence(timeout: Self.timeout))
         reject.tap()
         waitUntilGone(reject)
         eventually("Movement is still in the preview") { !movement.exists }
@@ -179,8 +179,8 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertGreaterThanOrEqual(note.frame.minY, max(planButton.frame.maxY, link.frame.maxY) - 1)
         try Self.exportLayout(app, screen: "Planen › Anmeldung")
         link.tap()
-        XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["KI"].fastWaitForExistence(timeout: Self.timeout))
+        assertChatGPTPlanNotice()
     }
 
     /// AT-15: the preview names its origin, the summary, the warning and the left-out task; the reasons are in the labels of the blocks.
@@ -198,9 +198,9 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertFalse(element(AccessibilityID.DayPlanner.applied).exists, "Nothing is applied by the preview")
 
         leftOut.tap()
-        XCTAssertTrue(element(AccessibilityID.DayPlanner.leftOutSheet).waitForExistence(timeout: Self.timeout), "The sheet of left-out tasks did not open")
+        XCTAssertTrue(element(AccessibilityID.DayPlanner.leftOutSheet).fastWaitForExistence(timeout: Self.timeout), "The sheet of left-out tasks did not open")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Braucht 2 h am Stück")).firstMatch
-            .waitForExistence(timeout: Self.timeout), "The reason of the left-out task is missing")
+            .fastWaitForExistence(timeout: Self.timeout), "The reason of the left-out task is missing")
         tapButton("Fertig")
         waitUntilGone(element(AccessibilityID.DayPlanner.leftOutSheet))
 
@@ -216,9 +216,9 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         planTheDay()
         applyThePlan()
         XCTAssertFalse(element(AccessibilityID.DayPlanner.preview).exists, "The preview stays after applying")
-        XCTAssertTrue(planButton.waitForExistence(timeout: Self.timeout), "An applied day does not offer a new plan")
+        XCTAssertTrue(planButton.fastWaitForExistence(timeout: Self.timeout), "An applied day does not offer a new plan")
         XCTAssertTrue(element(AccessibilityID.DayPlanner.applied).label.contains("5 Blöcke"), "Unexpected line: \(element(AccessibilityID.DayPlanner.applied).label)")
-        XCTAssertTrue(block("Angebot Müller prüfen").waitForExistence(timeout: Self.timeout), "The block of the deadline task is not in the plan")
+        XCTAssertTrue(block("Angebot Müller prüfen").fastWaitForExistence(timeout: Self.timeout), "The block of the deadline task is not in the plan")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Team-Jour-fixe")).firstMatch.exists,
                       "The locked appointment is gone")
 
@@ -230,11 +230,11 @@ final class DayPlannerUITests: DayPlannerUITestCase {
             XCTAssertLessThanOrEqual(height, 48 + 0.001)
         }
         undoButton.tap()
-        XCTAssertTrue(element(AccessibilityID.DayPlanner.undoneNotice).waitForExistence(timeout: Self.timeout), "No notice after \"Rückgängig\"")
+        XCTAssertTrue(element(AccessibilityID.DayPlanner.undoneNotice).fastWaitForExistence(timeout: Self.timeout), "No notice after \"Rückgängig\"")
         XCTAssertTrue(element(AccessibilityID.DayPlanner.undoneNotice).label.contains("Plan zurückgenommen"))
         waitUntilGone(element(AccessibilityID.DayPlanner.applied))
         waitUntilGone(block("Angebot Müller prüfen"))
-        XCTAssertTrue(planButton.waitForExistence(timeout: Self.timeout), "\"Tag planen\" is not offered again")
+        XCTAssertTrue(planButton.fastWaitForExistence(timeout: Self.timeout), "\"Tag planen\" is not offered again")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Team-Jour-fixe")).firstMatch.exists,
                       "The locked appointment is gone after undoing")
     }
@@ -247,7 +247,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         guard revealInDayView(review) else { return }
         review.tap()
         let reject = app.buttons[AccessibilityID.DayPlanner.detailReject].firstMatch
-        XCTAssertTrue(reject.waitForExistence(timeout: Self.timeout), "The sheet of the placement has no \"Ablehnen\"")
+        XCTAssertTrue(reject.fastWaitForExistence(timeout: Self.timeout), "The sheet of the placement has no \"Ablehnen\"")
         let accept = app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch
         XCTAssertTrue(accept.isHittable && reject.isHittable)
         XCTAssertLessThan(accept.frame.maxX, reject.frame.minX)
@@ -260,7 +260,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertEqual(applyButton.label, "Anwenden (4)")
         XCTAssertFalse(placement("Code-Review PR 412").exists, "The rejected placement is still in the plan")
         let recompute = app.buttons[AccessibilityID.DayPlanner.recompute].firstMatch
-        XCTAssertTrue(recompute.waitForExistence(timeout: Self.timeout), "\"Neu berechnen\" is not offered after a rejection")
+        XCTAssertTrue(recompute.fastWaitForExistence(timeout: Self.timeout), "\"Neu berechnen\" is not offered after a rejection")
         guard revealInDayView(recompute) else { return }
         recompute.tap()
         eventually("The recalculated plan did not arrive") { self.element(AccessibilityID.DayPlanner.preview).exists && self.applyButton.label == "Anwenden (4)" }
@@ -375,7 +375,7 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
     private func checkChoices(stacked: Bool) throws {
         openPlannerDay(english: english)
         let assistant = app.buttons["planning.assistant.day"].firstMatch
-        guard assistant.waitForExistence(timeout: Self.timeout) else {
+        guard assistant.fastWaitForExistence(timeout: Self.timeout) else {
             XCTFail("Missing assistant planning control")
             return
         }

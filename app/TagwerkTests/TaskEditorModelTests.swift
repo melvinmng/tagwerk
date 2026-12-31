@@ -13,6 +13,25 @@ struct TaskEditorModelTests {
         provider = FakeTaskProvider(source: .reminders, tasks: [item])
     }
 
+    @Test func inboxCloseRequiresAnExplicitSaveAndSendsOnlyTheSelectedReason() async {
+        var issue = makeTask("Example", source: .github, version: "7")
+        issue.due = DueDate(year: 2027, month: 1, day: 1)
+        let github = FakeTaskProvider(source: .github, tasks: [issue])
+        let model = TaskEditorModel(item: issue, provider: github, inboxIntent: .close(.notPlanned))
+        #expect(model.hasChanges && model.draft.isCompleted)
+        #expect(github.appliedEdits.isEmpty)
+        #expect(await model.save())
+        let edit = github.appliedEdits.first?.edit
+        #expect(github.appliedEdits.count == 1)
+        #expect(edit?.isCompleted == .set(true))
+        #expect(edit?.gitHubCloseReason == .notPlanned)
+        #expect(edit?.due == .unchanged)
+        #expect(github.appliedEdits.first?.expectedVersion == "7")
+        issue.canToggleCompletion = false
+        let readOnly = TaskEditorModel(item: issue, provider: github, inboxIntent: .close(.completed))
+        #expect(!readOnly.hasChanges)
+    }
+
     @Test func confirmedChipsAdvanceOnlyTheLabelBaselineAndPreserveLocalEdits() {
         var open = makeTask("Title", source: .github, version: "1")
         open.labels = ["A"]
@@ -585,6 +604,18 @@ struct TaskEditorStatusTests {
 
     private func makeModel() -> TaskEditorModel {
         TaskEditorModel(item: issue, provider: provider, viewerLogin: "octo")
+    }
+
+    @Test func inboxProjectDoneChangesOnlyTheChosenPlacement() async {
+        let model = TaskEditorModel(item: issue, provider: provider, inboxIntent: .done(project: "PVT_1", option: "Done"))
+        #expect(!model.draft.isCompleted)
+        #expect(model.draft.statuses.map(\.current) == ["Done", "Todo"])
+        #expect(provider.appliedEdits.isEmpty)
+        #expect(await model.save())
+        let edit = provider.appliedEdits.first?.edit
+        #expect(edit?.statusChanges == ["PVT_1": "Done"])
+        #expect(edit?.isCompleted == .unchanged)
+        #expect(edit?.gitHubCloseReason == nil)
     }
 
     @Test func setStatus_changesOnlyThatProject_andSavesAsStatusChange() async {

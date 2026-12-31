@@ -146,6 +146,10 @@ public struct GitHubIssueRecord: Codable, Sendable, Equatable {
     public var title: String
     public var body: String?
     public var isOpen: Bool
+    public var stateReason: String?
+    public var viewerCanClose: Bool?
+    public var viewerCanReopen: Bool?
+    public var viewerCanAssign: Bool?
     public let url: URL
     public let updatedAt: Date
     public var labels: [String]

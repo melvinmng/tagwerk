@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class ShoppingUITests: UITestCase {
@@ -24,11 +25,11 @@ final class ShoppingUITests: UITestCase {
         waitFor("Milch, 2 l, nicht erledigt")
         tapButton("Mehr")
         let share = menuEntry("Offene Artikel teilen")
-        XCTAssertTrue(share.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(share.fastWaitForExistence(timeout: Self.timeout))
         share.tap()
 
         let preview = app.staticTexts["shopping.sharePreview"].firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(preview.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(preview.label.split(whereSeparator: \.isWhitespace).joined(separator: " "),
                        "Kühlregal • 2 l Milch Sonstiges • Sonderartikel")
         // Stop at the native share button. Never choose a destination in a test.
@@ -45,25 +46,25 @@ final class ShoppingUITests: UITestCase {
         for name in ["Milch", "Brot"] {
             input.tap()
             input.typeText("\(name)\n")
-            XCTAssertTrue(app.descendants(matching: .any)["\(name), nicht erledigt"].firstMatch.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(app.descendants(matching: .any)["\(name), nicht erledigt"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         }
 
         let search = adaptiveListSearchField
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout))
         search.tap()
         search.typeText("ILCH")
 
         let open = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
         let completed = app.descendants(matching: .any)["Milch, erledigt"].firstMatch
         waitUntilGone(app.descendants(matching: .any)["Brot, nicht erledigt"].firstMatch)
-        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(open.fastWaitForExistence(timeout: Self.timeout))
         open.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
         waitUntilGone(open)
-        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout), "Completed matches must appear without expanding a section")
+        XCTAssertTrue(completed.fastWaitForExistence(timeout: Self.timeout), "Completed matches must appear without expanding a section")
 
         completed.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
         waitUntilGone(completed)
-        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(open.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(search.value as? String, "ILCH")
     }
 
@@ -73,23 +74,23 @@ final class ShoppingUITests: UITestCase {
         input.tap()
         input.typeText("Milch\n")
         let category = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Kühlregal")).firstMatch
-        XCTAssertTrue(category.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(category.fastWaitForExistence(timeout: Self.timeout))
 
         let search = adaptiveListSearchField
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout))
         search.tap()
         search.typeText("Zitronensorbet")
         let noMatches = app.staticTexts["Keine Artikel gefunden"].firstMatch
-        XCTAssertTrue(noMatches.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(noMatches.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(category.exists)
         XCTAssertTrue(input.exists)
         XCTAssertFalse(app.buttons["Mehr"].firstMatch.exists, "Whole-list actions must be out of the filtered view")
 
         let clear = search.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch
-        XCTAssertTrue(clear.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(clear.fastWaitForExistence(timeout: Self.timeout))
         clear.tap()
         waitUntilGone(noMatches)
-        XCTAssertTrue(category.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(category.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testDeletingFromTheEditorOffersTheSameUndoAsTheList() throws {
@@ -98,9 +99,9 @@ final class ShoppingUITests: UITestCase {
         field.tap()
         field.typeText("Milch\n")
         let row = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
-        XCTAssertTrue(app.navigationBars["Artikel"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Artikel"].fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Einkaufsliste › Artikel", for: [.textClipped])
         let delete = app.buttons["Löschen"].firstMatch
         scrollTo(delete)
@@ -108,12 +109,12 @@ final class ShoppingUITests: UITestCase {
         waitUntilGone(app.navigationBars["Artikel"])
         waitUntilGone(row)
         let undo = app.buttons["Rückgängig"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(undo.isHittable)
         XCTAssertLessThanOrEqual(undo.frame.maxY, field.frame.minY + 1)
         undo.tap()
         waitUntilGone(undo)
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testItemEditorProtectsDraftFromSwipeAndAsksBeforeDiscarding() {
@@ -156,7 +157,7 @@ final class ShoppingUITests: UITestCase {
         field.typeText("Milch\n")
         let row = waitFor("Milch, nicht erledigt")
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
-        XCTAssertTrue(app.navigationBars["Artikel"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Artikel"].fastWaitForExistence(timeout: Self.timeout))
         return row
     }
 
@@ -166,48 +167,60 @@ final class ShoppingUITests: UITestCase {
         field.tap()
         field.typeText("Milch\n")
         let row = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         fullSwipeLeft(row)
         waitUntilGone(row)
         let undo = app.buttons["Rückgängig"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(undo.isHittable)
         XCTAssertLessThanOrEqual(undo.frame.maxY, field.frame.minY + 1)
         undo.tap()
         waitUntilGone(undo)
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(row.isHittable)
     }
 
-    func testAddingTwentyOfTwentyThreeItemsLeavesOnlyTheEditableRemainder() {
+    func testOneTapAddsLongCommaInputAfterChipRemoval() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
         let add = app.buttons["shopping.add"].firstMatch
-        let first = (1...20).map { "A\($0)" }.joined(separator: ",")
+        let first = (1...25).map { "A\($0)" }.joined(separator: ",")
         field.tap()
-        field.typeText(first + ",2 Eier,1 l Milch,3 kg Reis")
-        eventually("The first batch cannot be submitted") { add.isEnabled && add.isHittable }
-        add.tap()
-        eventually("The field should contain only the last three items with their quantities") {
-            field.value as? String == "2 Eier, 1 l Milch, 3 kg Reis" && add.isEnabled
-        }
+        field.typeText("2 Eier," + first + ",1 l Milch,3 kg Reis")
         let chip = app.buttons["＋ 2 Eier"].firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(chip.fastWaitForExistence(timeout: Self.timeout))
         chip.tap()
-        eventually("Removing a chip must also update the editable draft") {
-            field.value as? String == "1 l Milch, 3 kg Reis"
+        eventually("Removing a chip must update the editable draft") {
+            (field.value as? String)?.hasPrefix("A1, A2, ") == true && add.isEnabled
         }
         add.tap()
-        eventually("The field should be empty after the remaining items are saved") {
+        eventually("One submission must clear all successful lines") {
             !add.isEnabled && (field.value as? String ?? "").isEmpty
         }
+        verifyShoppingPreview(count: 27, containing: ["A1", "A25", "1 l Milch", "3 kg Reis"])
+    }
+
+    func testPasteMultilineShoppingList() {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        let lines = (1...26).map { "Ware \($0)" } + ["1,5 kg Mehl", "2 Dosen Tomaten"]
+        UIPasteboard.general.string = lines.joined(separator: "\n")
+        field.tap()
+        field.press(forDuration: 1)
+        let paste = app.menuItems.matching(NSPredicate(format: "label IN %@", ["Einsetzen", "Einfügen", "Paste"])).firstMatch
+        XCTAssertTrue(paste.fastWaitForExistence(timeout: Self.timeout))
+        paste.tap()
+        eventually("Paste lost a line boundary") { field.value as? String == lines.joined(separator: "; ") }
+        app.buttons["shopping.add"].firstMatch.tap()
+        waitFor("28 hinzugefügt")
+        verifyShoppingPreview(count: 28, containing: ["1,5 kg Mehl", "2 Dosen Tomaten"])
     }
 
     func testAddSortAndCheckOffItem() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
         let add = app.buttons["shopping.add"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(add.isEnabled)
         field.tap()
         let fieldWidth = field.frame.width
@@ -219,18 +232,19 @@ final class ShoppingUITests: UITestCase {
 
         // The offline dictionary files the item under its category (the built-in category of milk is "Kühlregal").
         let row = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Milch was not added")
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout), "Milch was not added")
         let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Kühlregal")).firstMatch
-        XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "Milch is not in the category Kühlregal")
+        XCTAssertTrue(header.fastWaitForExistence(timeout: Self.timeout), "Milch is not in the category Kühlregal")
         XCTAssertLessThan(header.frame.minY, row.frame.minY, "The category header must be above the item")
 
+        XCTAssertLessThanOrEqual(row.frame.maxY, field.frame.minY)
         // The check circle sits at the leading edge of the row.
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
         waitUntilGone(row)
         let completed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Erledigt")).firstMatch
-        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout), "The section Erledigt is missing")
+        XCTAssertTrue(completed.fastWaitForExistence(timeout: Self.timeout), "The section Erledigt is missing")
         completed.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["Milch, erledigt"].firstMatch.waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.descendants(matching: .any)["Milch, erledigt"].firstMatch.fastWaitForExistence(timeout: Self.timeout),
                       "Milch is not in the completed section")
     }
 
@@ -242,20 +256,20 @@ final class ShoppingUITests: UITestCase {
         field.tap()
         field.typeText("Milch\n")
         let row = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Milch was not added")
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout), "Milch was not added")
 
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
         waitUntilGone(row)
         let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after ticking off an item")
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after ticking off an item")
         XCTAssertTrue(undo.isHittable, "The capsule is hidden")
         XCTAssertLessThan(undo.frame.maxY, field.frame.minY + 1, "The capsule must sit above the input bar, not over it")
 
         undo.tap()
-        XCTAssertTrue(undo.waitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Milch did not come back as an open item")
+        XCTAssertTrue(undo.fastWaitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout), "Milch did not come back as an open item")
         let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Kühlregal")).firstMatch
-        XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "Milch is not back in the category Kühlregal")
+        XCTAssertTrue(header.fastWaitForExistence(timeout: Self.timeout), "Milch is not back in the category Kühlregal")
         XCTAssertLessThan(header.frame.minY, row.frame.minY, "The category header must be above the item")
         XCTAssertFalse(app.descendants(matching: .any)["Milch, erledigt"].firstMatch.exists, "Milch is still in the completed section")
     }
@@ -265,7 +279,7 @@ final class ShoppingUITests: UITestCase {
         openShoppingList()
         app.buttons["Mehr"].firstMatch.tap()
         let removeCompleted = menuEntry("Erledigte entfernen")
-        XCTAssertTrue(removeCompleted.waitForExistence(timeout: Self.timeout), "\"Erledigte entfernen\" is missing in the menu")
+        XCTAssertTrue(removeCompleted.fastWaitForExistence(timeout: Self.timeout), "\"Erledigte entfernen\" is missing in the menu")
         XCTAssertFalse(removeCompleted.isEnabled, "\"Erledigte entfernen\" must be disabled without completed items")
         XCTAssertEqual(removeCompleted.label, "Erledigte entfernen", "Without completed items the entry carries no number")
         // The list is empty, so "Liste leeren" is greyed out too.
@@ -280,13 +294,13 @@ final class ShoppingUITests: UITestCase {
         field.tap()
         field.typeText("Milch\n")
         let row = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Milch was not added")
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout), "Milch was not added")
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
         waitUntilGone(row)
 
         app.buttons["Mehr"].firstMatch.tap()
         let removeCompleted = menuEntry("Erledigte entfernen")
-        XCTAssertTrue(removeCompleted.waitForExistence(timeout: Self.timeout), "\"Erledigte entfernen\" is missing in the menu")
+        XCTAssertTrue(removeCompleted.fastWaitForExistence(timeout: Self.timeout), "\"Erledigte entfernen\" is missing in the menu")
         eventually("The entry does not name the one completed item") { removeCompleted.label == "Erledigte entfernen (1)" }
         XCTAssertTrue(removeCompleted.isEnabled, "\"Erledigte entfernen\" must be enabled with a completed item")
         removeCompleted.tap()
@@ -297,9 +311,9 @@ final class ShoppingUITests: UITestCase {
         let completedSection = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Erledigt")).firstMatch
         waitUntilGone(completedSection)
         let undo = app.buttons["Rückgängig"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
         undo.tap()
-        XCTAssertTrue(completedSection.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(completedSection.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(row.exists, "Restoring a completed item must keep it completed")
     }
 
@@ -345,7 +359,7 @@ final class ShoppingUITests: UITestCase {
         openShoppingList()
         tapButton("Mehr")
         tapButton("Rezept hinzufügen …")
-        XCTAssertTrue(app.navigationBars["Rezept hinzufügen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Rezept hinzufügen"].fastWaitForExistence(timeout: Self.timeout))
         tapButton("Notiz")
 
         let recipes = app.descendants(matching: .any)[AccessibilityID.Shopping.recipeFolderSearch].firstMatch
@@ -378,7 +392,7 @@ final class ShoppingUITests: UITestCase {
 
         tapButton("Andere Notiz wählen …")
         let otherNotes = app.navigationBars["Andere Notiz wählen"]
-        XCTAssertTrue(otherNotes.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(otherNotes.fastWaitForExistence(timeout: Self.timeout))
         let otherSearch = app.descendants(matching: .any)[AccessibilityID.Shopping.recipeOtherNotesSearch].firstMatch
         let gift = app.buttons["Geschenkidee für Lea"].firstMatch
         otherSearch.tap()
@@ -388,7 +402,7 @@ final class ShoppingUITests: UITestCase {
         eventually("The other note should be selected") { gift.exists && gift.isSelected }
 
         tapButton("Andere Notiz wählen …")
-        XCTAssertTrue(otherNotes.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(otherNotes.fastWaitForExistence(timeout: Self.timeout))
         otherSearch.tap()
         otherSearch.typeText("allgemeine stimmung\n")
         waitFor("Keine Notizen gefunden.")
