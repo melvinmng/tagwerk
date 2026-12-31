@@ -238,9 +238,11 @@ final class FoodResultLayoutUITests: UITestCase {
         selectSegment("Meine Lebensmittel")
 
         let prompt = "Was hast du gegessen?"
-        let field = app.descendants(matching: .any)[prompt].firstMatch
+        // The wrapping prompt can appear as static text before the editable row is on screen.
+        let field = app.textFields[prompt].firstMatch
         dragUntilClearOfBars(field, towardsTopWhileAbsent: true, what: "Meal search field")
-        typeIn(prompt, text: "Skyr")
+        field.tap()
+        field.typeText("Skyr")
         tapButton(AccessibilityID.Common.hideKeyboard)
         waitUntilGone(app.keyboards.firstMatch)
         XCTAssertEqual(field.value as? String, "Skyr")
