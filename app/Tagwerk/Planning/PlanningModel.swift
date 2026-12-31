@@ -1346,7 +1346,7 @@ final class PlanningModel {
         let dayStart = plan.day.startDate(in: calendar)
         var rows: [(Int, TimelineRow)] = plan.events.filter { !$0.isAllDay }.map { (minutes($0.start, from: dayStart), .event($0)) }
         rows += plan.blocks.compactMap { block in plan.links[block.id].map { (minutes(block.start, from: dayStart), .block(block, $0)) } }
-        if !plan.capacity.isDayOff, let lunch = lunch(on: plan.day) {
+        if !plan.capacity.isDayOff, let lunch = elapsedLunch(on: plan.day) {
             rows.append((lunch.lowerBound, .lunch(startMinutes: lunch.lowerBound, minutes: lunch.count)))
         }
         rows += plan.travel.map { ($0.range.lowerBound, .travel($0)) }

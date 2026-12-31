@@ -554,7 +554,7 @@ extension PlanningModel {
         let hours = elapsedWorkHours(wallHours, on: plan.day)
         let busy = busyIntervals(events: plan.events + plan.blocks, on: plan.day, calendar: calendar, excluding: [])
             + plan.travel.map(\.range)
-        let lunch = lunch(on: plan.day).flatMap { elapsedRange($0, on: plan.day) }
+        let lunch = elapsedLunch(on: plan.day)
         let from = plan.day == today ? minutes(now(), from: plan.day.startDate(in: calendar)) : nil
         return freeGaps(hours: hours, busy: busy, lunch: lunch, buffer: settings.bufferMinutes, from: from)
     }

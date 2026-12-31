@@ -176,7 +176,7 @@ extension PlanningModel {
     func gridEntries(for plan: DayPlan) -> [DayEntry] {
         var result: [DayEntry] = plan.events.filter { !$0.isAllDay }.map { .event($0, nil) }
         result += plan.blocks.map { .event($0, plan.links[$0.id]) }
-        if !plan.capacity.isDayOff, let lunch = lunch(on: plan.day) {
+        if !plan.capacity.isDayOff, let lunch = elapsedLunch(on: plan.day) {
             result.append(.lunch(day: plan.day, range: lunch))
         }
         return result
