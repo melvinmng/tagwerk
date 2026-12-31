@@ -33,11 +33,10 @@ struct BookPlanEditor: View {
     private var read: Int { copy == nil ? book.position.read : max(1, book.chapters.first?.start ?? 1) - 1 }
     private var budget: Int {
         switch draft.goal {
-        case 1: return book.position.budget / max(1, book.position.minutesPerPage)
         case 2:
             let days = first.days(to: PlanDay(date: draft.end, calendar: calendar), calendar: calendar) + 1
             return book.schedule?.budget(after: read, days: days) ?? 0
-        default: return book.position.budget
+        default: return draft.pagesPerDay
         }
     }
 
@@ -136,11 +135,26 @@ struct BookPlanEditor: View {
                         Text("Minuten pro Tag").tag(1)
                         Text("Enddatum").tag(2)
                     }
-                    if draft.goal == 2 { DatePicker("Fertig bis", selection: $draft.end, in: start..., displayedComponents: .date) }
-                    else {
-                        Stepper("Tagesziel: \(book.position.budget)", value: $draft.book.position.budget, in: 1...Int.max)
+                    .accessibilityIdentifier("books.goal")
+                    if draft.goal == 2 {
+                        DatePicker("Fertig bis", selection: $draft.end, in: start..., displayedComponents: .date)
+                    } else if draft.goal == 1 {
+                        ValueStepper("Minuten pro Tag", value: $draft.dailyMinutes, in: 1...Int.max,
+                                     kind: .durationMinutes, display: ValueStepper.minutesText)
+                            .accessibilityIdentifier("books.dailyMinutes")
+                        if budget > 0 {
+                            LabeledContent("Seiten pro Tag", value: budget.formatted())
+                                .accessibilityIdentifier("books.resultingPages")
+                        } else {
+                            Text("Für eine Seite brauchst du mindestens \(book.position.minutesPerPage) Min. pro Tag.")
+                                .foregroundStyle(.secondaryText)
+                        }
+                    } else {
+                        ValueStepper("Seiten pro Tag", value: $draft.book.position.budget, in: 1...Int.max) { $0.formatted() }
+                            .accessibilityIdentifier("books.dailyPages")
                     }
-                    Stepper("Minuten pro Seite: \(book.position.minutesPerPage)", value: $draft.book.position.minutesPerPage, in: 1...Int.max)
+                    ValueStepper("Minuten pro Seite", value: $draft.book.position.minutesPerPage, in: 1...Int.max,
+                                 kind: .durationMinutes, display: ValueStepper.minutesText)
                 }
             } header: {
                 Text(book.title).foregroundStyle(.secondaryText)
@@ -151,7 +165,9 @@ struct BookPlanEditor: View {
             if read >= book.last {
                 Text("Buch beendet")
             } else if days.isEmpty {
-                Text("Wähle mehr Zeit. Jeder Lesetag umfasst mindestens eine Seite und höchstens ein Kapitel.")
+                if draft.goal != 1 {
+                    Text("Wähle mehr Zeit. Jeder Lesetag umfasst mindestens eine Seite und höchstens ein Kapitel.")
+                }
             } else {
                 Section {
                     LabeledContent("Neues Ende", value: first.adding(days: days.count - 1, calendar: calendar).startDate(in: calendar)
@@ -170,7 +186,7 @@ struct BookPlanEditor: View {
                         VStack(alignment: .leading) {
                             Text(book.chapter(days[index].lowerBound))
                             Text(first.adding(days: index, calendar: calendar).startDate(in: calendar), style: .date)
-                            Text(bookPages(days[index]) + " · " + String(localized: "ca. \(days[index].count * book.position.minutesPerPage) Min."))
+                            Text(bookPages(days[index]) + " · " + String(localized: "ca. \(book.position.minutes(forPages: days[index].count)) Min."))
                                 .foregroundStyle(.secondaryText)
                         }
                     }

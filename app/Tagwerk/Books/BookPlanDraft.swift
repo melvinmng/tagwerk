@@ -8,7 +8,23 @@ struct BookPlanDraft {
     var book: ReadingBook
     var start: Date
     var end: Date
-    var goal = 0
+    var goal = 0 {
+        didSet {
+            if goal == 1, minuteTarget == nil {
+                dailyMinutes = book.position.minutes(forPages: book.position.budget)
+            }
+        }
+    }
+    private var minuteTarget: Int?
+    var dailyMinutes: Int {
+        get { minuteTarget ?? book.position.minutes(forPages: book.position.budget) }
+        set { minuteTarget = newValue }
+    }
+
+    var pagesPerDay: Int {
+        goal == 1 ? dailyMinutes / max(1, book.position.minutesPerPage) : book.position.budget
+    }
+
     var preview = false
 
     init(book: ReadingBook, day: PlanDay, calendar: Calendar) {
@@ -24,6 +40,7 @@ struct BookPlanDraft {
 
     var hasChanges: Bool {
         book != original || goal != 0 || start != initialStart || end != initialEnd
+            || dailyMinutes != original.position.minutes(forPages: original.position.budget)
     }
 
     static func removeTemporaryCopy(_ copy: URL?) throws {

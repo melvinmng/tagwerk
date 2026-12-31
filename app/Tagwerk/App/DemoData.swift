@@ -78,6 +78,19 @@ enum DemoData {
             if UITestMode.isActive {
                 let planning = environment.planning
                 let today = PlanDay(date: UITestMode.now(), calendar: planning.calendar)
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBookGoal") {
+                    let file = environment.books.temporary()
+                    let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 300, height: 400))
+                    try renderer.writePDF(to: file) { context in
+                        for page in 1...24 {
+                            context.beginPage()
+                            "Island \(page)".draw(at: CGPoint(x: 20, y: 20), withAttributes: nil)
+                        }
+                    }
+                    let book = ReadingBook(id: try BookPDF.digest(file), title: "Island", pages: 24, last: 24,
+                                           chapters: [.init(title: "Coast", start: 1)], position: .init(read: 0, next: today))
+                    try environment.books.install(book, copy: file)
+                }
                 for (day, value) in uiTestWorkdayOverrides(today: today, calendar: planning.calendar) {
                     planning.planStore.setOverride(value, on: day)
                 }

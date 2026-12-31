@@ -24,7 +24,7 @@ struct BookSession: View {
                 }
                 VStack(alignment: .leading) {
                     Text(book.chapter(today.lowerBound)).font(.headline)
-                    Text(bookPages(today) + " · " + String(localized: "ca. \(today.count * position.minutesPerPage) Min."))
+                    Text(bookPages(today) + " · " + String(localized: "ca. \(position.minutes(forPages: today.count)) Min."))
                 }
                 Button("Als gelesen markieren") { record(today.upperBound) }
                     .accessibilityIdentifier("books.read")
