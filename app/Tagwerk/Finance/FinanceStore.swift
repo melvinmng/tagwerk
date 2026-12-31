@@ -48,6 +48,8 @@ final class FinanceStore {
     @ObservationIgnored let calendar: Calendar
     @ObservationIgnored private let saveHistoryChange: (ModelContext) throws -> Void
     @ObservationIgnored private let saveRecurringChange: (ModelContext) throws -> Void
+    @ObservationIgnored private let savePlannedChange: (ModelContext) throws -> Void
+    @ObservationIgnored private var savingPlannedItem = false
     @ObservationIgnored private let saveBalanceCorrection: (ModelContext) throws -> Void
     /// Bumped by every write (and by `noteExternalChange()`); views read it to follow changes.
     private(set) var revision = 0
@@ -55,9 +57,11 @@ final class FinanceStore {
     init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk,
          saveBalanceCorrection: @escaping (ModelContext) throws -> Void = { try $0.save() },
          saveHistoryChange: @escaping (ModelContext) throws -> Void = { try $0.save() },
+         savePlannedChange: @escaping (ModelContext) throws -> Void = { try $0.save() },
          saveRecurringChange: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
         self.saveHistoryChange = saveHistoryChange
         self.saveBalanceCorrection = saveBalanceCorrection
+        self.savePlannedChange = savePlannedChange
         self.saveRecurringChange = saveRecurringChange
         self.context = context
         self.now = now
@@ -434,20 +438,32 @@ final class FinanceStore {
     }
 
     @discardableResult
-    func addPlannedItem(_ draft: FinancePlannedItemDraft) -> FinancePlannedItemRecord {
+    func addPlannedItem(_ draft: FinancePlannedItemDraft) -> FinancePlannedItemRecord? {
         let record = FinancePlannedItemRecord(title: "", direction: .expense, amountCents: 0, dayKey: "", createdAt: now())
         apply(draft, to: record)
-        context.insert(record)
-        save()
-        return record
+        return commitPlannedChange({ context.insert(record) }) ? record : nil
     }
 
     @discardableResult
     func update(plannedItem id: UUID, _ draft: FinancePlannedItemDraft) -> Bool {
         guard let record = plannedRecord(id) else { return false }
-        apply(draft, to: record)
-        save()
-        return true
+        return commitPlannedChange { apply(draft, to: record) }
+    }
+
+    private func commitPlannedChange(_ change: () -> Void) -> Bool {
+        // Saving and rolling back both affect the entire shared context.
+        guard !savingPlannedItem, !context.hasChanges else { return false }
+        savingPlannedItem = true
+        defer { savingPlannedItem = false }
+        change()
+        do {
+            try savePlannedChange(context)
+            revision += 1
+            return true
+        } catch {
+            context.rollback()
+            return false
+        }
     }
 
     func deletePlannedItem(_ id: UUID, undo: UndoCenter? = nil) {

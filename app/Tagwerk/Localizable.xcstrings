@@ -15752,6 +15752,16 @@
         }
       }
     },
+    "Der Einmalposten konnte nicht gesichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The one-off item couldn’t be saved."
+          }
+        }
+      }
+    },
     "Der Eintrag bleibt auf deinem iPhone und geht nie an ChatGPT.": {
       "extractionState": "stale",
       "localizations": {
