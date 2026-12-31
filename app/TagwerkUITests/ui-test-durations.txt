@@ -207,3 +207,6 @@ ProposalLayoutUITests 265
 PuzzleLayoutUITests 390
 SetupLayoutUITests 130
 SourceSettingsLayoutUITests 390
+
+# Initial estimate for four local comparison and export scenarios.
+PatternLabUITests 140
