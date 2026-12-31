@@ -133,6 +133,29 @@ final class PlanUITests: UITestCase {
         eventually("The swipe did not return to today") { backToToday.exists && backToToday.isHittable }
     }
 
+    func testDuplicatingTimeBlockClosesSheetAndUndoLeavesOriginal() {
+        waitFor("Sprechstunde")
+        addTimeBlockToTheLiteratureTask()
+        let blocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, "))
+        let original = blocks.firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: Self.timeout))
+        let originalLabel = original.label
+        original.tap()
+        let entry = app.navigationBars["Zeitblock"]
+        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout))
+        let duplicate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Duplizieren")).firstMatch
+        scrollTo(duplicate)
+        duplicate.tap()
+        waitUntilGone(entry)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        eventually("Expected one original and one copy") { blocks.count == 2 }
+        undo.tap()
+        eventually("Undo did not leave just the original block") {
+            blocks.count == 1 && blocks.firstMatch.label == originalLabel
+        }
+    }
+
     func testMovingOneBlockToTomorrowClosesBothSheetsAfterSaving() {
         waitFor("Sprechstunde")
         addTimeBlockToTheLiteratureTask()
