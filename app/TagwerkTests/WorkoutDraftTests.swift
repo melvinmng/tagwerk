@@ -34,6 +34,49 @@ struct WorkoutDraftTests {
                              calendar: calendar, now: { clock.now }, waitsForHealth: true)
     }
 
+    @Test func onlyChangesToEditableWorkoutFieldsRequireConfirmation() throws {
+        let workout = WorkoutValue(id: UUID().uuidString, activity: .cycling, start: clock.now.addingTimeInterval(-3600),
+                                   minutes: 37, kilocalories: 250, sourceName: nil, isOwn: true)
+        let copy = try #require(WorkoutDraft(model: model, template: workout))
+        let originals = [
+            WorkoutDraft(model: model, existing: nil),
+            WorkoutDraft(model: model, existing: workout),
+            WorkoutDraft(model: model, existing: nil, initialActivity: .running, initialMinutes: 37),
+            copy
+        ]
+        clock.now = clock.now.addingTimeInterval(120)
+        for original in originals {
+            var draft = original
+            #expect(!draft.hasChanges(from: original))
+            draft.activity = .swimming
+            #expect(draft.hasChanges(from: original))
+            draft.activity = original.activity
+            #expect(!draft.hasChanges(from: original))
+
+            draft.minutes += 5
+            #expect(draft.hasChanges(from: original))
+            draft.minutes = original.minutes
+            #expect(!draft.hasChanges(from: original))
+
+            draft.start = original.start.addingTimeInterval(-60)
+            #expect(draft.hasChanges(from: original))
+            draft.start = original.start
+            #expect(!draft.hasChanges(from: original))
+            draft.end = original.end.addingTimeInterval(-60)
+            #expect(draft.hasChanges(from: original))
+            let minute = try #require(calendar.dateInterval(of: .minute, for: original.end))
+            draft.end = minute.start
+            #expect(!draft.hasChanges(from: original))
+
+            for text in ["0", "1..2", "0250", "300"] {
+                draft.kilocaloriesText = text
+                #expect(draft.hasChanges(from: original))
+            }
+            draft.kilocaloriesText = original.kilocaloriesText
+            #expect(!draft.hasChanges(from: original))
+        }
+    }
+
     @Test func defaultWorkoutKeepsTheOriginalEndThroughRepeatedDurationChanges() {
         let end = model.entryDate
         var draft = WorkoutDraft(model: model, existing: nil)
