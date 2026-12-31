@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import TagwerkCore
 
@@ -63,5 +64,22 @@ struct ReadingBook: Codable, Identifiable, Equatable, Sendable {
         guard canUndo, let previous = history.popLast() else { return }
         position = previous
         canUndo = false
+    }
+}
+
+extension ReadingBook.Chapter {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        title = try values.decode(String.self, forKey: .title)
+        start = try values.decode(Int.self, forKey: .start)
+        inferred = try values.decode(Bool.self, forKey: .inferred)
+        if let stored = try values.decodeIfPresent(UUID.self, forKey: .id) {
+            id = stored
+        } else {
+            // The first library format had no chapter IDs. Assign the same identity on every
+            // device so decoding a shared plan cannot create a fresh conflict on each sync.
+            let digest = SHA256.hash(data: Data("\(start)/\(title)".utf8))
+            id = digest.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
+        }
     }
 }

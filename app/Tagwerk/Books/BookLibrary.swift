@@ -8,12 +8,43 @@ import TagwerkCore
 final class BookLibrary {
     private struct State: Codable, Equatable {
         var books: [String: ReadingBook] = [:]
-        var active: String?
+        var activeIDs: Set<String> = []
         var owner: String?
         var baseline: CloudRows = [:]
         var files: [String: UUID] = [:]
         var cleanup: Set<UUID> = []
+
+        private enum CodingKeys: CodingKey { case books, activeIDs, owner, baseline, files, cleanup }
+        private enum LegacyKeys: CodingKey { case active }
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            books = try values.decode([String: ReadingBook].self, forKey: .books)
+            guard books.allSatisfy({ $0.key == $0.value.id && $0.value.valid }) else { throw CloudFailure.invalidData }
+            if values.contains(.activeIDs) {
+                activeIDs = try values.decode(Set<String>.self, forKey: .activeIDs)
+            } else {
+                let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+                if let id = try legacy.decodeIfPresent(String.self, forKey: .active) { activeIDs = [id] }
+            }
+            activeIDs.formIntersection(books.keys)
+            owner = try values.decodeIfPresent(String.self, forKey: .owner)
+            baseline = BookPlanSync.migrateBaseline(try values.decode(CloudRows.self, forKey: .baseline))
+            files = try values.decode([String: UUID].self, forKey: .files)
+            cleanup = try values.decodeIfPresent(Set<UUID>.self, forKey: .cleanup) ?? []
+        }
+
+        func rows() throws -> CloudRows {
+            try BookPlanSync.localRows(books: books, activeIDs: activeIDs)
+        }
     }
+
+    private enum SyncFailure: Error {
+        case missingPDF(String)
+    }
+
     private var state = State()
     private let folder: URL
     private var readable = true
@@ -24,16 +55,53 @@ final class BookLibrary {
     private var generation = 0
     private var localIDs = Set<String>()
     private(set) var busy = false
-    private(set) var review: CloudConflictReview?
+    private(set) var conflict: Conflict?
+    var review: CloudConflictReview? { conflict?.review }
     private(set) var syncError: String?
     var error: String?
-    var books: [ReadingBook] { state.books.values.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
-    var active: ReadingBook? { state.active.flatMap { state.books[$0] } }
+    var books: [ReadingBook] {
+        state.books.values.sorted {
+            let order = $0.title.localizedStandardCompare($1.title)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        }
+    }
+
+    var activeIDs: Set<String> { state.activeIDs }
+    var activeBooks: [ReadingBook] { books.filter { activeIDs.contains($0.id) } }
+    /// Compatibility for the import editor's presence check.
+    var active: ReadingBook? { activeBooks.first }
+
+    func sessions(on day: PlanDay) -> [ReadingBook] {
+        activeBooks.filter { $0.due(day) || $0.position.action == day }
+    }
+
+    /// A single, immutable metadata revision. Account, cache and sync state are device-specific.
+    struct Snapshot: Codable, Equatable, Sendable {
+        let books: [String: ReadingBook]
+        let activeIDs: Set<String>
+    }
+
+    /// Freeze both sides with the review, so a later edit cannot silently change what a choice means.
+    struct Conflict {
+        let review: CloudConflictReview
+        let local: Snapshot
+        let remote: Snapshot
+
+        var bookIDs: [String] {
+            Set(review.items.compactMap { $0.key.split(separator: "/").last.map(String.init) }).sorted()
+        }
+    }
+
+    func snapshot() throws -> Snapshot {
+        guard readable else { throw CloudFailure.invalidData }
+        return Snapshot(books: state.books, activeIDs: state.activeIDs)
+    }
+
     var enabled: Bool { cloud?.enabled == true }
     var configured: Bool { database != nil }
     var pending: Bool {
         if state.books.isEmpty && state.baseline.isEmpty && state.cleanup.isEmpty { return false }
-        return !state.cleanup.isEmpty || (try? rows(state).mapValues(CloudSnapshot.digest)) != state.baseline
+        return !state.cleanup.isEmpty || (try? state.rows().mapValues(CloudSnapshot.digest)) != state.baseline
     }
 
     init(folder: URL = URL.applicationSupportDirectory.appending(path: "ReadingBooks")) {
@@ -95,7 +163,7 @@ final class BookLibrary {
         guard state.books[book.id] == nil else { return }
         var next = state
         next.books[book.id] = book
-        next.active = book.id
+        next.activeIDs.insert(book.id)
         do { try persist(next) } catch { removeDownload(book.id); throw error }
         requestSync()
     }
@@ -124,24 +192,27 @@ final class BookLibrary {
     func saveUpdate(_ expected: ReadingBook, activate: Bool? = nil, delete: Bool = false,
                     change: (inout ReadingBook) -> Void) throws(UpdateFailure) {
         guard state.books[expected.id] == expected else { throw .changed }
+        guard delete || activate != nil || activeIDs.contains(expected.id) else { throw .changed }
         var next = state
         var item = expected
         change(&item)
+        guard item.id == expected.id, item.valid else { throw .changed }
         next.books[item.id] = delete ? nil : item
         if delete || activate == false {
-            if next.active == item.id { next.active = nil }
-        } else if activate == true { next.active = item.id }
+            next.activeIDs.remove(item.id)
+        } else if activate == true {
+            next.activeIDs.insert(item.id)
+        }
+        guard next != state else { return }
         do { try persist(next) } catch { throw .write(error.localizedDescription) }
         requestSync()
     }
 
-    private func rows(_ value: State) throws -> CloudRows {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        var data: CloudRows = ["library/version": Data([1])]
-        for item in value.books.values { data["BookFile/" + item.id] = try encoder.encode(item) }
-        if let active = value.active { data["library/active"] = Data(active.utf8) }
-        return data
+    func resume(_ book: ReadingBook, on day: PlanDay) {
+        guard !activeIDs.contains(book.id), book.position.read < book.last else { return }
+        update(book, activate: true) { item in
+            if item.position.next < day { item.change { $0.next = day } }
+        }
     }
 
     func download(_ id: String) async throws {
@@ -164,7 +235,7 @@ final class BookLibrary {
     }
 
     func stopSync() {
-        review = nil
+        conflict = nil
         generation += 1
         syncing?.cancel()
         retry = false
@@ -173,7 +244,7 @@ final class BookLibrary {
     func requestSync(_ resolution: CloudResolution? = nil) {
         guard readable, enabled, let database else { return }
         guard syncing == nil else { retry = true; return }
-        review = nil
+        conflict = nil
         let token = generation
         busy = true
         syncing = Task {
@@ -185,11 +256,17 @@ final class BookLibrary {
             do {
                 try await reconcile(database, resolution: resolution)
                 syncError = nil
-                review = nil
+                conflict = nil
             } catch CloudFailure.conflict {
                 syncError = String(localized: "Bücher wurden auf beiden Geräten geändert. Welche Änderungen sollen bei Konflikten gelten?")
             } catch CloudFailure.changed {
                 retry = true
+            } catch SyncFailure.missingPDF(let title) {
+                syncError = String(localized: "Für „\(title)“ fehlt die PDF-Datei in iCloud. Importiere das Original erneut, um die lokale Fassung zu behalten.")
+            } catch CloudFailure.newerVersion {
+                syncError = String(localized: "Aktualisiere Tagwerk, um den iCloud-Stand zu lesen.")
+            } catch CloudFailure.invalidData, is DecodingError {
+                syncError = String(localized: "Die Daten konnten nicht vollständig gelesen werden. Der Abgleich wurde angehalten.")
             } catch CloudFailure.accountChanged {
                 syncError = String(localized: "Der Apple Account hat gewechselt. Melde dich mit dem bisherigen Account an, um fortzufahren.")
             } catch let failure as CKError where failure.code == .quotaExceeded {
@@ -213,6 +290,7 @@ final class BookLibrary {
         try Task.checkCancellation()
         guard remote != nil || state.baseline.isEmpty else { throw CloudFailure.missingSnapshot }
         guard try await database.account() == owner else { throw CloudFailure.accountChanged }
+        let there = try BookPlanSync.remoteRows(remote)
         if !state.cleanup.isEmpty {
             // A timed-out manifest write may actually have succeeded. Never remove a live asset.
             let live = Set(remote?.files.values.map { $0 } ?? [])
@@ -227,43 +305,38 @@ final class BookLibrary {
             try persist(clean)
         }
         if remote == nil && state.books.isEmpty { return }
-        guard remote == nil || remote?.rows["library/version"] == Data([1]) else { throw CloudFailure.newerVersion }
         let original = state
-        let here = try rows(original)
+        let here = try original.rows()
         let merged: CloudRows
-        switch CloudMerge.merge(local: here, remote: remote?.rows ?? [:], baseline: original.baseline,
+        switch CloudMerge.merge(local: here, remote: there, baseline: original.baseline,
                                 defaults: [:], resolution: resolution) {
         case .merged(let rows):
-            merged = rows
+            merged = try BookPlanSync.keepingPairs(rows, local: here, remote: there)
         case .needsReview(let current):
-            review = current
+            conflict = try Conflict(review: current, local: snapshot(), remote: BookPlanSync.contents(of: there))
             throw CloudFailure.conflict
         }
-        guard merged["library/version"] == Data([1]) else { throw CloudFailure.newerVersion }
+        let contents = try BookPlanSync.contents(of: merged)
         var next = original
         next.owner = owner
-        next.books = [:]
-        next.active = merged["library/active"].flatMap { String(data: $0, encoding: .utf8) }
-        var snapshot = CloudSnapshot(rows: merged)
+        next.books = contents.books
+        next.activeIDs = contents.activeIDs
+        var snapshot = try BookPlanSync.manifest(merged, activeIDs: contents.activeIDs)
         var uploads: [UUID: URL] = [:]
-        for (key, data) in merged where key.hasPrefix("BookFile/") {
-            let item = try JSONDecoder().decode(ReadingBook.self, from: data)
-            guard item.valid, key == "BookFile/" + item.id else { throw CloudFailure.invalidData }
-            next.books[item.id] = item
+        for item in contents.books.values {
+            let key = "BookFile/" + item.id
             if let asset = remote?.files[key] {
                 snapshot.files[key] = asset
             } else {
                 let url = file(item.id)
-                guard stored(item.id), try await Task.detached(operation: { try BookPDF.digest(url) }).value == item.id
-                else { throw CloudFailure.invalidData }
+                guard stored(item.id) else { throw SyncFailure.missingPDF(item.title) }
+                guard try await Task.detached(operation: { try BookPDF.digest(url) }).value == item.id else {
+                    throw CloudFailure.invalidData
+                }
                 let asset = UUID()
                 uploads[asset] = url
                 snapshot.files[key] = asset
             }
-        }
-        if let active = next.active, next.books[active] == nil {
-            next.active = nil
-            snapshot.rows["library/active"] = nil
         }
         try Task.checkCancellation()
         guard state == original else { throw CloudFailure.changed }
@@ -282,13 +355,13 @@ final class BookLibrary {
         try Task.checkCancellation()
         next.cleanup = state.cleanup.subtracting(snapshot.files.values)
         next.files = snapshot.files
-        next.baseline = snapshot.rows.mapValues(CloudSnapshot.digest)
+        next.baseline = merged.mapValues(CloudSnapshot.digest)
         var comparison = state
         comparison.cleanup = original.cleanup
         if comparison != original {
             // Preserve edits made during an upload and merge against the acknowledged local rows.
             var latest = state
-            for key in Set(here.keys).union(next.baseline.keys) where here[key] == snapshot.rows[key] {
+            for key in Set(here.keys).union(next.baseline.keys) where here[key] == merged[key] {
                 latest.baseline[key] = next.baseline[key]
                 latest.files[key] = next.files[key]
             }

@@ -16,7 +16,6 @@ struct BooksPage: View {
     @State private var draft: Draft?
     @State private var work: Task<Void, Never>?
     @State private var removing: ReadingBook?
-    @State private var activating: ReadingBook?
     @State private var excerpt: BookExcerpt?
     @State private var editing: ReadingBook?
     @State private var shift = false
@@ -62,23 +61,20 @@ struct BooksPage: View {
         } message: { book in
             Text("„\(book.title)“ mit Plan und Verlauf wird beim nächsten Abgleich auch aus iCloud gelöscht. Original und Exporte bleiben erhalten.")
         }
-        .alert("Plan fortsetzen?", isPresented: Binding(get: { activating != nil }, set: { if !$0 { activating = nil } }),
-               presenting: activating) { book in
-            Button("Fortsetzen") {
-                library.update(book, activate: true) { item in
-                    item.change { $0.next = max($0.next, day) }
-                }
-            }
-            Button("Abbrechen", role: .cancel) {}
-        } message: { _ in Text("Ein anderer laufender Plan wird pausiert.") }
         .alert("Dieses Buch ist bereits vorhanden. Dein Lesestand bleibt erhalten.", isPresented: $duplicate) {
             Button("OK") {}
+        }
+        .alert("Bücher", isPresented: Binding(get: { library.error != nil }, set: { if !$0 { library.error = nil } }),
+               presenting: library.error) { _ in
+            Button("Schließen") { library.error = nil }
+        } message: { detail in
+            Text(verbatim: detail)
         }
         .onDisappear { work?.cancel() }
     }
 
     @ViewBuilder private func searchResults(_ term: String) -> some View {
-        let results = BookSearchResult.matches(in: library.books, activeID: library.active?.id, query: term)
+        let results = BookSearchResult.matches(in: library.books, activeID: nil, query: term)
         if results.isEmpty {
             Text("Keine Treffer für „\(term)“.").foregroundStyle(.secondaryText)
         }
@@ -87,9 +83,9 @@ struct BooksPage: View {
                 VStack(alignment: .leading) {
                     Text(result.title).font(.headline)
                     switch result.status {
-                    case .active: Text("Aktiv")
-                    case .paused: Text("Pausiert")
                     case .finished: Text("Buch beendet")
+                    case .active, .paused:
+                        if library.activeIDs.contains(result.id) { Text("Aktiv") } else { Text("Pausiert") }
                     }
                     if let pages = result.titlePages {
                         Text(bookPages(pages)).font(.footnote)
@@ -108,48 +104,52 @@ struct BooksPage: View {
 
     @ViewBuilder private var libraryContent: some View {
         @Bindable var settings = environment.settings
-        if let book = library.active {
+        let books = library.books
+        let active = books.filter { library.activeIDs.contains($0.id) }
+        if environment.modules.isEnabled(.books), !books.isEmpty {
             Section {
-                Text(book.title).font(.headline)
-                let offset = (book.chapters.first?.start ?? 1) - 1
-                ProgressView(value: Double(book.position.read - offset), total: Double(book.last - offset))
-                Text("\(book.position.read - offset) von \(book.last - offset) Seiten")
+                Toggle("Im Tagesabschluss zeigen", isOn: $settings.booksInEvening)
+                    .accessibilityIdentifier("books.evening")
+            } footer: {
+                Text("Jeder aktive Leseplan hat seinen eigenen Tagesabschnitt.")
+                    .foregroundStyle(.secondaryText)
             }
-            BookSession(book: book, day: day)
+        }
+        ForEach(active) { book in
+            BookSession(book: book, day: day, showsProgress: true)
             Section {
-                if environment.modules.isEnabled(.books) {
-                    Toggle("Im Tagesabschluss zeigen", isOn: $settings.booksInEvening)
-                }
                 if book.position.read < book.last {
                     Button("Plan verschieben") { shift = true; editing = book }
+                        .bookAction("shift", for: book)
                     Button("Neu verteilen") { shift = false; editing = book }
+                        .bookAction("redistribute", for: book)
                     Button("Pausieren") { library.update(book, activate: false) }
+                        .bookAction("pause", for: book)
                 } else {
                     Button("Plan archivieren") { library.update(book, activate: false) }
+                        .bookAction("archive", for: book)
                 }
-            } header: {
-                Text("Leseplan").foregroundStyle(.secondaryText)
-            }
-            fileActions(book)
-        }
-        ForEach(library.books.filter { $0.id != library.active?.id }) { book in
-            Section {
-                if book.position.read < book.last {
-                    Button("Plan fortsetzen") { activating = book }
-                } else { Text("Buch beendet") }
                 fileActions(book)
             } header: {
-                Text(book.title).foregroundStyle(.secondaryText)
+                Text("Leseplan für „\(book.title)“")
+                    .textCase(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+        ForEach(books.filter { !library.activeIDs.contains($0.id) }) { book in
+            Section {
+                Text(book.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if book.position.read < book.last {
+                    Button("Plan fortsetzen") { library.resume(book, on: day) }
+                        .bookAction("resume", for: book)
+                } else { Text("Buch beendet") }
+                fileActions(book)
             }
         }
         if environment.modules.isEnabled(.books) { importSection }
         cloudSection
-        if let error = library.error {
-            Section {
-                Text(error)
-                Button("Schließen") { library.error = nil }
-            }
-        }
     }
 
     private var importSection: some View {
@@ -175,9 +175,20 @@ struct BooksPage: View {
                 if let failure = library.syncError { Text(failure) }
                 else if library.pending { Text("Abgleich ausstehend") }
                 else { Text("Mit iCloud abgeglichen") }
-                if let review = library.review {
-                    Button("Lokale Änderungen übernehmen") { library.requestSync(CloudResolution(review: review, choice: .local)) }
-                    Button("iCloud-Änderungen übernehmen") { library.requestSync(CloudResolution(review: review, choice: .remote)) }
+                if let conflict = library.conflict {
+                    ForEach(conflict.bookIDs, id: \.self) { id in
+                        VStack(alignment: .leading) {
+                            if let book = conflict.local.books[id] ?? conflict.remote.books[id] {
+                                Text(book.title).font(.headline)
+                            }
+                            if conflict.local.books[id] == nil { Text("Dieses Gerät: gelöscht") }
+                            if conflict.remote.books[id] == nil { Text("iCloud: gelöscht") }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                    }
+                    Button("Lokale Änderungen übernehmen") { library.requestSync(CloudResolution(review: conflict.review, choice: .local)) }
+                    Button("iCloud-Änderungen übernehmen") { library.requestSync(CloudResolution(review: conflict.review, choice: .remote)) }
                 } else { Button("Jetzt abgleichen") { library.requestSync() } }
             }
         } header: {
@@ -200,13 +211,17 @@ struct BooksPage: View {
                 }
             }
         }
+        .accessibilityHint(Text(verbatim: book.title))
         DisclosureGroup("Buchdatei") {
             if library.stored(book.id) {
                 Text("Offline verfügbar")
                 Button("PDF öffnen") { previewURL = library.file(book.id) }
+                    .bookAction("open", for: book)
                 Button("PDF exportieren") { exporting = library.file(book.id) }
+                    .bookAction("exportPDF", for: book)
                 if library.uploaded(book.id) {
                     Button("Download entfernen") { library.removeDownload(book.id) }
+                        .bookAction("removeDownload", for: book)
                 }
             } else {
                 Button("PDF laden") {
@@ -215,7 +230,9 @@ struct BooksPage: View {
                         do { try await library.download(book.id) }
                         catch { library.error = String(localized: "Download fehlgeschlagen. Prüfe iCloud oder importiere das Original erneut.") }
                     }
-                }.disabled(work != nil || !library.enabled)
+                }
+                .bookAction("download", for: book)
+                .disabled(work != nil || !library.enabled)
             }
             Button("Plan exportieren") {
                 do {
@@ -224,8 +241,11 @@ struct BooksPage: View {
                     exporting = url
                 } catch { library.error = error.localizedDescription }
             }
+            .bookAction("exportPlan", for: book)
             Button("Buch überall löschen", role: .destructive) { removing = book }
+                .bookAction("delete", for: book)
         }
+        .accessibilityHint(Text(verbatim: book.title))
     }
 
     private func scan(_ url: URL) {
