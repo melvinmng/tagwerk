@@ -135,7 +135,7 @@ struct MeetingFollowUpActionSheet: View {
                             .keyboardDoneButton()
                         if containsAddress { Text("Bitte entferne E-Mail-Adressen.").foregroundStyle(.redText) }
                     } footer: {
-                        Text("Nur die hier eingegebenen Aufgabenfelder werden nach deiner Freigabe an das Ziel gesendet.")
+                        WrappingTextLabel.footnote("Nur die hier eingegebenen Aufgabenfelder werden nach deiner Freigabe an das Ziel gesendet.")
                     }
                     destination
                     Section {
@@ -187,7 +187,7 @@ struct MeetingFollowUpActionSheet: View {
         switch source {
         case .local:
             Section {
-                Toggle("Als wartend markieren", isOn: $waiting)
+                WrappingToggle("Als wartend markieren", isOn: $waiting)
                     .accessibilityIdentifier(AccessibilityID.Meeting.waiting)
                 if waiting {
                     TextField(form: "Warten auf", text: $person, axis: .vertical).frame(minHeight: 44)

@@ -241,7 +241,10 @@ final class BooksUITests: UITestCase {
         let undo = action("undo", book: "Alpenlicht")
         undo.tap()
         waitUntilGone(undo)
-        let keep = action("keepPace", book: "Alpenlicht", above: true)
+        // Undo inserts the entire pace section again. Anchor on the stable
+        // preceding row before scrolling down through the restored suggestion.
+        _ = action("focus", book: "Alpenlicht", above: true)
+        let keep = action("keepPace", book: "Alpenlicht")
         XCTAssertEqual(keep.label, "Keep current reading pace")
         keep.tap()
         waitUntilGone(keep)

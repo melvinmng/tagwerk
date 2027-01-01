@@ -75,8 +75,9 @@ final class StudyScheduleUITests: DayPlannerUITestCase {
         XCTAssertFalse(booked.label.contains("Atlas") || booked.label.contains("Island"))
         booked.tap()
         let start = app.buttons["study.block.startFocus"].firstMatch
-        XCTAssertTrue(start.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["entry.title"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         dragUntilClearOfBars(start, towardsTopWhileAbsent: false, what: "Start from calendar")
+        XCTAssertTrue(start.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(start.label, english ? "Start study focus" : "Lernfokus starten")
         XCTAssertGreaterThanOrEqual(start.frame.height, Self.minimumTapTarget)
         for text in ["Island", "Atlas", "Private question"] {

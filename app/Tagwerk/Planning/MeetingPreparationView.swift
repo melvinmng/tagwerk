@@ -27,11 +27,17 @@ struct MeetingPreparationView: View {
                     }
                 }
                 if let linked = briefing.linked {
-                    Section("Verknüpfte Aufgabe") { Text(verbatim: MeetingMatcher.displayText(linked.title)) }
+                    Section {
+                        WrappingTextLabel(text: MeetingMatcher.displayText(linked.title))
+                    } header: {
+                        sectionTitle("Verknüpfte Aufgabe")
+                    }
                 }
                 if !briefing.waiting.isEmpty {
-                    Section("Jetzt nachfragen") {
+                    Section {
                         ForEach(briefing.waiting) { row in detail(row.title, row.note) }
+                    } header: {
+                        sectionTitle("Jetzt nachfragen")
                     }
                 }
                 if let previous = briefing.previous {
@@ -63,10 +69,15 @@ struct MeetingPreparationView: View {
         }
     }
 
+    private func sectionTitle(_ title: LocalizedStringResource) -> some View {
+        WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     private func detail(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: MeetingMatcher.displayText(title)).font(.headline)
-            if !text.isEmpty { Text(verbatim: MeetingMatcher.displayText(text)) }
+            WrappingTextLabel(text: MeetingMatcher.displayText(title), style: .headline)
+            if !text.isEmpty { WrappingTextLabel(text: MeetingMatcher.displayText(text)) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
