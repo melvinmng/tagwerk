@@ -16,9 +16,9 @@ struct BookSession: View {
     @Environment(AppEnvironment.self) private var environment
     let book: ReadingBook
     let day: PlanDay
+    @Binding var reading: ReadingBook?
     var showsProgress = false
     @State private var excerpt: BookExcerpt?
-    @State private var reading: ReadingBook?
     @State private var editing: ReadingBook?
     @State private var shifting = false
     @State private var failure: BookLibrary.UpdateFailure?
@@ -96,7 +96,6 @@ struct BookSession: View {
         } message: {
             Text(verbatim: failure?.message ?? "")
         }
-        .sheet(item: $reading) { BookReader(book: $0, day: day) }
         .sheet(item: $excerpt) { BookSummary(excerpt: $0) }
         .sheet(isPresented: $shifting) { BookPlanEditor(book: book, shift: true, day: day, calendar: calendar) }
         .sheet(item: $editing) { snapshot in

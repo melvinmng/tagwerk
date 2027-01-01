@@ -11,6 +11,7 @@ struct BooksPage: View {
     }
 
     @Environment(AppEnvironment.self) private var environment
+    @State private var reading: ReadingBook?
     @State private var previewURL: URL?
     @State private var choosing = false
     @State private var draft: Draft?
@@ -42,6 +43,7 @@ struct BooksPage: View {
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.pdf]) { result in
             do { scan(try result.get()) } catch { library.error = error.localizedDescription }
         }
+        .sheet(item: $reading) { BookReader(book: $0, day: day) }
         .sheet(item: $draft) { item in
             BookPlanEditor(book: item.book, copy: item.url, day: day, calendar: environment.routines.calendar)
         }
@@ -116,7 +118,7 @@ struct BooksPage: View {
             }
         }
         ForEach(active) { book in
-            BookSession(book: book, day: day, showsProgress: true)
+            BookSession(book: book, day: day, reading: $reading, showsProgress: true)
             Section {
                 if book.position.read < book.last {
                     Button("Plan verschieben") { shift = true; editing = book }
