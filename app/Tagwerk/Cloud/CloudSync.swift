@@ -9,6 +9,7 @@ final class CloudSync {
         var account: String
         var hashes: CloudRows?
         var date: Date?
+        var profileGeneration: UUID?
     }
 
     private(set) var enabled: Bool
@@ -234,6 +235,11 @@ final class CloudSync {
             let playbooks = try CloudLocalStore.playbooks(from: remote.rows)
             tracksPlaybooks = remote.playbooksVersion != nil || !playbooks.isEmpty
             var baseline = FocusProfileCloud.baseline(state?.hashes, for: remote)
+            // The excluded index can disappear while SwiftData and its checkpoint survive.
+            // Keep other tables' history even if a new profile was saved before reconnecting.
+            if remote.focusProfilesVersion != nil, !local.focusProfiles.matchesCheckpoint(generation: state?.profileGeneration) {
+                baseline = baseline?.filter { !FocusProfileCloud.isProfile($0.key) }
+            }
             if !tracksPlaybooks && hasLocalPlaybooks {
                 // Older clients cannot express a playbook deletion, even after a previous sync.
                 baseline = baseline?.filter { !$0.key.hasPrefix(playbookPrefix) }
@@ -321,7 +327,8 @@ final class CloudSync {
             try local.apply(merged, downloads: downloads)
         }
         do {
-            try save(Checkpoint(account: account, hashes: merged.mapValues(CloudSnapshot.digest), date: Date()))
+            try save(Checkpoint(account: account, hashes: merged.mapValues(CloudSnapshot.digest), date: Date(),
+                                profileGeneration: local.focusProfiles.generation))
         } catch {
             // The import has already committed, even when the checkpoint cannot be written.
             if merged != original { await refresh() }

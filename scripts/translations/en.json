@@ -6412,7 +6412,7 @@
   "Wähle einen Tag im gewünschten Monat. Angezeigt werden Termine aus Fristenkalendern und als Frist markierte Termine.": "Choose any day in the month. Events from deadline calendars and events marked as deadlines appear here.",
   "Übungsaufgabe": "Practice task",
   "Übungsaufgaben": "Practice tasks",
-  "Fokusprofile mit Timer, Anspruch und Aufgabenfiltern": "Focus profiles with timers, demand ratings and task filters",
+  "Fokusprofile mit Timer, Anspruch und Aufgabenfiltern. Fehlt der Profilbestand beim Sichern, bleiben vorhandene Profile beim Wiederherstellen erhalten.": "Focus profiles with timers, demand ratings and task filters. If the local catalog is missing when you back up, restoring the backup leaves existing profiles unchanged.",
   "Fokusprofile sind nur mit Backup-Passwort gesichert.": "Focus profiles are only backed up with a backup password.",
   "Bildschirmzeit-Freigabe, App-Auswahl und laufender Fokus": "Screen Time permission, app selections and the current focus session",
   "Die Fokusprofile konnten nicht geladen werden.": "Focus profiles couldn’t be loaded.",

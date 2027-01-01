@@ -140,7 +140,7 @@ Unter **Fokus starten → Fokusprofil wählen** kannst du Timer, Standard-Anspru
 
 Die Bildschirmzeit-Freigabe und die Auswahl erlaubter Apps gelten pro Gerät. Neue oder durch einen Import geänderte Profile starten ohne App-Sperre. Wähle die erlaubten Apps unter **Profil bearbeiten** erneut. Bei unveränderten Profilen bleibt die lokale Auswahl erhalten. Ein Abgleich oder eine Wiederherstellung startet keinen Timer und ändert keine laufende Sitzung.
 
-Nur verschlüsselte Tagwerk-Sicherungen und verschlüsselte Sicherheitskopien enthalten Fokusprofile. Die Wiederherstellung ersetzt den gesamten enthaltenen Profilbestand. Ein ausdrücklich leerer Bestand entfernt alle Profile. Ältere Dateien ohne Profilbereich und unverschlüsselte Dateien lassen die Profile unverändert. Die App-Auswahl ist auch in verschlüsselten Dateien nicht enthalten.
+Nur verschlüsselte Tagwerk-Sicherungen und verschlüsselte Sicherheitskopien enthalten Fokusprofile. Die Wiederherstellung ersetzt den gesamten enthaltenen Profilbestand. Ein ausdrücklich leerer Bestand entfernt alle Profile. Fehlt der lokale Profilbestand beim Sichern, enthält auch eine verschlüsselte Datei keinen Profilbereich. Dateien ohne Profilbereich lassen vorhandene Profile unverändert. Nach einem Gerätewechsel lädt Tagwerk die fehlenden Profile beim nächsten Abgleich aus iCloud. Bis dahin neu angelegte Profile bleiben erhalten. Die App-Auswahl ist auch in verschlüsselten Dateien nicht enthalten.
 
 ## App-Sperre im Fokus-Timer
 

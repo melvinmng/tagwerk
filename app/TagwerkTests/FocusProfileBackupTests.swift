@@ -22,6 +22,43 @@ struct FocusProfileBackupTests {
                                  focusProfiles: profiles, wakePlansRestorer: alarms)
     }
 
+    @Test func missingIndexOmitsProfilesFromEncryptedCopiesButStoredEmptyCatalogClearsThem() throws {
+        let support = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: support) }
+        let original = FocusProfileStore.deviceStore(in: support)
+        let profile = try original.save(FocusProfile(name: "Read"), selectionID: UUID())
+        try FileManager.default.removeItem(at: support.appending(path: "FocusProfiles/index.json"))
+        let missing = FocusProfileStore.deviceStore(in: support)
+        let source = try ModelContainerFactory.make(inMemory: true)
+        let writer = try service(source, missing)
+        try writer.enableEncryption(with: material)
+        let target = try ModelContainerFactory.make(inMemory: true)
+        let local = FocusProfileStore()
+        let key = UUID()
+        try local.save(profile, selectionID: key)
+        try local.select(.manual(profile.id))
+        let receiver = try service(target, local)
+        for data in [try writer.makeBackupFile().data, try writer.makeSafetyCopyData()] {
+            #expect(BackupCrypto.isEncrypted(data))
+            let inspection = try receiver.inspectFile(data, password: password)
+            #expect(inspection.entities.focusProfiles == nil)
+            try receiver.restore(inspection)
+            #expect(local.preferred == profile && local.selectionID(for: profile) == key)
+        }
+
+        try missing.save(profile, selectionID: nil)
+        try FocusShieldController().deleteProfile(profile, from: missing)
+        let reopened = try service(source, FocusProfileStore.deviceStore(in: support))
+        try reopened.enableEncryption(with: material)
+        for data in [try reopened.makeBackupFile().data, try reopened.makeSafetyCopyData()] {
+            #expect(BackupCrypto.isEncrypted(data))
+            let inspection = try receiver.inspectFile(data, password: password)
+            #expect(inspection.entities.focusProfiles == FocusProfileCatalog())
+            try receiver.restore(inspection)
+            #expect(local.catalog.profiles.isEmpty && local.preferred == nil)
+        }
+    }
+
     @Test func onlyEncryptedArchivesAndSafetyCopiesCarryProfilesAndNeverSessionOrDeviceChoices() throws {
         let source = try ModelContainerFactory.make(inMemory: true)
         let profiles = FocusProfileStore()

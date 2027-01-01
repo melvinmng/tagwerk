@@ -26,7 +26,7 @@ enum BackupCoverage {
     /// The catalog lives outside SwiftData. Screen Time choices are never portable.
     static func focusProfiles(encrypted: Bool) -> String {
         encrypted
-            ? String(localized: "Fokusprofile mit Timer, Anspruch und Aufgabenfiltern")
+            ? String(localized: "Fokusprofile mit Timer, Anspruch und Aufgabenfiltern. Fehlt der Profilbestand beim Sichern, bleiben vorhandene Profile beim Wiederherstellen erhalten.")
             : String(localized: "Fokusprofile sind nur mit Backup-Passwort gesichert.")
     }
 

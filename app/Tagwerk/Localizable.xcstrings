@@ -26401,12 +26401,12 @@
         }
       }
     },
-    "Fokusprofile mit Timer, Anspruch und Aufgabenfiltern": {
+    "Fokusprofile mit Timer, Anspruch und Aufgabenfiltern. Fehlt der Profilbestand beim Sichern, bleiben vorhandene Profile beim Wiederherstellen erhalten.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Focus profiles with timers, demand ratings and task filters"
+            "value": "Focus profiles with timers, demand ratings and task filters. If the local catalog is missing when you back up, restoring the backup leaves existing profiles unchanged."
           }
         }
       }

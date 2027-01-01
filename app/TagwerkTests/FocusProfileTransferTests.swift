@@ -15,6 +15,23 @@ struct FocusProfileTransferTests {
         return value
     }
 
+    @Test func undoOfFirstImportRestoresMissingIndexAndLegacyEmptyIndexRemainsExplicit() throws {
+        let support = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: support) }
+        let store = FocusProfileStore.deviceStore(in: support)
+        #expect(try store.portableCatalog() == nil)
+        let undo = try #require(try store.replaceCatalog(.init(profiles: [profile()])))
+        try undo()
+        #expect(try store.portableCatalog() == nil)
+        #expect(try FocusProfileStore.deviceStore(in: support).portableCatalog() == nil)
+
+        let data = Data(#"{"catalog":{"profiles":[]}}"#.utf8)
+        try data.write(to: support.appending(path: "FocusProfiles.json"))
+        let legacy = FocusProfileStore.deviceStore(in: support)
+        #expect(try legacy.portableCatalog() == FocusProfileCatalog())
+        #expect(legacy.matchesCheckpoint(generation: nil))
+    }
+
     @Test func deviceIndexMigratesOnceAndKeepsLocalSelectionsOutOfThePortableCatalog() throws {
         let support = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: support) }
@@ -41,7 +58,7 @@ struct FocusProfileTransferTests {
         reordered.labels = Set(original.labels.reversed())
         reordered.sources = Set(original.sources.reversed())
         reordered.projectKeys = Set(original.projectKeys.reversed())
-        let rows = try FocusProfileCloud.rows(for: local.portableCatalog())
+        let rows = try FocusProfileCloud.rows(for: #require(try local.portableCatalog()))
         #expect(try FocusProfileCloud.rows(for: .init(profiles: [reordered])) == rows)
         let name = "FocusProfile/" + original.id.uuidString
         let data = try #require(rows[name])
