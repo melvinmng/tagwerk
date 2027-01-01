@@ -11,7 +11,7 @@ struct DecisionHistory: View {
     @State private var now = UITestMode.now()
     let create: () -> Void
     let open: (DecisionCard) -> Void
-    let setProtection: (Bool) -> Void
+    let setProtection: @MainActor @Sendable (Bool) -> Void
 
     private var calendar: Calendar { environment.planning.calendar }
     private var due: [DecisionCard] {
