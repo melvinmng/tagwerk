@@ -6492,7 +6492,9 @@
   "Lernzeit: %lld von %lld Min.": "Study time: %lld of %lld min",
   "Lernplan wird berechnet …": "Calculating study plan…",
   "Prüfungstermin nicht bestätigt. Dieses Ziel fehlt in der Berechnung.": "Exam date unconfirmed. This goal is excluded from the calculation.",
-  "Der Kalenderzeitraum umfasst vier Jahre. Spätere Fristen fehlen in der Berechnung.": "The calendar covers four years. Later deadlines are excluded from the calculation.",
+  "Nicht alle Lernziele konnten berechnet werden. Die Summen sind unvollständig.": "Some study goals could not be calculated. The totals are incomplete.",
+  "Dieses Ziel fehlt in der Berechnung. Prüfe das Prüfungsdatum oder versuche es später erneut.": "This goal is excluded from the calculation. Check the exam date or try again later.",
+  "Prüfungsdatum ungültig. Wähle einen neuen Termin oder ein manuelles Datum.": "Invalid exam date. Choose another event or enter a date manually.",
   "Erstes Lernen: %lld Min.": "Initial study: %lld min",
   "Wiederholungen: %lld Min.": "Reviews: %lld min"
 }

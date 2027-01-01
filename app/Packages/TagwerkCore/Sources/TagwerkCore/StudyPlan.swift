@@ -104,6 +104,7 @@ public struct StudyPlan: Codable, Equatable, Sendable {
         try Self.validate(today, in: calendar)
         var budget = Budget(bookedToday: bookedToday)
         for capacity in capacities.sorted(by: { $0.day < $1.day }) where capacity.day >= today {
+            try Task.checkCancellation()
             try Self.validate(capacity.day, in: calendar)
             guard budget.days.last?.day != capacity.day else { throw PlanningError.duplicateDay(capacity.day) }
             let reserved = taskBudget?.reservedMinutes[capacity.day] ?? 0
@@ -115,6 +116,7 @@ public struct StudyPlan: Codable, Equatable, Sendable {
         var goalIDs = Set<UUID>()
         var unitIDs = Set<UUID>()
         for goal in goals {
+            try Task.checkCancellation()
             guard goalIDs.insert(goal.id).inserted else { throw PlanningError.duplicateGoal(goal.id) }
             guard goal.bufferDays >= 0 else { throw PlanningError.negativeBuffer(goal.id) }
             for unit in goal.units {
@@ -151,6 +153,7 @@ public struct StudyPlan: Codable, Equatable, Sendable {
         guard calendar.identifier == .gregorian else { throw PlanningError.invalidCalendar }
         try validate(today, in: calendar)
         return try goals.compactMap { goal -> PlanDay? in
+            try Task.checkCancellation()
             guard goal.bufferDays >= 0 else { throw PlanningError.negativeBuffer(goal.id) }
             guard let exam = goal.exam.day(calendar: calendar, resolve: resolveEvent) else { return nil }
             try validate(exam, in: calendar)
@@ -174,6 +177,7 @@ public struct StudyPlan: Codable, Equatable, Sendable {
     private static func weeklyLoads(_ days: [Day], calendar: Calendar) throws -> [Week] {
         var weeks: [Week] = []
         for day in days {
+            try Task.checkCancellation()
             guard let week = calendar.dateInterval(of: .weekOfYear, for: day.day.startDate(in: calendar)) else {
                 throw PlanningError.invalidDay(day.day)
             }
@@ -315,6 +319,7 @@ extension StudyPlan {
                 }
             }
             for unit in units {
+                try Task.checkCancellation()
                 let demand = try Demand(unit: unit, today: today, window: window)
                 let load = try allocate(demand, unit: unit, goalID: window.goal.id, today: today)
                 deficit = try sum(deficit, load.shortfallMinutes)

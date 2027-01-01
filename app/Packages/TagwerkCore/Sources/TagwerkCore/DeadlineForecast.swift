@@ -130,6 +130,7 @@ public struct DeadlineForecast: Sendable {
                                        recurrenceRules: [TaskID: RecurrenceRule]) throws -> [DeadlineCapacity] {
         let ordered = inputs.sorted { $0.day < $1.day }
         for (previous, next) in zip(ordered, ordered.dropFirst()) {
+            try Task.checkCancellation()
             let expected = previous.day.adding(days: 1, calendar: calendar)
             guard next.day != previous.day else { throw CoverageError.duplicateDay(next.day) }
             guard next.day == expected else { throw CoverageError.missingDay(expected) }
@@ -143,6 +144,7 @@ public struct DeadlineForecast: Sendable {
                                    now: Date, calendar: Calendar) throws -> [DeadlineCapacity] {
         var pending: [TaskID: [(day: PlanDay, minutes: Int)]] = [:]
         return try inputs.map { input in
+            try Task.checkCancellation()
             var adjusted = input
             for (id, minutes) in input.recurringMinutes {
                 guard let blocks = pending.removeValue(forKey: id), let rule = rules[id],

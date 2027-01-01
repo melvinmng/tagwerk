@@ -16,11 +16,12 @@ struct StudyScheduleTests {
     private func snapshot(access: Bool = true, events: [CalendarEvent] = [], tasks: [TaskItem] = [],
                           assignments: [TaskID: PlanDay] = [:], anchors: [TaskID: DueDate] = [:],
                           worked: [TaskID: Int] = [:], expected: [String: Int] = [:],
-                          linked: TaskID? = nil, recurring: TaskID? = nil) -> DeadlineCapacitySnapshot {
+                          linked: TaskID? = nil, recurring: TaskID? = nil, through end: PlanDay? = nil) -> DeadlineCapacitySnapshot {
         let now = day(18).date(wallMinutes: 540, calendar: calendar)
-        let days = (18...20).map { number -> DeadlineCapacitySnapshot.Day in
-            let date = day(number)
-            let links: [String: TaskID] = number == 18 ? linked.map { ["block": $0] } ?? [:] : [:]
+        let count = day(18).days(to: end ?? day(20), calendar: calendar)
+        let days = (0...count).map { offset -> DeadlineCapacitySnapshot.Day in
+            let date = day(18).adding(days: offset, calendar: calendar)
+            let links: [String: TaskID] = offset == 0 ? linked.map { ["block": $0] } ?? [:] : [:]
             let block = CalendarEvent(id: "block", externalID: nil, calendarID: "test", title: "Work", start: now,
                                       end: now.addingTimeInterval(30 * 60), isAllDay: false, url: nil, isBusy: true, version: "1")
             let hours = WorkHours(startMinutes: 540, endMinutes: 660)
@@ -88,21 +89,108 @@ struct StudyScheduleTests {
         #expect(ambiguous.session(for: event) == nil)
     }
 
-    @Test func distantDeadlineDoesNotBlockNearerGoalsOrExpandTheCalendarRead() throws {
-        func archive(exam: PlanDay) throws -> StudyGoalArchive {
-            let unit = StudyUnit(title: "Unit", initialMinutes: 30, reviewMinutes: 5)
-            return try StudyGoalArchive(goal: StudyGoal(title: "Exam", exam: .manual(exam), units: [unit]))
-        }
-        let near = try archive(exam: day(19))
-        let far = try archive(exam: PlanDay(year: 9999, month: 12, day: 31))
-        let values = [far, near]
-        let window = StudyReadWindow(archives: values, today: day(18), calendar: calendar)
+    private func archive(_ exam: StudyExam, buffer: Int = 0) throws -> StudyGoalArchive {
+        let unit = StudyUnit(title: "Unit", initialMinutes: 30, reviewMinutes: 5)
+        return try StudyGoalArchive(goal: StudyGoal(title: "Exam", exam: exam, bufferDays: buffer, units: [unit]))
+    }
+
+    private func linked(_ start: Date) -> StudyExam {
+        .event(EventReference(eventKey: "exam", externalID: nil, calendarID: "test", title: "", start: start))
+    }
+
+    @Test func longManualAndMovedExamsShareAllDaysAndKeepTheNearerSession() async throws {
+        let leap = PlanDay(year: 2032, month: 2, day: 29)
+        let remembered = PlanDay(year: 2032, month: 3, day: 20)
+        let moved = PlanDay(year: 2032, month: 4, day: 3)
+        let near = try archive(.manual(day(19)))
+        let manual = try archive(.manual(leap), buffer: 1)
+        let event = try archive(linked(remembered.date(wallMinutes: 1430, calendar: calendar)))
+        let goals = [event, manual, near]
+        let window = try StudyReadWindow(archives: goals, today: day(18), calendar: calendar, availableBytes: 512 << 20)
+        #expect(window.range == day(18)...moved)
+        #expect(window.excluded.isEmpty)
+        let live = CalendarEvent(id: "exam", externalID: nil, calendarID: "test", title: "Exam",
+                                 start: moved.startDate(in: calendar), end: moved.date(wallMinutes: 60, calendar: calendar),
+                                 isAllDay: false, url: nil, isBusy: true, version: "2")
+        let read = snapshot(events: [live], through: window.range.upperBound)
+        let result = try await StudySchedule.calculate(archives: goals, snapshot: read, excluded: window.excluded)
+        #expect(result.plan.goals.map(\.examDay) == [day(19), leap, moved])
+        #expect(result.plan.goals.allSatisfy { $0.missingCapacityDays == 0 })
+        let manualLoad = try #require(result.plan.goals.first { $0.goalID == manual.id })
+        #expect(manualLoad.lastStudyDay == PlanDay(year: 2032, month: 2, day: 27))
+        #expect(result.sessions.contains { $0.original == near })
+        #expect(result.plan.days.last?.day == PlanDay(year: 2032, month: 4, day: 2))
+        #expect(result.weeklyLoads.flatMap(\.days) == result.plan.days)
+        #expect(result.weeklyLoads.allSatisfy { load in
+            load.days.reduce(0) { $0 + $1.plannedMinutes } == load.week.plannedMinutes
+        })
+    }
+
+    @Test func fallBackMarginCountsLocalDaysAcrossAnExtraHour() throws {
+        let saved = PlanDay(year: 2031, month: 10, day: 20)
+        let exam = try archive(linked(saved.startDate(in: calendar)))
+        let window = try StudyReadWindow(archives: [exam], today: day(18), calendar: calendar, availableBytes: 512 << 20)
+        #expect(window.range.upperBound == PlanDay(year: 2031, month: 11, day: 3))
+    }
+
+    @Test func extremeImportsDoNotExpandTheReadOrSuppressShorterDeadlines() throws {
+        let near = try archive(.manual(day(19)))
+        let extreme = try archive(.manual(PlanDay(year: 9999, month: 12, day: 31)))
+        let invalid = try archive(linked(Date(timeIntervalSinceReferenceDate: .greatestFiniteMagnitude)))
+        let past = try archive(linked(Date(timeIntervalSinceReferenceDate: -.greatestFiniteMagnitude)))
+        let values = try StudyGoalBackup.validate([extreme, invalid, near, past].map(StudyGoalBackup.init))
+        let window = try StudyReadWindow(archives: values, today: day(18), calendar: calendar, availableBytes: 512 << 20)
         #expect(window.range == day(18)...day(19))
-        #expect(window.excluded == [far.id])
+        #expect(window.excluded == [extreme.id, invalid.id, past.id])
         let schedule = try StudySchedule(archives: values, snapshot: snapshot(), excluded: window.excluded)
-        #expect(schedule.excludedGoalIDs == [far.id])
+        #expect(schedule.excludedGoalIDs == window.excluded)
         #expect(schedule.sessions.map { $0.allocation.goalID } == [near.id])
         #expect(schedule.plan.shortfallMinutes == 0)
+    }
+
+    @Test func availableMemoryChangesWhichWindowsFitWithoutChangingTheGoals() throws {
+        let near = try archive(.manual(day(19)))
+        let date = PlanDay(year: 2042, month: 1, day: 2)
+        let far = try archive(.manual(date))
+        let limited = try StudyReadWindow(archives: [far, near], today: day(18), calendar: calendar, availableBytes: 1 << 20)
+        let recovered = try StudyReadWindow(archives: [near, far], today: day(18), calendar: calendar, availableBytes: 512 << 20)
+        #expect(limited.range == day(18)...day(19))
+        #expect(limited.excluded == [far.id])
+        #expect(recovered.range == day(18)...date)
+        #expect(recovered.excluded.isEmpty)
+    }
+
+    @Test func unavailableCalendarDoesNotExtendAManualRead() throws {
+        let near = try archive(.manual(day(19)))
+        let distant = try archive(linked(PlanDay(year: 2035, month: 6, day: 1).startDate(in: calendar)))
+        let goals = [distant, near]
+        let window = try StudyReadWindow(archives: goals, today: day(18), calendar: calendar, canReadCalendar: false)
+        #expect(window.range == day(18)...day(19))
+        #expect(window.excluded.isEmpty)
+        let result = try StudySchedule(archives: goals, snapshot: snapshot(access: false), excluded: window.excluded)
+        #expect(result.plan.unresolvedGoalIDs == [distant.id])
+        #expect(result.sessions.map(\.original) == [near])
+    }
+
+    @Test func skippedLocalExamCannotInvalidateTheOtherGoals() throws {
+        var local = calendar
+        local.timeZone = try #require(TimeZone(identifier: "Pacific/Apia"))
+        let start = PlanDay(year: 2011, month: 12, day: 29)
+        let skipped = try archive(.manual(PlanDay(year: 2011, month: 12, day: 30)))
+        let valid = try archive(.manual(PlanDay(year: 2011, month: 12, day: 31)))
+        let window = try StudyReadWindow(archives: [skipped, valid], today: start, calendar: local)
+        #expect(window.range == start...PlanDay(year: 2011, month: 12, day: 31))
+        #expect(window.excluded == [skipped.id])
+    }
+
+    @Test func cancelledCalculationDoesNotPublishASchedule() async throws {
+        let goal = try archive(.manual(day(19)))
+        let read = snapshot()
+        let calculation = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await StudySchedule.calculate(archives: [goal], snapshot: read, excluded: [])
+        }
+        await #expect(throws: CancellationError.self) { try await calculation.value }
     }
 
     @Test func movedOccurrenceUsesCurrentDateAndUnreadableOrCancelledExamsRemainOpen() throws {

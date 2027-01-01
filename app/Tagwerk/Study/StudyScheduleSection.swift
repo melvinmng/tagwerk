@@ -18,8 +18,10 @@ struct StudyScheduleSection: View {
                     .foregroundStyle(.orangeText)
             }
             if !schedule.excludedGoalIDs.isEmpty {
-                Text("Der Kalenderzeitraum umfasst vier Jahre. Spätere Fristen fehlen in der Berechnung.")
+                Text("Nicht alle Lernziele konnten berechnet werden. Die Summen sind unvollständig.")
                     .foregroundStyle(.orangeText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("study.incomplete")
             }
             if !plan.unresolvedGoalIDs.isEmpty {
                 Text("Ziele ohne bestätigte Frist: \(plan.unresolvedGoalIDs.count). Ihr Bedarf ist noch offen.")
@@ -143,7 +145,8 @@ private struct StudyLoadList: View {
             archive.goal.units.map { ($0.id, "\(archive.goal.title) · \($0.title)") }
         })
         List {
-            ForEach(schedule.plan.weeks, id: \.start) { week in
+            ForEach(schedule.weeklyLoads, id: \.week.start) { load in
+                let week = load.week
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Woche ab \(studyDate(week.start))").font(.headline)
@@ -152,8 +155,7 @@ private struct StudyLoadList: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("study.week")
-                    let end = week.start.adding(days: 7, calendar: .tagwerk)
-                    ForEach(schedule.plan.days.filter { week.start <= $0.day && $0.day < end }, id: \.day) { day in
+                    ForEach(load.days, id: \.day) { day in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: studyDate(day.day)).font(.headline)
                             Text("Lernzeit: \(day.plannedMinutes) von \(day.capacityMinutes) Min.")

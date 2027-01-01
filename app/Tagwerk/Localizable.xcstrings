@@ -17184,16 +17184,6 @@
         }
       }
     },
-    "Der Kalenderzeitraum umfasst vier Jahre. Spätere Fristen fehlen in der Berechnung.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The calendar covers four years. Later deadlines are excluded from the calculation."
-          }
-        }
-      }
-    },
     "Der Kalorienwert ist zu groß. Gib einen kleineren Wert ein oder lass das Feld leer.": {
       "localizations": {
         "en": {
@@ -21315,6 +21305,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This text format cannot preserve the card text. Use an archive."
+          }
+        }
+      }
+    },
+    "Dieses Ziel fehlt in der Berechnung. Prüfe das Prüfungsdatum oder versuche es später erneut.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This goal is excluded from the calculation. Check the exam date or try again later."
           }
         }
       }
@@ -43125,6 +43125,16 @@
         }
       }
     },
+    "Nicht alle Lernziele konnten berechnet werden. Die Summen sind unvollständig.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some study goals could not be calculated. The totals are incomplete."
+          }
+        }
+      }
+    },
     "Nicht alle Werte sind bekannt. Unbekannte Werte zählen nicht als 0.": {
       "localizations": {
         "en": {
@@ -48573,6 +48583,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exam date"
+          }
+        }
+      }
+    },
+    "Prüfungsdatum ungültig. Wähle einen neuen Termin oder ein manuelles Datum.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid exam date. Choose another event or enter a date manually."
           }
         }
       }

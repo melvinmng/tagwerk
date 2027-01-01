@@ -281,6 +281,56 @@ extension DayPlannerFlowTests {
 
 @MainActor
 struct StudyCapacityServiceTests {
+    @Test func movedDeadlineAcrossYearsKeepsNearerStudyTimeAndTheFullSharedBudget() async throws {
+        let harness = try ProbeHarness()
+        harness.settings.studyGoalsModuleEnabled = true
+        harness.settings.deadlineCalendarIDs = ["deadlines"]
+        let planning = await harness.makeModel()
+        let store = StudyGoalStore(context: harness.container.mainContext, settings: harness.settings)
+        let service = DeadlineCapacityService(planning: planning)
+        let near = StudyGoal(title: "Tomorrow", exam: .manual(harness.planDay(11, 19)),
+                             units: [.init(title: "First", initialMinutes: 30, reviewMinutes: 5)])
+        try store.save(near, replacing: nil)
+        let original = PlanDay(year: 2031, month: 12, day: 24)
+        let event = harness.store("exam", from: original.startDate(in: harness.calendar), calendarID: "deadlines")
+        let linked = StudyGoal(title: "Later", exam: .manual(original), bufferDays: 2,
+                               units: [.init(title: "Second", initialMinutes: 45, reviewMinutes: 5)])
+        try store.save(linked, replacing: nil, deadline: event) { $0 == event }
+        let moved = PlanDay(year: 2032, month: 1, day: 7)
+        harness.calendarStore.storedEvents[0].start = moved.startDate(in: harness.calendar)
+        harness.calendarStore.storedEvents[0].end = moved.date(wallMinutes: 60, calendar: harness.calendar)
+
+        let schedule = try await store.schedule(using: service)
+        #expect(schedule.excludedGoalIDs.isEmpty && schedule.plan.unresolvedGoalIDs.isEmpty)
+        #expect(schedule.plan.goals.map(\.goalID) == [near.id, linked.id])
+        #expect(schedule.plan.goals.last?.examDay == moved)
+        #expect(schedule.plan.goals.last?.missingCapacityDays == 0)
+        #expect(schedule.plan.days.last?.day == PlanDay(year: 2032, month: 1, day: 4))
+        #expect(schedule.sessions.contains { $0.allocation.goalID == near.id })
+        #expect(harness.calendarStore.writes.isEmpty)
+    }
+
+    @Test func cancellingTheReminderReadStopsBeforeExpandingTheStudyCalendar() async throws {
+        let harness = try ProbeHarness()
+        harness.settings.studyGoalsModuleEnabled = true
+        harness.accessStore.accessState = .fullAccess
+        let planning = await harness.makeModel()
+        let store = StudyGoalStore(context: harness.container.mainContext, settings: harness.settings)
+        let goal = StudyGoal(title: "Exam", exam: .manual(PlanDay(year: 2032, month: 1, day: 1)),
+                             units: [.init(title: "Unit", initialMinutes: 30, reviewMinutes: 5)])
+        try store.save(goal, replacing: nil)
+        let gate = Gate()
+        harness.accessStore.reminderGate = gate
+        let reads = harness.calendarStore.readCount
+        let request = Task { try await store.schedule(using: DeadlineCapacityService(planning: planning)) }
+        await gate.waitUntilEntered()
+        request.cancel()
+        gate.open()
+        await #expect(throws: CancellationError.self) { try await request.value }
+        #expect(harness.calendarStore.readCount == reads)
+        #expect(harness.calendarStore.writes.isEmpty)
+    }
+
     @Test func onlyTheEnabledStudySnapshotUsesSelectedDeadlineOccurrences() async throws {
         let harness = try ProbeHarness()
         harness.settings.studyGoalsModuleEnabled = true

@@ -92,8 +92,11 @@ struct StudyGoalsPage: View {
                 if let load = schedule.plan.goals.first(where: { $0.goalID == goal.id }) {
                     demand(load, goal: goal)
                 } else if schedule.excludedGoalIDs.contains(goal.id) {
-                    Text("Der Kalenderzeitraum umfasst vier Jahre. Spätere Fristen fehlen in der Berechnung.")
+                    Text("Dieses Ziel fehlt in der Berechnung. Prüfe das Prüfungsdatum oder versuche es später erneut.")
                         .foregroundStyle(.orangeText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityValue(Text(verbatim: goal.title))
+                        .accessibilityIdentifier("study.excluded")
                 } else if schedule.plan.unresolvedGoalIDs.contains(goal.id) {
                     Text("Prüfungstermin nicht bestätigt. Dieses Ziel fehlt in der Berechnung.")
                         .foregroundStyle(.orangeText)

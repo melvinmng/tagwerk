@@ -37,7 +37,8 @@ struct StudyEditor: View {
         _review = State(initialValue: String(target.unit?.reviewMinutes ?? 5))
         switch goal?.exam {
         case .manual(let day): _deadline = State(initialValue: day.startDate(in: .tagwerk))
-        case .event(let event): _deadline = State(initialValue: event.start)
+        case .event(let event):
+            _deadline = State(initialValue: StudyReadWindow.supports(event.start, calendar: .tagwerk) ? event.start : .now)
         case nil: _deadline = State(initialValue: Calendar.tagwerk.date(byAdding: .day, value: 1, to: .now) ?? .now)
         }
     }
@@ -115,7 +116,14 @@ struct StudyEditor: View {
                     if let chosenEvent, phase == .active, environment.planning.calendarStore.calendarAccessState == .fullAccess {
                         Text(verbatim: chosenEvent.title)
                     }
-                    Text(verbatim: deadline.formatted(date: .abbreviated, time: chosenEvent?.isAllDay == false ? .shortened : .omitted))
+                    if chosenEvent == nil, case .event(let reference) = target.original?.goal.exam,
+                       !StudyReadWindow.supports(reference.start, calendar: .tagwerk) {
+                        Text("Prüfungsdatum ungültig. Wähle einen neuen Termin oder ein manuelles Datum.")
+                            .foregroundStyle(.orangeText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(verbatim: deadline.formatted(date: .abbreviated, time: chosenEvent?.isAllDay == false ? .shortened : .omitted))
+                    }
                 }
                 Button("Manuelles Datum verwenden") {
                     chosenEvent = nil
