@@ -127,8 +127,9 @@ struct UndoCapsuleButtonStyle: ButtonStyle {
 
 /// Where the confirmation capsules that float over a tab (not those inside a safe area inset) sit (FO5b).
 enum UndoCapsuleMetrics {
-    /// Distance of a capsule from the bottom edge without an accessory above the tab bar.
-    static let baseInset: CGFloat = 60
+    /// Distance from the safe-area bottom. The floating iOS tab bar has a touch region above its visible frame.
+    /// Leave an additional 44-point target clear so a capsule's action cannot switch tabs instead of undoing.
+    static let baseInset: CGFloat = 104
     /// Height the accessory above the tab bar takes: the bar of a running focus session or of a running Bible study session.
     static let accessoryHeight: CGFloat = 52
 

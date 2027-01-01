@@ -259,11 +259,15 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
 
     func testCalendarNameSearchKeepsDefaultSelectionAndCount() {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.calendars.rawValue)"])
-        let university = app.buttons["Demo Uni"].firstMatch
-        guard university.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing default calendar") }
-        XCTAssertTrue(university.isSelected)
         let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " aktiv")).firstMatch
+        guard summary.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar count") }
         let initialCount = summary.label
+        let university = app.buttons["Demo Uni"].firstMatch
+        // The EventKit source order varies; the default row may not be built until it is scrolled into view.
+        dragUntilClearOfBars(university, towardsTopWhileAbsent: false, what: "Default calendar")
+        XCTAssertTrue(university.isSelected)
+        // Return to the top so the search and count are visible before applying the filter.
+        dragUntilClearOfBars(summary, towardsTopWhileAbsent: true, what: "Calendar count")
 
         let field = adaptiveListSearchField
         guard field.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing calendar search") }

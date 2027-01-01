@@ -8,7 +8,7 @@ struct UndoCapsuleMetricsTests {
         let shown = UndoCapsuleMetrics.bottomInset(accessoryVisible: true)
         #expect(hidden == UndoCapsuleMetrics.baseInset)
         #expect(shown - hidden == UndoCapsuleMetrics.accessoryHeight)
-        #expect(hidden == CGFloat(60))
+        #expect(hidden == CGFloat(104))
     }
 
     /// A running Bible study session takes the place of the accessory when no focus session runs, so capsules must clear it too.
