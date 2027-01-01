@@ -54,7 +54,7 @@ enum FocusProfileCloud {
     static func validateVersion(of snapshot: CloudSnapshot) throws {
         if let version = snapshot.focusProfilesVersion {
             guard version == catalogVersion else { throw CloudFailure.newerVersion }
-            guard snapshot.version == snapshotVersion || snapshot.version == CloudSnapshot.combinedVersion else { throw CloudFailure.invalidData }
+            guard snapshot.version == snapshotVersion || snapshot.version == CloudSnapshot.combinedVersion || snapshot.version == CounterCloud.version else { throw CloudFailure.invalidData }
         } else if snapshot.version == snapshotVersion || snapshot.rows.keys.contains(where: isProfile) {
             throw CloudFailure.invalidData
         }

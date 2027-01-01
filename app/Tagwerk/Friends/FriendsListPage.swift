@@ -107,7 +107,7 @@ struct FriendsListPage: View {
             }
             if !sections.now.isEmpty {
                 Section {
-                    ForEach(visibleNow) { row($0, model: model) }
+                    ForEach(visibleNow) { row($0, model: model).groupedListRow() }
                     if hiddenCount > 0 {
                         Button { withAnimation { showsAllNow = true } } label: {
                             let label = hiddenCount == 1 ? String(localized: "1 weitere Person zeigen")
@@ -246,7 +246,7 @@ struct FriendsListPage: View {
     @ViewBuilder private func section(_ title: LocalizedStringResource, _ entries: [FriendLampEntry], model: FriendsModel) -> some View {
         if !entries.isEmpty {
             Section {
-                ForEach(entries) { row($0, model: model) }
+                ForEach(entries) { row($0, model: model).groupedListRow() }
             } header: {
                 sectionHeading(title)
             }

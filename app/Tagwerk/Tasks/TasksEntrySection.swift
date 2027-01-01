@@ -78,6 +78,12 @@ struct TasksEntrySection: View {
                             } label: { entryLabel(symbol: "fork.knife", title: "Rezepte", tint: .orangeText) }
                             if case .suggestion = entryState { EmptyView() } else { shoppingRow }
                         }
+                        if environment.modules.isEnabled(.counter) {
+                            Button { environment.pluginPath.append(.counter) } label: {
+                                entryLabel(symbol: AppModule.counter.symbol, title: "Zähler")
+                            }
+                            .accessibilityIdentifier("plugins.counter")
+                        }
                         if environment.modules.isEnabled(.finance) { financeRow }
                     }
                     if environment.modules.isEnabled(.shopping), case .suggestion = entryState { shoppingRow }
@@ -128,7 +134,9 @@ struct TasksEntrySection: View {
         } else {
             Section {
                 projectProgressRow
+                    .groupedListRow()
                 PlaybookEntry()
+                    .groupedListRow()
                 inboxEntries
             }
         }
@@ -171,14 +179,17 @@ struct TasksEntrySection: View {
                             .frame(minHeight: 44, alignment: .leading)
                     }
                     .accessibilityIdentifier("jira.inbox.check")
+                    .groupedListRow()
                 }
             }
             if let error = source.inbox.failure {
                 Text(verbatim: error.message).foregroundStyle(.secondaryText)
+                    .groupedListRow()
             }
         }
         if snapshot.loading || (sources.contains(.jira) && environment.activeJiraInboxSource?.inbox.isLoading == true) {
             ProgressView("Posteingänge werden aktualisiert …").accessibilityIdentifier("tasks.inboxes.loading")
+                .groupedListRow()
         }
         ForEach(sources, id: \.self) { source in
             // The main list already explains denied access and load errors of the visible sources.
@@ -190,6 +201,7 @@ struct TasksEntrySection: View {
                 } icon: { Image(systemName: "exclamationmark.triangle") }
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("tasks.inboxes.warning.\(source.rawValue)")
+                .groupedListRow()
             }
         }
     }
@@ -197,6 +209,7 @@ struct TasksEntrySection: View {
     private var hasOrganizationTiles: Bool {
         environment.modules.isEnabled(.notes)
             || environment.modules.isEnabled(.shopping)
+            || environment.modules.isEnabled(.counter)
             || environment.modules.isEnabled(.finance)
     }
 
@@ -228,6 +241,7 @@ struct TasksEntrySection: View {
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier(identifier)
+        .groupedListRow()
     }
 
     private func tiles<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -239,6 +253,7 @@ struct TasksEntrySection: View {
         }
         .buttonStyle(PluginTile())
         .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
     }
 

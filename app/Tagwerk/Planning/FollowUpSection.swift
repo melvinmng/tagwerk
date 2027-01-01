@@ -13,7 +13,7 @@ struct FollowUpSection: View {
     var body: some View {
         if !model.followUps.isEmpty {
             Section {
-                ForEach(model.followUps) { task in row(task) }
+                ForEach(model.followUps) { task in row(task).groupedListRow() }
             } header: {
                 Text(DayWaitingText.followUpTitle).foregroundStyle(.secondaryText)
                     .accessibilityIdentifier(AccessibilityID.PlanWaiting.followUp)

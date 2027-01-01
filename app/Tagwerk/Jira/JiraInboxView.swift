@@ -88,6 +88,7 @@ struct JiraInboxView: View {
                                 .accessibilityElement(children: .combine)
                             }
                             .buttonStyle(.plain)
+                            .groupedListRow()
                             .contextMenu {
                                 if source.account.site.canWrite && !offline && !claiming && inbox.contains(row) {
                                     Button("Mir zuweisen", systemImage: "person.badge.plus") { claim(row) }
@@ -130,7 +131,9 @@ struct JiraInboxView: View {
         }
         .task(id: Request(filter: filter, selection: source.selection, scopes: scopes)) {
             if let filter, !scopes.contains(where: { $0.id == filter }) { self.filter = nil; return }
-            await reload()
+            await environment.taskList.refreshForNavigation(only: [.jira])
+            guard !Task.isCancelled, environment.activeJiraInboxSource === source else { return }
+            await inbox.refreshForNavigation(source, filter: filter)
         }
         .onChange(of: issue) { _, _ in actionFailure = nil }
         .refreshable { await refreshSources() }
@@ -145,8 +148,9 @@ struct JiraInboxView: View {
     }
 
     private func refreshSources() async {
-        await environment.taskList.reload(only: [.jira])
-        await reload()
+        await environment.taskList.refreshForNavigation(only: [.jira], manual: true)
+        guard environment.activeJiraInboxSource === source else { return }
+        await inbox.refreshForNavigation(source, filter: filter, manual: true)
     }
 
     private func claim(_ row: JiraRecord) {
@@ -156,7 +160,9 @@ struct JiraInboxView: View {
             defer { claiming = false }
             do {
                 try await source.assignFromInbox(row, to: source.account.accountID)
-                await refreshSources()
+                // A read started before the claim cannot confirm the write.
+                await environment.taskList.reload(only: [.jira])
+                await reload()
             } catch {
                 claimFailure = (error as? JiraFailure)?.message ?? TaskListModel.message(for: error, from: .jira)
                 await reload()

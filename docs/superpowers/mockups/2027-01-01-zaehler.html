@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>Tagwerk · Zähler</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground,CanvasText);font:15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:740px;margin:12px auto;display:grid;grid-template-columns:minmax(320px,382px) minmax(225px,1fr);gap:5%;align-items:start}
+button,input,select{font:inherit;color:inherit;background:none;border:0;min-width:0}
+button,select{cursor:pointer;touch-action:manipulation}
+button{min-height:44px;padding:8px;overflow-wrap:anywhere}
+button:active{opacity:.68}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #ec9226;outline-offset:-3px}
+svg{width:1.35em;height:1.35em;vertical-align:middle;flex:none}
+#phone{--blue:#005fcc;--bg:#f2f3f8;--card:white;--ink:#131923;--muted:#586373;--soft:#dfedff;--red:#bd2825;--line:#8595ad38;position:relative;background:var(--bg);color:var(--ink);color-scheme:light;border-radius:42px;border:6px solid #20242b;box-shadow:0 12px 30px #152b5020;overflow:hidden;font-size:16px;isolation:isolate}
+#phone.dark{color-scheme:dark;--blue:#72b6ff;--bg:#080b10;--ink:#f7f9ff;--card:#1b1e24;--muted:#b0bbca;--soft:#102b4b;--red:#ff8079;--line:#abb5ca40}
+#phone.large{font-size:23px}
+.status{display:flex;justify-content:space-between;font:bold 14px system-ui;padding:13px 23px 4px;align-items:center}
+.status svg{width:68px;height:16px}
+#screen{height:652px;overflow:auto;scrollbar-width:none;position:relative}
+nav,.row,.tools,.segment,.between{display:flex;align-items:center;gap:8px}
+nav,.between{justify-content:space-between}
+nav{padding:4px 10px;text-align:center;flex-wrap:wrap}
+nav button,.tools button,.link{color:var(--blue)}
+nav button{min-width:44px}
+.home{display:flex;min-height:100%;flex-direction:column;align-items:center;background:radial-gradient(circle at 50% 46%,var(--soft),transparent 65%)}
+.home nav{width:100%}
+.home>*{pointer-events:none}
+.home button{pointer-events:auto}
+#tap{position:absolute;inset:0;width:100%;height:100%;z-index:0;user-select:none;touch-action:manipulation}
+.home{position:relative}
+.home>:not(#tap){position:relative}
+.choice{font-size:1.37em;font-weight:650;letter-spacing:-.03em;max-width:96%;margin-top:12px}
+.choice svg{font-size:.68em;color:var(--muted)}
+small,.hint,p{color:var(--muted);font-size:.87em;line-height:1.45}
+.dial{margin:auto 0;display:grid;place-items:center;width:86%;aspect-ratio:1;min-height:260px;padding:35px 0}
+.dial>svg{position:absolute;width:100%;height:100%;color:var(--blue)}
+.value{font-size:7.8em;font-weight:600;letter-spacing:-.06em;line-height:1.12;font-variant-numeric:tabular-nums;max-width:79%;text-align:center;overflow-wrap:anywhere;padding-right:.06em}
+.center{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;position:relative}
+.step{color:var(--blue);background:var(--card);border-radius:24px;padding:9px 18px;font-weight:600;max-width:78%;margin-top:8px}
+.tools{margin:22px 10px 12px;align-self:stretch;background:var(--card);border-radius:24px;padding:7px;gap:0;box-shadow:0 3px 14px #163c6709;flex-wrap:wrap}
+#screen:focus{outline:none}
+.tools button{padding:8px 2px;flex:1 1 5.4em;font-size:.81em;display:grid;justify-items:center;gap:5px;font-weight:500}
+.tools svg{font-size:1.22em}
+.handle{margin:5px auto 8px;width:108px;height:4px;border-radius:4px;background:var(--ink)}
+section{padding:0 16px 18px;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:12px 0}
+h1{font-size:1.85em;letter-spacing:-.04em}
+h2{font-size:1.27em;letter-spacing:-.02em}
+h3{font-size:.88em;color:var(--muted);font-weight:500;margin:20px 4px 7px}
+.group,input,.primary,.cancel{background:var(--card);border-radius:16px;width:100%;margin:8px 0;overflow:hidden}
+.row{width:100%;text-align:left;padding:14px;min-height:54px}
+.row+.row{border-top:1px solid var(--line)}
+.row span{flex:1;min-width:0}
+.row svg,.blue{color:var(--blue)}
+.row small{display:block}
+.row b{max-width:45%}
+.danger{color:var(--red)}
+.primary,.cancel,input{padding:14px;font-weight:550}
+.primary{background:#005fcc;color:white}
+input{border:1px solid var(--line);font-weight:400}
+[role=switch]:after{content:'';flex:none;width:50px;height:30px;border-radius:18px;background:radial-gradient(circle at 15px,white 12px,transparent 13px),#838892}
+[aria-checked=true]:after{background:radial-gradient(circle at 35px,white 12px,transparent 13px),#218848}
+dialog{position:absolute;inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:92%;border:none;background:var(--bg);color:inherit;border-radius:26px 26px 0 0;padding:18px 4px;overflow-wrap:anywhere}
+#phone:has(dialog[open]):before{content:'';position:absolute;inset:0;background:#08112266;z-index:2}
+dialog[open]{z-index:3}
+.bar{display:grid;grid-template-columns:2.4em 1fr minmax(2em,auto);align-items:center;padding:5px 12px;gap:8px;font-size:.86em}
+.bar i{background:var(--blue);height:9px;border-radius:5px}
+.bar b{max-width:8em;text-align:right}
+aside{padding:22px 0;line-height:1.45;--muted:var(--muted-foreground,#687383)}
+aside h1{font-size:32px;margin:3px 0}
+aside p{font-size:15px;margin:6px 0 20px}
+aside .eyebrow{font-size:11px;font-weight:700;letter-spacing:.13em;color:var(--primary,#1267c5)}
+aside button{font-size:14px}
+.jump{display:flex;align-items:center;text-align:left;width:100%;gap:12px;padding:11px 9px;border-bottom:1px solid #8883}
+.jump.active{color:var(--primary,#1267c5);background:#408cff14;border-radius:12px;border-color:transparent;font-weight:600}
+.segment{background:#8693ab21;gap:3px;border-radius:12px;padding:3px}
+.segment button{flex:1;border-radius:10px;min-height:38px}
+.segment [aria-pressed=true]{background:var(--card,Canvas);box-shadow:0 1px 5px #0001}
+aside .between{width:100%;margin:9px 0;text-align:left}
+aside .between[aria-pressed=true]{color:var(--primary,#1267c5);font-weight:bold}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:610px){main{grid-template-columns:minmax(0,390px);justify-content:center;gap:4px;margin:0 auto}aside{padding:16px}#phone{border-width:3px;border-radius:30px}}
+@media(prefers-reduced-motion:no-preference){#tap:active~.dial .value{transform:scale(.97)}}
+</style>
+<main>
+<div id="phone">
+<div id="base"><div class="status" aria-hidden="true">9:41<svg viewBox="0 0 68 16" fill="currentColor"><path d="M1 14v-4h3v4zm5 0V7h3v7zm5 0V4h3v10zm5 0V1h3v13zM24 5q9-8 18 0l-2 2q-7-6-14 0zm3 4q6-6 12 0l-2 2q-4-4-8 0zm3 3q3-3 6 0l-3 3z"/><rect x="46" y="3" width="20" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="48" y="5" width="16" height="7" rx="1"/></svg></div>
+<div id="screen" tabindex="-1"></div><div class="handle"></div>
+<div id="live" class="sr" role="status"></div></div>
+<dialog aria-labelledby="title"></dialog>
+</div>
+<aside>
+<div class="eyebrow">TAGWERK &nbsp; / &nbsp; PLUGIN-ENTWURF</div>
+<h1>Zähler</h1>
+<p>Tippe auf die Zahl oder die freie Fläche. Jeder Tipp erhöht den Stand um die gewählte Schrittweite.</p>
+<div id="links"></div>
+<h3>Darstellung</h3>
+<div class="segment"><button data-a="light" aria-pressed="true">Hell</button><button data-a="dark" aria-pressed="false">Dunkel</button></div>
+<button class="between" data-a="size" aria-pressed="false">Größere Schrift <b>Aᴀ</b></button>
+<small>Nur Beispieldaten. Änderungen bleiben bis zum Neuladen in dieser Vorschau. Haptik ist simuliert. Kein iCloud-Abgleich.</small>
+</aside>
+</main>
+<script>
+const $=s=>document.querySelector(s), screenView=$('#screen'), phone=$('#phone'), modal=$('dialog')
+const paths={
+ back:'M15 5l-7 7 7 7',down:'M5 9l7 7 7-7',next:'M9 5l7 7-7 7',
+ more:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8 12h.2M12 12h.2M16 12h.2',
+ undo:'M9 4L3 10l6 6M4 10h10a6 6 0 0 1 0 12h-2',
+ save:'M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z',
+ reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+ history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
+ year:'M4 20v-6h3v6zM11 20V4h3v16zM18 20V9h3v11z',
+ list:'M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10',
+ plugins:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+ home:'M6 3L4 21M12 3l-2 18M18 3l-2 18M2 16L22 7',
+ settings:'M3 7h5m5 0h8M3 17h10m5 0h3M8 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+ plus:'M4 12h16M12 4v16',export:'M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2',check:'M4 13l5 5L20 6'
+}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const fmt=v=>v.toLocaleString('de-DE')
+const button=(a,t,c='',extra='')=>`<button data-a="${a}" class="${c}" ${extra}>${t}</button>`
+const row=(a,t,i='',end=icon('next'))=>button(a,(i?icon(i):'')+'<span>'+t+'</span>'+end,'row')
+const toggle=(a,t,on)=>button(a,t,'row','role="switch" aria-checked="'+on+'"')
+const nav=(a,t)=>`<nav>${button(a,icon('back'),'','aria-label="Zurück"')}<strong>${t}</strong><span style="width:44px"></span></nav>`
+const today=new Date()
+const localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+function sample(name,n,step=1n){
+ const events=[]
+ for(let i=n;i>0;i--){
+  const date=new Date(today)
+  date.setDate(date.getDate()-(i-1)*4)
+  events.push({date:localDate(date),time:i===1?'00:00:00':'09:15:00',amount:step})
+ }
+ return {name,step,events}
+}
+let counters=[sample('Homeoffice',42),sample('Geschäftsreise',6),sample('Bürotage',23)]
+let current=counters[0],enabled=true,haptic=false,page='home',year=today.getFullYear(),selected
+const total=c=>c.events.reduce((s,e)=>e.reset?0n:s+(e.amount||0n),0n)
+const lastTap=()=>current.events.slice(current.events.findLastIndex(e=>e.reset)+1).findLast(e=>e.amount)
+function add(data){
+ const now=new Date()
+ current.events.push({date:localDate(now),time:now.toTimeString().slice(0,8),...data})
+}
+const dial='<svg aria-hidden="true" viewBox="0 0 320 320"><circle cx="160" cy="160" r="158" fill="currentColor" opacity=".045"/><circle cx="160" cy="160" r="136" fill="var(--card)" opacity=".72"/>'+Array.from({length:72},(_,i)=>`<path transform="rotate(${i*5} 160 160)" d="M160 9v${i%6?6:13}" stroke="currentColor" stroke-width="${i%6?1.5:2.5}" opacity="${i%6?.32:.85}" stroke-linecap="round"/>`).join('')+'</svg>'
+function updateCount(){
+ const value=fmt(total(current))
+ $('.value').textContent=value
+ const width=$('.dial').clientWidth
+ $('.value').style.fontSize='max(1.15em, min(7.8em, '+Math.min(145,width*1.12/value.length)+'px))'
+ $('#tap').ariaLabel=current.name+', Stand '+value+'. Um '+current.step+' erhöhen'
+ $('[data-a=undo]').disabled=!lastTap()
+ $('#live').textContent='Stand '+value
+}
+function home(){
+ screenView.innerHTML=`<div class="home"><button id="tap" data-a="tap"></button>
+ <nav>${button('plugins',icon('back'),'','aria-label="Zurück zu Plugins"')}<strong>Zähler</strong>${button('menu',icon('more'),'','aria-label="Menü"')}</nav>
+ ${button('list',esc(current.name)+' '+icon('down'),'choice')}
+ <small>Autosave · Vorschau</small>
+ <div class="dial">${dial}<div class="center"><div aria-hidden="true" class="value"></div>${button('step','+​'+fmt(current.step)+' '+icon('down'),'step','aria-label="Schrittweite, '+current.step+'"')}</div></div>
+ <small>Zum Zählen tippen</small>
+ <div class="tools">${['undo','save','history','reset'].map((a,i)=>button(a,icon(a)+['Rückgängig','Speichern','Verlauf','Reset'][i])).join('')}</div></div>`
+ updateCount()
+}
+function render(next=page){
+ if(next==="year"&&page!=="year")year=Number(current?.events.findLast(e=>e.amount)?.date.slice(0,4)||today.getFullYear())
+ closeSheet()
+ page=enabled?next:next==='settings'?'settings':'plugins'
+ if(!current && !['plugins','settings'].includes(page))page='list'
+ $('#links').innerHTML=Object.entries({plugins:'Plugins & Aktivierung',home:'Zählfläche',list:'Gespeicherte Zähler',history:'Verlauf & Korrektur',year:'Jahresübersicht & CSV'}).map(([a,t])=>button(a,icon(a)+t,'jump'+(page===a||page==='settings'&&a==='plugins'?' active':''),(!enabled&&a!=='plugins'||!current&&!['plugins','list'].includes(a))?'disabled':'')).join('')
+ if(page==='home')home()
+ if(page==='plugins')screenView.innerHTML='<nav style="justify-content:center"><strong>Plugins</strong></nav><section><h3>Organisation · Auszug</h3><div class="group">'+(enabled?row(current?'home':'list','Zähler<small>'+counters.length+' gespeichert</small>','home'):'<div class="row">Zähler ist deaktiviert</div>')+'</div><div class="group">'+row('settings','Module verwalten','settings')+'</div></section>'
+ if(page==='settings')screenView.innerHTML=nav('plugins','Module verwalten')+'<section><h3>Organisation</h3><div class="group">'+toggle('enable','Zähler',enabled)+'</div><p>Beim Deaktivieren bleiben alle Zähler und Einträge erhalten.</p></section>'
+ if(page==='list')screenView.innerHTML=nav(current?'home':'plugins','Zähler')+'<section><h1>Gespeichert</h1><div class="group">'+counters.map((c,i)=>row('pick'+i,esc(c.name)+'<small>Schritt +'+fmt(c.step)+'</small>',c===current?'check':'','<b>'+fmt(total(c))+'</b>')).join('')+'</div>'+button('new',icon('plus')+' Neuer Zähler','primary')+(current?'<h3>'+esc(current.name)+'</h3><div class="group">'+row('rename','Umbenennen')+row('delete','<strong class="danger">Zähler löschen</strong>')+'</div>':'')+'</section>'
+ if(page==='history')screenView.innerHTML=nav('home','Verlauf')+'<section><h2>'+esc(current.name)+'</h2><div class="group">'+row('year','Jahresübersicht','year')+'</div><p>Tippe auf einen Zählschritt, um Datum oder Wert zu korrigieren.</p><div class="group">'+(current.events.map((e,i)=>({...e,i})).sort((a,b)=>b.date.localeCompare(a.date)||b.i-a.i).map(e=>{
+ const label=e.date.split('-').reverse().join('.')+' · '+e.time+'<small>'+(e.label?esc(e.label):e.reset?'Zurückgesetzt':e.corrected?'Korrigiert':'Zählschritt')+'</small>'
+ return e.amount?row('edit'+e.i,label,'','<b class="blue">+'+fmt(e.amount)+'</b>'+icon('next')):'<div class="row"><span>'+label+'</span><b>'+fmt(e.snapshot||0n)+'</b></div>'
+ }).join('')||'<div class="row">Noch keine Einträge</div>')+'</div></section>'
+ if(page==='year')annual()
+ screenView.scrollTop=0
+ screenView.focus({preventScroll:true})
+}
+function yearly(){return current.events.filter(e=>e.amount&&Number(e.date.slice(0,4))===year)}
+function annual(){
+ const months=Array(12).fill(0n)
+ for(const e of yearly())months[Number(e.date.slice(5,7))-1]+=e.amount
+ const peak=months.reduce((a,b)=>a>b?a:b,1n)
+ screenView.innerHTML=nav('history','Jahresübersicht')+'<section><h2>'+esc(current.name)+'</h2><div class="between">'+button('prev',icon('back'),'link','aria-label="Vorjahr"')+'<strong>'+year+'</strong>'+button('next',icon('next'),'link','aria-label="Folgejahr"')+'</div><div class="group"><div class="row"><span>Jahressumme</span><b>'+fmt(months.reduce((a,b)=>a+b))+'</b></div>'+months.map((n,i)=>'<div class="bar"><span>'+'Jan Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez'.split(' ')[i]+'</span><i style="width:'+Number(n*1000n/peak)/10+'%"></i><b>'+fmt(n)+'</b></div>').join('')+'</div><p>Summe der korrigierten Schritte, auch vor einem Reset. Zwischenstände zählen nicht mit.</p>'+button('export',icon('export')+' CSV exportieren','primary',yearly().length?'':'disabled')+'</section>'
+}
+let opener
+function closeSheet(){
+ if(!modal.open)return
+ modal.close()
+ $('#base').inert=false
+ opener?.focus({preventScroll:true})
+}
+function sheet(title,body){
+ if(!modal.open)opener=document.activeElement
+ modal.innerHTML='<section><h2 id="title">'+title+'</h2>'+body+button('close','Abbrechen','cancel')+'</section>'
+ $('#base').inert=true
+ if(!modal.open)modal.show()
+ modal.scrollTop=0
+ modal.querySelector('input,button').focus({preventScroll:true})
+}
+function editor(a){
+ const [title,label,value,submit]={
+ step:['Schrittweite','Pro Tipp',current?.step,'Übernehmen'],
+ new:['Neuer Zähler','Name','','Anlegen'],
+ rename:['Umbenennen','Name',current?.name,'Übernehmen'],
+ save:['Zwischenstand sichern','Bezeichnung','','Speichern'],
+ edit:['Eintrag korrigieren','Wert dieses Tipps',selected?.amount,'Übernehmen']
+ }[a]
+ const numeric=['step','edit'].includes(a)
+ sheet(title,(a==='save'?'<p>'+esc(current.name)+' · '+fmt(total(current))+'<br>Der Stand bleibt als Momentaufnahme erhalten. Du zählst direkt weiter.</p>':'')+
+ '<form><label>'+label+'<input id="field" autocomplete="off" '+(numeric?'inputmode="numeric"':'')+' value="'+esc(value)+'"></label>'+
+ (a==='edit'?'<label>Datum<input id="date" type="date" max="'+localDate(new Date())+'" value="'+selected.date+'" required></label>':'')+
+ '<p role="alert" class="danger"></p><button class="primary">'+submit+'</button></form>'+
+ (a==='edit'?button('remove','Eintrag entfernen','danger cancel'):''))
+ modal.querySelector('form').onsubmit=event=>{
+  event.preventDefault()
+  const v=$('#field').value.trim(),error=$('[role=alert]')
+  if(numeric&&(!/^\d+$/.test(v)||!/[1-9]/.test(v))){error.textContent='Gib eine positive ganze Zahl ein.';return}
+  if(!v){error.textContent='Bitte gib eine Bezeichnung ein.';return}
+  if(['new','rename'].includes(a)&&counters.some(c=>(a==='new'||c!==current)&&c.name.toLowerCase()===v.toLowerCase())){error.textContent='Dieser Name ist bereits vergeben.';return}
+  if(a==='new'){current=sample(v,0);counters.push(current)}
+  if(a==='rename')current.name=v
+  if(a==='save')add({label:v,snapshot:total(current)})
+  if(a==='step')current.step=BigInt(v)
+  if(a==='edit')Object.assign(selected,{amount:BigInt(v),date:$('#date').value,corrected:true})
+  render(a==='new'?'home':page)
+  if(a==='save')$('#live').textContent='Zwischenstand gespeichert'
+ }
+}
+function download(){
+ const quote=v=>'"'+String(v).replaceAll('"','""')+'"'
+ const name=/^[\s]*[=+@-]/.test(current.name)?"'"+current.name:current.name
+ const rows=[['Zähler','Datum','Uhrzeit','Schritt','Korrigiert'],...yearly().map(e=>[name,e.date,e.time,e.amount,e.corrected?'Ja':'Nein'])]
+ const csv=rows.map(r=>r.map(quote).join(';')).join('\r\n')
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}))
+ link.download='Tagwerk-Zaehler-'+year+'.csv'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ closeSheet()
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')closeSheet()
+ if(e.repeat&&['Enter',' '].includes(e.key))e.preventDefault()
+})
+document.addEventListener('click',e=>{
+ const a=e.target.closest('[data-a]')?.dataset.a
+ if(!a)return
+ if(a==='close')return closeSheet()
+ if(['light','dark','size'].includes(a)){
+  if(a==='size')$('[data-a=size]').ariaPressed=String(phone.classList.toggle('large'))
+  else{
+   phone.classList.toggle('dark',a==='dark')
+   for(const k of ['light','dark'])$('[data-a='+k+']').ariaPressed=String(k===a)
+  }
+  if(page==='home')updateCount()
+  return
+ }
+ if(a==='tap'){add({amount:current.step});updateCount();return}
+ if(a==='undo'&&lastTap()){current.events.splice(current.events.indexOf(lastTap()),1);updateCount();return}
+ if(a==='enable'){enabled=!enabled;render('settings');$('[data-a=enable]').focus();return}
+ if(a.startsWith('pick')){current=counters[Number(a.slice(4))];return render('home')}
+ if(a.startsWith('edit')){selected=current.events[Number(a.slice(4))];return editor('edit')}
+ if(['new','step','save','rename'].includes(a))return editor(a)
+ if(a==='menu')return sheet('Zähler','<div class="group">'+row('list','Gespeicherte Zähler','list')+row('year','Jahresübersicht','year')+toggle('haptic','Haptisches Feedback',haptic)+'</div><p>Ein kurzer Impuls pro Tipp. In dieser Vorschau wird nur die Einstellung simuliert.</p>')
+ if(a==='haptic'){haptic=!haptic;$('[data-a=haptic]').ariaChecked=String(haptic);return}
+ if(a==='export')return sheet('CSV exportieren?','<p>'+esc(current.name)+' · '+year+'<br>'+yearly().length+' Zählschritte mit Name, Datum, Uhrzeit, Wert und Korrekturstatus. Die Datei wird lokal gespeichert.</p>'+button('download','CSV herunterladen','primary'))
+ if(a==='download')return download()
+ if(['delete','remove','reset'].includes(a)){
+  const [title,detail,action]={
+   delete:['Zähler löschen?','Alle Einträge und Zwischenstände gehen verloren.','Zähler löschen'],
+   remove:['Eintrag entfernen?',selected?.date+' · +'+selected?.amount+'. Die Jahressumme wird angepasst.','Entfernen'],
+   reset:['Auf null setzen?',fmt(total(current))+' → 0. Verlauf und Zwischenstände bleiben erhalten.','Zurücksetzen']
+  }[a]
+  return sheet(title,'<p>'+esc(current.name)+'<br>'+detail+'</p>'+button('confirm'+a,action,'danger cancel'))
+ }
+ if(a==='confirmreset'){add({reset:true});return render('home')}
+ if(a==='confirmremove'){current.events.splice(current.events.indexOf(selected),1);return render('history')}
+ if(a==='confirmdelete'){counters.splice(counters.indexOf(current),1);current=counters[0];return render('list')}
+ if(a==='next'||a==='prev'){year+=a==='next'?1:-1;return render('year')}
+ render(a)
+})
+render('home')
+window.addEventListener('resize',()=>{if(page==='home')updateCount()})
+</script>
+</html>

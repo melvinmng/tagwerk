@@ -41,7 +41,7 @@ enum AppTelemetry {
                 defaults.removePersistentDomain(forName: "local.tagwerk.telemetry.uitest")
             }
             if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestTelemetryUpgrade") {
-                defaults.set("synthetic", forKey: "telemetry.answeredPolicy")
+                defaults.set("usage-v2.synthetic", forKey: "telemetry.answeredPolicy")
             }
             return TelemetryLaunchChoice(policy: "synthetic", defaults: defaults, release: release,
                                          transport: SyntheticReceipt(), directory: nil)

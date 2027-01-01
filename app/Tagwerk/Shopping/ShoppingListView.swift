@@ -277,12 +277,12 @@ struct ShoppingListView: View {
         } else {
             if !open.isEmpty {
                 Section("Offen") {
-                    ForEach(open) { row($0) }
+                    ForEach(open) { row($0).groupedListRow() }
                 }
             }
             if !completed.isEmpty {
                 Section("Erledigt") {
-                    ForEach(completed) { row($0) }
+                    ForEach(completed) { row($0).groupedListRow() }
                 }
             }
         }
@@ -331,7 +331,7 @@ struct ShoppingListView: View {
         }
         ForEach(model.sections) { section in
             Section {
-                ForEach(section.items) { row($0) }
+                ForEach(section.items) { row($0).groupedListRow() }
             } header: {
                 sectionHeader(section)
             }
@@ -339,7 +339,7 @@ struct ShoppingListView: View {
         if !model.completedItems.isEmpty {
             Section {
                 DisclosureGroup(isExpanded: $showsCompleted) {
-                    ForEach(model.completedItems) { row($0) }
+                    ForEach(model.completedItems) { row($0).groupedListRow() }
                 } label: {
                     Text("Erledigt · \(model.completedItems.count)").foregroundStyle(.secondaryText)
                 }

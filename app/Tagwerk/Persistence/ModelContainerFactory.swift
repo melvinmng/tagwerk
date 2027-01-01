@@ -51,7 +51,7 @@ enum ModelContainerFactory {
     static var modelTypes: [any PersistentModel.Type] {
         preSleepModelTypes + [SleepNightRecord.self, PlaybookRecord.self, DecisionRecord.self,
                               RecallDeckRecord.self, RecallCardRecord.self,
-                              StudyGoalRecord.self, MeetingFollowUpRecord.self]
+                              StudyGoalRecord.self, MeetingFollowUpRecord.self, CounterRecord.self]
     }
 
     static let schema = Schema(versionedSchema: TagwerkSchemaV1.self)

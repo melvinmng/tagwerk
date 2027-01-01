@@ -479,6 +479,9 @@ struct JiraAuthenticationTests {
         await #expect(throws: JiraFailure.access) { try await source.api.permissions("42") }
         try await network.respond("/issue/42", status: 429)
         await #expect(throws: JiraFailure.rateLimit) { try await source.api.issue("42") }
+        let count = await network.recorded().count
+        await #expect(throws: JiraFailure.rateLimit) { try await source.api.issue("42") }
+        #expect(await network.recorded().count == count)
         #expect(source.api.session.active)
         let calls = await network.recorded()
         #expect(!calls.contains { $0.path.hasSuffix("/refresh") })

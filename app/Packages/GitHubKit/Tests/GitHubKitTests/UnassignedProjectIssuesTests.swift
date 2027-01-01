@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import TagwerkCore
 import Testing
 @testable import GitHubKit
@@ -228,13 +229,18 @@ extension GitHubTaskProviderReadTests {
     }
 
     @Test func partialRateLimitPreservesCacheButAccountMismatchCannotReuseIt() async throws {
-        let source = makeProvider()
+        let clock = Mutex(fixedNow)
+        let source = makeProvider(now: { clock.withLock { $0 } })
         Fixtures.enqueueAssignedIssues(on: transport)
         let first = try await source.openTasks()
         startDiscovery()
         transport.enqueueJSON("/graphql", #"{"errors":[{"type":"RATE_LIMITED","message":"Slow down"}],"data":{"nodes":[null,null,null]}}"#)
         let offline = try await source.openTasks()
         #expect(offline == first && source.offlineReason == "Slow down")
+        let calls = transport.requests.count
+        let throttled = try await source.openTasks()
+        #expect(throttled == first && transport.requests.count == calls)
+        clock.withLock { $0.addTimeInterval(60) }
         startDiscovery()
         transport.enqueueJSON("/graphql", #"{"data":{"viewer":{"id":"U2","login":"another"},"nodes":[]}}"#)
         await #expect(throws: TaskWriteError.accessDenied) { try await source.openTasks() }

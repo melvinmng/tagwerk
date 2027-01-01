@@ -129,7 +129,8 @@ struct PilotTests {
         client.setActive(false)
     }
 
-    @Test func upgradeDropsOldUsageBeforeAnyEventAndPreservesOnlyIndependentDiagnostics() throws {
+    @Test(arguments: ["", "usage-v2."])
+    func upgradeRequiresFreshConsentForBothChannels(prefix: String) throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         let root = FileManager.default.temporaryDirectory.appending(path: suite)
@@ -138,7 +139,7 @@ struct PilotTests {
             try? FileManager.default.removeItem(at: root)
         }
         let policy = "funnel-v1.receiver.example.ts.net"
-        defaults.set(policy, forKey: "telemetry.answeredPolicy")
+        defaults.set(prefix + policy, forKey: "telemetry.answeredPolicy")
         let old = TelemetryClient(release: release, transport: offline, directory: root)
         old.setEnabled(.usage, true)
         old.setEnabled(.diagnostics, true)
@@ -147,6 +148,7 @@ struct PilotTests {
         old.setActive(false)
         old.usage.flushStorage()
         old.diagnostics.flushStorage()
+        try Data((prefix + policy).utf8).write(to: root.appending(path: "decision-v2"))
         let legacy = root.appending(path: "usage/consent-v1.json")
         let current = root.appending(path: "usage/consent-v2.json")
         let fixture = try #require(Bundle.module.url(forResource: "usage", withExtension: "json", subdirectory: "Fixtures"))
@@ -156,21 +158,24 @@ struct PilotTests {
             TelemetryLaunchChoice(policy: policy, defaults: defaults, release: release, transport: offline, directory: root)
         }
         let first = launch()
-        #expect(first.needsDecision && first.renewUsageOnly)
+        #expect(first.needsDecision && !first.client.diagnostics.isEnabled && !first.client.usage.isEnabled)
         #expect(!FileManager.default.fileExists(atPath: legacy.path))
         #expect(!FileManager.default.fileExists(atPath: current.path))
         first.client.setActive(true)
+        first.client.record(.syncOffline)
+        #expect(first.client.diagnostics.pendingCount == 0)
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "diagnostics").path))
         first.client.record(.alarmSave)
         #expect(first.client.usage.pendingCount == 0)
         first.client.setActive(false)
         first.client.diagnostics.flushStorage()
         let retry = launch()
-        #expect(retry.needsDecision && retry.renewUsageOnly)
+        #expect(retry.needsDecision && !retry.client.diagnostics.isEnabled)
         retry.decide(usage: true, diagnostics: false)
-        #expect(retry.client.diagnostics.isEnabled && retry.client.diagnostics.pendingCount == 1)
+        #expect(!retry.client.diagnostics.isEnabled && retry.client.diagnostics.pendingCount == 0)
         #expect(retry.client.usage.isEnabled && retry.client.usage.pendingCount == 0)
         retry.client.diagnostics.flushStorage()
-        try FileManager.default.removeItem(at: root.appending(path: "decision-v2"))
+        try FileManager.default.removeItem(at: root.appending(path: "decision-v3"))
         let restored = launch()
         #expect(restored.needsDecision && !restored.client.usage.isEnabled)
         #expect(!restored.client.diagnostics.isEnabled)

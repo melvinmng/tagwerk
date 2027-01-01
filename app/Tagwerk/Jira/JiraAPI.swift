@@ -55,6 +55,7 @@ struct JiraPage: Sendable {
 @MainActor
 final class JiraAPI {
     let session: JiraSession
+    private var retryAt = Date.distantPast
     var onExpired: (() -> Void)?
     private let transport: any JiraTransport
     var account: JiraAccount { session.account }
@@ -92,11 +93,15 @@ final class JiraAPI {
             guard session.active else { throw CancellationError() }
             let request = try URLRequest.jira(url, method: method, token: access, body: body)
             let response: JiraReply
+            guard Date() >= retryAt else { throw JiraFailure.rateLimit }
             try beforeSend()
             do { response = try await transport.send(request) }
             catch is CancellationError { throw CancellationError() }
             catch { throw write ? JiraFailure.unknownWrite : JiraFailure.network }
             guard session.active else { throw CancellationError() }
+            if response.status == 429 {
+                retryAt = max(retryAt, response.retryAt ?? Date().addingTimeInterval(60))
+            }
             if response.status == 401, attempt == 0 {
                 access = try await session.access(rejected: access)
                 continue

@@ -131,11 +131,13 @@ private struct RecallList: View {
                 FormActionLabel("Stapel anlegen", systemImage: "plus")
             }
             .accessibilityIdentifier("recall.newDeck")
+            .groupedListRow()
             ForEach(library.decks) { item in
                 NavigationLink { RecallPage(deckID: item.id) } label: {
                     Text(verbatim: item.name).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("recall.deck")
+                .groupedListRow()
             }
         }
     }
@@ -146,6 +148,7 @@ private struct RecallList: View {
                 FormActionLabel("Lernkarte anlegen", systemImage: "plus")
             }
             .accessibilityIdentifier("recall.newCard")
+            .groupedListRow()
             ForEach(library.cards.filter { $0.deckID == deck.id }) { card in
                 Button { sheet = .card(card.id) } label: {
                     VStack(alignment: .leading, spacing: 6) {
@@ -162,11 +165,13 @@ private struct RecallList: View {
                 }
                 .accessibilityHint("Lernkarte bearbeiten")
                 .accessibilityIdentifier("recall.card")
+                .groupedListRow()
             }
             Button { sheet = .deck } label: {
                 FormActionLabel("Stapel bearbeiten", systemImage: "pencil")
             }
             .accessibilityIdentifier("recall.editDeck")
+            .groupedListRow()
         }
     }
 }

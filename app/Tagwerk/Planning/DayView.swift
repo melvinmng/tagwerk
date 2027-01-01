@@ -216,14 +216,14 @@ struct DayView: View {
                 if rows.isEmpty { Text("Keine Termine").foregroundStyle(.secondaryText) }
                 ForEach(rows.prefix(nowIndex ?? rows.count)) { row in
                     timelineRow(row, plan: plan, marks: marks)
-                        .planningListRow()
+                        .groupedListRow()
                         .modifier(ListReadingRow(scope: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
                         .id(row.id)
                 }
                 NowRowSlot(model: model, day: plan.day, isShown: nowIndex != nil)
                 ForEach(rows.dropFirst(nowIndex ?? rows.count)) { row in
                     timelineRow(row, plan: plan, marks: marks)
-                        .planningListRow()
+                        .groupedListRow()
                         .modifier(ListReadingRow(scope: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
                         .id(row.id)
                 }
@@ -231,7 +231,7 @@ struct DayView: View {
                 ForEach(plan.suggestions.filter { $0.kind == .block }.sorted { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }) { suggestion in
                     SuggestionRow(suggestion: suggestion)
                         .listRowInsets(.vertical, 4)
-                        .planningListRow()
+                        .groupedListRow()
                 }
             } header: {
                 timelineHeader.textCase(nil)
@@ -492,7 +492,7 @@ struct TaskSections: View {
                     WrappingTextLabel(text: DayPanelText.emptyPlannedHint(day: plan.day, today: today, calendar: model.calendar),
                                       style: .subheadline, color: UIColor(Color.secondaryText))
                 }
-                ForEach(plan.assigned) { task in taskRow(task, isPastDue: plan.isPastDue.contains(task.id)) }
+                ForEach(plan.assigned) { task in taskRow(task, isPastDue: plan.isPastDue.contains(task.id)).groupedListRow() }
             } header: {
                 // The tone `secondaryText` instead of the system grey of a section header (3.3:1 on the grouped background).
                 Text("Geplant ohne Uhrzeit").foregroundStyle(.secondaryText)
@@ -501,7 +501,7 @@ struct TaskSections: View {
         let leftovers = model.leftovers(on: plan.day)
         if !leftovers.isEmpty {
             Section {
-                ForEach(leftovers) { task in commitRow(task, moves: true) }
+                ForEach(leftovers) { task in commitRow(task, moves: true).groupedListRow() }
             } header: {
                 let stacked = typeSize >= .xxLarge
                 let layout = stacked
@@ -525,7 +525,7 @@ struct TaskSections: View {
         }
         if !plan.openToday.isEmpty {
             Section {
-                ForEach(plan.openToday) { task in commitRow(task) }
+                ForEach(plan.openToday) { task in commitRow(task).groupedListRow() }
             } header: {
                 WrappingTextLabel(text: DayPanelText.dueSectionTitle(day: plan.day, today: today, calendar: model.calendar),
                                   style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
@@ -536,7 +536,7 @@ struct TaskSections: View {
         }
         if model.showsOverdue(on: plan.day), !model.overdue.isEmpty {
             Section {
-                ForEach(model.overdue) { task in commitRow(task, overdue: true) }
+                ForEach(model.overdue) { task in commitRow(task, overdue: true).groupedListRow() }
             } header: {
                 WrappingTextLabel(text: String(localized: "Überfällig"), style: .subheadline,
                                   color: UIColor(Color.secondaryText), bold: true)

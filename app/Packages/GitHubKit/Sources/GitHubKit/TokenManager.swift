@@ -8,12 +8,13 @@ public actor TokenManager {
 
     private let store: CredentialStore
     private let client: DeviceFlowClient
-    private let now: @Sendable () -> Date
+    nonisolated let now: @Sendable () -> Date
     private var credentials: GitHubCredentials?
     private var didLoad = false
     private var refreshTask: Task<GitHubCredentials, Error>?
     /// Incremented on sign-out and when new credentials are stored; a refresh that finishes afterwards
     /// must neither store its tokens nor clear the current credentials.
+    nonisolated let budget = RequestBudget()
     private(set) var session = 0
 
     public init(store: CredentialStore, client: DeviceFlowClient, now: @escaping @Sendable () -> Date = Date.init) {
@@ -62,6 +63,7 @@ public actor TokenManager {
     public func store(_ credentials: GitHubCredentials) async throws {
         // A new session invalidates any in-flight refresh: its outcome (tokens or sign-out) belongs to the old credentials.
         session += 1
+        budget.reset(session: session)
         refreshTask?.cancel()
         refreshTask = nil
         try store.save(credentials)
@@ -71,6 +73,7 @@ public actor TokenManager {
 
     public func signOut() async throws {
         session += 1
+        budget.reset(session: session)
         refreshTask?.cancel()
         refreshTask = nil
         try clear()

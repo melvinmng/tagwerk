@@ -159,13 +159,18 @@ struct NotesListView: View {
                         ForEach(morningEntries, id: \.self) { entry in
                             switch entry {
                             case .note(let id, _):
-                                if let note = notesByID[id] { card(note, attachmentIndex: attachmentIndex, privateFolderIDs: privateFolderIDs) }
+                                if let note = notesByID[id] {
+                                    card(note, attachmentIndex: attachmentIndex, privateFolderIDs: privateFolderIDs).groupedListRow()
+                                }
                             case .gratitudeOnly(let day):
                                 gratitudeOnlyCard(day, gratitude: gratitudeDays[day] ?? [])
+                                    .groupedListRow()
                             }
                         }
                     } else {
-                        ForEach(section.notes, id: \.id) { card($0, attachmentIndex: attachmentIndex, privateFolderIDs: privateFolderIDs) }
+                        ForEach(section.notes, id: \.id) {
+                            card($0, attachmentIndex: attachmentIndex, privateFolderIDs: privateFolderIDs).groupedListRow()
+                        }
                     }
                 } header: {
                     if let group = section.group {

@@ -7593,12 +7593,22 @@
         }
       }
     },
-    "Aktualisiere Tagwerk, um den iCloud-Stand zu lesen.": {
+    "Aktualisiere Tagwerk auf allen Geräten, bevor du den ersten Zähler anlegst. Wenn du iCloud verwendest, können ältere Versionen danach auch andere Tagwerk-Daten nicht mehr abgleichen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update Tagwerk to read your iCloud data."
+            "value": "Update Tagwerk on all devices before creating your first counter. If you use iCloud, older versions will no longer sync other Tagwerk data."
+          }
+        }
+      }
+    },
+    "Aktualisiere Tagwerk auf allen Geräten. Diese Version kann den neueren iCloud-Stand nicht lesen. Der Abgleich ist angehalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Tagwerk on all devices. This version cannot read the newer iCloud data. Sync is paused."
           }
         }
       }
@@ -7910,6 +7920,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Replace all data with the backup?"
+          }
+        }
+      }
+    },
+    "Alle Einträge und Zwischenstände gehen verloren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All entries and checkpoints will be lost."
           }
         }
       }
@@ -10633,6 +10653,16 @@
         }
       }
     },
+    "Auch Schritte vor einem Reset zählen. Zwischenstände sind ausgenommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Includes increments before a reset. Checkpoints are excluded."
+          }
+        }
+      }
+    },
     "Auch alle künftigen Termine dieser Serien": {
       "localizations": {
         "en": {
@@ -10989,6 +11019,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move to tomorrow"
+          }
+        }
+      }
+    },
+    "Auf null setzen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset to zero?"
           }
         }
       }
@@ -12252,6 +12292,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Automatically completed by reading book pages. Cannot be unchecked."
+          }
+        }
+      }
+    },
+    "Automatisch gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved automatically"
           }
         }
       }
@@ -13635,6 +13685,26 @@
         }
       }
     },
+    "Bezeichnung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label"
+          }
+        }
+      }
+    },
+    "Bezeichnung fehlt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a label."
+          }
+        }
+      }
+    },
     "Bezug entfernen": {
       "localizations": {
         "en": {
@@ -14777,6 +14847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Export CSV"
+          }
+        }
+      }
+    },
+    "CSV exportieren?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export CSV?"
           }
         }
       }
@@ -19446,16 +19526,6 @@
         }
       }
     },
-    "Die Nutzungsstatistik umfasst jetzt mehr Funktionen. Bitte entscheide neu. Deine Wahl zur Fehlerdiagnose bleibt unverändert.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage statistics now cover more features. Please choose again. Your diagnostics choice stays the same."
-          }
-        }
-      }
-    },
     "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben und Filtern, Kalender, Erinnerungen, Suche, GitHub einschließlich Labels, Jira, Projekten, Fokus und Timer-Einstellungen, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Inhalte, Suchbegriffe, Labeldaten, Filterwerte, Sperrlisten, Timerwerte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.": {
       "localizations": {
         "en": {
@@ -21069,6 +21139,16 @@
         }
       }
     },
+    "Dieser Name ist bereits vergeben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This name is already in use."
+          }
+        }
+      }
+    },
     "Dieser Ordner ist gesperrt.": {
       "localizations": {
         "en": {
@@ -21618,6 +21698,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You will no longer be assigned."
+          }
+        }
+      }
+    },
+    "Du entscheidest getrennt über Nutzung und Diagnose. Melvin Manning wertet deine freiwillig gesendeten Daten zusammengefasst nach Funktion, Fehlergruppe und App-Build aus, um Tagwerk zu verbessern. Dafür ist deine neue Zustimmung nötig. Frühere Meldungen bleiben ausgeschlossen. Keine Identifizierung, Nutzerprofile oder Werbung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You choose separately for usage and diagnostics. Melvin Manning analyses the data you voluntarily send in aggregate by feature, error group and app build to improve Tagwerk. This requires fresh consent. Earlier reports are excluded. No identification, user profiles or advertising."
           }
         }
       }
@@ -22275,12 +22365,12 @@
         }
       }
     },
-    "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen. In kleinen Testgruppen können einzelne Handlungen erkennbar sein. Deshalb bleiben Auswertungen dort gesperrt.": {
+    "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdrawal clears pending data and stops further uploads. We cannot reliably identify your past submissions. Individual actions may be recognisable in small test groups, so reports stay disabled for those groups."
+            "value": "Withdrawal clears pending data and stops further uploads. We cannot reliably identify your past submissions."
           }
         }
       }
@@ -23126,12 +23216,52 @@
         }
       }
     },
+    "Eintrag entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove entry"
+          }
+        }
+      }
+    },
+    "Eintrag entfernen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove entry?"
+          }
+        }
+      }
+    },
     "Eintrag gelöscht": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Entry deleted"
+          }
+        }
+      }
+    },
+    "Eintrag geändert. Bitte erneut öffnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entry changed. Please open it again."
+          }
+        }
+      }
+    },
+    "Eintrag korrigieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correct entry"
           }
         }
       }
@@ -29591,6 +29721,16 @@
         }
       }
     },
+    "Gespeicherte Zähler": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved counters"
+          }
+        }
+      }
+    },
     "Gespeicherter Betrag": {
       "localizations": {
         "en": {
@@ -30237,6 +30377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter an even number of 2 or more."
+          }
+        }
+      }
+    },
+    "Gib eine positive ganze Zahl ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a positive whole number."
           }
         }
       }
@@ -31233,6 +31383,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hold, then drag to move"
+          }
+        }
+      }
+    },
+    "Haptisches Feedback": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haptic feedback"
           }
         }
       }
@@ -33660,12 +33820,32 @@
         }
       }
     },
+    "Jahressumme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly total"
+          }
+        }
+      }
+    },
     "Jahresüberschuss": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Annual surplus"
+          }
+        }
+      }
+    },
+    "Jahresübersicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly overview"
           }
         }
       }
@@ -37438,6 +37618,16 @@
         }
       }
     },
+    "Korrigiert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrected"
+          }
+        }
+      }
+    },
     "Krafttraining": {
       "localizations": {
         "en": {
@@ -40448,12 +40638,12 @@
         }
       }
     },
-    "Melvin Mannings eigener Tagwerk-Dienst erhält auch Version, Build, kurzlebige Sitzungskennung, Reihenfolge und grobe Zeitabstände. Tailscale verarbeitet Verbindungsdaten. In kleinen Gruppen können Handlungen erkennbar sein.": {
+    "Melvin Mannings eigener Tagwerk-Dienst erhält auch Version, Build, kurzlebige Sitzungskennung, Reihenfolge und grobe Zeitabstände. Tailscale verarbeitet Verbindungsdaten. Seltene Handlungen können erkennbar sein.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Melvin Manning’s own Tagwerk service also receives the version, build, short-lived session ID, sequence and approximate intervals. Tailscale processes connection metadata. Actions may be recognisable in small groups."
+            "value": "Melvin Manning’s own Tagwerk service also receives the version, build, short-lived session ID, sequence and approximate intervals. Tailscale processes connection metadata. Rare actions may be recognisable."
           }
         }
       }
@@ -40578,6 +40768,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Double the quantities"
+          }
+        }
+      }
+    },
+    "Menü": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu"
           }
         }
       }
@@ -41391,6 +41591,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turn this on to organize brain dumps, summarize emails and explain your day. Choose the local action. It sends nothing to ChatGPT, even if an error occurs."
+          }
+        }
+      }
+    },
+    "Mit einem Tipp zählen und Jahreswerte ansehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Count with a tap and review yearly totals."
           }
         }
       }
@@ -43121,6 +43331,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New time block"
+          }
+        }
+      }
+    },
+    "Neuer Zähler": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New counter"
           }
         }
       }
@@ -45345,26 +45565,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use “Tomorrow” below or “Schedule” in a task’s menu."
-          }
-        }
-      }
-    },
-    "Nutzung ablehnen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Decline usage statistics"
-          }
-        }
-      }
-    },
-    "Nutzung erlauben": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow usage statistics"
           }
         }
       }
@@ -49598,6 +49798,16 @@
         }
       }
     },
+    "Reset": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        }
+      }
+    },
     "Rest %@": {
       "localizations": {
         "en": {
@@ -50817,6 +51027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Step title"
+          }
+        }
+      }
+    },
+    "Schrittweite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Increment"
           }
         }
       }
@@ -56680,6 +56900,16 @@
         }
       }
     },
+    "Um %@ erhöhen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Increase by %@"
+          }
+        }
+      }
+    },
     "Um ein Rezept zu lesen oder zu übersetzen, sendet Tagwerk den Rezepttext oder die Fotos und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.": {
       "localizations": {
         "en": {
@@ -57630,6 +57860,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open trends and goals"
+          }
+        }
+      }
+    },
+    "Verlauf und Zwischenstände bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History and checkpoints will be kept."
           }
         }
       }
@@ -63764,6 +64004,16 @@
         }
       }
     },
+    "Zum Zählen tippen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to count"
+          }
+        }
+      }
+    },
     "Zum direkten Verschieben muss Jira genau einen Übergang ins Ziel anbieten. Er darf keine weiteren Angaben erfordern.": {
       "localizations": {
         "en": {
@@ -63980,6 +64230,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Back to weekly planning"
+          }
+        }
+      }
+    },
+    "Zurückgesetzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
           }
         }
       }
@@ -64303,6 +64563,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cache (GitHub, Jira, planning suggestions)"
+          }
+        }
+      }
+    },
+    "Zwischenstand sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save checkpoint"
+          }
+        }
+      }
+    },
+    "Zähler": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counter"
+          }
+        }
+      }
+    },
+    "Zähler löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete counter"
+          }
+        }
+      }
+    },
+    "Zähler löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete counter?"
+          }
+        }
+      }
+    },
+    "Zähler, Zählen, Schrittweite, Jahresübersicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counter, count, increment, yearly overview"
           }
         }
       }

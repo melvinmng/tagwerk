@@ -82,6 +82,7 @@ public final class GitHubTaskProvider: TaskProvider {
         personalPlansUnavailable = false
         assignedIDs.removeAll()
         currentRead = nil
+        lastReadCost = 0
         lastProjectRead = nil
         for task in backgroundSettles { task.cancel() }
         backgroundSettles.removeAll()
@@ -92,17 +93,30 @@ public final class GitHubTaskProvider: TaskProvider {
         offlineReason = nil
     }
 
+    @ObservationIgnored private var lastReadCost = 0
+    public var refreshSelection: Set<String>? { selectedProjectIDs() }
+    public var shouldDeferAutomaticRead: Bool {
+        tokens.budget.deferBackgroundRead(now: now(), lastCost: lastReadCost) || tokens.budget.blocked(graphQL: true, now: now())
+    }
+
     public func openTasks() async throws -> [TaskItem] {
         let read = UUID()
         currentRead = read
         do {
             // An unreadable keychain throws here and shows the cache below; only missing credentials sign out.
             guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
+            let start = tokens.budget.graphQLWindow
             let result = try await api.openProjectIssues(selectedProjectIDs: selectedProjectIDs(),
                                                          knownProjectIDs: Set(projects.map(\.id)))
             // Check credentials before committing fetched state in case the user signed out while the request ran.
             guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
             guard currentRead == read else { return displayed() }
+            // Concurrent activity can only make this estimate more conservative.
+            if let start, let end = tokens.budget.graphQLWindow, start.reset == end.reset {
+                lastReadCost = max(0, start.remaining - end.remaining)
+            } else {
+                lastReadCost = 0
+            }
             let visible = result.issues.filter { GitHubMapping.isVisible($0, login: result.login) }
             if let viewerID, viewerID != result.viewerID {
                 account = UUID()

@@ -72,7 +72,7 @@ def verify(config, releases, reports):
         and all(v["file"] == str(RUNTIME / "secrets" / k) for k, v in config["secrets"].items()),
         "Invalid secret path",
     )
-    for role in ("report", "ingest"):
+    for role in ("report", "ingest", "maintenance"):
         require(services[role]["environment"]["DATASET"] == "approved-pilot", "Pilot mode missing")
     for role in ("report", "maintenance"):
         require(

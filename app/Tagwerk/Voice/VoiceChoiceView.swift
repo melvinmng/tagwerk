@@ -56,6 +56,7 @@ struct VoiceChoiceView: View {
                 Section {
                     ForEach(section.voices) { voice in
                         voiceRow(voice)
+                            .groupedListRow()
                     }
                 } header: {
                     Text(section.title)

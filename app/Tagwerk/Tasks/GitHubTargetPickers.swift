@@ -97,14 +97,14 @@ struct RepositoryPickerSheet: View {
             List {
                 if !sections.recent.isEmpty {
                     Section {
-                        ForEach(sections.recent, id: \.self) { row($0, isRecent: true) }
+                        ForEach(sections.recent, id: \.self) { row($0, isRecent: true).groupedListRow() }
                     } header: {
                         Text("Zuletzt verwendet").foregroundStyle(.secondaryText)
                     }
                 }
                 if !remaining.isEmpty {
                     Section {
-                        ForEach(remaining, id: \.self) { row($0) }
+                        ForEach(remaining, id: \.self) { row($0).groupedListRow() }
                     } header: {
                         let count = RepositoryChoice.countText(shown: remaining.count, total: sections.total)
                         if sections.recent.isEmpty {
@@ -233,7 +233,7 @@ struct ProjectPickerSheet: View {
                 }
                 if !sections.linked.isEmpty {
                     Section {
-                        ForEach(sections.linked) { row($0) }
+                        ForEach(sections.linked) { row($0).groupedListRow() }
                     } header: {
                         Text(linkedRepository.map { String(localized: "Verknüpft mit \($0)") } ?? String(localized: "Mit dem Repository verknüpft"))
                             .foregroundStyle(.secondaryText)
@@ -242,7 +242,7 @@ struct ProjectPickerSheet: View {
                 if !sections.others.isEmpty {
                     let count = RepositoryChoice.countText(shown: sections.others.count, total: sections.othersTotal)
                     Section {
-                        ForEach(sections.others) { row($0) }
+                        ForEach(sections.others) { row($0).groupedListRow() }
                     } header: {
                         Text(sections.linked.isEmpty && sections.othersTotal == sections.total
                              ? String(localized: "Alle Projekte (\(count))") : String(localized: "Weitere Projekte (\(count))"))

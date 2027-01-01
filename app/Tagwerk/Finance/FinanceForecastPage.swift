@@ -64,6 +64,7 @@ struct FinanceForecastPage: View {
                 }
                 ForEach(plannedItems, id: \.id) { record in
                     plannedRow(record, model: model, dateWindow: plannedDateWindow)
+                        .groupedListRow()
                 }
                 Button { sheet = PlannedSheet(mode: .create) } label: { Label("Einmalposten hinzufügen", systemImage: "plus.circle") }
                     .accessibilityIdentifier("financeForecast.addItem")

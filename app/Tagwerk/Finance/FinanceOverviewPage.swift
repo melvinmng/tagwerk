@@ -68,7 +68,7 @@ struct FinanceOverviewPage: View {
                             Image(systemName: "square.and.pencil")
                         } }
                         .accessibilityIdentifier(AccessibilityID.Finance.balances)
-                    ForEach(lines) { accountRow($0) }
+                    ForEach(lines) { accountRow($0).groupedListRow() }
                     Button { sheet = .newAccount } label: { Label("Konto hinzufügen", systemImage: "plus.circle") }
                         .accessibilityIdentifier(AccessibilityID.Finance.addAccount)
                 }
@@ -79,7 +79,7 @@ struct FinanceOverviewPage: View {
             if !archivedLines.isEmpty {
                 Section {
                     DisclosureGroup(isExpanded: $showsArchivedAccounts) {
-                        ForEach(archivedLines) { accountRow($0) }
+                        ForEach(archivedLines) { accountRow($0).groupedListRow() }
                     } label: {
                         Text("Archivierte Konten (\(archivedLines.count))")
                             .accessibilityIdentifier(AccessibilityID.Finance.archivedSection)

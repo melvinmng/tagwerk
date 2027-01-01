@@ -298,9 +298,11 @@ struct ModelStoreLocationTests {
         try autoreleasepool {
             try verifyUpgrade(at: storeURL, plan: plan, includingPersonalPlans: includingPersonalPlans)
         }
+        let counter = CounterRow(.counter, label: "Example", amount: "3")
         let goal = try StudyGoalBackup(StudyGoalBackupTests.sample())
         try autoreleasepool {
             let upgraded = try ModelContainerFactory.make(url: storeURL)
+            upgraded.mainContext.insert(counter.makeRecord())
             upgraded.mainContext.insert(goal.makeRecord())
             try upgraded.mainContext.save()
         }
@@ -314,6 +316,8 @@ struct ModelStoreLocationTests {
             #expect(try context.fetchCount(FetchDescriptor<DecisionRecord>()) == 0)
             #expect(try context.fetchCount(FetchDescriptor<LocalTask>()) == 1)
             #expect(try StudyGoalBackup.collect(in: context) == [goal])
+            #expect(!settings.counterModuleEnabled)
+            #expect(try context.fetch(FetchDescriptor<CounterRecord>()).map(CounterRow.init) == [counter])
             #expect(!settings.studyGoalsModuleEnabled && !settings.recallModuleEnabled)
         }
     }

@@ -98,6 +98,7 @@ struct TaskListView: View {
                         Text("Jira").tag(Optional(TaskSource.jira))
                     }
                     .accessibilityIdentifier("remote.service")
+                    .groupedListRow()
                 }
                 if model.shownSources.contains(.jira), let jira = model.provider(for: .jira) as? JiraTaskProvider {
                     if let warning = jira.scopeWarning { Text(warning).foregroundStyle(.orangeText) }
@@ -127,6 +128,7 @@ struct TaskListView: View {
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Wartend · \(waitingCount)")
+                    .groupedListRow()
                 }
 
                 ForEach(problemSources, id: \.self) { source in
@@ -143,6 +145,7 @@ struct TaskListView: View {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
                     )
+                    .groupedListRow()
                 }
 
                 // Shared items that were offered several times without a decision (#165).
@@ -326,13 +329,13 @@ struct TaskListView: View {
                 await model.refreshFromTaskList()
                 // Only an explicit pull checks for new unassigned work after a confirmed empty inbox.
                 if environment.modules.isEnabled(.remote), let jira = environment.activeJiraInboxSource,
-                   model.sourceStates[.jira] == .loaded, !jira.inbox.isLoading, !Task.isCancelled {
-                    await jira.inbox.load(jira)
+                   model.sourceStates[.jira] == .loaded, !Task.isCancelled {
+                    await jira.inbox.refreshForNavigation(jira, manual: true)
                 }
                 await environment.shopping.reload()
             }
             .task {
-                await model.reload()
+                await model.refreshForNavigation()
                 await environment.shopping.reload()
             }
             .sheet(isPresented: $isCreating) { NewTaskSheet(model: model, usageSource: .taskList) }
@@ -413,6 +416,7 @@ struct TaskListView: View {
     private func detachedRow(_ mark: WaitingMarkValue) -> some View {
         DetachedWaitingRow(mark: mark, today: model.waitingToday, calendar: model.calendar,
                            onRemove: { environment.waiting.removeDetached(mark) })
+            .groupedListRow()
             .modifier(ListReadingRow(scope: model.filter, rowID: mark.taskKey, anchor: readingAnchor))
             .id(mark.taskKey)
     }
@@ -443,6 +447,7 @@ struct TaskListView: View {
             else if item.id.source == .jira { openOrSelect(item) }
             else { showsOfflineInfo = true }
         }
+        .groupedListRow()
         .modifier(ListReadingRow(scope: model.filter, rowID: item.id, anchor: readingAnchor))
         .tag(item.id)
         .id(item.id)

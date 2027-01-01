@@ -26,6 +26,7 @@ services:
   maintenance:
     <<: *pilot
     environment:
+      DATASET: approved-pilot
       RELEASE_AGGREGATES: ${PILOT_REPORTS:-held}
   report:
     <<: *pilot

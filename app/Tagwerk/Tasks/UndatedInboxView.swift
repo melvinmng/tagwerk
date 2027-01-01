@@ -65,6 +65,7 @@ struct UndatedInboxView: View {
                         }
                         ForEach(tasks) { item in
                             row(item, personal: personalByID[item.id], editable: writable(item, lists: lists))
+                                .groupedListRow()
                         }
                     } header: {
                         Text(verbatim: snapshot.title(source)).textCase(nil)
@@ -78,10 +79,11 @@ struct UndatedInboxView: View {
         }
         .navigationTitle("Ohne Fälligkeitsdatum")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await list.refreshForNavigation(only: Set(sources)) }
         .refreshable {
             assignmentWarning = nil
             accessLost = false
-            await list.reload(only: Set(sources))
+            await list.refreshForNavigation(only: Set(sources), manual: true)
         }
         .onChange(of: jira?.accessRevision) { old, new in
             if let old, let new, new > old { accessLost = true }

@@ -811,6 +811,7 @@ final class AppEnvironment {
                     if self.routines.sheet == .recallStudy { self.routines.closeSheet() }
                     self.pluginPath.removeAll { $0 == .recall }
                 }
+                if module == .counter && !enabled { self.pluginPath.removeAll { $0 == .counter } }
                 if module == .studyGoals && !enabled {
                     self.pluginPath.removeAll { $0 == .studyGoals }
                     if self.dayPlanner.withdrawStudy() { Task { await self.planning.reload() } }

@@ -29,6 +29,7 @@ final class CloudSync {
     @ObservationIgnored nonisolated(unsafe) private var unlinkObserver: (any NSObjectProtocol)?
     @ObservationIgnored nonisolated(unsafe) private var playbookObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var requested = false
+    private var resetMarker: URL { checkpointURL.appendingPathExtension("reset") }
     @ObservationIgnored private var resetHistory = false
     @ObservationIgnored private var lastSyncedRemote: CloudSnapshot?
     @ObservationIgnored weak var books: BookLibrary?
@@ -49,7 +50,7 @@ final class CloudSync {
         }
         // New installations and upgrades start enabled unless this device explicitly opted out.
         self.enabled = defaults.object(forKey: Self.preference) == nil || defaults.bool(forKey: Self.preference)
-        lastSync = (try? checkpoint())?.date
+        lastSync = freshInstall || FileManager.default.fileExists(atPath: resetMarker.path) ? nil : (try? checkpoint())?.date
     }
 
     func observe(_ context: ModelContext, experiments: ExperimentStore? = nil) {
@@ -212,10 +213,10 @@ final class CloudSync {
 
     private func reconcile(resolution: CloudResolution?) async throws {
         var state = try checkpoint()
+        // A replaced local store cannot use old deletion hashes, even after an
+        // offline restart. Keep the checkpoint intact until the reader accepts the head.
         if resetHistory {
-            state?.hashes = nil
-            state?.date = nil
-            if let state { try save(state) }
+            try Data().write(to: resetMarker, options: [.atomic, .completeFileProtection])
             resetHistory = false
         }
         let account = try await database.account()
@@ -223,8 +224,20 @@ final class CloudSync {
         let remote = try await database.load()
         try Task.checkCancellation()
         guard try await database.account() == account else { throw CloudFailure.accountChanged }
+
+        if let remote {
+            if let version = remote.playbooksVersion, version != 1 { throw CloudFailure.newerVersion }
+            try FocusProfileCloud.validateVersion(of: remote)
+            try RecallCloud.validateKeys(in: remote.rows)
+        }
+        if FileManager.default.fileExists(atPath: resetMarker.path) {
+            if let remote { _ = try CounterCloud.decode(remote.rows) }
+            state?.hashes = nil
+            state?.date = nil
+            if let state { try save(state) }
+            try FileManager.default.removeItem(at: resetMarker)
+        }
         if remote == nil, state?.hashes != nil { throw CloudFailure.missingSnapshot }
-        if let remote { try RecallCloud.validateKeys(in: remote.rows) }
         if state == nil { try save(Checkpoint(account: account)) }
         flush()
         let checkingConflicts = review != nil || resolution != nil
@@ -239,10 +252,8 @@ final class CloudSync {
         let hasLocalPlaybooks = original.keys.contains { $0.hasPrefix(playbookPrefix) }
         var tracksPlaybooks = false
         if let remote {
-            try FocusProfileCloud.validateVersion(of: remote)
             _ = try FocusProfileCloud.catalog(in: remote.rows)
             try local.checkFocusHistory(in: remote.rows)
-            if let version = remote.playbooksVersion, version != 1 { throw CloudFailure.newerVersion }
             let playbooks = try CloudLocalStore.playbooks(from: remote.rows)
             tracksPlaybooks = remote.playbooksVersion != nil || !playbooks.isEmpty
             var baseline = FocusProfileCloud.baseline(state?.hashes, for: remote)
@@ -266,6 +277,7 @@ final class CloudSync {
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
             let remoteRows = try DecisionCloud.migrate(remote: remote.rows, local: here, baseline: &baseline, defaults: initial)
             var linked = try RecallCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline)
+            linked.formUnion(try CounterCloud.conflicts(here, remoteRows, baseline))
             linked.formUnion(try LocalTaskCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline))
             switch CloudMerge.merge(local: here, remote: remoteRows, baseline: baseline,
                                     defaults: initial, resolution: resolution, linkedConflicts: linked) {
@@ -286,6 +298,7 @@ final class CloudSync {
             merged = original
         }
 
+        _ = try CounterCloud.decode(merged)
         _ = try RecallCloud.library(in: merged)
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -9,6 +9,53 @@ struct TaskListModelTests {
     let reminders = FakeTaskProvider(source: .reminders, tasks: [makeTask("Einkaufen", source: .reminders)])
     let local = FakeTaskProvider(source: .local, tasks: [makeTask("Fahrrad", source: .local)])
 
+    @Test func taskTabThenInboxesShareRemoteSnapshotsButAlwaysRefreshDeviceSources() async {
+        let github = FakeTaskProvider(source: .github, tasks: [])
+        let jira = FakeTaskProvider(source: .jira, tasks: [])
+        final class Clock { var now = testNow() }
+        let clock = Clock()
+        let model = TaskListModel(providers: [github, jira, reminders, local], now: { clock.now })
+        await model.refreshForNavigation()
+        for sources: Set<TaskSource> in [[.github], [.github], [.jira], [.github, .jira, .reminders]] {
+            await model.refreshForNavigation(only: sources)
+        }
+        #expect(github.openTasksCalls == 1 && jira.openTasksCalls == 1)
+        #expect(reminders.openTasksCalls == 2 && local.openTasksCalls == 1)
+        clock.now.addTimeInterval(60)
+        await model.refreshForNavigation(only: [.github], manual: true)
+        clock.now.addTimeInterval(29 * 60)
+        await model.refreshForNavigation()
+        #expect(github.openTasksCalls == 2 && jira.openTasksCalls == 2)
+        await model.refreshFromTaskList()
+        #expect(github.openTasksCalls == 3 && jira.openTasksCalls == 3)
+        let replacement = FakeTaskProvider(source: .github, tasks: [])
+        await model.register(replacement, reloadOnlySource: true)
+        await model.refreshForNavigation()
+        #expect(replacement.openTasksCalls == 1)
+    }
+
+    @Test func remotePullJoinsNavigationAndRetriesAfterOfflineOrFailure() async {
+        let github = FakeTaskProvider(source: .github, tasks: [])
+        let model = TaskListModel(providers: [github], now: testNow)
+        let gate = Gate()
+        github.gate = gate
+        let first = Task { await model.refreshForNavigation() }
+        await gate.waitUntilEntered()
+        Task { @MainActor in gate.open() }
+        await model.refreshForNavigation(only: [.github], manual: true)
+        await first.value
+        #expect(github.openTasksCalls == 1)
+        github.offlineSince = testNow()
+        await model.refreshForNavigation(manual: true)
+        github.offlineSince = nil
+        github.readError = .failed("Unavailable")
+        await model.refreshForNavigation()
+        github.readError = nil
+        await model.refreshForNavigation()
+        #expect(github.openTasksCalls == 4)
+        #expect(model.sourceStates[.github] == .loaded)
+    }
+
     private func makeModel() -> TaskListModel {
         TaskListModel(providers: [reminders, local], now: testNow, calendar: testCalendar())
     }

@@ -32,31 +32,38 @@ public final class TelemetryLaunchChoice {
     private let key = "telemetry.answeredPolicy"
     public let client: TelemetryClient
     public private(set) var needsDecision: Bool
-    public let renewUsageOnly: Bool
     private let receipt: URL?
 
     public init(policy: String, defaults: UserDefaults = .standard, release: TelemetryRelease,
                 transport: any TelemetryTransport, directory: URL?) {
-        self.policy = "usage-v2." + policy
+        let contract = "beta-aggregates-v3." + policy
+        self.policy = contract
         self.defaults = defaults
         // A restored preferences domain cannot stand in for the local decision, even for a refusal.
-        receipt = directory?.appending(path: "decision-v2")
+        receipt = directory?.appending(path: "decision-v3")
         let previous = defaults.string(forKey: key)
-        let hasReceipt = receipt.map { (try? Data(contentsOf: $0)) == Data(("usage-v2." + policy).utf8) } ?? true
-        let renew = previous == policy
+        let hasReceipt = receipt.map { (try? Data(contentsOf: $0)) == Data(contract.utf8) } ?? true
         let pending = previous != self.policy || !hasReceipt
         needsDecision = pending
-        renewUsageOnly = renew
-        if pending && !renew { defaults.removeObject(forKey: key) }
-        client = TelemetryClient(release: release, transport: transport, directory: directory,
-                                 clock: .live(), automatic: true, pilot: true, restore: !pending,
-                                 restoreDiagnostics: !pending || renew)
+        // Never open a previous contract's queues, even if protected files cannot be removed yet.
+        let storage = directory.map {
+            $0.appending(path: $0.lastPathComponent + "-beta-aggregates-v3", directoryHint: .isDirectory)
+        }
+        if pending {
+            defaults.removeObject(forKey: key)
+            if let directory {
+                Outbox(root: directory, channel: .usage).erase()
+                Outbox(root: directory, channel: .diagnostics).erase()
+            }
+        }
+        client = TelemetryClient(release: release, transport: transport, directory: storage,
+                                 clock: .live(), automatic: true, pilot: true, restore: !pending)
     }
 
     public func decide(usage: Bool, diagnostics: Bool) {
         guard needsDecision else { return }
         client.setEnabled(.usage, usage)
-        if !renewUsageOnly { client.setEnabled(.diagnostics, diagnostics) }
+        client.setEnabled(.diagnostics, diagnostics)
         if let receipt {
             do {
                 var folder = receipt.deletingLastPathComponent()

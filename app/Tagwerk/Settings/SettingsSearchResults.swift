@@ -30,6 +30,7 @@ struct SettingsSearchResults: View {
                             .contentShape(Rectangle())
                         }
                         .tint(.primary)
+                        .groupedListRow()
                         .accessibilityLabel(hit.pathText.isEmpty ? hit.title : "\(hit.title), \(hit.pathText)")
                     }
                 } header: {

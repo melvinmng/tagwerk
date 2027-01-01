@@ -215,7 +215,8 @@ public struct GitHubAPI: Sendable {
     func query<Result: Decodable, Variables: Encodable & Sendable>(_ document: String, variables: Variables,
                                                                    allowPartial: Bool = false) async throws -> Result {
         let body = try JSONEncoder().encode(GraphQLRequest(query: document, variables: variables))
-        let data = try await send(method: "POST", url: Self.graphQLURL, body: body)
+        let session = if let boundSession { boundSession } else { await tokens.session }
+        let data = try await send(method: "POST", url: Self.graphQLURL, body: body, querySession: session)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let envelope: GraphQLResponse<Result>
@@ -225,6 +226,7 @@ public struct GitHubAPI: Sendable {
             throw GitHubAPIError.decoding(String(describing: error))
         }
         if let limit = envelope.errors?.first(where: { $0.type == "RATE_LIMITED" }) {
+            tokens.budget.recordSecondaryLimit(session: session, now: tokens.now())
             throw GitHubAPIError.graphQL(limit.message)
         }
         if allowPartial, let result = envelope.data { return result }
@@ -337,10 +339,10 @@ public struct GitHubAPI: Sendable {
     }
 
     /// Adds authentication; after HTTP 401 refreshes the token once and retries.
-    private func send(method: String, url: URL, body: Data?) async throws -> Data {
-        let session = if let boundSession { boundSession } else { await tokens.session }
+    private func send(method: String, url: URL, body: Data?, querySession: Int? = nil) async throws -> Data {
+        let session = if let current = querySession ?? boundSession { current } else { await tokens.session }
         let token = try await authToken { try await tokens.validAccessToken(in: session) }
-        let (data, response) = try await perform(method: method, url: url, body: body, token: token)
+        let (data, response) = try await perform(method: method, url: url, body: body, token: token, session: session)
         guard response.statusCode == 401 else { return try check(data, response) }
         let fresh = try await authToken {
             let refreshed = try await tokens.handleUnauthorized(failedToken: token, in: session)
@@ -349,7 +351,7 @@ public struct GitHubAPI: Sendable {
             // The verification request may itself have rotated the credential or lost the session.
             return try await tokens.validAccessToken(in: session)
         }
-        let (retryData, retryResponse) = try await perform(method: method, url: url, body: body, token: fresh)
+        let (retryData, retryResponse) = try await perform(method: method, url: url, body: body, token: fresh, session: session)
         return try check(retryData, retryResponse)
     }
 
@@ -361,7 +363,7 @@ public struct GitHubAPI: Sendable {
         }
     }
 
-    private func perform(method: String, url: URL, body: Data?, token: String) async throws -> (Data, HTTPURLResponse) {
+    private func perform(method: String, url: URL, body: Data?, token: String, session: Int) async throws -> (Data, HTTPURLResponse) {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
@@ -369,9 +371,13 @@ public struct GitHubAPI: Sendable {
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        let graphQL = url == Self.graphQLURL
+        guard !tokens.budget.blocked(graphQL: graphQL, now: tokens.now()) else { throw GitHubAPIError.http(429) }
         try await beforeSend?()
         do {
-            return try await transport.send(request)
+            let (data, response) = try await transport.send(request)
+            tokens.budget.record(response, graphQL: graphQL, session: session, now: tokens.now())
+            return (data, response)
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {

@@ -72,6 +72,7 @@ services:
     build: {context: ., target: report}
     environment:
       ROLE: report
+      DATASET: synthetic
       RELEASE_AGGREGATES: ${RELEASE_AGGREGATES:-held}
     secrets: [dashboard, db_report]
     volumes: [status:/status:ro]
@@ -80,6 +81,7 @@ services:
     <<: *service
     command: ["python", "-m", "telemetry.maintenance"]
     environment:
+      DATASET: synthetic
       RELEASE_AGGREGATES: ${RELEASE_AGGREGATES:-held}
     secrets: [db_maintenance]
     volumes: [status:/status]

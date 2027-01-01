@@ -13,13 +13,13 @@ struct ForecastDays: View {
             if case .loaded(let report) = model.state {
                 if !report.tightDays.isEmpty {
                     Section {
-                        ForEach(report.tightDays) { day in row(day, report: report) }
+                        ForEach(report.tightDays) { day in row(day, report: report).groupedListRow() }
                     } header: {
                         Text("Engpasstage").foregroundStyle(.secondaryText)
                     }
                 }
                 Section {
-                    ForEach(report.days.filter { !$0.isTight }) { day in row(day, report: report) }
+                    ForEach(report.days.filter { !$0.isTight }) { day in row(day, report: report).groupedListRow() }
                 } header: {
                     Text("Weitere Tage").foregroundStyle(.secondaryText)
                 }

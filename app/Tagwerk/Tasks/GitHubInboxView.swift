@@ -185,6 +185,7 @@ struct GitHubInboxView: View {
                                 edit: { editing = $0 }, claim: { claim(issue) }, assign: { selected = issue }
                             )
                         )
+                        .groupedListRow()
                     }
                 } header: {
                     Text(verbatim: group.id).textCase(nil).foregroundStyle(.secondaryText)
@@ -203,7 +204,8 @@ struct GitHubInboxView: View {
         .alert("Zuweisung fehlgeschlagen", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") {}
         } message: { Text(verbatim: failure ?? "") }
-        .refreshable { await list.reload(only: [.github]) }
+        .task { await list.refreshForNavigation(only: [.github]) }
+        .refreshable { await list.refreshForNavigation(only: [.github], manual: true) }
     }
 
     private func claim(_ issue: TaskItem) {

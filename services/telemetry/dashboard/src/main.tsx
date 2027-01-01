@@ -137,15 +137,16 @@ function Dashboard() {
       {failed && <div className="notice" role="alert">Report unavailable. Check the private connection and service health, then refresh.</div>}
       {!report && !failed && <p role="status">Loading closed periods…</p>}
       {report && <>
+        {!report.services.length && <p role="status">No active service alerts for intake, reporting or the gateway.</p>}
         {!!report.services.length && <div className="notice" role="alert"><TriangleAlert size={18}/>
           Service check failed. {report.services.map(key => names[key]).join(', ')}
         </div>}
         {report.state === 'ready' ? <Insights report={report}/> :
           <section className="hold">
             <ShieldCheck size={32}/>
-            <h2>{report.state === 'held' ? 'Reporting is paused for this group' : 'The retention check is overdue'}</h2>
+            <h2>{report.state === 'held' ? 'No build is enabled for reporting' : 'The retention check is overdue'}</h2>
             <p>{report.state === 'held'
-              ? 'Keep reports paused while the test group is small. A session count alone cannot establish how many people took part.'
+              ? 'Only builds approved for the current consent policy qualify. Earlier reports remain excluded.'
               : 'No figures are shown until the cleanup job has completed successfully. Check the maintenance service.'}</p>
           </section>}
       </>}
