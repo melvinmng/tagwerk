@@ -391,6 +391,73 @@ struct FinanceBackupTests {
         #expect(snapshot(target) == before)
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func recoverySaveKeepsOneCompleteFinanceRevisionOnDisk(encryptedCopy: Bool, failSave: Bool) throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appending(path: "test.store")
+        let source = try makeSide(withFinance: true)
+        try source.service.enableEncryption(with: cheapMaterial())
+        var incoming = try source.service.inspectFile(source.service.makeBackupFile().data)
+        let imported = snapshot(source)
+        let keys = BackupKeyStore.inMemory()
+        let original: Snapshot
+        let safety: Data
+        do {
+            let container = try ModelContainerFactory.make(url: url)
+            let context = container.mainContext
+            let settings = try AppSettings.current(in: context)
+            let seed = BackupService(context: context, settings: settings, keyStore: keys)
+            try seed.restore(incoming)
+            try #require(snapshot(Side(container: container, settings: settings, service: seed)) == imported)
+            if encryptedCopy { try seed.enableEncryption(with: cheapMaterial()) }
+            // Keep the IDs of all six tables identical across the two revisions.
+            let account = try #require(try context.fetch(FetchDescriptor<FinanceAccountRecord>()).first)
+            account.name = "Previous account"
+            settings.financeBufferCents = 99
+            try context.save()
+            original = snapshot(Side(container: container, settings: settings, service: seed))
+            try #require(original.accounts != imported.accounts)
+            try #require(original.settings != imported.settings)
+            var attempts = 0
+            let service = BackupService(context: context, settings: settings, keyStore: keys,
+                                        safetyCopyDirectory: root.appending(path: "safety"),
+                                        wakePlansRestorer: { _ in throw CocoaError(.fileWriteUnknown) },
+                                        saveRecoveredFinance: { staged in
+                                            attempts += 1
+                                            if failSave { throw CocoaError(.fileWriteOutOfSpace) }
+                                            try staged.save()
+                                        })
+            incoming.entities.wakePlans = [WakePlan(time: 420, date: clock.now)]
+            let result = BackupSettingsView.performRestore(incoming, service: service)
+            #expect(attempts == 1)
+            if failSave {
+                let detail = encryptedCopy
+                    ? String(localized: "Die verschlüsselte Kopie unter „Sicherheitskopien“ enthält die bisherigen Finanzdaten.")
+                    : String(localized: "Die Kopie unter „Sicherheitskopien“ enthält keine bisherigen Finanzdaten. Dafür brauchst du eine ältere verschlüsselte Sicherung mit Finanzdaten.")
+                #expect(result == .failed(BackupService.message(for: .recoveryFailed) + " " + detail))
+            } else {
+                #expect(result == .failed(BackupService.message(for: .wakePlansRestoreFailed)))
+            }
+            let copy = try #require(service.safetyCopies().first)
+            safety = try service.safetyCopyData(copy)
+            #expect(BackupCrypto.isEncrypted(safety) == encryptedCopy)
+            if !encryptedCopy { expectNoFinanceContent(in: safety, "plain recovery file") }
+        }
+
+        let reopened = try ModelContainerFactory.make(url: url)
+        let settings = try AppSettings.current(in: reopened.mainContext)
+        let service = BackupService(context: reopened.mainContext, settings: settings, keyStore: keys)
+        let side = Side(container: reopened, settings: settings, service: service)
+        let committed = failSave ? imported : original
+        #expect(snapshot(side) == committed)
+        let copy = try service.inspectFile(safety)
+        #expect((copy.header.includesFinance == true) == encryptedCopy)
+        try service.restore(copy)
+        #expect(snapshot(side) == (encryptedCopy ? original : committed))
+    }
+
     /// The recovery path of a failed restore reads the safety copy the same way: an encrypted copy brings the finance data back.
     @Test func restore_fromAnEncryptedSafetyCopy_bringsTheFinanceDataBack() throws {
         let device = try makeSide(withFinance: true)

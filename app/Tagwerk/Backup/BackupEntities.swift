@@ -764,7 +764,7 @@ extension BackupEntities {
     /// data (`BackupService.Header.includesFinance`): only then are the six finance models replaced and the finance settings applied;
     /// otherwise everything financial on this device stays as it is.
     ///
-    /// Nothing outside the store changes before the records are saved: the settings are applied and the files of the replaced
+    /// Finance settings are committed with their records. General settings are applied and the files of the replaced
     /// attachments are removed only after the final save succeeded. If a step after the first save throws, the previous
     /// settings are put back and the attachment files written so far are removed; the records themselves come back from the
     /// caller's safety copy (see `BackupService.restore`).
@@ -790,7 +790,6 @@ extension BackupEntities {
         }
         // The entities are persisted: the settings and the cleanup of the disk follow.
         self.settings?.apply(to: settings)
-        if replaceFinance { financeSettings?.apply(to: settings) }
         // A file without goal plans: the plans of this device would not match the restored single goals, so the first plan is
         // rebuilt from them.
         if goalPlans == nil { settings.goalPlansMigrated = false }
@@ -861,15 +860,6 @@ extension BackupEntities {
         if replacePrivate { try Self.deleteAll(BibleReadingPlanRecord.self, in: context) }
         try Self.deleteAll(FriendRecord.self, in: context)
         try Self.deleteAll(FriendContactRecord.self, in: context)
-        // A file without finance data leaves the finance data of this device alone: it is a plain file, or one from before the area.
-        if replaceFinance {
-            try Self.deleteAll(FinanceAccountRecord.self, in: context)
-            try Self.deleteAll(FinanceBalanceRecord.self, in: context)
-            try Self.deleteAll(FinanceRecurringRecord.self, in: context)
-            try Self.deleteAll(FinancePlannedItemRecord.self, in: context)
-            try Self.deleteAll(FinanceGoalRecord.self, in: context)
-            try Self.deleteAll(FinanceCalculationRecord.self, in: context)
-        }
         try Self.deleteAll(HabitRecord.self, in: context)
         try Self.deleteAll(HabitCheckRecord.self, in: context)
         try Self.deleteAll(RoutineDayRecord.self, in: context)
@@ -947,7 +937,16 @@ extension BackupEntities {
         if replacePrivate { for item in bibleReadingPlans { context.insert(item.makeRecord()) } }
         for item in friends { context.insert(item.makeRecord()) }
         for item in friendContacts { context.insert(item.makeRecord()) }
+        // Finance IDs have no uniqueness constraint. Keep deletion, insertion and preferences
+        // in the same commit, even if a different table requires an earlier deletion pass.
         if replaceFinance {
+            try Self.deleteAll(FinanceAccountRecord.self, in: context)
+            try Self.deleteAll(FinanceBalanceRecord.self, in: context)
+            try Self.deleteAll(FinanceRecurringRecord.self, in: context)
+            try Self.deleteAll(FinancePlannedItemRecord.self, in: context)
+            try Self.deleteAll(FinanceGoalRecord.self, in: context)
+            try Self.deleteAll(FinanceCalculationRecord.self, in: context)
+            financeSettings?.apply(to: settings)
             for item in financeAccounts { context.insert(item.makeRecord()) }
             for item in financeBalances { context.insert(item.makeRecord()) }
             for item in financeRecurring { context.insert(item.makeRecord()) }

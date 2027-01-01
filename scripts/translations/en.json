@@ -6497,5 +6497,8 @@
   "Dieses Ziel fehlt in der Berechnung. Prüfe das Prüfungsdatum oder versuche es später erneut.": "This goal is excluded from the calculation. Check the exam date or try again later.",
   "Prüfungsdatum ungültig. Wähle einen neuen Termin oder ein manuelles Datum.": "Invalid exam date. Choose another event or enter a date manually.",
   "Erstes Lernen: %lld Min.": "Initial study: %lld min",
-  "Wiederholungen: %lld Min.": "Reviews: %lld min"
+  "Wiederholungen: %lld Min.": "Reviews: %lld min",
+  "Die Wiederherstellung ist fehlgeschlagen. Der vorherige Stand konnte nicht vollständig zurückgeholt werden. Prüfe den Datenbestand vor dem nächsten Import.": "Restore failed. The previous state could not be fully recovered. Check your data before importing again.",
+  "Die verschlüsselte Kopie unter „Sicherheitskopien“ enthält die bisherigen Finanzdaten.": "The encrypted copy under “Safety copies” contains your previous financial data.",
+  "Die Kopie unter „Sicherheitskopien“ enthält keine bisherigen Finanzdaten. Dafür brauchst du eine ältere verschlüsselte Sicherung mit Finanzdaten.": "The copy under “Safety copies” does not contain your previous financial data. To recover it, you need an earlier encrypted backup that includes financial data."
 }

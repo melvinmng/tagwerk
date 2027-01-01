@@ -327,13 +327,19 @@ struct BackupSettingsView: View {
 
     /// Keep the copy and replacement together. Only a replacement attempt needs a reload.
     static func performRestore(_ inspection: BackupService.Inspection, service: BackupService) -> RestoreResult {
+        var copyIncludesFinance = false
         do {
-            try service.restoreSavingSafetyCopy(inspection)
+            try service.restoreSavingSafetyCopy(inspection) { copyIncludesFinance = $0.includesFinance == true }
             return .restored
         } catch {
             let failure = error as? BackupService.BackupError ?? .safetyCopyFailed
             let message = BackupService.message(for: failure)
             switch failure {
+            case .recoveryFailed where inspection.header.includesFinance == true:
+                let detail = copyIncludesFinance
+                    ? String(localized: "Die verschlüsselte Kopie unter „Sicherheitskopien“ enthält die bisherigen Finanzdaten.")
+                    : String(localized: "Die Kopie unter „Sicherheitskopien“ enthält keine bisherigen Finanzdaten. Dafür brauchst du eine ältere verschlüsselte Sicherung mit Finanzdaten.")
+                return .failed(message + " " + detail)
             case .restoreFailed, .recoveryFailed, .wakePlansRestoreFailed:
                 return .failed(message)
             case .keyMissing, .sleepHistoryUnavailable:

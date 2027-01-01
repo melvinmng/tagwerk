@@ -19092,6 +19092,16 @@
         }
       }
     },
+    "Die Kopie unter „Sicherheitskopien“ enthält keine bisherigen Finanzdaten. Dafür brauchst du eine ältere verschlüsselte Sicherung mit Finanzdaten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The copy under “Safety copies” does not contain your previous financial data. To recover it, you need an earlier encrypted backup that includes financial data."
+          }
+        }
+      }
+    },
     "Die Kopien liegen verborgen im Sicherungsordner, im Unterordner „.Sicherheitskopien“. Die Dateien-App zeigt ihn nicht an.": {
       "localizations": {
         "en": {
@@ -19698,16 +19708,6 @@
         }
       }
     },
-    "Die Sicherung ließ sich nicht wiederherstellen und der vorherige Stand konnte nicht zurückgeholt werden. Eine Kopie des vorherigen Stands steht unter „Sicherheitskopien“ in der Datensicherung; stelle sie von dort wieder her.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The backup could not be restored and the previous state could not be brought back. A copy of the previous state is under “Safety copies” in the data backup; restore it from there."
-          }
-        }
-      }
-    },
     "Die Sicherung ließ sich nicht wiederherstellen. Der vorherige Stand wurde zurückgeholt; eine Kopie liegt im Ordner „Sicherungen“ in den Dokumenten von Tagwerk.": {
       "extractionState": "stale",
       "localizations": {
@@ -20037,6 +20037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The values below refer to this amount. When you log it, you enter grams, millilitres or pieces."
+          }
+        }
+      }
+    },
+    "Die Wiederherstellung ist fehlgeschlagen. Der vorherige Stand konnte nicht vollständig zurückgeholt werden. Prüfe den Datenbestand vor dem nächsten Import.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore failed. The previous state could not be fully recovered. Check your data before importing again."
           }
         }
       }
@@ -20419,6 +20429,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The original shopping list is no longer selected or available."
+          }
+        }
+      }
+    },
+    "Die verschlüsselte Kopie unter „Sicherheitskopien“ enthält die bisherigen Finanzdaten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The encrypted copy under “Safety copies” contains your previous financial data."
           }
         }
       }

@@ -130,6 +130,7 @@ final class BackupService {
 
     @ObservationIgnored private let logger = Logger(subsystem: "local.tagwerk", category: "backup")
     @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private let saveRecoveredFinance: @MainActor (ModelContext) throws -> Void
     @ObservationIgnored private let recordSource: any BackupRecordSource
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let now: () -> Date
@@ -166,7 +167,9 @@ final class BackupService {
          requireSleepHistory: @escaping @MainActor () throws -> Void = {},
          wakePlansProvider: @escaping @MainActor () throws -> [WakePlan] = { [] },
          wakePlansRestorer: @escaping @MainActor ([WakePlan]) throws -> Void = { _ in },
+         saveRecoveredFinance: @escaping @MainActor (ModelContext) throws -> Void = { try $0.save() },
          afterRestore: @escaping @MainActor () -> Void = {}) {
+        self.saveRecoveredFinance = saveRecoveredFinance
         self.decisionsChanged = decisionsChanged
         self.books = books
         self.focusProfiles = focusProfiles
@@ -447,7 +450,7 @@ final class BackupService {
             try clearFinanceRecords(FinancePlannedItemRecord.self)
             try clearFinanceRecords(FinanceGoalRecord.self)
             try clearFinanceRecords(FinanceCalculationRecord.self)
-            try context.save()
+            // A failed save must leave the last committed rows and settings together.
             for item in accounts { context.insert(item.makeRecord()) }
             for item in balances { context.insert(item.makeRecord()) }
             for item in recurring { context.insert(item.makeRecord()) }
@@ -455,7 +458,7 @@ final class BackupService {
             for item in goals { context.insert(item.makeRecord()) }
             for item in calculations { context.insert(item.makeRecord()) }
             preferences.apply(to: settings)
-            try context.save()
+            try saveRecoveredFinance(context)
         }
     }
 
@@ -464,12 +467,13 @@ final class BackupService {
     }
 
     /// The settings page writes and reopens the safety copy before starting the replacement.
-    func restoreSavingSafetyCopy(_ inspection: Inspection) throws {
+    func restoreSavingSafetyCopy(_ inspection: Inspection, verifiedCopy: (Header) -> Void = { _ in }) throws {
         let data: Data
         do { data = try saveSafetyCopy() }
         catch let error as BackupError where error != .writeFailed { throw error }
         catch { throw BackupError.safetyCopyFailed }
         guard let previous = try? inspectFile(data) else { throw BackupError.safetyCopyFailed }
+        verifiedCopy(previous.header)
         try replace(inspection, previous: previous.entities)
     }
 
@@ -969,7 +973,7 @@ final class BackupService {
         case .passwordRequired: String(localized: "Diese Sicherung ist mit einem Passwort verschlüsselt.")
         case .wrongPassword: String(localized: "Das Passwort stimmt nicht. Es wurde nichts geändert.")
         case .keyMissing: String(localized: "Passwort erneut eingeben: Der Schlüssel fehlt auf diesem iPhone. Öffne „Mit Passwort verschlüsseln“.")
-        case .recoveryFailed: String(localized: "Die Sicherung ließ sich nicht wiederherstellen und der vorherige Stand konnte nicht zurückgeholt werden. Eine Kopie des vorherigen Stands steht unter „Sicherheitskopien“ in der Datensicherung; stelle sie von dort wieder her.")
+        case .recoveryFailed: String(localized: "Die Wiederherstellung ist fehlgeschlagen. Der vorherige Stand konnte nicht vollständig zurückgeholt werden. Prüfe den Datenbestand vor dem nächsten Import.")
         case .restoreFailed: String(localized: "Die Sicherung ließ sich nicht wiederherstellen. Der vorherige Stand wurde zurückgeholt; eine Kopie steht unter „Sicherheitskopien“ in der Datensicherung.")
         }
     }
