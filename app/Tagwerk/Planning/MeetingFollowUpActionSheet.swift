@@ -88,12 +88,17 @@ struct MeetingFollowUpActionSheet: View {
         return values.contains(where: MeetingFollowUpPlan.hasAddress)
     }
 
+    private var supportsDueDate: Bool {
+        source != .github || MeetingFollowUpPlan.supportsGitHubDueDate(projectIDs: Array(projectIDs), in: catalog)
+    }
+
     private var draft: ConfirmedTaskBatch.Step? {
         guard !added, !containsAddress, let target else { return nil }
         let text = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         var step = ConfirmedTaskBatch.Step(id: id, target: target, title: title.trimmingCharacters(in: .whitespacesAndNewlines),
                                            notes: text.isEmpty ? nil : text, load: load)
-        if hasDue && (source != .github || !projectIDs.isEmpty) {
+        if hasDue {
+            guard supportsDueDate else { return nil }
             step.due = DueDate(date: due, includeTime: false, calendar: store.model.calendar)
         }
         if source == .github { step.sourceAccountID = viewerID }
@@ -134,8 +139,10 @@ struct MeetingFollowUpActionSheet: View {
                     }
                     destination
                     Section {
-                        if source != .github || !projectIDs.isEmpty {
+                        if source != .github || !projectIDs.isEmpty || hasDue {
                             Toggle("Fälligkeit", isOn: $hasDue)
+                                .disabled(!supportsDueDate && !hasDue)
+                            if !supportsDueDate { Text("Kein beschreibbares Fälligkeitsfeld").foregroundStyle(.secondary) }
                             if hasDue { dateField("Fällig am", selection: $due, identifier: "meeting.due") }
                         }
                         FormChoiceRow(title: "Anspruch (lokal)", selection: $load, options: TaskLoadText.choices,
@@ -161,7 +168,6 @@ struct MeetingFollowUpActionSheet: View {
             }
             .task(id: source) { await selectSource() }
             .onChange(of: repository) { _, _ in projectIDs = [] }
-            .onChange(of: projectIDs) { _, ids in if source == .github && ids.isEmpty { hasDue = false } }
         }
         .formSheetPresentation(requiresFullHeight: true)
     }

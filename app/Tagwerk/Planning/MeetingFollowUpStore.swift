@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import GitHubKit
 import RemindersKit
 import SwiftData
 import TagwerkCore
@@ -9,6 +10,9 @@ import TagwerkCore
 @Model
 final class MeetingFollowUpRecord {
     @Attribute(.unique) var occurrence: String
+    /// The external occurrence digest, or a calendar/time hint while the series ID
+    /// is missing. Rows from older versions have just the original digest.
+    var seriesOccurrence: String?
     var runID: UUID
     var hasBatch: Bool
     var pending: Data?
@@ -40,7 +44,7 @@ struct MeetingFollowUpStore {
     let eventID: String
     let start: Date
     let occurrence: String
-    private let legacyOccurrence: String
+    private let identity: MeetingFollowUpIdentity
 
     init(environment: AppEnvironment, model: PlanningModel, event: CalendarEvent) {
         self.environment = environment
@@ -48,8 +52,8 @@ struct MeetingFollowUpStore {
         calendarID = event.calendarID
         eventID = event.id
         start = event.start
-        occurrence = Self.digest(MeetingFollowUpIdentity.key(event))
-        legacyOccurrence = Self.digest(MeetingFollowUpIdentity.originalKey(event))
+        identity = MeetingFollowUpIdentity(event)
+        occurrence = Self.digest(identity.external ?? identity.local)
     }
 
     private static func digest(_ key: String) -> String {
@@ -92,13 +96,37 @@ struct MeetingFollowUpStore {
     }
 
     private func row(in context: ModelContext) throws -> MeetingFollowUpRecord? {
+        var keys = identity.keys
+        let slot = Self.digest(identity.slot)
+        var unresolved = false
+        if identity.needsSeriesLookup {
+            var legacy = FetchDescriptor<MeetingFollowUpRecord>(predicate: #Predicate {
+                $0.seriesOccurrence == nil || $0.seriesOccurrence == slot
+            })
+            legacy.fetchLimit = 1
+            if try !context.fetch(legacy).isEmpty {
+                let aliases = try identity.legacySeriesKeys { interval in
+                    model.calendarStore.events(in: interval, calendarIDs: [calendarID])
+                }
+                unresolved = aliases.isEmpty
+                keys.formUnion(aliases)
+            }
+        }
+        let candidates = keys.map(Self.digest)
         let key = occurrence
-        let legacy = legacyOccurrence
         let rows = try context.fetch(FetchDescriptor<MeetingFollowUpRecord>(predicate: #Predicate {
-            $0.occurrence == key || $0.occurrence == legacy
+            candidates.contains($0.occurrence) || $0.seriesOccurrence == key
         }))
         guard rows.count <= 1 else { throw TaskBatchError.mismatchedRecord }
-        return rows.first
+        guard let row = rows.first else {
+            // An unidentifiable detached event must not open a second blank form.
+            if unresolved { throw TaskBatchError.mismatchedRecord }
+            return nil
+        }
+        if let saved = row.seriesOccurrence, identity.external != nil, saved != slot, saved != key {
+            throw TaskBatchError.mismatchedRecord
+        }
+        return row
     }
 
     func receipt() throws -> Receipt? {
@@ -110,9 +138,12 @@ struct MeetingFollowUpStore {
         let links = try row.localLinks.map { try decoder.decode([UUID: TaskID].self, from: $0) }
         guard (row.completedAt == nil) == (pending != nil), (row.completedAt != nil) == (links != nil),
               row.hasBatch || row.completedAt != nil else { throw TaskBatchError.mismatchedRecord }
-        // Upgrade only an exact old event ID while it is still resolvable.
-        if row.occurrence != occurrence {
-            row.occurrence = occurrence
+        // Preserve the strong series binding through temporary loss of the external ID.
+        let local = Self.digest(identity.local)
+        let series = identity.external.map(Self.digest) ?? row.seriesOccurrence ?? Self.digest(identity.slot)
+        if row.occurrence != local || row.seriesOccurrence != series {
+            row.occurrence = local
+            row.seriesOccurrence = series
             try reader.save()
         }
         return Receipt(runID: row.runID, hasBatch: row.hasBatch, completedAt: row.completedAt, noteID: row.noteID,
@@ -124,8 +155,9 @@ struct MeetingFollowUpStore {
     func confirm(_ plan: MeetingFollowUpPlan, journal: any TaskBatchJournal) throws -> TaskBatchRecord? {
         let context = context()
         guard available, try row(in: context) == nil else { throw TaskBatchError.mismatchedRecord }
-        let record = try plan.prepared(calendar: model.calendar)
-        let row = MeetingFollowUpRecord(occurrence: occurrence, runID: plan.id, hasBatch: record != nil)
+        let record = try plan.prepared(calendar: model.calendar, gitHubCatalog: environment.gitHub.storedCatalog)
+        let row = MeetingFollowUpRecord(occurrence: Self.digest(identity.local), runID: plan.id, hasBatch: record != nil)
+        row.seriesOccurrence = Self.digest(identity.external ?? identity.slot)
         context.insert(row)
         let hasLocalTasks = plan.steps.contains { $0.target == .local }
         try checkModules(plan.local)
@@ -151,13 +183,36 @@ struct MeetingFollowUpStore {
         return record
     }
 
+    private func pendingRow(in context: ModelContext, runID: UUID,
+                            details: MeetingFollowUpPlan.LocalDetails) throws -> MeetingFollowUpRecord {
+        guard available, let row = try row(in: context), row.runID == runID, row.hasBatch,
+              row.completedAt == nil, row.noteID == nil, row.localLinks == nil, let pending = row.pending,
+              try JSONDecoder().decode(MeetingFollowUpPlan.LocalDetails.self, from: pending) == details
+        else { throw TaskBatchError.mismatchedRecord }
+        return row
+    }
+
+    /// Paused people, ambiguous names and failed reads must not count as deletions.
+    func isMissingContact(_ id: UUID) -> Bool {
+        guard environment.modules.isEnabled(.friends) else { return false }
+        let query = FetchDescriptor<FriendRecord>(predicate: #Predicate { $0.id == id })
+        return (try? context().fetchCount(query)) == 0
+    }
+
+    func clearMissingContact(runID: UUID, details: MeetingFollowUpPlan.LocalDetails) throws {
+        let context = context()
+        let row = try pendingRow(in: context, runID: runID, details: details)
+        guard let id = details.friendID, isMissingContact(id) else { throw TaskBatchError.unsafeRetry }
+        var revised = details
+        revised.friendID = nil
+        row.pending = try JSONEncoder().encode(revised)
+        try context.save()
+    }
+
     /// Called only from the batch writer, immediately before its SwiftData save.
     func stage(_ record: TaskBatchRecord, details: MeetingFollowUpPlan.LocalDetails) -> TaskBatchAppWriter.StageLocal {
         { context, ids in
-            guard available, let row = try row(in: context), row.runID == record.batch.id,
-                  row.completedAt == nil, let pending = row.pending,
-                  try JSONDecoder().decode(MeetingFollowUpPlan.LocalDetails.self, from: pending) == details
-            else { throw TaskBatchError.mismatchedRecord }
+            let row = try pendingRow(in: context, runID: record.batch.id, details: details)
             try checkModules(details)
             try complete(row, details: details, steps: record.batch.steps.filter { $0.target == .local },
                          ids: ids, in: context)
