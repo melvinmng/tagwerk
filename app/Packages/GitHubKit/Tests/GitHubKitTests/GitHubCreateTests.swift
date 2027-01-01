@@ -271,10 +271,34 @@ struct GitHubCreateTests {
         #expect(transport.requests.map { $0.url?.path } == ["/graphql"])
     }
 
-    @Test func revocationDuringRefreshStopsTheUnauthorizedPostRetry() async {
+    private func enqueueUnauthorizedCreation() {
         transport.enqueueJSON("/graphql", Fixtures.viewerProjects)
         transport.enqueueJSON("/repos/beispiel/app/issues", status: 401, "{}")
         transport.enqueueJSON("/login/oauth/access_token", #"{"access_token":"rotated","expires_in":28800,"refresh_token":"new"}"#)
+    }
+
+    @Test func refreshedCreationRechecksProjectAccessWithoutAListReload() async {
+        enqueueUnauthorizedCreation()
+        transport.enqueueJSON("/graphql", Fixtures.boardViewer([Board(number: 1, writable: false)]))
+        await #expect(throws: TaskWriteError.accessDenied) { try await makeProvider().create(draft()) }
+        #expect(transport.requests.map { $0.url?.path } == [
+            "/graphql", "/repos/beispiel/app/issues", "/login/oauth/access_token", "/graphql"
+        ])
+    }
+
+    @Test func refreshedCreationRetriesOnceAfterVerifiedAccess() async throws {
+        enqueueUnauthorizedCreation()
+        enqueueCreateFlow()
+        _ = try await makeProvider().create(draft())
+        #expect(transport.requests.prefix(5).map { $0.url?.path } == [
+            "/graphql", "/repos/beispiel/app/issues", "/login/oauth/access_token", "/graphql", "/repos/beispiel/app/issues"
+        ])
+        #expect(transport.requests(to: "/repos/beispiel/app/issues").count == 2)
+    }
+
+    @Test func revocationDuringRefreshStopsTheUnauthorizedPostRetry() async {
+        enqueueUnauthorizedCreation()
+        transport.enqueueJSON("/graphql", Fixtures.viewerProjects)
         await #expect(throws: TaskWriteError.accessDenied) {
             try await makeProvider().create(draft()) {
                 if !transport.requests(to: "/login/oauth/access_token").isEmpty { throw TaskWriteError.accessDenied }

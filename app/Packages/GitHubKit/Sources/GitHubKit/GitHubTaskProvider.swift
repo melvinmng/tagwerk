@@ -25,6 +25,8 @@ public final class GitHubTaskProvider: TaskProvider {
     private(set) var records: [String: GitHubIssueRecord] = [:]
     /// A slow board read must not undo a newer load or confirmed assignment in the offline cache.
     @ObservationIgnored private var currentRead: UUID?
+    /// Only a completed live read can supersede an in-flight creation's project lookup.
+    @ObservationIgnored private var lastProjectRead: UUID?
     public private(set) var account = UUID()
     @ObservationIgnored var labelCatalogs: [String: (date: Date, labels: [RepositoryLabel])] = [:]
 
@@ -80,6 +82,7 @@ public final class GitHubTaskProvider: TaskProvider {
         personalPlansUnavailable = false
         assignedIDs.removeAll()
         currentRead = nil
+        lastProjectRead = nil
         for task in backgroundSettles { task.cancel() }
         backgroundSettles.removeAll()
         records.removeAll()
@@ -108,6 +111,7 @@ public final class GitHubTaskProvider: TaskProvider {
             login = result.login
             viewerID = result.viewerID
             projects = result.projects
+            lastProjectRead = read
             do {
                 personalPlans = try result.viewerID.flatMap { try personalStore?.plans(viewerID: $0) } ?? [:]
                 personalPlansUnavailable = false
@@ -441,25 +445,36 @@ public final class GitHubTaskProvider: TaskProvider {
         }
         if let chosen = draft.assignees, chosen.count > AssigneeRules.maximum { throw Self.tooManyAssignees }
         let session = account
+        let expectedViewerID = viewerID
+        let originalRead = lastProjectRead
+        let projectIDs = Set(draft.subContainerIDs)
         do {
             let tokenSession = await tokens.session
             let reader = api.inSession(tokenSession)
-            let (viewer, available) = try await reader.viewerProjects()
+            let (viewer, available) = try await reader.viewerProjects(expectedViewerID: expectedViewerID, writeTargets: projectIDs)
             guard session == account, login == nil || login == viewer else { throw TaskWriteError.accessDenied }
             login = viewer
             // The creation lookup omits shared boards. It cannot replace a complete task snapshot.
-            if projects.isEmpty { projects = available }
+            if projects.isEmpty, lastProjectRead == originalRead { projects = available }
             let targets = draft.subContainerIDs.compactMap { id in available.first { $0.id == id } }
-            guard targets.count == draft.subContainerIDs.count else { throw TaskWriteError.notFound }
-            guard targets.allSatisfy(\.canWrite) else { throw TaskWriteError.accessDenied }
             let startStatuses = try targets.map { try Self.startStatus(in: $0, requested: draft.startStatus) }
 
-            let writer = GitHubWriter(api: api.inSession(tokenSession) {
+            let writer = GitHubWriter(api: api.inSession(tokenSession, beforeRetry: {
+                let current = try await reader.viewerProjects(expectedViewerID: expectedViewerID, writeTargets: projectIDs)
+                guard current.login == viewer else { throw TaskWriteError.accessDenied }
+            }, beforeSend: {
                 try Task.checkCancellation()
                 guard self.account == session, self.login == viewer else { throw TaskWriteError.accessDenied }
                 guard self.offlineSince == nil else { throw TaskWriteError.offline }
+                if self.lastProjectRead != originalRead {
+                    for id in projectIDs {
+                        guard self.projects.contains(where: { $0.id == id && $0.canWrite }) else {
+                            throw TaskWriteError.accessDenied
+                        }
+                    }
+                }
                 try beforeWrite()
-            })
+            }))
             let issueID = try await writer.createIssue(repository: repository, title: draft.title, body: draft.notes,
                                                        assignees: draft.assignees ?? [viewer], labels: draft.labels)
             for (project, status) in zip(targets, startStatuses) {
