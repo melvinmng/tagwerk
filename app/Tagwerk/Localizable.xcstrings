@@ -7613,6 +7613,16 @@
         }
       }
     },
+    "Aktualisiere Tagwerk, um den iCloud-Stand zu lesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Tagwerk to read your iCloud data."
+          }
+        }
+      }
+    },
     "Aktualisiert": {
       "localizations": {
         "en": {
