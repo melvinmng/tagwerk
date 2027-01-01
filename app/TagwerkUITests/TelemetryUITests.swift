@@ -50,10 +50,15 @@ final class TelemetryUITests: UITestCase {
         tapButton("Tagwerk verbessern")
         XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(usage.value as? String, "1")
+        // The longer consent notice leaves the receipt in a lazy section below the fold.
+        scrollTo(show)
         XCTAssertTrue(show.fastWaitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(usage, towardsTopWhileAbsent: true, what: "Usage consent")
         setSwitchByDragging(usage, to: false)
         eventually("Usage did not withdraw") { usage.value as? String == "0" }
         scrollTo(pending)
+        let usageRow = app.cells.containing(.staticText, identifier: "telemetry.pending.usage").firstMatch
+        XCTAssertTrue(usageRow.staticTexts["Noch keine bestätigte Sendung."].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(show.exists)
         XCTAssertFalse(receipt.exists)
     }
