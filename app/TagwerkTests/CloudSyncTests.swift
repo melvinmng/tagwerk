@@ -18,6 +18,9 @@ struct CloudSyncTests {
         var offline = false
         var accountChecks = 0
         var writes = 0
+        var readerCeiling: Int? = nil
+        var assetOperations = 0
+        var publishAttempts = 0
         var afterNextLoad: (() -> Void)?
         var afterNextDownload: (() -> Void)?
         var afterNextPublish: (() -> Void)?
@@ -29,6 +32,13 @@ struct CloudSyncTests {
         }
 
         func load() async throws -> CloudSnapshot? {
+            // Model the version check in the released reader before returning
+            // any rows to reconciliation. Build 23 accepts only version 1.
+            if let readerCeiling, let snapshot {
+                let payload = try PropertyListEncoder().encode(snapshot)
+                let decoded = try PropertyListDecoder().decode(CloudSnapshot.self, from: payload)
+                guard (1...readerCeiling).contains(decoded.version) else { throw CloudFailure.newerVersion }
+            }
             let loaded = snapshot
             let action = afterNextLoad
             afterNextLoad = nil
@@ -38,10 +48,12 @@ struct CloudSyncTests {
 
         func removeAsset(_ id: UUID, account: String) async throws {
             guard owner == account else { throw CloudFailure.accountChanged }
+            assetOperations += 1
             files[id] = nil
         }
 
         func download(_ id: UUID, to destination: URL) async throws {
+            assetOperations += 1
             guard let file = files[id] else { throw CloudFailure.invalidData }
             try file.write(to: destination)
             let action = afterNextDownload
@@ -51,6 +63,7 @@ struct CloudSyncTests {
 
         func publish(_ value: CloudSnapshot, uploads: [UUID: URL], replacing previous: CloudSnapshot?,
                      account: String) async throws {
+            publishAttempts += 1
             guard account == owner, previous == snapshot else { throw CloudFailure.changed }
             for (id, file) in uploads { files[id] = try Data(contentsOf: file) }
             snapshot = try CloudSnapshot.decode(PropertyListEncoder().encode(value))
@@ -1697,5 +1710,127 @@ extension CloudSyncTests {
         try store.save(later)
         #expect(throws: CloudFailure.changed) { try device.store.apply(incoming, downloads: [:]) }
         #expect(try store.templates() == [first, later])
+    }
+}
+
+extension CloudSyncTests {
+    @Test func incompatibleCounterHeadPreservesCheckpointAndAssetsUntilUpgrade() async throws {
+        let db = Database()
+        let writer = try Device(db)
+        let reader = try Device(db)
+        defer { writer.cleanUp(); reader.cleanUp() }
+        writer.context.insert(LocalTask(title: "Retained task"))
+        await writer.sync.sync()
+        await reader.sync.sync()
+        try #require(reader.sync.failure == nil)
+        let checkpoint = reader.directory.appending(path: "checkpoint")
+        let bytes = try Data(contentsOf: checkpoint)
+        let local = try reader.store.read()
+        let root = CounterRow(.counter, label: "Example")
+        writer.context.insert(root.makeRecord())
+        await writer.sync.sync()
+        try #require(writer.sync.failure == nil)
+        var head = try #require(db.snapshot)
+        try #require(head.version == 6)
+        for version in 1...5 {
+            var mislabeled = head
+            mislabeled.version = version
+            let data = try PropertyListEncoder().encode(mislabeled)
+            #expect(throws: CloudFailure.newerVersion) { try CloudSnapshot.decode(data) }
+        }
+        // The rejected payload must not even request its referenced asset.
+        let asset = UUID()
+        let key = "NoteAttachmentRecord/" + asset.uuidString
+        head.files[key] = asset
+        head.rows[key] = Data([1])
+        db.files[asset] = Data([2])
+        db.snapshot = head
+        let attempts = db.publishAttempts
+        let operations = db.assetOperations
+        for ceiling in 1...5 {
+            db.readerCeiling = ceiling
+            await reader.sync.sync()
+            #expect(reader.sync.failure == .newerVersion)
+            #expect(try reader.store.read() == local)
+            #expect(try Data(contentsOf: checkpoint) == bytes)
+            #expect(db.snapshot == head && db.files == [asset: Data([2])])
+            #expect(db.publishAttempts == attempts && db.assetOperations == operations)
+        }
+    }
+
+    @Test func replacedStoreDefersBaselineResetAcrossRejectedHeadAndRestart() async throws {
+        let db = Database()
+        let writer = try Device(db)
+        let empty = try Device(db)
+        defer { writer.cleanUp(); empty.cleanUp() }
+        writer.context.insert(LocalTask(title: "Restore me"))
+        await writer.sync.sync()
+        let checkpoint = writer.directory.appending(path: "checkpoint")
+        let old = try Data(contentsOf: checkpoint)
+        writer.context.insert(CounterRow(.counter, label: "Example").makeRecord())
+        await writer.sync.sync()
+        try #require(db.snapshot?.version == 6)
+        try old.write(to: checkpoint)
+        let defaults = try #require(UserDefaults(suiteName: empty.suite))
+        db.readerCeiling = 1
+        let first = CloudSync(local: empty.store, database: db, defaults: defaults,
+                              checkpointURL: checkpoint, freshInstall: true)
+        await first.sync()
+        #expect(first.failure == .newerVersion)
+        #expect(try Data(contentsOf: checkpoint) == old)
+        db.readerCeiling = nil
+        let upgraded = CloudSync(local: empty.store, database: db, defaults: defaults,
+                                 checkpointURL: checkpoint, freshInstall: false)
+        await upgraded.sync()
+        #expect(upgraded.failure == nil)
+        #expect(try empty.context.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Restore me"])
+        #expect(try empty.context.fetchCount(FetchDescriptor<CounterRecord>()) == 1)
+    }
+
+    @Test func counterOfflineEventsMergeWithExistingDataAndResetNeedsReview() async throws {
+        let db = Database()
+        let a = try Device(db)
+        let b = try Device(db)
+        defer { a.cleanUp(); b.cleanUp() }
+        let root = CounterRow(.counter, label: "Steps", amount: "3")
+        a.context.insert(LocalTask(title: "Retained task"))
+        a.context.insert(root.makeRecord())
+        await a.sync.sync()
+        await b.sync.sync()
+        try #require(a.sync.failure == nil && b.sync.failure == nil)
+        let left = CounterRow(.tap, owner: root.id, amount: "3")
+        let right = CounterRow(.tap, owner: root.id, amount: "10")
+        db.offline = true
+        a.context.insert(left.makeRecord())
+        b.context.insert(right.makeRecord())
+        try a.context.save()
+        try b.context.save()
+        await a.sync.sync()
+        await b.sync.sync()
+        #expect(a.sync.failure == .unavailable && b.sync.failure == .unavailable)
+        db.offline = false
+        await b.sync.sync()
+        await a.sync.sync()
+        await b.sync.sync()
+        for device in [a, b] {
+            try #require(device.sync.failure == nil)
+            let rows = try device.context.fetch(FetchDescriptor<CounterRecord>()).map(CounterRow.init)
+            #expect(Set(rows.map(\.id)) == Set([root.id, left.id, right.id]))
+            #expect(CounterRow.sum(CounterRow.active(rows)) == "13")
+            #expect(try device.context.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Retained task"])
+        }
+        a.context.insert(CounterRow(.reset, owner: root.id, amount: "0").makeRecord())
+        b.context.insert(CounterRow(.tap, owner: root.id, amount: "5").makeRecord())
+        await a.sync.sync()
+        try #require(a.sync.failure == nil)
+        let resetHead = db.snapshot
+        await b.sync.sync()
+        #expect(b.sync.failure == .conflict && db.snapshot == resetHead)
+        let review = try #require(b.sync.review)
+        await b.sync.sync(resolution: CloudResolution(review: review, choice: .remote))
+        #expect(b.sync.failure == nil)
+        let final = try b.context.fetch(FetchDescriptor<CounterRecord>()).map(CounterRow.init)
+        #expect(final.contains { $0.kind == .reset })
+        #expect(final.filter { $0.kind == .tap }.count == 2)
     }
 }

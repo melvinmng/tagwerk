@@ -7593,12 +7593,22 @@
         }
       }
     },
-    "Aktualisiere Tagwerk, um den iCloud-Stand zu lesen.": {
+    "Aktualisiere Tagwerk auf allen Geräten, bevor du den ersten Zähler anlegst. Wenn du iCloud verwendest, können ältere Versionen danach auch andere Tagwerk-Daten nicht mehr abgleichen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update Tagwerk to read your iCloud data."
+            "value": "Update Tagwerk on all devices before creating your first counter. If you use iCloud, older versions will no longer sync other Tagwerk data."
+          }
+        }
+      }
+    },
+    "Aktualisiere Tagwerk auf allen Geräten. Diese Version kann den neueren iCloud-Stand nicht lesen. Der Abgleich ist angehalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Tagwerk on all devices. This version cannot read the newer iCloud data. Sync is paused."
           }
         }
       }

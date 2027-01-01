@@ -297,7 +297,7 @@ struct CounterPage: View {
     }
 
     private func form(_ draft: Editor) -> some View {
-        CounterEditor(draft: draft, remove: { remove(draft.row.id) }) { row in
+        CounterEditor(draft: draft, firstCounter: counters.isEmpty, remove: { remove(draft.row.id) }) { row in
             if row.kind == .counter && counters.contains(where: {
                 $0.id != row.id && $0.label.localizedCaseInsensitiveCompare(row.label) == .orderedSame
             }) { return String(localized: "Dieser Name ist bereits vergeben.") }
@@ -350,6 +350,7 @@ private struct Editor: Identifiable {
 private struct CounterEditor: View {
     @Environment(\.dismiss) private var dismiss
     let draft: Editor
+    let firstCounter: Bool
     let remove: () -> Void
     let commit: (CounterRow) -> String?
     @State private var input = ""
@@ -360,6 +361,10 @@ private struct CounterEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+                if firstCounter && draft.mode == .new {
+                    WrappingTextLabel.footnote("Aktualisiere Tagwerk auf allen Geräten, bevor du den ersten Zähler anlegst. Wenn du iCloud verwendest, können ältere Versionen danach auch andere Tagwerk-Daten nicht mehr abgleichen.")
+                        .accessibilityIdentifier("counter.cloudUpdate")
+                }
                 if draft.mode == .snapshot {
                     Text(verbatim: CounterNumber.grouped(draft.row.amount)).font(.title)
                 }

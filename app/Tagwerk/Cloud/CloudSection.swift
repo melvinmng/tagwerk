@@ -57,7 +57,7 @@ struct CloudSection: View {
         case .accountChanged: String(localized: "Der Apple Account hat gewechselt. Melde dich mit dem bisherigen Account an, um fortzufahren.")
         case .missingSnapshot: String(localized: "Der bisherige Stand fehlt in iCloud. Der Abgleich wurde zum Schutz deiner Daten angehalten.")
         case .invalidData: String(localized: "Die Daten konnten nicht vollständig gelesen werden. Der Abgleich wurde angehalten.")
-        case .newerVersion: String(localized: "Aktualisiere Tagwerk, um den iCloud-Stand zu lesen.")
+        case .newerVersion: String(localized: "Aktualisiere Tagwerk auf allen Geräten. Diese Version kann den neueren iCloud-Stand nicht lesen. Der Abgleich ist angehalten.")
         case .conflict: String(localized: "Einträge wurden auf beiden Geräten unterschiedlich geändert. Der Abgleich wartet auf deine Entscheidung.")
         case .changed: String(localized: "Der Stand hat sich geändert. Tagwerk versucht es erneut.")
         case .overlappingExperiments: String(localized: "Die Zeiträume zweier Experimente überschneiden sich. Prüfe beide Versuche vor dem nächsten Abgleich. Einen laufenden oder geplanten Versuch kannst du vorzeitig beenden. Deine Einträge bleiben erhalten.")

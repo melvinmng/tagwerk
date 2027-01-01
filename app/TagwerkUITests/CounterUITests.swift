@@ -13,6 +13,11 @@ final class CounterUITests: UITestCase {
         scrollTo(plugin)
         plugin.tap()
         tapButton("counter.new")
+        let warning = app.staticTexts["counter.cloudUpdate"].firstMatch
+        XCTAssertTrue(warning.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(warning.label.contains(name.contains("English") ? "on all devices" : "auf allen Geräten"))
+        XCTAssertTrue(warning.label.contains("iCloud"))
+        scrollTo(app.textFields["counter.field"].firstMatch)
         typeIn("counter.field", text: "Example")
         tapButton("counter.commit")
         XCTAssertTrue(app.buttons["counter.tap"].waitForExistence(timeout: Self.timeout))
