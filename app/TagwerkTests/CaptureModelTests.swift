@@ -772,7 +772,7 @@ struct CaptureModelTests {
         health.onStepsRead = { _ in
             guard once.fire() else { return }
             health.steps = [latest]
-            await model.reload()
+            await Task { @MainActor in await model.reload() }.value
             health.failStepReads = failOlderRead
         }
         defer { health.onStepsRead = nil }
@@ -793,9 +793,11 @@ struct CaptureModelTests {
         let once = Once()
         health.onStepsRead = { interval in
             guard interval.start == latest[0].start, once.fire() else { return }
-            await model.go(to: today)
-            health.steps = latest
-            await model.go(to: yesterday)
+            await Task { @MainActor in
+                await model.go(to: today)
+                health.steps = latest
+                await model.go(to: yesterday)
+            }.value
         }
         defer { health.onStepsRead = nil }
         await model.reload()
@@ -824,21 +826,31 @@ struct CaptureModelTests {
         #expect(model.todaySteps == 300)
     }
 
-    @Test func steps_newerEmptyReadStaysEmptyAfterLateSuccessAndFailedRetry() async {
+    @Test func steps_newerEmptyReadStaysEmptyAfterLateSuccessAndFailedRetry() async throws {
         let health = FakeHealthStore()
         let model = make(health)
+        let day = try #require(calendar.dateInterval(of: .day, for: now))
         health.steps = [steps(100)]
         await model.reload()
+        #expect(model.steps == 100)
+        #expect(model.todaySteps == 100)
         let once = Once()
-        health.onStepsRead = { _ in
-            guard once.fire() else { return }
+        // The stale reload can cancel its async-let reads. A new user reload must
+        // run independently of that cancellation, even when triggered by the fake.
+        health.onStepsRead = { interval in
+            guard interval == day, once.fire() else { return }
             health.steps = []
-            await model.reload()
+            await Task { @MainActor in await model.reload() }.value
+            #expect(model.steps == nil)
+            #expect(model.todaySteps == nil)
         }
         defer { health.onStepsRead = nil }
         await model.reload()
+        #expect(model.steps == nil)
+        #expect(model.todaySteps == nil)
         health.failStepReads = true
         await model.reload()
+        #expect(health.stepsReads.filter { $0 == day }.count == 4)
         #expect(model.steps == nil)
         #expect(model.todaySteps == nil)
     }
@@ -869,7 +881,7 @@ struct CaptureModelTests {
             guard once.fire() else { return }
             clock.now = next.start.addingTimeInterval(60)
             health.steps = [next]
-            await model.reload()
+            await Task { @MainActor in await model.reload() }.value
         }
         defer { health.onStepsRead = nil }
         await model.reload()
@@ -891,7 +903,7 @@ struct CaptureModelTests {
         health.onStepsAccessRead = {
             guard once.fire() else { return }
             health.currentStepsAccess = status
-            await model.reload()
+            await Task { @MainActor in await model.reload() }.value
         }
         defer { health.onStepsAccessRead = nil }
         await model.reload()
