@@ -1447,8 +1447,15 @@ final class AppEnvironment {
         routineStore.replaceLegacySuggestion()
         // Once per installation: "Helle Lichter ausmachen" of an untouched five-point list reminds 60 minutes before bedtime.
         if !settings.lightsOffsetUpgradeDone {
+            let context = modelContainer.mainContext
+            let wasClean = !context.hasChanges
             settings.lightsOffsetUpgradeDone = true
-            routineStore.upgradeLightsOffset()
+            // An empty or customized checklist skips saveItem. Persist the marker before
+            // the next guarded transaction, without committing another editor's changes.
+            if !routineStore.upgradeLightsOffset(), wasClean {
+                do { try context.save() }
+                catch { context.rollback() }
+            }
         }
         let changes = Observations { @MainActor [weak self] () -> Int in
             guard let self else { return 0 }
