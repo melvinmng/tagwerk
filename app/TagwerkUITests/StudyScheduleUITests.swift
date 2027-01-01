@@ -34,13 +34,22 @@ final class StudyScheduleUITests: DayPlannerUITestCase {
         let select = app.buttons["study.select"].firstMatch
         scrollTo(select)
         XCTAssertEqual(select.value as? String, "Atlas, Island")
+        let navigation = app.navigationBars.firstMatch
+        let tabs = app.tabBars.firstMatch
+        // At AX5 the goal and its explanation together exceed the visible list height.
+        // Put their shared row boundary at opposite ends of two audited viewports.
+        let edit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Archive")).firstMatch
+        scrollTo(edit)
+        waitUntilScreenIsStable()
+        dragPage(toPlace: edit, atTopBelowNavigationBar: tabs.frame.minY - navigation.frame.maxY - edit.frame.height - 12)
+        XCTAssertTrue(isClearOfBars(edit), "The complete goal editor must be visible")
+        try AuditAllowlist.audit(app, screen: "Study goal editor AX5", for: [.textClipped, .contrast])
+
         let warning = element("study.excluded")
         scrollTo(warning)
         waitUntilScreenIsStable()
-        // The list exposes a hittable first line while the rest still lies behind the tab bar.
-        let navigation = app.navigationBars.firstMatch
-        let tabs = app.tabBars.firstMatch
-        guard reveal(warning, bounds: { (navigation.frame.maxY, tabs.frame.minY) }) else { return }
+        dragPage(toPlace: warning, atTopBelowNavigationBar: 12)
+        XCTAssertTrue(isClearOfBars(warning), "The complete deadline warning must be visible")
         XCTAssertTrue(warning.label.contains(action))
         XCTAssertEqual(warning.value as? String, "Archive")
         waitUntilScreenIsStable()
