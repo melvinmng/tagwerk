@@ -435,11 +435,16 @@ public final class GitHubTaskProvider: TaskProvider {
     /// before the issue is created. The returned item carries the assignees GitHub actually set; an issue
     /// that is not visible for the viewer (assigned only to others, or without a project) is returned but not remembered.
     public func create(_ draft: TaskDraft) async throws -> TaskItem {
-        try await create(draft, beforeWrite: {})
+        try await create(draft, requireBatchFields: false, beforeWrite: {})
     }
 
     /// Revalidate the caller's approval after authentication and before each mutation, including retries.
     public func create(_ draft: TaskDraft, beforeWrite: @escaping @MainActor @Sendable () throws -> Void) async throws -> TaskItem {
+        try await create(draft, requireBatchFields: true, beforeWrite: beforeWrite)
+    }
+
+    private func create(_ draft: TaskDraft, requireBatchFields: Bool,
+                        beforeWrite: @escaping @MainActor @Sendable () throws -> Void) async throws -> TaskItem {
         guard let repository = draft.containerID else {
             throw TaskWriteError.failed(String(localized: "Bitte ein Repository wählen.", bundle: .module))
         }
@@ -448,6 +453,16 @@ public final class GitHubTaskProvider: TaskProvider {
         let expectedViewerID = viewerID
         let originalRead = lastProjectRead
         let projectIDs = Set(draft.subContainerIDs)
+        // The confirmation may have used a cached catalog. Recheck every requested
+        // field against the live response before issuing a write or retrying one.
+        let acceptsTarget: @Sendable (ProjectInfo) -> Bool = { project in
+            guard project.canWrite else { return false }
+            guard requireBatchFields else { return true }
+            if draft.due != nil, project.field(named: GitHubMapping.dueField) == nil { return false }
+            if draft.estimateMinutes != nil, GitHubMapping.estimateFieldName(in: project) == nil { return false }
+            if let priority = draft.priority, GitHubMapping.priorityOption(priority, in: project) == nil { return false }
+            return true
+        }
         do {
             let tokenSession = await tokens.session
             let reader = api.inSession(tokenSession)
@@ -457,18 +472,21 @@ public final class GitHubTaskProvider: TaskProvider {
             // The creation lookup omits shared boards. It cannot replace a complete task snapshot.
             if projects.isEmpty, lastProjectRead == originalRead { projects = available }
             let targets = draft.subContainerIDs.compactMap { id in available.first { $0.id == id } }
+            guard targets.allSatisfy(acceptsTarget) else { throw TaskWriteError.accessDenied }
             let startStatuses = try targets.map { try Self.startStatus(in: $0, requested: draft.startStatus) }
 
             let writer = GitHubWriter(api: api.inSession(tokenSession, beforeRetry: {
                 let current = try await reader.viewerProjects(expectedViewerID: expectedViewerID, writeTargets: projectIDs)
-                guard current.login == viewer else { throw TaskWriteError.accessDenied }
+                guard current.login == viewer,
+                      current.projects.allSatisfy({ !projectIDs.contains($0.id) || acceptsTarget($0) })
+                else { throw TaskWriteError.accessDenied }
             }, beforeSend: {
                 try Task.checkCancellation()
                 guard self.account == session, self.login == viewer else { throw TaskWriteError.accessDenied }
                 guard self.offlineSince == nil else { throw TaskWriteError.offline }
                 if self.lastProjectRead != originalRead {
                     for id in projectIDs {
-                        guard self.projects.contains(where: { $0.id == id && $0.canWrite }) else {
+                        guard self.projects.contains(where: { $0.id == id && acceptsTarget($0) }) else {
                             throw TaskWriteError.accessDenied
                         }
                     }

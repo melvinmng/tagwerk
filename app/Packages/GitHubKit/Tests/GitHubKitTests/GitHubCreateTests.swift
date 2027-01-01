@@ -277,6 +277,22 @@ struct GitHubCreateTests {
         transport.enqueueJSON("/login/oauth/access_token", #"{"access_token":"rotated","expires_in":28800,"refresh_token":"new"}"#)
     }
 
+    @Test(arguments: ["Due date", "Estimate (h)", "P2 (High)"])
+    func batchChecksRequestedFieldsBeforeIssueCreation(_ field: String) async {
+        let changed = Fixtures.viewerProjects.replacingOccurrences(of: field, with: "Unavailable")
+        transport.enqueueJSON("/graphql", changed)
+        await #expect(throws: TaskWriteError.accessDenied) { try await makeProvider().create(draft(), beforeWrite: {}) }
+        #expect(transport.requests.map { $0.url?.path } == ["/graphql"])
+    }
+
+    @Test func batchChecksDueFieldAfterRenewingAccess() async {
+        enqueueUnauthorizedCreation()
+        let changed = Fixtures.viewerProjects.replacingOccurrences(of: "Due date", with: "Unavailable")
+        transport.enqueueJSON("/graphql", changed)
+        await #expect(throws: TaskWriteError.accessDenied) { try await makeProvider().create(draft(), beforeWrite: {}) }
+        #expect(transport.requests(to: "/repos/beispiel/app/issues").count == 1)
+    }
+
     @Test func refreshedCreationRechecksProjectAccessWithoutAListReload() async {
         enqueueUnauthorizedCreation()
         transport.enqueueJSON("/graphql", Fixtures.boardViewer([Board(number: 1, writable: false)]))
