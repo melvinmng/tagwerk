@@ -173,7 +173,7 @@ enum DemoData {
             } else if UITestMode.isPlannerDayRequested {
                 await seedPlannerDay(environment)
             }
-            planSamples(environment)
+            planSamples(environment, weeklyTrainingID: ids.weeklyTrainingID)
             if case .layout(let page) = UITestMode.screen, page == .planResult || page == .planDiscussion {
                 UITestLayoutSheet.seedSuggestions(environment.planning, withUnscheduled: page == .planResult)
             }
@@ -710,7 +710,7 @@ enum DemoData {
     /// "Training" at 07:00 and "Einkaufen" planned without time.
     /// Writes blocks and assignments directly without triggering three intermediate `planning.reload()` passes;
     /// the settled store-change echo (or `loadInitialSources`) reloads planning once afterwards.
-    private static func planSamples(_ environment: AppEnvironment) {
+    private static func planSamples(_ environment: AppEnvironment, weeklyTrainingID: TaskID?) {
         let planning = environment.planning
         let tomorrow = planning.today.adding(days: 1, calendar: planning.calendar)
         let items = environment.taskList.items
@@ -720,11 +720,13 @@ enum DemoData {
             _ = try? planning.blocks.createBlock(for: pretest, start: start, minutes: 60)
         }
         // A block of the recurring "Training", to try the save question after changing its rule.
-        if let training = items.first(where: { $0.title == "Training" }),
+        if let weeklyTrainingID {
+            planning.planStore.assign(weeklyTrainingID, to: tomorrow)
+            planning.efforts.setForDay(45, task: weeklyTrainingID, day: tomorrow)
+        } else if let training = items.first(where: { $0.title == "Training" }),
            planning.canAssign(training.id, to: tomorrow) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(7 * 3600)
             _ = try? planning.blocks.createBlock(for: training, start: start, minutes: 30)
-            if weeklySeries { planning.efforts.setForDay(45, task: training.id, day: tomorrow) }
         }
         if let shopping = items.first(where: { $0.title == "Einkaufen" }),
            planning.canAssign(shopping.id, to: tomorrow), planning.futureBlockCount(for: shopping.id) == 0 {
@@ -818,6 +820,7 @@ enum DemoData {
         let deadlineCalendar: String
         /// Only created for the UI tests.
         let shoppingList: String?
+        let weeklyTrainingID: TaskID?
     }
 
     private static func seed(_ store: EKEventStore, leadTimeMinutes: Int) throws -> SeededIDs {
@@ -947,9 +950,11 @@ enum DemoData {
             return item
         }
         // The planner fixture has exactly six candidates. Daily repeats also qualify for planning.
+        var weeklyTraining: EKReminder?
         if !plannerDay {
-            try reminder("Training", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil),
-                         timedDue: weeklySeries ? at(1, 16, 45) : nil)
+            let daily = EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil)
+            let training = try reminder("Training", due: 0, recurrence: daily, timedDue: weeklySeries ? at(1, 16, 45) : nil)
+            if weeklySeries { weeklyTraining = training }
             try reminder("Karteikarten", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
         }
         // The rules added with the recurrence editor: the n-th weekday of the month and yearly.
@@ -977,6 +982,14 @@ enum DemoData {
         }
         try reminder("Einkaufen", due: nil)
         try store.commit()
+        // The first task-list reload may be superseded by an EventKit change notification.
+        // Use the same committed ID for the event, assignment and occurrence effort.
+        let weeklyTrainingID = weeklyTraining.map { TaskID(source: .reminders, rawValue: $0.calendarItemIdentifier) }
+        if let weeklyTrainingID {
+            try event("Training", plan, at(1, 7), at(1, 7, 30),
+                      url: TaskLinkURL.make(weeklyTrainingID), notes: CalendarBlockRules.blockNotes)
+            try store.commit()
+        }
         if seedPretestWithReminder {
             // Use the committed reminder ID before the first provider reload. A concurrent reload
             // can otherwise leave the reminder out of the initial task list used by planSamples.
@@ -990,7 +1003,8 @@ enum DemoData {
             try store.save(block, span: .thisEvent, commit: true)
         }
         return SeededIDs(reminderList: list.calendarIdentifier, planCalendar: plan.calendarIdentifier,
-                         deadlineCalendar: uni.calendarIdentifier, shoppingList: shoppingList?.calendarIdentifier)
+                         deadlineCalendar: uni.calendarIdentifier, shoppingList: shoppingList?.calendarIdentifier,
+                         weeklyTrainingID: weeklyTrainingID)
     }
 }
 #endif

@@ -93,6 +93,8 @@ final class BooksUITests: UITestCase {
         // Reopen outside the chapter result so only a saved bookmark can select page three.
         openBooks()
         action("reader", book: "Blaue See").tap()
+        XCTAssertTrue(app.buttons["books.reader.close"].firstMatch.fastWaitForExistence(timeout: Self.timeout),
+                      "The library must present the second book’s reader after scrolling")
         readerPage(3)
         verifyDisplayedText("An der Küste 3")
     }
