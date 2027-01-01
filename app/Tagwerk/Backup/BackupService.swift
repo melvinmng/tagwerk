@@ -438,18 +438,15 @@ final class BackupService {
         let goals = try recordSource.backupRecords(FinanceGoalRecord.self).map(FinanceGoalBackup.init)
         let calculations = try recordSource.backupRecords(FinanceCalculationRecord.self).map(FinanceCalculationBackup.init)
         let preferences = FinanceSettingsBackup(settings)
-        return { [context, settings] in
+        return { [self] in
             // Attachment recovery can fail after deletion has already been saved. Restore these
             // tables independently, without reading or writing any attachment files.
-            func clear<Record: PersistentModel>(_ type: Record.Type) throws {
-                for record in try context.fetch(FetchDescriptor<Record>()) { context.delete(record) }
-            }
-            try clear(FinanceAccountRecord.self)
-            try clear(FinanceBalanceRecord.self)
-            try clear(FinanceRecurringRecord.self)
-            try clear(FinancePlannedItemRecord.self)
-            try clear(FinanceGoalRecord.self)
-            try clear(FinanceCalculationRecord.self)
+            try clearFinanceRecords(FinanceAccountRecord.self)
+            try clearFinanceRecords(FinanceBalanceRecord.self)
+            try clearFinanceRecords(FinanceRecurringRecord.self)
+            try clearFinanceRecords(FinancePlannedItemRecord.self)
+            try clearFinanceRecords(FinanceGoalRecord.self)
+            try clearFinanceRecords(FinanceCalculationRecord.self)
             try context.save()
             for item in accounts { context.insert(item.makeRecord()) }
             for item in balances { context.insert(item.makeRecord()) }
@@ -460,6 +457,10 @@ final class BackupService {
             preferences.apply(to: settings)
             try context.save()
         }
+    }
+
+    private func clearFinanceRecords<Record: PersistentModel>(_ type: Record.Type) throws {
+        for record in try context.fetch(FetchDescriptor<Record>()) { context.delete(record) }
     }
 
     /// The settings page writes and reopens the safety copy before starting the replacement.
