@@ -1922,6 +1922,16 @@
         }
       }
     },
+    "Für diesen Tag ist weniger Aufwand offen als vorgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The proposed block is longer than the work left for this day."
+          }
+        }
+      }
+    },
     "Geburtsjahr": {
       "localizations": {
         "en": {

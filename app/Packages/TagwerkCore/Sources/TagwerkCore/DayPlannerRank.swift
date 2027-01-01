@@ -85,9 +85,8 @@ enum DayPlannerRank {
             // Direct callers may supply a total only. An explicit remainder always takes precedence.
             let open = task.remainingMinutes ?? task.expectedMinutes ?? task.minutes ?? input.defaultTaskMinutes
             if task.remainingMinutes == 0 { return nil }
-            let minimum = task.usesExactDuration ? 1 : DayPlannerConstants.minimumBlockMinutes
             return DayPlanCandidate(
-                key: task.id, minutes: max(minimum, min(task.sessionMinutes ?? .max, open)),
+                key: task.id, minutes: task.dayBlockMinutes(for: open),
                 load: loads[task.id], priority: task.priority?.rawValue ?? 9, rankClass: rankClass, limit: limit,
                 dueDay: dueDay, limitIsUnreachable: unreachable)
         }
