@@ -76,18 +76,13 @@ struct DeadlineCapacityService {
     func snapshot(in range: ClosedRange<PlanDay>, asOf observation: Date? = nil,
                   forecastTasks: [TaskItem]? = nil, includeStudyEvents: Bool = false) async throws -> DeadlineCapacitySnapshot {
         try Task.checkCancellation()
-        let reminders = await planning.planningReminders().filter { !$0.isCompleted }
+        let reminders = await planning.planningReminders()
         try Task.checkCancellation()
         let now = observation ?? planning.now()
         let calendar = planning.calendar
         let today = PlanDay(date: now, calendar: calendar)
         let records = Dictionary(reminders.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var seen = Set<TaskID>()
-        let open = planning.taskList.items.compactMap { task -> TaskItem? in
-            guard !task.isCompleted, seen.insert(task.id).inserted else { return nil }
-            guard task.id.source == .reminders else { return task }
-            return currentReminder(records[task.id.rawValue], for: task)
-        }
+        let open = planning.reminderTasks.openTasks(planning.taskList.items, in: records)
         let series = planning.recurringSeries(open: open, reminders: reminders)
         let rules = planning.recurrenceRules(for: series)
         let state = try await calendarRead(in: range, series: series, openTasks: open, yieldBetweenYears: includeStudyEvents)
@@ -102,7 +97,7 @@ struct DeadlineCapacityService {
         let windows = sessionStarts(plans: state.plans, series: series, previous: previous, today: today, calendar: calendar)
         let first = windows.values.compactMap { $0.values.min() }.min() ?? max(today, range.lowerBound)
         let history = workHistory(from: min(first, ordinaryStart).startDate(in: calendar), until: now)
-        let selected = forecastTasks ?? open
+        let selected = forecastTasks.map { planning.reminderTasks.openTasks($0, in: records) } ?? open
         let worked = selected.reduce(into: [TaskID: Int]()) { result, task in
             let minutes = history.workedMinutes(for: task.id, since: ordinaryStart.startDate(in: calendar))
             if minutes > 0 { result[task.id] = minutes }
@@ -208,20 +203,6 @@ struct DeadlineCapacityService {
             if yieldBetweenYears { await Task.yield() }
         }
         return (plans, links, deadlineIDs)
-    }
-
-    /// The task list supplies visibility and the local estimate. Only a live record in the same
-    /// selected list can supply reminder fields. A moved task needs a fresh list entry first.
-    func currentReminder(_ record: ReminderRecord?, for task: TaskItem) -> TaskItem? {
-        guard planning.reminderStore.accessState == .fullAccess,
-              let record, record.id == task.id.rawValue, !record.isCompleted,
-              record.listID == task.container.id, record.listID != planning.settings.shoppingListID,
-              planning.settings.selectedReminderListIDs?.contains(record.listID) ?? true else { return nil }
-        let list = ListInfo(id: record.listID, title: task.container.name, colorHex: task.container.colorHex, kind: .other)
-        var current = ReminderMapping.taskItem(record, list: list)
-        current.estimateMinutes = task.estimateMinutes
-        current.editableFields = task.editableFields
-        return current
     }
 
     /// Treat explicit links as evidence of elapsed work. Matching a title alone in the past is ambiguous.

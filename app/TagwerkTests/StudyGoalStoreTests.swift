@@ -173,6 +173,48 @@ struct StudyGoalStoreTests {
         #expect(try store.noteTitle(note.id) == note.text)
     }
 
+    @Test func exerciseSelectionAndLinkingRecheckTheReminderWhileItsOldListStillExists() async throws {
+        let list = ListInfo(id: "work", title: "Work", colorHex: nil, kind: .local)
+        let shop = ListInfo(id: "shop", title: "Shopping", colorHex: nil, kind: .local)
+        let record = ReminderRecord(id: "exercise", title: "Exercise", notes: nil, due: nil, ekPriority: 0,
+                                    isCompleted: false, listID: list.id, lastModified: nil)
+        let reminders = InMemoryReminderStore(lists: [list, shop], records: [record])
+        let environment = try AppEnvironment(modelContainer: container, notificationCenter: FakeNotificationCenter(),
+                                             health: FakeHealthStore(), reminderStore: reminders)
+        let original = try create()
+        environment.settings.shoppingListID = shop.id
+        await environment.taskList.reload(only: [.reminders])
+        let sources = StudySources(environment: environment)
+        let item = try #require(sources.availableTasks.first { $0.id.source == .reminders })
+        let source = StudySource.task(item.id)
+        let available: (TaskID) -> Bool = { sources.task($0) != nil }
+        let reads = reminders.openReminderCalls
+        var moved = record
+        moved.listID = shop.id
+        var completed = record
+        completed.isCompleted = true
+        var sensitive = record
+        sensitive.title = "Password"
+        for changed in [moved, completed, sensitive, nil] {
+            reminders.records[record.id] = changed
+            #expect(environment.taskList.items.contains(item))
+            #expect(!sources.availableTasks.contains { $0.id == item.id })
+            #expect(sources.task(item.id) == nil && sources.title(source) == nil)
+            #expect(throws: StudyGoalStore.Failure.sourceUnavailable) {
+                try store.add(source, in: original, taskAvailable: available)
+            }
+            #expect(throws: StudyGoalStore.Failure.sourceUnavailable) {
+                try store.link(source, to: original.goal.units[0].id, in: original, taskAvailable: available)
+            }
+            #expect(try store.load() == [original])
+        }
+        reminders.records[record.id] = record
+        reminders.records[record.id]?.title = "Updated exercise"
+        #expect(sources.title(source) == "Updated exercise")
+        #expect(sources.availableTasks.first { $0.id == item.id }?.title == "Updated exercise")
+        #expect(reminders.openReminderCalls == reads && reminders.saveCount == 0)
+    }
+
     @Test func removedReminderListHidesLoadedTaskAndBlocksStaleSelections() async throws {
         let list = ListInfo(id: "practice", title: "Practice", colorHex: nil, kind: .local)
         let record = ReminderRecord(id: "exercise", title: "Exercise", notes: nil, due: nil, ekPriority: 0,
