@@ -14,7 +14,7 @@ final class TelemetryUITests: UITestCase {
         let usage = app.switches["telemetry.usage"].firstMatch
         XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Datenschutz › Tagwerk verbessern", for: [.textClipped])
-        tapSettingsSwitch(usage)
+        setSwitchByDragging(usage, to: true)
         eventually("Usage did not opt in") { usage.value as? String == "1" }
         tab("Aufgaben")
         tapButton("Neue Aufgabe")
@@ -51,7 +51,7 @@ final class TelemetryUITests: UITestCase {
         XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(usage.value as? String, "1")
         XCTAssertTrue(show.fastWaitForExistence(timeout: Self.timeout))
-        tapSettingsSwitch(usage)
+        setSwitchByDragging(usage, to: false)
         eventually("Usage did not withdraw") { usage.value as? String == "0" }
         scrollTo(pending)
         XCTAssertFalse(show.exists)
