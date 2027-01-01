@@ -50,6 +50,7 @@ enum DeadlineForecastScope: Equatable {
                 id: id, title: fact.title, notes: nil, due: fact.due, priority: priority, estimateMinutes: fact.estimateMinutes,
                 isCompleted: false, container: TaskContainer(id: reference.id, name: reference.title, colorHex: nil),
                 url: fact.url, version: fact.sourceVersion ?? "", editableFields: [], labels: fact.labels)
+            guard source != .reminders || item.container.id == reference.id else { return nil }
             if epicByID[fact.id] != nil { item.isEpic = true }
             // A personal parent ID is authoritative. Other project cards only carry number
             // and title, so accept a unique matching epic in the same repository.

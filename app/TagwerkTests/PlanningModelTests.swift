@@ -366,11 +366,9 @@ struct PlanningModelTests {
     }
 
     @Test func overdue_recurringPastDue_isOverdue() async throws {
-        let reminders = FakeTaskProvider(source: .reminders,
-                                         tasks: [makeTask("k", source: .reminders, due: DueDate(year: 2026, month: 11, day: 16))])
-        await taskList.register(reminders)
+        let task = try await addSeries(.daily(interval: 1), start: PlanDay(year: 2026, month: 11, day: 16))
         let model = await model()
-        #expect(model.overdue.map(\.id.rawValue) == ["k"])
+        #expect(model.overdue.map(\.id) == [task.id])
     }
 
     @Test func dueToday_withAssignmentElsewhere_notShown() async throws {
@@ -752,7 +750,7 @@ struct PlanningModelTests {
 
     @Test func recurringReminderDueToday_countsOnceViaEffort() async throws {
         accessStore.openRecords = [ReminderRecord(id: "k", title: "Training", notes: nil, due: DueDate(year: 2026, month: 11, day: 18),
-                                                  ekPriority: 0, isCompleted: false, listID: "l", lastModified: nil,
+                                                  ekPriority: 0, isCompleted: false, listID: "reminders", lastModified: nil,
                                                   recurrence: Recurrence(rule: .daily(interval: 1), start: today, end: nil, count: nil))]
         accessStore.accessState = .fullAccess
         let reminders = FakeTaskProvider(source: .reminders, tasks: [makeTask("k", source: .reminders, due: DueDate(year: 2026, month: 11, day: 18))])
@@ -798,7 +796,7 @@ struct PlanningModelTests {
 
     @Test func recurringTask_countsOnlyBlocksOfTheCurrentPeriod() async throws {
         accessStore.openRecords = [ReminderRecord(id: "k", title: "Training", notes: nil, due: DueDate(year: 2026, month: 11, day: 18),
-                                                  ekPriority: 0, isCompleted: false, listID: "l", lastModified: nil,
+                                                  ekPriority: 0, isCompleted: false, listID: "reminders", lastModified: nil,
                                                   recurrence: Recurrence(rule: .daily(interval: 1), start: PlanDay(year: 2026, month: 11, day: 10),
                                                                          end: nil, count: nil))]
         accessStore.accessState = .fullAccess
@@ -818,7 +816,7 @@ struct PlanningModelTests {
     /// A daily recurring reminder "Blumen" (due today) with the given recurring effort; returns the task.
     private func addDailyReminder(effort: Int?) async throws -> TaskItem {
         accessStore.openRecords = [ReminderRecord(id: "b", title: "Blumen", notes: nil, due: DueDate(year: 2026, month: 11, day: 18),
-                                                  ekPriority: 0, isCompleted: false, listID: "l", lastModified: nil,
+                                                  ekPriority: 0, isCompleted: false, listID: "reminders", lastModified: nil,
                                                   recurrence: Recurrence(rule: .daily(interval: 1), start: PlanDay(year: 2026, month: 11, day: 10),
                                                                          end: nil, count: nil))]
         accessStore.accessState = .fullAccess
@@ -836,7 +834,7 @@ struct PlanningModelTests {
     private func addSeries(_ rule: RecurrenceRule, start: PlanDay) async throws -> TaskItem {
         let due = DueDate(year: start.year, month: start.month, day: start.day)
         accessStore.openRecords = [ReminderRecord(id: "s", title: "Serie", notes: nil, due: due, ekPriority: 0, isCompleted: false,
-                                                  listID: "l", lastModified: nil,
+                                                  listID: "reminders", lastModified: nil,
                                                   recurrence: Recurrence(rule: rule, start: start, end: nil, count: nil))]
         accessStore.accessState = .fullAccess
         await taskList.register(FakeTaskProvider(source: .reminders, tasks: [makeTask("s", source: .reminders, due: due)]))
@@ -1277,7 +1275,7 @@ struct PlanningModelTests {
 
     @Test func recurringReminderWithBlock_countsItsTimeOnce() async throws {
         accessStore.openRecords = [ReminderRecord(id: "k", title: "Training", notes: nil, due: DueDate(year: 2026, month: 11, day: 18),
-                                                  ekPriority: 0, isCompleted: false, listID: "l", lastModified: nil,
+                                                  ekPriority: 0, isCompleted: false, listID: "reminders", lastModified: nil,
                                                   recurrence: Recurrence(rule: .daily(interval: 1), start: PlanDay(year: 2026, month: 11, day: 10),
                                                                          end: nil, count: nil))]
         accessStore.accessState = .fullAccess
@@ -1306,7 +1304,7 @@ struct PlanningModelTests {
     /// A daily recurring reminder with `effort` minutes reserved from the 10th on.
     private func addDailyReminder(_ title: String, effort: Int) async throws -> TaskItem {
         accessStore.openRecords = [ReminderRecord(id: title, title: title, notes: nil, due: DueDate(year: 2026, month: 11, day: 18),
-                                                  ekPriority: 0, isCompleted: false, listID: "l", lastModified: nil,
+                                                  ekPriority: 0, isCompleted: false, listID: "reminders", lastModified: nil,
                                                   recurrence: Recurrence(rule: .daily(interval: 1), start: PlanDay(year: 2026, month: 11, day: 10),
                                                                          end: nil, count: nil))]
         accessStore.accessState = .fullAccess
@@ -1979,6 +1977,7 @@ struct PlanningModelTests {
     @Test func recurringReminderInTaskList_countsOnce() async {
         recurringTraining()
         var listed = makeTask("k", source: .reminders, due: DueDate(year: 2026, month: 11, day: 18))
+        listed.container = TaskContainer(id: "l", name: "Training", colorHex: nil)
         listed.recurrence = Recurrence(rule: .daily(interval: 1), start: today, end: nil, count: nil)
         await taskList.register(FakeTaskProvider(source: .reminders, tasks: [listed]))
         let model = await model()

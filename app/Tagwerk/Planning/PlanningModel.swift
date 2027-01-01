@@ -393,6 +393,23 @@ final class PlanningModel {
         titlePreviewStep == nil ? range : range(for: titleAnchor)
     }
 
+    var reminderTasks: ReminderTaskRead { ReminderTaskRead(store: reminderStore, settings: settings) }
+
+    /// Keep the page's reminder selection for proposal validation, including an empty read.
+    @ObservationIgnored private var loadedReminders: [String: ReminderRecord] = [:]
+
+    var activePlanningTasks: [TaskItem] {
+        taskList.activeItems(in: reminderTasks.openTasks(taskList.items, in: loadedReminders))
+    }
+
+    /// A reminder can change while the page read is in flight. Only write the task the planner checked.
+    func confirmedPlanningTask(_ task: TaskItem) -> TaskItem? {
+        guard task.id.source == .reminders else { return task }
+        guard let checked = reminderTasks.current(task, in: loadedReminders),
+              reminderTasks.current(task) == checked else { return nil }
+        return checked
+    }
+
     /// Open reminders of all lists, read past the list selection to recognize recurring ones; the shopping
     /// list is left out, because its entries are not tasks.
     func planningReminders() async -> [ReminderRecord] {
@@ -400,7 +417,7 @@ final class PlanningModel {
         let records = await reminderStore.openReminders(in: nil)
         guard reminderStore.accessState == .fullAccess else { return [] }
         let shoppingListID = settings.shoppingListID
-        return records.filter { $0.listID != shoppingListID }
+        return records.filter { !$0.isCompleted && $0.listID != shoppingListID }
     }
 
     struct PageAccess: Equatable {
@@ -497,11 +514,14 @@ final class PlanningModel {
 
     private func applyReload(reminders: [ReminderRecord]) async -> PageRead {
         let range = self.range
-        let open = taskList.items.filter { !$0.isCompleted }
-        // The places of "today" read the active view: resting tasks (waiting marks) are left out there. Everything that must keep
-        // knowing every open task (links, blocks, deadlines, assignments) reads `open`.
-        let active = taskList.activeItems.filter { !$0.isCompleted }
-        pruneAssignments(open: open)
+        let listed = taskList.items.filter { !$0.isCompleted }
+        let records = Dictionary(reminders.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let open = reminderTasks.openTasks(listed, in: records)
+        let visible = Set(open.filter { $0.id.source == .reminders }.map(\.id.rawValue))
+        loadedReminders = records.filter { visible.contains($0.key) }
+        let active = taskList.activeItems(in: open)
+        // A missing planning read or revoked access must not erase assignments or load ratings.
+        pruneAssignments(open: listed)
         // The undo state of the day planner ends with its day. Housekeeping only; it plans nothing.
         appliedPlans.prune(before: today)
 
@@ -586,21 +606,22 @@ final class PlanningModel {
             if let due { return due < today }
             return allAssignments[task.id].map { $0 < today } ?? false
         }, calendar: calendar)
-        updateWaiting(recurringIDs: recurringIDs, allAssignments: allAssignments, window: read.events)
+        updateWaiting(open: open, recurringIDs: recurringIDs, allAssignments: allAssignments, window: read.events)
         await updateEvening(open: active, allAssignments: allAssignments, recurringIDs: recurringIDs, series: series,
                             window: read.events, current: current, futureBlocks: blockRead.future)
         return read
     }
 
     /// Derives `followUps`, `dormantCount` and `nextFollowUpDay` from the waiting marks; the clock decides what is due.
-    private func updateWaiting(recurringIDs: Set<TaskID>, allAssignments: [TaskID: PlanDay], window: CalendarEventWindow) {
+    private func updateWaiting(open: [TaskItem], recurringIDs: Set<TaskID>, allAssignments: [TaskID: PlanDay],
+                               window: CalendarEventWindow) {
         let today = self.today
-        let dormant = taskList.dormantItems.filter { !$0.isCompleted }
+        let dormant = open.filter { taskList.waitingState(of: $0, today: today) == .dormant }
         dormantCount = dormant.count
         nextFollowUpDay = dormant.compactMap { taskList.waitingMarks[$0.id.key]?.followUp }.min()
         let inOverdue = Set(overdue.map(\.id))
-        let candidates = taskList.items.filter { task in
-            guard !task.isCompleted, !recurringIDs.contains(task.id), taskList.waitingState(of: task) == .followUpDue else { return false }
+        let candidates = open.filter { task in
+            guard !recurringIDs.contains(task.id), taskList.waitingState(of: task) == .followUpDue else { return false }
             // A due day up to today keeps the task in "Heute offen" or "Überfällig", where it carries the waiting badge.
             if let dueDate = task.due, PlanDay(dueDate) <= today { return false }
             if let planned = allAssignments[task.id], planned >= today { return false }

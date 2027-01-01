@@ -13,7 +13,7 @@ extension DeadlineCapacityService {
         let today = PlanDay(date: now, calendar: calendar)
         let tasks = scope.tasks(from: planning.taskList.items)
         let range = scope.interval(today: today, calendar: calendar, tasks: tasks)
-        let snapshot = try await snapshot(in: range, asOf: now, forecastTasks: tasks)
+        let snapshot = try await snapshot(in: range, asOf: now, forecastTasks: scope.isProject ? tasks : nil)
         try Task.checkCancellation()
         guard snapshot.hasCalendarAccess else { throw ForecastError.noCalendar }
         guard tasks == scope.tasks(from: planning.taskList.items), calendar == snapshot.calendar, today == planning.today else {
@@ -25,7 +25,12 @@ extension DeadlineCapacityService {
         let blocked = Set(blocks.compactMap { id, events in
             events.contains { !$0.isCancelled && !$0.isAllDay && !deadlines.contains($0.id) } ? id : nil
         })
-        return try DeadlineForecastReport(snapshot: snapshot, scope: scope, active: planning.taskList.activeItems,
+        // Project-only rows contribute demand, but only personal tasks can be advanced.
+        let reminders = Dictionary(uniqueKeysWithValues: snapshot.tasks.filter { $0.id.source == .reminders }.map { ($0.id, $0) })
+        let personal = planning.taskList.items.compactMap { task in
+            task.id.source == .reminders ? reminders[task.id] : task
+        }
+        return try DeadlineForecastReport(snapshot: snapshot, scope: scope, active: planning.taskList.activeItems(in: personal),
                                           blockIDs: blocked, usesHistory: settings.effortHistoryInPlanning,
                                           simulation: simulate ? settings.defaultTaskMinutes : nil)
     }
@@ -35,6 +40,7 @@ extension DeadlineCapacityService {
         let fresh = try await report(for: scope, simulate: false)
         guard let current = fresh.candidates.first(where: { $0.id == candidate.id }),
               current == candidate, current.permits(day), planning.canAssign(current.id, to: day),
+              planning.reminderTasks.current(current.task) == current.task,
               try planning.planStore.assignIfUnchanged(current.id, to: day, replacing: current.assignment) else {
             throw ForecastError.changed
         }

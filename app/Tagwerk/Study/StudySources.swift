@@ -28,34 +28,41 @@ struct StudySources {
         let tasks = environment.taskList.items
         let byID = Dictionary(grouping: tasks, by: \.id)
         let lists = tasks.contains { $0.id.source == .reminders } ? reminderListIDs : []
-        return tasks.filter { byID[$0.id]?.count == 1 && available($0, reminderLists: lists) }
+        return tasks.compactMap { task in
+            guard byID[task.id]?.count == 1 else { return nil }
+            return available(task, reminderLists: lists)
+        }
     }
 
     /// Re-evaluate the provider and selection when the user taps. Never reload remote data here.
-    private func available(_ task: TaskItem, reminderLists: Set<String>? = nil) -> Bool {
+    private func available(_ task: TaskItem, reminderLists: Set<String>? = nil) -> TaskItem? {
         let list = environment.taskList
         let settings = environment.settings
         guard !task.isCompleted, list.sourceStates[task.id.source] == .loaded,
-              !list.loadingSources.contains(task.id.source), !ChatRegistry.containsCredential(task.title),
-              !task.id.source.isRemote || environment.modules.isEnabled(.remote) else { return false }
+              !list.loadingSources.contains(task.id.source), !task.id.source.isRemote || environment.modules.isEnabled(.remote)
+        else { return nil }
         switch task.id.source {
-        case .local: return true
+        case .local: break
         case .reminders:
-            return (reminderLists ?? reminderListIDs).contains(task.container.id)
+            guard (reminderLists ?? reminderListIDs).contains(task.container.id) else { return nil }
         case .github:
-            guard let provider = list.provider(for: .github) as? GitHubTaskProvider, provider.login != nil else { return false }
+            guard let provider = list.provider(for: .github) as? GitHubTaskProvider, provider.login != nil else { return nil }
             let selected = settings.selectedProjectIDs.map(Set.init) ?? provider.defaultSelectedProjectIDs
-            return task.statuses.contains { selected.contains($0.subContainerID) && !GitHubMapping.isDone($0.current) }
+            guard task.statuses.contains(where: { selected.contains($0.subContainerID) && !GitHubMapping.isDone($0.current) })
+            else { return nil }
         case .jira:
-            guard let provider = list.provider(for: .jira) as? JiraTaskProvider else { return false }
-            return provider.api.session.active && provider.isListed(task)
+            guard let provider = list.provider(for: .jira) as? JiraTaskProvider,
+                  provider.api.session.active, provider.isListed(task) else { return nil }
         }
+        guard let current = ReminderTaskRead(store: environment.reminderStore, settings: settings).current(task),
+              !ChatRegistry.containsCredential(current.title) else { return nil }
+        return current
     }
 
     func task(_ id: TaskID) -> TaskItem? {
         let matches = environment.taskList.items.filter { $0.id == id }
-        guard matches.count == 1, let task = matches.first, available(task) else { return nil }
-        return task
+        guard matches.count == 1, let task = matches.first else { return nil }
+        return available(task)
     }
 
     func title(_ source: StudySource) -> String? {

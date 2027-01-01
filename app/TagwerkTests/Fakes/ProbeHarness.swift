@@ -47,13 +47,13 @@ final class ProbeHarness {
     }
 
     /// A planning model that has loaded the tasks and the calendar.
-    func makeModel() async -> PlanningModel {
+    func makeModel(suggestions: SuggestionStore? = nil) async -> PlanningModel {
         await taskList.reload()
         let service = settings.travelTimeEnabled ? TravelTimeService(estimator: estimator, cacheURL: nil, now: testNow) : nil
         let model = PlanningModel(taskList: taskList, calendarStore: calendarStore, reminderStore: accessStore,
                                   planStore: planStore, efforts: RecurringEffortStore(context: container.mainContext),
                                   blocks: blocks, settings: settings, marks: EventMarkStore(context: container.mainContext),
-                                  now: testNow, calendar: calendar, travelTimes: service)
+                                  suggestions: suggestions, now: testNow, calendar: calendar, travelTimes: service)
         await model.reload()
         return model
     }

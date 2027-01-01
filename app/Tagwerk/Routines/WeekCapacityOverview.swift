@@ -142,9 +142,8 @@ extension DeadlineCapacityService {
         // The list fetch may have been in flight during an external edit. Compare the refreshed
         // source task before applying any earlier calendar deadline shown on the row.
         if id.source == .reminders {
-            guard planning.reminderStore.accessState == .fullAccess,
-                  let source = snapshot.tasks.first(where: { $0.id == id }),
-                  currentReminder(planning.reminderStore.reminder(id: id.rawValue), for: source) == source else { return false }
+            guard let source = snapshot.tasks.first(where: { $0.id == id }),
+                  planning.reminderTasks.current(source) == source else { return false }
         }
         guard planning.calendarStore.calendarAccessState == .fullAccess,
               try planning.planStore.assignIfUnchanged(id, to: day, replacing: previous) else { return false }

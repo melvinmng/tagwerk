@@ -699,7 +699,9 @@ final class AIPlanner {
 
     /// Sets the work day; future blocks move along, as when planning by hand (accepting is the user's decision).
     private func applyAssignment(_ suggestion: PlanSuggestion) -> ApplyError? {
-        guard let id = suggestion.taskID else { return .unavailable(String(localized: "Die Aufgabe gibt es nicht mehr.")) }
+        guard let id = suggestion.taskID, task(for: suggestion) != nil else {
+            return .unavailable(String(localized: "Die Aufgabe gibt es nicht mehr."))
+        }
         do {
             try planning.blocks.moveFutureBlocks(of: id, to: suggestion.day, after: planning.now())
         } catch {
@@ -1002,7 +1004,7 @@ final class AIPlanner {
         let effortDay = scope == .day ? max(today, targetDay) : today
         var blocked = planning.blockedMinutesByTask
         // Resting waiting tasks are not planned (WA10a); their person and note are not part of any TaskItem sent here.
-        let tasks = planning.taskList.activeItems.map { task -> TaskItem in
+        let tasks = planning.activePlanningTasks.map { task -> TaskItem in
             guard let recurring = planning.recurringItem(for: task, on: effortDay) else { return task }
             if effortDay != today {
                 blocked[task.id] = planning.loadedBlockedMinutes(of: task.id, on: effortDay)
@@ -1116,7 +1118,8 @@ final class AIPlanner {
     }
 
     private func task(for suggestion: PlanSuggestion) -> TaskItem? {
-        planning.taskList.items.first { $0.id.key == suggestion.taskKey }
+        guard let task = planning.taskList.items.first(where: { $0.id.key == suggestion.taskKey }) else { return nil }
+        return planning.confirmedPlanningTask(task)
     }
 
     // MARK: Formats
