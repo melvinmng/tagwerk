@@ -106,6 +106,23 @@ final class RecurringEffortStore {
         }
     }
 
+    /// Completing a local task advances its stored start. Read the actual due days, so a first
+    /// occurrence still credits preparation and undo immediately removes the boundary.
+    func previousOccurrences(for series: [RecurringSeries]) throws -> [TaskID: PlanDay] {
+        let starts = Dictionary(uniqueKeysWithValues: series.filter { $0.id.source == .local }.map { ($0.id, $0.recurrence.start) })
+        let ids = starts.keys.compactMap { UUID(uuidString: $0.rawValue) }
+        guard !ids.isEmpty else { return [:] }
+        let descriptor = FetchDescriptor<LocalOccurrenceCompletion>(predicate: #Predicate { ids.contains($0.taskID) })
+        var previous: [TaskID: PlanDay] = [:]
+        for completion in try context.fetch(descriptor) {
+            let id = TaskID(source: .local, rawValue: completion.taskID.uuidString)
+            let day = PlanDay(completion.previousDue)
+            guard let start = starts[id], day < start else { continue }
+            previous[id] = max(previous[id] ?? day, day)
+        }
+        return previous
+    }
+
     func snapshot() -> Snapshot {
         let overrides = (try? context.fetch(FetchDescriptor<RecurringEffortOverride>())) ?? []
         let values = (try? context.fetch(FetchDescriptor<RecurringEffortValue>())) ?? []

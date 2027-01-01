@@ -277,6 +277,45 @@ struct DayPlannerFlowTests {
         #expect(result?.failed.isEmpty == true)
     }
 
+    @Test(arguments: [0, 30])
+    func completedMondayDoesNotCoverWednesdaysLocalOccurrence(preparation: Int) async throws {
+        let monday = today.adding(days: -2, calendar: calendar)
+        let tuesday = today.adding(days: -1, calendar: calendar)
+        let completedAt = monday.date(wallMinutes: 660, calendar: calendar)
+        let provider = LocalTaskProvider(context: container.mainContext, calendar: calendar, now: { completedAt })
+        let rule = Recurrence(rule: .weekly(interval: 1, weekdays: [2, 4]), start: monday, end: nil, count: 2)
+        let due = DueDate(year: monday.year, month: monday.month, day: monday.day, hour: 16)
+        let task = try await provider.create(TaskDraft(title: "Review", due: due, recurrence: rule))
+        await taskList.register(provider)
+        planning.efforts.setForAll(90, task: task.id, from: monday)
+        try blocks.createBlock(for: task, start: monday.date(wallMinutes: 540, calendar: calendar), minutes: 90)
+        let advanced = try #require(await taskList.complete(task.id))
+        #expect(advanced.recurrence?.start == today)
+        if preparation > 0 {
+            try blocks.createBlock(for: advanced, start: tuesday.date(wallMinutes: 540, calendar: calendar), minutes: preparation)
+        }
+
+        settings.effortHistoryInPlanning = false
+        planner.expectedMinutes = { _ in [task.id.key: 75] }
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        #expect(planning.blockedMinutesByTask[task.id, default: 0] == preparation)
+        #expect(planning.loadedBlockedMinutes(of: task.id, on: today) == preparation)
+        #expect(planning.blockedMinutes(of: task.id, on: today) == preparation)
+        let batch = try #require(dayPlanner.openBatch(on: today))
+        let suggestion = try #require(batch.suggestions.first { $0.taskKey == task.id.key })
+        #expect(suggestion.minutes == 90 - preparation)
+        #expect(planning.facts(for: suggestion).bar?.planned == preparation)
+        #expect(!dayPlanner.isOutdated(batch))
+        let week = try await DeadlineCapacityService(planning: planning).weekOverview(start: monday)
+        #expect(week.row(for: task.id)?.occurrenceMinutes == suggestion.minutes)
+
+        settings.effortHistoryInPlanning = true
+        await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
+        let adjusted = try #require(dayPlanner.openBatch(on: today)?.suggestions.first { $0.taskKey == task.id.key })
+        #expect(adjusted.minutes == 75 - preparation)
+        #expect(planning.facts(for: adjusted).bar?.planned == preparation)
+    }
+
     @Test func cancelledWorkDoesNotReduceThePreviewOrPreventAcceptance() async throws {
         let task = local.tasks[2]
         local.tasks = [task]

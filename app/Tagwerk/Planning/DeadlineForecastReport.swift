@@ -94,6 +94,7 @@ struct DeadlineForecastReport {
         let risk: DeadlineForecast.Risk
         let balance: DeadlineForecast.Balance
         let tasks: [TaskItem]
+        let occurrences: [TaskItem]
         let events: [ImportantDeadline]
         let laterMilestones: [TaskItem]
         let epics: [EpicInfo]
@@ -214,8 +215,11 @@ struct DeadlineForecastReport {
         for risk in forecast.risks {
             let due = risk.deadline
             let day = PlanDay(due)
+            let milestones = byMilestone[due] ?? []
+            let flagged = Set(milestones.map(\.id))
+            let occurrences = risk.occurrenceIDs.filter { !flagged.contains($0) }.compactMap { lookup[$0] }
             let row = Limit(risk: risk, balance: risk.simulated ?? risk.known, tasks: risk.taskIDs.compactMap { lookup[$0] },
-                            events: byEvent[due] ?? [], laterMilestones: byMilestone[due] ?? [],
+                            occurrences: occurrences, events: byEvent[due] ?? [], laterMilestones: milestones,
                             epics: byEpic[due] ?? [], placements: byPlacement[due] ?? [])
             rows.append(row)
             shortages[day] = max(shortages[day] ?? 0, row.shortage)

@@ -125,8 +125,20 @@ struct DeadlineForecastReportTests {
         let report = try read([item], recurring: [item.id: 45])
         let limit = try #require(report.limits.first)
         #expect(limit.laterMilestones.map(\.id) == [item.id])
+        #expect(limit.occurrences.isEmpty)
+        #expect(limit.balance.freeMinutes == 75)
         #expect(limit.balance.nominalOpenMinutes == 0)
         #expect(report.days.first?.capacity.recurringMinutes == 45)
+    }
+
+    @Test func timedOccurrenceHasItsOwnLabelAndNoOneOffEstimateOrAdvanceAction() throws {
+        let daily = task("Review", due(18, 11), nil)
+        let report = try read([daily], recurring: [daily.id: 75], simulation: 30)
+        let limit = try #require(report.limits.first)
+        #expect(limit.occurrences.map(\.id) == [daily.id])
+        #expect(limit.tasks.isEmpty && limit.laterMilestones.isEmpty)
+        #expect(limit.shortage == 15)
+        #expect(report.missingCount == 0 && report.candidates.isEmpty)
     }
 
     @Test func standardDurationIsAnExplicitSimulationAndMissingEstimatesStayVisible() throws {

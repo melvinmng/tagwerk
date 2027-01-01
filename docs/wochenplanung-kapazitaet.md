@@ -34,12 +34,15 @@ let forecast = try snapshot.forecast(for: selected, checkpoints: snapshot.calend
 
 `deadline(for:)` wählt die früheste Aufgaben-, Epic- oder verknüpfte Kalenderfrist aus dem gelesenen Bestand. `events`, `eventLinks` und `checkpoint(for:)` erlauben eine engere Auswahl. Ein Termin mit Frist ist kein Arbeitsblock. Ein reines Datum umfasst den ganzen Tag. Zeitgebundene Fristen rechnen nur bis zur angegebenen Minute.
 
+Bei einer Serie mit Uhrzeit reserviert jedes offene Vorkommen seinen Restaufwand bis zu dieser Ortszeit. Ein Block von 09:30 bis 10:30 Uhr deckt bis 10 Uhr höchstens 30 Minuten ab. Beginnt die Arbeit um 9 Uhr und sind eine tägliche Wiederholung und eine Einzelaufgabe mit je 60 Minuten um 10 Uhr fällig, fehlen 60 Minuten. Die Tagesbilanz zieht den Serienaufwand nur einmal ab. In der Projektansicht schränken auch persönliche Serien die verfügbare Zeit ein. Eigene Fristeneinträge erhalten dort nur Serien aus dem Projekt.
+
 `forecast.risks` enthält kumulierte Werte. `known` stellt ursprüngliche und korrigierte Schätzungen gegenüber. `missingEstimateCount` bleibt auch bei einer ausdrücklich angeforderten Simulation mit `defaultTaskMinutes:` erhalten. Fehlende oder doppelte Tage lösen `DeadlineForecast.CoverageError` aus, unvertretbar große Minutensummen `CalculationError.minuteOverflow`. Ein rechnerisch gedeckter Bedarf garantiert keine passenden zusammenhängenden Zeitfenster.
 
 ## Anrechnung der Vorarbeit
 
 - Bei Einzelaufgaben zählt die verstrichene Zeit explizit verknüpfter Blöcke seit dem Tagesbeginn vor 60 Tagen. Tagwerk-URLs und manuelle Verknüpfungen gelten als Nachweis, ein früherer Termin mit gleichem Titel allein genügt nicht. Zeitgleiche Kopien derselben Aufgabe zählen einmal. Strittige Minuten zwischen verschiedenen Aufgaben werden keiner gutgeschrieben.
 - Bei Serien gilt das Sitzungsfenster des Planers ab `sessionWindowStart`, frühestens am Tag nach dem vorigen Vorkommen. Auch erledigte und ausgesetzte Vorkommen schließen mit null Minuten ihr Fenster. Beginnt das Fenster vor einem angeforderten Zukunftsausschnitt, liest der Dienst die nötigen Vorbereitungstage zusätzlich.
+- Tagesvorschlag und Wochenübersicht verwenden bei lokalen Serien das gespeicherte Fälligkeitsdatum des letzten abgeschlossenen Vorkommens. Bei einer Serie am Montag und Mittwoch zählt nach Abschluss des Montags die Vorarbeit vom Dienstag für Mittwoch. Bei der ersten Fälligkeit bleibt das gesamte reguläre Vorbereitungsfenster verfügbar.
 - `workedMinutes` endet am Beobachtungszeitpunkt. Der Kern rechnet nutzbare künftige Blockminuten genau einmal an. `snapshot.forecast` übergibt die zum selben Lesevorgang gehörenden `recurrenceRules`. Weder `PlanningModel.blockedMinutesByTask` noch den bereits reduzierten Restaufwand als Eingabe der Prognose verwenden.
 
 ## Wochenplanung
