@@ -549,11 +549,13 @@ struct BackupTests {
         let deck = try recall.createDeck(name: "Example")
         try recall.createCard(deckID: deck, front: "Question", back: "Answer")
         try PlaybookStore(container: finance).save(samplePlaybook())
+        finance.mainContext.insert(CounterRow(.counter, label: "Example").makeRecord())
         finance.mainContext.insert(try StudyGoalBackup(StudyGoalBackupTests.sample()).makeRecord())
         let service = BackupService(context: finance.mainContext, settings: financeSettings, keyStore: .inMemory())
         try service.enableEncryption(with: cheapMaterial())
         let secured = try service.inspectFile(service.makeBackupFile().data).entities
         count(secured)
+        counts[CounterRow.modelName] = secured.counters?.count
         let decisions = try #require(secured.decisions)
         if !decisions.records.isEmpty { counts[DecisionBackup.modelName] = decisions.records.count }
         let archive = try #require(secured.recall)
@@ -3538,5 +3540,30 @@ extension BackupTests {
         #expect(throws: expected) { try service.restore(incoming, recoveringFrom: safety) }
         #expect(reachedAlarmRestore == (copy != "damaged"))
         #expect(try local.templates() == before)
+    }
+}
+
+extension BackupTests {
+    @Test func encryptedCounterRestoreRetainsEventsAndPlainArchivesLeaveThemAlone() throws {
+        let local = try makeTarget()
+        let root = CounterRow(.counter, label: "Example", amount: "3")
+        var tap = CounterRow(.tap, owner: root.id, amount: "7")
+        tap.corrected = true
+        let rows = [root, tap, CounterRow(.snapshot, owner: root.id, label: "Example", amount: "7"),
+                    CounterRow(.reset, owner: root.id, amount: "0"), CounterRow(.tap, owner: root.id, amount: "3")]
+        for row in rows { local.container.mainContext.insert(row.makeRecord()) }
+        try local.container.mainContext.save()
+        let plain = try local.service.makeBackupFile().data
+        #expect(try local.service.inspectFile(plain).entities.counters == nil)
+        try local.service.enableEncryption(with: cheapMaterial())
+        let file = try local.service.makeBackupFile().data
+        let target = try makeTarget()
+        let incoming = try target.service.inspectFile(file, password: "tagwerk password")
+        try target.service.restore(incoming)
+        try target.service.restore(incoming)
+        try target.service.restore(target.service.inspectFile(plain))
+        let restored = try target.container.mainContext.fetch(FetchDescriptor<CounterRecord>()).map(CounterRow.init)
+        #expect(restored.count == rows.count)
+        for row in rows { #expect(restored.contains(row)) }
     }
 }

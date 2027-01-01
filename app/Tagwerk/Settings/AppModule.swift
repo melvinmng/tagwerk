@@ -24,6 +24,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
     case remote
     case notes
     case shopping
+    case counter
     case finance
     // Daily life & health
     case capture
@@ -43,7 +44,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
 
     var group: Group {
         switch self {
-        case .remote, .notes, .shopping, .finance: .organization
+        case .remote, .notes, .shopping, .counter, .finance: .organization
         case .capture, .alarm, .friends, .experiments, .books, .studyGoals, .recall: .dailyLife
         case .decisions, .journal, .bibleStudy, .advice: .reflection
         }
@@ -63,6 +64,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .alarm: "alarm"
         case .friends: "person.2"
         case .experiments: "flask"
+        case .counter: "number.circle"
         case .studyGoals: "graduationcap"
         case .recall: "rectangle.stack"
         case .books: "books.vertical"
@@ -83,6 +85,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .alarm: "Wecker"
         case .friends: "Freunde"
         case .experiments: "Persönliche Experimente"
+        case .counter: "Zähler"
         case .studyGoals: "Lernziele"
         case .recall: "Lernkarten"
         case .books: "Bücher"
@@ -103,6 +106,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .alarm: "Weckzeiten und Schlafgeräusche einrichten."
         case .friends: "Kontakte pflegen und an gemeinsame Zeit denken."
         case .experiments: "Zwei Varianten im Alltag vergleichen."
+        case .counter: "Mit einem Tipp zählen und Jahreswerte ansehen."
         case .studyGoals: "Stoff in Einheiten aufteilen und den Abruf vor einer Prüfung üben."
         case .recall: "Eigene Stapel anlegen und fällige Karten in zwei Minuten üben."
         case .books: "PDF-Bücher in tägliche Leseabschnitte einteilen."
@@ -123,7 +127,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .friends: .friends
         case .bibleStudy: .bibleStudy
         case .books, .advice: .routines
-        case .remote, .alarm, .experiments, .decisions, .studyGoals, .recall, .journal: nil
+        case .remote, .alarm, .experiments, .decisions, .studyGoals, .counter, .recall, .journal: nil
         }
     }
 
@@ -137,6 +141,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .alarm: "Modul, Plugin, Wecker, Schlaf, Alarm, aktivieren, deaktivieren"
         case .friends: "Modul, Plugin, Freunde, Kontakte, Ampel, aktivieren, deaktivieren"
         case .experiments: "Modul, Plugin, Experimente, Vergleich, aktivieren, deaktivieren"
+        case .counter: "Zähler, Zählen, Schrittweite, Jahresübersicht"
         case .studyGoals: "Lernziele, Prüfung, Lernstoff, Abruf, Wiederholung"
         case .recall: "Modul, Lernkarten, Stapel, Wiederholen, Lernen, Import, Export"
         case .books: "Bücher, PDF, Kapitel, Leseplan"
@@ -200,6 +205,7 @@ final class ModuleController {
         case .alarm: settings.alarmModuleEnabled ?? true
         case .friends: settings.friendsModuleEnabled ?? true
         case .experiments: settings.experimentsModuleEnabled ?? true
+        case .counter: settings.counterModuleEnabled
         case .studyGoals: settings.studyGoalsModuleEnabled
         case .recall: settings.recallModuleEnabled
         case .books: settings.booksModuleEnabled
@@ -329,6 +335,7 @@ final class ModuleController {
             return ((try? context.fetchCount(FetchDescriptor<FriendRecord>())) ?? 0) > 0
         case .experiments:
             return ((try? context.fetchCount(FetchDescriptor<ExperimentRecord>())) ?? 0) > 0
+        case .counter: return ((try? context.fetchCount(FetchDescriptor<CounterRecord>())) ?? 0) > 0
         case .studyGoals:
             return ((try? context.fetchCount(FetchDescriptor<StudyGoalRecord>())) ?? 0) > 0
         case .recall:
@@ -377,6 +384,7 @@ final class ModuleController {
         case .alarm: settings.alarmModuleEnabled = enabled
         case .friends: settings.friendsModuleEnabled = enabled
         case .experiments: settings.experimentsModuleEnabled = enabled
+        case .counter: settings.counterModuleEnabled = enabled
         case .studyGoals: settings.studyGoalsModuleEnabled = enabled
         case .recall: settings.recallModuleEnabled = enabled
         case .books:

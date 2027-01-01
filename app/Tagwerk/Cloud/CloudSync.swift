@@ -255,6 +255,7 @@ final class CloudSync {
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
             let remoteRows = try DecisionCloud.migrate(remote: remote.rows, local: here, baseline: &baseline, defaults: initial)
             var linked = try RecallCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline)
+            linked.formUnion(try CounterCloud.conflicts(here, remoteRows, baseline))
             linked.formUnion(try LocalTaskCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline))
             switch CloudMerge.merge(local: here, remote: remoteRows, baseline: baseline,
                                     defaults: initial, resolution: resolution, linkedConflicts: linked) {
@@ -275,6 +276,7 @@ final class CloudSync {
             merged = original
         }
 
+        _ = try CounterCloud.decode(merged)
         _ = try RecallCloud.library(in: merged)
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }

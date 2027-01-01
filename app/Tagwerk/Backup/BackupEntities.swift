@@ -565,6 +565,7 @@ struct BackupEntities: Codable, Equatable {
     /// Older archives omit this key. An encrypted, explicitly empty list clears the library.
     var playbooks: [PlaybookBackup]?
     /// Encrypted archives only. Absence preserves all existing goals, an empty array clears them.
+    var counters: [CounterRow]?
     var studyGoals: [StudyGoalBackup]?
     /// Cards and their module preference travel together in encrypted files only.
     var decisions: DecisionArchive?
@@ -647,6 +648,8 @@ struct BackupEntities: Codable, Equatable {
             try PlaybookBackup.validate(values)
             playbooks = values
         }
+        counters = try container.decodeIfPresent([CounterRow].self, forKey: .counters)
+        if let counters { try CounterRow.validate(counters) }
         studyGoals = try container.decodeIfPresent([StudyGoalBackup].self, forKey: .studyGoals)
         if let studyGoals { try StudyGoalBackup.validate(studyGoals) }
     }
@@ -656,7 +659,7 @@ struct BackupEntities: Codable, Equatable {
         RecallDeckBackup.modelName, RecallCardBackup.modelName,
         ExperimentBackup.modelName, ExperimentBackup.dayModelName,
         PlaybookBackup.modelName,
-        StudyGoalBackup.modelName, DecisionBackup.modelName]
+        StudyGoalBackup.modelName, DecisionBackup.modelName, CounterRow.modelName]
 }
 
 /// A failed read must never become an empty table in a backup.
@@ -813,6 +816,11 @@ extension BackupEntities {
                                  obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL],
                                  didSaveDeletions: () -> Void) throws {
         // Validate provenance and local UUID collisions before the first destructive save.
+        if let counters {
+            try CounterRow.validate(counters)
+            for record in try context.backupRecords(CounterRecord.self) { context.delete(record) }
+            for row in counters { context.insert(row.makeRecord()) }
+        }
         if let studyGoals { try StudyGoalBackup.replace(studyGoals, in: context) }
         if let sleepNights { try SleepNightBackup.replace(sleepNights, in: context) }
         if let experiments { try ExperimentBackup.replace(experiments, in: context) }

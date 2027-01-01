@@ -78,6 +78,12 @@ struct TasksEntrySection: View {
                             } label: { entryLabel(symbol: "fork.knife", title: "Rezepte", tint: .orangeText) }
                             if case .suggestion = entryState { EmptyView() } else { shoppingRow }
                         }
+                        if environment.modules.isEnabled(.counter) {
+                            Button { environment.pluginPath.append(.counter) } label: {
+                                entryLabel(symbol: AppModule.counter.symbol, title: "Zähler")
+                            }
+                            .accessibilityIdentifier("plugins.counter")
+                        }
                         if environment.modules.isEnabled(.finance) { financeRow }
                     }
                     if environment.modules.isEnabled(.shopping), case .suggestion = entryState { shoppingRow }
@@ -203,6 +209,7 @@ struct TasksEntrySection: View {
     private var hasOrganizationTiles: Bool {
         environment.modules.isEnabled(.notes)
             || environment.modules.isEnabled(.shopping)
+            || environment.modules.isEnabled(.counter)
             || environment.modules.isEnabled(.finance)
     }
 
