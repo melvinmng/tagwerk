@@ -58,6 +58,8 @@ CaptureUITests 1295
 ChatDismissalUITests 75
 # All three consent dialogs, measured on xcode-27 in run 52265445441.
 ChatSharingUITests 195
+# Both counter flows in run 53156340191: 110.1 s and 52.8 s.
+CounterUITests 163
 EventReminderUITests 800
 # Estimate for opening the system editor from a read-only event and cancelling the draft.
 EventTemplateUITests 90
