@@ -304,6 +304,7 @@ struct SleepView: View {
                 Section {
                     ForEach(nights) { night in
                         nightRow(night, scale: scale)
+                            .groupedListRow()
                     }.onDelete { offsets in
                         let removed = offsets.compactMap { nights.indices.contains($0) ? nights[$0] : nil }
                         session.delete(removed, undo: environment.undo)

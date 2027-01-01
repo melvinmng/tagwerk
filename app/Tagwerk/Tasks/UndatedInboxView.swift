@@ -65,6 +65,7 @@ struct UndatedInboxView: View {
                         }
                         ForEach(tasks) { item in
                             row(item, personal: personalByID[item.id], editable: writable(item, lists: lists))
+                                .groupedListRow()
                         }
                     } header: {
                         Text(verbatim: snapshot.title(source)).textCase(nil)

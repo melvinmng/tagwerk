@@ -575,6 +575,7 @@ struct SearchSheet: View {
         Section {
             ForEach(rows) { row in
                 rowView(row)
+                    .groupedListRow()
             }
             if let section, model.hiddenCount(in: section) > 0 {
                 Button { model.showMore(kind) } label: {

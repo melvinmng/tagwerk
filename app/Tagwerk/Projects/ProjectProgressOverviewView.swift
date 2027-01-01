@@ -132,6 +132,7 @@ struct ProjectProgressOverviewView: View {
                 ForEach(rows) { row in
                     NavigationLink(value: TasksDestination.projectProgress(row.reference)) { rowLabel(row) }
                         .accessibilityIdentifier(AccessibilityID.ProjectProgress.row(row.reference.title))
+                        .groupedListRow()
                 }
             } header: {
                 ProgressSectionHeader(title: title)

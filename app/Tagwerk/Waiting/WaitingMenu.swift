@@ -171,6 +171,7 @@ struct WaitingAnswerSheet: View {
             FormActionLabel(title, systemImage: symbol)
         }
         .accessibilityLabel(Text(title))
+        .groupedListRow()
     }
 }
 

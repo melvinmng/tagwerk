@@ -291,6 +291,7 @@ struct ProjectProgressDetailView: View {
         .accessibilityLabel(title)
         .accessibilityValue(value)
         .accessibilityIdentifier(id)
+        .groupedListRow()
     }
 
     // MARK: Status history
@@ -384,7 +385,7 @@ struct ProjectProgressDetailView: View {
         if !items.isEmpty {
             let expanded = expandedGroups.contains(id)
             Section {
-                ForEach(expanded ? items : Array(items.prefix(Self.groupLimit))) { itemRow($0) }
+                ForEach(expanded ? items : Array(items.prefix(Self.groupLimit))) { itemRow($0).groupedListRow() }
                 if items.count > Self.groupLimit && !expanded {
                     Button("Alle zeigen (\(items.count))") { expandedGroups.insert(id) }
                 }
@@ -441,9 +442,11 @@ struct ProjectProgressDetailView: View {
                 } icon: {
                     Image(systemName: ProjectProgressTexts.eventSymbol(event.kind)).foregroundStyle(.secondaryText)
                 }
+                .groupedListRow()
             }
             if events.count > shownEvents {
                 Button("Weitere zeigen") { shownEvents += Self.eventPageSize }
+                    .groupedListRow()
             }
         } header: {
             ProgressSectionHeader(title: "Verlauf")

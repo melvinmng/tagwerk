@@ -98,7 +98,7 @@ struct ShareNoteSheet: View {
                                         .font(.footnote).foregroundStyle(.secondaryText)
                                 }
                             }
-                            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                            .groupedListRow()
                             .accessibilityElement(children: .combine)
                         }
                     } header: {

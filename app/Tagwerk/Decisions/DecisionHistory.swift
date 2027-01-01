@@ -42,14 +42,14 @@ struct DecisionHistory: View {
             } else {
                 if !due.isEmpty {
                     Section("Fällige Wiedervorlagen") {
-                        ForEach(due) { card in row(card, due: true) }
+                        ForEach(due) { card in row(card, due: true).groupedListRow() }
                     }
                 }
                 Section("Chronik") {
                     if cards.isEmpty {
                         Text("Noch keine Entscheidungen").foregroundStyle(.secondaryText)
                     }
-                    ForEach(cards) { card in row(card, due: false) }
+                    ForEach(cards) { card in row(card, due: false).groupedListRow() }
                 }
                 calibration
             }

@@ -48,6 +48,7 @@ struct DrinkSheet: View {
                     Section {
                         ForEach(model.drinks) { drink in
                             drinkRow(drink)
+                                .groupedListRow()
                         }
                     } header: {
                         Text("Eigene Einträge · \(IntakeFormat.liters(model.intake.waterMilliliters))")
