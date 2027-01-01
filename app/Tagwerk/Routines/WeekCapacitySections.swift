@@ -71,16 +71,14 @@ struct WeekCapacitySections: View {
     }
 
     private func occurrenceRow(title: String, minutes: Int, detail: String? = nil) -> some View {
-        Label {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                Text("Wiederholung · \(CapacityText.duration(minutes)) offen")
-                    .font(.subheadline).foregroundStyle(.secondaryText)
-                if let detail {
-                    Text(detail).font(.subheadline).foregroundStyle(.secondaryText)
-                }
+        VStack(alignment: .leading, spacing: 4) {
+            Label { Text(title) } icon: { Image(systemName: "repeat") }
+            Text("Wiederholung · \(CapacityText.duration(minutes)) offen")
+                .font(.subheadline).foregroundStyle(.secondaryText)
+            if let detail {
+                Text(detail).font(.subheadline).foregroundStyle(.secondaryText)
             }
-        } icon: { Image(systemName: "repeat") }
+        }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(AccessibilityID.WeekPlanning.task)

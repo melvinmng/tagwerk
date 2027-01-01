@@ -76,15 +76,16 @@ private struct LocalPreviewSheet: View {
                             EmptyView()
                         }
                     } header: {
-                        if source.tool == .brainDump { Text("Notiz") }
+                        if source.tool == .brainDump { Text("Notiz").foregroundStyle(.secondaryText) }
                         if let capacity = source.dayCapacity, capacity.remainingMinutes != nil {
                             Text(verbatim: CapacityText.remaining(capacity))
                         }
                     } footer: {
                         Text("Auf diesem Gerät erstellt. Prüfe den Inhalt vor der Übernahme.")
+                            .foregroundStyle(.secondaryText)
                     }
                     if !preview.tasks.isEmpty {
-                        Section("Aufgaben") {
+                        Section {
                             ForEach(preview.tasks, id: \.self) { title in
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text(verbatim: title)
@@ -107,6 +108,8 @@ private struct LocalPreviewSheet: View {
                                     }
                                 }
                             }
+                        } header: {
+                            Text("Aufgaben").foregroundStyle(.secondaryText)
                         }
                     }
                 } else if error == nil {
