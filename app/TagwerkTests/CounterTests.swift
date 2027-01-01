@@ -65,10 +65,10 @@ extension CounterTests {
         try autoreleasepool {
             let container = try ModelContainerFactory.make(url: url)
             let store = CounterStore(context: container.mainContext)
-            func records() throws -> [CounterRecord] {
+            @MainActor func records() throws -> [CounterRecord] {
                 try store.context.fetch(FetchDescriptor<CounterRecord>(sortBy: [SortDescriptor(\.created)]))
             }
-            func value(_ id: UUID) throws -> String {
+            @MainActor func value(_ id: UUID) throws -> String {
                 let rows = try records().filter { $0.owner == id }.map(CounterRow.init)
                 return CounterRow.sum(CounterRow.active(rows))
             }
