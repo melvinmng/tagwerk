@@ -44,8 +44,24 @@ final class WeekReviewModel {
     /// The weight of the shown week; `nil` without a weight store and until Health answered. Figures of another week than the one
     /// on screen are never returned, so a page change does not flash the figures of the week that was left.
     var weekWeight: WeekWeight? { loadedWeight?.weekStart == review?.weekStart ? loadedWeight : nil }
-    /// Nothing recorded in the week: no entry, no workout, no completed task and no weight.
-    var isWeekEmpty: Bool { (review?.isEmpty ?? false) && (weekWeight?.figures.measurementCount ?? 0) == 0 }
+    private let sleepReview: SleepWeekReview?
+    private var showsSleep: Bool { settings.alarmModuleEnabled != false && settings.captureModuleEnabled != false }
+    var weekSleep: SleepWeekReview? {
+        guard showsSleep, sleepReview?.weekStart == weekStart.startDate(in: calendar) else { return nil }
+        return sleepReview
+    }
+    var isWeekEmpty: Bool {
+        (review?.isEmpty ?? false) && (weekWeight?.figures.measurementCount ?? 0) == 0 && weekSleep?.figures?.isEmpty != false
+    }
+
+    func refreshSleep() async {
+        guard showsSleep, let sleepReview else { return }
+        let start = weekStart.startDate(in: calendar)
+        let end = weekStart.adding(days: 7, calendar: calendar).startDate(in: calendar)
+        await sleepReview.load(in: DateInterval(start: start, end: end), calendar: calendar, now: now())
+    }
+
+    func clearSleepHealth() { sleepReview?.clearHealth() }
 
     private let store: IntakeStore
     private let health: any HealthStoring
@@ -68,6 +84,7 @@ final class WeekReviewModel {
 
     init(store: IntakeStore, health: any HealthStoring, settings: AppSettings, budgets: DayBudgets? = nil,
          calendar: Calendar = .tagwerk, now: @escaping () -> Date = Date.init, weights: WeightStore? = nil,
+         sleep: SleepSession? = nil,
          completedReminders: @escaping (DateInterval) async -> [Date],
          completedLocalTasks: @escaping (DateInterval) -> [Date],
          habits: HabitsModel? = nil, routineStore: RoutineStore? = nil, openPlanWeek: ((PlanDay) -> Void)? = nil,
@@ -76,6 +93,7 @@ final class WeekReviewModel {
         self.jiraClosedDates = jiraClosedDates
         self.closedIssueDates = closedIssueDates
         self.weights = weights
+        self.sleepReview = sleep.map { SleepWeekReview(session: $0) }
         self.habits = habits
         self.routineStore = routineStore
         self.openPlanWeek = openPlanWeek
@@ -268,6 +286,8 @@ final class WeekReviewModel {
                             plans: plans, calendar: calendar)
         }
         review = makeReview(completedDates: completed)
+        await refreshSleep()
+        guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
         // The weight comes after the local numbers: Health may answer late, and the review should not wait for it.
         if let weights {
             // The mean, the mean of the week before and the trend's earlier mean reach back 34 days from the reference day.

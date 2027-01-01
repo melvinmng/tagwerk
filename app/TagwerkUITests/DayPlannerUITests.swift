@@ -39,16 +39,16 @@ class DayPlannerUITestCase: UITestCase {
     }
 
     /// Taps "Tag planen" and waits for the preview.
-    func planTheDay() {
-        guard revealInDayView(planButton) else { return }
+    func planTheDay(english: Bool = false) {
+        guard revealInDayView(planButton, english: english) else { return }
         planButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.preview).fastWaitForExistence(timeout: Self.timeout), "No preview after \"Tag planen\"")
         waitUntilScreenIsStable()
     }
 
     /// Taps "Anwenden" and waits for the line of the applied plan.
-    func applyThePlan() {
-        guard revealInDayView(applyButton) else { return }
+    func applyThePlan(english: Bool = false) {
+        guard revealInDayView(applyButton, english: english) else { return }
         applyButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.applied).fastWaitForExistence(timeout: Self.timeout), "The plan was not applied")
         waitUntilScreenIsStable()
@@ -71,6 +71,33 @@ final class DayWaitingPreviewUITests: DayPlannerUITestCase {
         XCTAssertTrue(alternatives.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(placement("Angebot Müller prüfen").exists)
         XCTAssertFalse(block("Angebot Müller prüfen").exists)
+    }
+}
+
+final class DayPlannerHistoryUITests: DayPlannerUITestCase {
+    override var extraLaunchArguments: [String] {
+        Self.plannerDayArguments + ["-TagwerkUITestPlannerHistory", "-TagwerkUITestTextSize", "accessibility5"]
+    }
+
+    func testAdjustedDurationIsAnnouncedAndReadableAtLargestSize() throws {
+        openPlannerDay()
+        planTheDay()
+        let proposal = placement("Angebot Müller prüfen")
+        guard revealInDayView(proposal) else { return }
+        let explanation = "Dauer nach Historie angepasst."
+        XCTAssertTrue(proposal.label.contains(explanation))
+        XCTAssertTrue(proposal.label.contains("Frist"))
+        proposal.tap()
+        XCTAssertTrue(app.navigationBars["Vorschlag"].waitForExistence(timeout: Self.timeout))
+        // At AX5 the task alone exceeds the viewport. The list creates the reason row on scroll.
+        let detail = element("dayPlanner.detail.reason")
+        scrollTo(detail)
+        XCTAssertTrue(detail.label.hasPrefix(explanation))
+        XCTAssertTrue(detail.label.contains("Frist"))
+        XCTAssertGreaterThanOrEqual(detail.frame.minX, app.frame.minX)
+        XCTAssertLessThanOrEqual(detail.frame.maxX, app.frame.maxX)
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "AX5 Tagesplan mit Erfahrungswerten", for: [.textClipped, .contrast])
     }
 }
 

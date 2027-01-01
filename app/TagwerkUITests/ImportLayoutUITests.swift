@@ -311,6 +311,23 @@ final class ImportLayoutUITests: UITestCase {
         waitUntilGone(bar)
     }
 
+    func testSharedMailLocalPreviewInEnglish() {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "share.mailTask", "-TagwerkLocalPreview",
+                                   "-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
+        let disclosure = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Planning the spring picnic")).firstMatch
+        XCTAssertTrue(disclosure.fastWaitForExistence(timeout: Self.timeout))
+        disclosure.tap()
+        let local = app.buttons["local.summarize_shared_mail"]
+        XCTAssertTrue(local.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(local.label, "Summarize locally")
+        local.tap()
+        waitFor("Friday picnic")
+        tapButton("Use as task notes")
+        waitUntilGone(app.navigationBars["Local preview"])
+        let notes = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Friday picnic")).firstMatch
+        XCTAssertTrue(notes.fastWaitForExistence(timeout: Self.timeout))
+    }
+
     func testSharedMail() throws { try inspect("mailTask", title: "Mail zu Aufgabe") }
     func testSharedNote() throws {
         try inspect("note", title: "Neue Notiz")

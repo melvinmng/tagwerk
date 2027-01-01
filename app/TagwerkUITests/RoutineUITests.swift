@@ -4,12 +4,45 @@ final class RoutineUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] {
+        if name.contains("LocalBrainDump") {
+            return Self.morningClockArguments + ["-TagwerkLocalPreview", "-TagwerkUITestTextSize", "accessibility5"]
+        }
         if name.contains("RecordingBar") { return Self.morningClockArguments + ["-TagwerkDemoVoice"] }
         // The planner and demo entries use the calendar date. A weekday override only affects which cards are offered.
         if name.contains("WeeklyPlanningOnSunday") { return ["-TagwerkUITestNow", "2026-12-27T09:30"] }
-        if name.contains("WeeklyPlanningHasOneForwardAction") { return ["-TagwerkUITestNow", "2026-12-24T09:30"] }
+        if name.contains("WeeklyPlanning") {
+            var clock = ["-TagwerkUITestNow", "2026-12-24T09:30"]
+            if name.contains("AssignsOnce") || name.contains("EnglishLargestText") {
+                clock.append("-TagwerkUITestWeeklySeries")
+            }
+            if name.contains("EnglishLargestText") {
+                return clock + ["-TagwerkUITestTextSize", "accessibility5", "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
+            }
+            return clock
+        }
         if name.contains("LongEveningChecklist") { return Self.morningClockArguments + ["-TagwerkUITestSparseLog"] }
         return Self.morningClockArguments
+    }
+
+    func testLocalBrainDumpPreviewAtAX5() throws {
+        tab("Erfassen")
+        captureButton("Tagesstart").tap()
+        let field = app.textFields["Brain Dump"]
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
+        scrollTo(field)
+        field.tap()
+        field.typeText("Raum buchen")
+        tapButton("local.outline_brain_dump")
+        waitFor("Teamtreffen am Freitag")
+        let save = app.buttons["Als neue Notiz sichern"]
+        XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "AX5 Lokale Vorschau", for: [.textClipped, .contrast])
+        let task = app.buttons["Lokale Aufgabe anlegen: Raum buchen"]
+        scrollTo(task)
+        XCTAssertTrue(task.isHittable)
+        tapButton("Schließen")
+        waitUntilGone(app.navigationBars["Lokale Vorschau"])
+        XCTAssertEqual(field.value as? String, "Raum buchen")
     }
 
     // The deep links `tagwerk://routine/start` and `tagwerk://routine/evening` are covered by the AppRoute unit tests;
@@ -157,7 +190,7 @@ final class RoutineUITests: UITestCase {
         waitUntilScreenIsStable()
         let question = app.staticTexts["Was lief gut?"].firstMatch
         let shortcut = app.buttons["Woche reflektieren"].firstMatch
-        scrollTo(shortcut)
+        scrollTo(shortcut, maxSwipes: 18)
         shortcut.tap()
         eventually("The reflection shortcut did not reach the questions") { question.exists && question.isHittable }
         waitUntilScreenIsStable()
@@ -171,23 +204,26 @@ final class RoutineUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Belastet mich etwas?"].firstMatch.exists)
     }
 
-    private func openWeeklyPlanning(reviewing week: String) {
-        tab("Erfassen")
-        onScreen(label: "Wochenrückblick", matching: true).tap()
-        XCTAssertTrue(app.navigationBars["Wochenrückblick"].fastWaitForExistence(timeout: Self.timeout))
+    private func openWeeklyPlanning(reviewing week: String, english: Bool = false) {
+        tab(english ? "Log" : "Erfassen")
+        let title = english ? "Weekly review" : "Wochenrückblick"
+        let review = app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        scrollTo(review)
+        review.tap()
+        XCTAssertTrue(app.navigationBars[title].fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
-        let shortcut = app.buttons["Woche reflektieren"].firstMatch
-        scrollTo(shortcut)
+        let shortcut = app.buttons[english ? "Reflect on this week" : "Woche reflektieren"].firstMatch
+        scrollTo(shortcut, maxSwipes: 18)
         shortcut.tap()
-        let question = app.staticTexts["Was lief gut?"].firstMatch
+        let question = app.staticTexts[english ? "What went well?" : "Was lief gut?"].firstMatch
         eventually("The reflection shortcut did not reach the questions") { question.exists && question.isHittable }
         waitUntilScreenIsStable()
-        let start = app.buttons["Wochenplanung starten"].firstMatch
+        let start = app.buttons[english ? "Start the weekly planning" : "Wochenplanung starten"].firstMatch
         dragUntilClearOfBars(start, towardsTopWhileAbsent: false, what: "Weekly planning action")
         start.tap()
-        XCTAssertTrue(app.navigationBars["Wochenplanung"].fastWaitForExistence(timeout: Self.timeout), "The weekly planning did not open")
+        XCTAssertTrue(app.navigationBars[english ? "Weekly planning" : "Wochenplanung"].fastWaitForExistence(timeout: Self.timeout), "The weekly planning did not open")
         let heading = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", week, "Schritt 1 von 5")
+            NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", week, english ? "Step 1 of 5" : "Schritt 1 von 5")
         ).firstMatch
         XCTAssertTrue(heading.fastWaitForExistence(timeout: Self.timeout), "The planner should review \(week)")
     }
@@ -221,6 +257,117 @@ final class RoutineUITests: UITestCase {
         openWeeklyPlanning(reviewing: "KW 52")
         XCTAssertTrue(planningLabel("1 Training").fastWaitForExistence(timeout: Self.timeout), "The current week should include the demo run")
         XCTAssertFalse(planningLabel("Keine Mahlzeiten, Getränke oder Trainings erfasst.").exists)
+    }
+
+    private func openCapacityStep(english: Bool = false) {
+        openWeeklyPlanning(reviewing: english ? "Week 51" : "KW 51", english: english)
+        for number in 2...4 {
+            tapButton(english ? "Continue" : "Weiter")
+            let step = english ? "Step \(number) of 5" : "Schritt \(number) von 5"
+            XCTAssertTrue(planningLabel(step).fastWaitForExistence(timeout: Self.timeout))
+            if number == 3 {
+                let due = planningLabel("Literatur sichten")
+                scrollTo(due, maxSwipes: 18)
+            }
+        }
+    }
+
+    private func weeklyDay(_ number: Int) -> XCUIElement {
+        app.descendants(matching: .any)[AccessibilityID.WeekPlanning.day("2026-12-\(number)")].firstMatch
+    }
+
+    private var literatureMenu: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
+                                         AccessibilityID.WeekPlanning.assign, "Literatur sichten")).firstMatch
+    }
+
+    private var plannedLiterature: XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@",
+            AccessibilityID.WeekPlanning.task, "Literatur sichten", "Geplant am Fr. 25.12."
+        )).firstMatch
+    }
+
+    private func checkTrainingDetails(english: Bool) {
+        let training = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label CONTAINS %@", AccessibilityID.WeekPlanning.task, "Training"
+        )).firstMatch
+        scrollTo(training, maxSwipes: 18)
+        let label = training.label
+        XCTAssertTrue(label.contains(english ? "Recurring · 45 min remaining" : "Wiederholung · 45 min offen"), label)
+        XCTAssertTrue(label.contains(english ? "Planned for Fri 25/12" : "Geplant am Fr. 25.12."), label)
+        XCTAssertTrue(label.contains(english ? "Time blocks · Fri 25/12" : "Zeitblöcke · Fr. 25.12."), label)
+        XCTAssertTrue(label.contains(english ? "Due on Fri 25/12 16:45" : "Fällig am Fr. 25.12. 16:45"), label)
+    }
+
+    func testWeeklyPlanningAssignsOnceAndReturnsFromTheRealCalendarToFinish() {
+        openCapacityStep()
+        for day in 21...24 {
+            let header = weeklyDay(day)
+            scrollTo(header, maxSwipes: 12)
+            XCTAssertTrue(header.label.contains("\(day).12."))
+            if day == 24 { XCTAssertTrue(header.label.contains("frei")) }
+        }
+        let menu = literatureMenu
+        scrollTo(menu)
+        menu.tap()
+        let friday = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ OR (label BEGINSWITH %@ AND label CONTAINS %@)",
+            AccessibilityID.WeekPlanning.choice("2026-12-25"), "Fr. 25.12.", "nach Fälligkeit"
+        )).firstMatch
+        XCTAssertTrue(friday.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(friday.label.contains("nach Fälligkeit"))
+        friday.tap()
+        waitUntilGone(menu)
+        for day in 25...27 {
+            scrollTo(weeklyDay(day), maxSwipes: 12)
+            if day == 25 {
+                scrollTo(plannedLiterature)
+                XCTAssertTrue(plannedLiterature.label.contains("Fällig am Do. 24.12."))
+                XCTAssertFalse(literatureMenu.exists)
+                checkTrainingDetails(english: false)
+            }
+        }
+        let open = app.buttons[AccessibilityID.WeekPlanning.openCalendar].firstMatch
+        scrollTo(open)
+        open.tap()
+        waitUntilGone(app.navigationBars["Wochenplanung"])
+        eventually("The planner should open the actual week tab") {
+            self.app.tabBars.buttons["Planen"].isSelected && self.app.buttons["Woche"].firstMatch.isSelected
+        }
+        let resume = app.buttons[AccessibilityID.WeekPlanning.resume].firstMatch
+        XCTAssertTrue(resume.fastWaitForExistence(timeout: Self.timeout))
+        resume.tap()
+        XCTAssertTrue(planningLabel("Schritt 4 von 5").fastWaitForExistence(timeout: Self.timeout))
+        scrollTo(plannedLiterature, maxSwipes: 20)
+        tapButton("Weiter")
+        XCTAssertTrue(planningLabel("Schritt 5 von 5").fastWaitForExistence(timeout: Self.timeout))
+        tapButton("Fertig")
+        waitUntilGone(app.navigationBars["Wochenplanung"])
+        XCTAssertFalse(resume.exists)
+    }
+
+    func testWeeklyPlanningEnglishLargestTextExposesCapacityAndAssignmentForVoiceOver() throws {
+        openCapacityStep(english: true)
+        let header = weeklyDay(24)
+        scrollTo(header, maxSwipes: 24)
+        XCTAssertTrue(header.label.contains("Thu 24/12"))
+        XCTAssertTrue(header.label.contains("free"))
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "Weekly planning capacity at AX5", for: [.textClipped, .contrast])
+        let menu = literatureMenu
+        scrollTo(menu, maxSwipes: 16)
+        XCTAssertGreaterThanOrEqual(menu.frame.height, Self.minimumTapTarget)
+        XCTAssertTrue(menu.label.contains("Assign “Literatur sichten” to a day"))
+        XCTAssertTrue((menu.value as? String)?.contains("Due on Thu 24/12") == true)
+        checkTrainingDetails(english: true)
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "Weekly recurring task at AX5", for: [.textClipped, .contrast])
+        XCTAssertTrue(app.buttons["Continue"].firstMatch.isHittable)
+        tapButton("Continue")
+        XCTAssertTrue(planningLabel("Step 5 of 5").fastWaitForExistence(timeout: Self.timeout))
+        tapButton("Done")
+        waitUntilGone(app.navigationBars["Weekly planning"])
     }
 
     func testWeeklyPlanningHasOneForwardAction() throws {

@@ -84,6 +84,12 @@ final class NoteStore {
         privateFolderIDsCache = nil
     }
 
+    /// A separate SwiftData transaction inserted a free note. Leave unsaved editor changes alone.
+    func noteExternalInsert() {
+        invalidateCaches()
+        revision += 1
+    }
+
     func registerFlush(id: UUID, noteID: UUID? = nil, _ action: @escaping @MainActor () -> Void) {
         pendingFlushes[id] = (noteID, action)
     }
@@ -606,6 +612,19 @@ final class NoteStore {
         revision += 1
         if affectsHabits { habitRevision += 1 }
         if affectsBibleStudy { onBibleStudyChanged?() }
+        return true
+    }
+}
+
+extension NoteStore {
+    /// A reviewed outline becomes a separate free note. Leave the routine entry untouched.
+    func saveLocalOutline(_ text: String) -> Bool {
+        let note = NoteRecord(text: text, now: now())
+        context.insert(note)
+        guard save(affectsHabits: false) else {
+            context.delete(note)
+            return false
+        }
         return true
     }
 }

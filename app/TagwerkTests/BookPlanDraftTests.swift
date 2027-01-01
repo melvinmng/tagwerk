@@ -56,14 +56,57 @@ struct BookPlanDraftTests {
         draft.book.chapters[1].start = 12
         draft.preview = true
         draft.goal = 1
-        draft.book.position.budget = 30
+        draft.dailyMinutes = 30
         draft.preview = false
         #expect(draft.book.title == "Island Light")
         #expect(draft.book.chapters[1].start == 12)
         #expect(draft.hasChanges)
         draft.preview = true
         #expect(draft.goal == 1)
-        #expect(draft.book.position.budget == 30)
+        #expect(draft.dailyMinutes == 30)
+        #expect(draft.book.position.budget == 8)
+    }
+
+    @Test func switchingUnitsPreservesThePlanAndIndependentEdits() {
+        var draft = makeDraft()
+        draft.goal = 1
+        #expect(draft.dailyMinutes == 16)
+        #expect(draft.pagesPerDay == 8)
+        draft.goal = 0
+        #expect(!draft.hasChanges)
+        draft.goal = 1
+        draft.dailyMinutes = 13
+        #expect(draft.pagesPerDay == 6)
+        draft.book.position.minutesPerPage = 3
+        #expect(draft.pagesPerDay == 4)
+        draft.goal = 0
+        #expect(draft.pagesPerDay == 8)
+        draft.book.position.budget = 10
+        draft.goal = 1
+        #expect(draft.dailyMinutes == 13)
+        #expect(draft.pagesPerDay == 4)
+    }
+
+    @Test func firstMinuteGoalUsesTheEditedPageGoalAndPace() {
+        var draft = makeDraft()
+        draft.book.position.budget = 12
+        draft.book.position.minutesPerPage = 3
+        draft.goal = 1
+        #expect(draft.dailyMinutes == 36)
+        #expect(draft.pagesPerDay == 12)
+        draft.dailyMinutes = 2
+        #expect(draft.pagesPerDay == 0)
+        draft.dailyMinutes = 3
+        #expect(draft.pagesPerDay == 1)
+    }
+
+    @Test func largePageCountsCannotOverflowTheTimePreview() {
+        var draft = makeDraft()
+        draft.book.position.budget = Int.max
+        draft.goal = 1
+        #expect(draft.dailyMinutes == Int.max)
+        #expect(draft.pagesPerDay == Int.max / 2)
+        #expect(draft.book.position.minutes(forPages: 8) == 16)
     }
 
     @Test func discardRemovesOnlyTheTemporaryCopyAndAllowsRepeatedCleanup() throws {

@@ -88,8 +88,7 @@ struct SuggestionFactsTests {
     }
 
     @Test func unscheduled_showsOpenEffort() {
-        let entry = UnscheduledTask(taskKey: "local:Methodik", title: "Methodik", reason: "")
-        let open = SuggestionFacts(unscheduled: entry, task: task(priority: .p1), effort: 180, blocked: 60,
+        let open = SuggestionFacts(unscheduledTask: task(priority: .p1), remaining: 120,
                                    today: today, now: now, calendar: calendar)
         #expect(open.effort == "2 h offen")
         #expect(open.priority?.text == "P1")

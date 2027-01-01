@@ -70,9 +70,8 @@ extension AppTools {
                 case .note(let note, let match): noteRows.append((note, match))
                 case .shopping(let item, let match): shoppingRows.append((item, match))
                 case .online(let issue): issueRows.append(issue)
-                // The assistant's input has no settings, no repository hits and no friends by design (the friends stay out of every
-                // AI feature), so these rows never occur.
-                case .setting, .githubTarget, .friend: break
+                // Local library titles and chapters must stay out of tool results and counts.
+                case .book, .setting, .githubTarget, .friend: break
                 }
             }
         }

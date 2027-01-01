@@ -20,6 +20,22 @@ struct FocusStartSheetTests {
         return String(localized: resource)
     }
 
+    @Test func experimentOnlyChangesTheInitialDurationAndLeavesAllChoicesAvailable() {
+        var settings = base
+        settings.isPomodoro = true
+        func initial(_ arm: ExperimentArm?, block: Bool, last: Int? = nil) -> FocusStartChoice {
+            FocusStartSheet.initialChoice(base: settings, lastMinutes: last, hasBlock: block, suggestion: arm)
+        }
+        #expect(initial(.a, block: true, last: 45) == .minutes(25))
+        #expect(initial(.b, block: false) == .minutes(50))
+        #expect(initial(nil, block: true) == .untilBlockEnd)
+        #expect(initial(nil, block: false, last: 45) == .minutes(45))
+        #expect(initial(nil, block: false) == .pomodoro)
+        let override = FocusStartPreview(base: settings, choice: .minutes(15), block: block(minutes: 20),
+                                         now: start, calendar: testCalendar())
+        #expect(override.overrunMinutes == nil)
+    }
+
     @Test func shortBlockShowsMinimumAndRemainingTime() {
         let preview = FocusStartSheet.BlockDurationPreview(block: block(minutes: 2), now: start, base: base)
         #expect(preview.remainingMinutes == 2)

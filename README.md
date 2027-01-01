@@ -134,6 +134,14 @@ Aktiviere unter **Einstellungen → Fokus-Timer** die Option **Dauer beim Start 
 
 Für einen Zeitblock übernimmt der Timer die verbleibende Zeit, auf volle Minuten aufgerundet und auf 5 bis 120 Minuten begrenzt. **Bis Blockende** erscheint nur, wenn die angezeigte Endzeit mit dem Blockende übereinstimmt. Bei einem künftigen Block steht dort die Blockdauer. Greift eine Zeitgrenze, zeigt Tagwerk die tatsächliche Fokusdauer und erklärt die Abweichung.
 
+### Fokusprofile auf mehreren Geräten
+
+Unter **Fokus starten → Fokusprofil wählen** kannst du Timer, Standard-Anspruch und Aufgabenfilter als Profil speichern. Der private iCloud-Abgleich überträgt den Namen, die Zeiten und Runden, den Anspruch sowie Quellen, Labels und Projektkennungen. Aktualisiere Tagwerk auf allen Geräten. Sobald das erste Profil synchronisiert wurde, benötigen ältere Versionen ein Update für den weiteren Abgleich. Bei konkurrierenden Änderungen entscheidest du über ganze Profile. Änderungen an anderen Profilen bleiben erhalten.
+
+Die Bildschirmzeit-Freigabe und die Auswahl erlaubter Apps gelten pro Gerät. Neue oder durch einen Import geänderte Profile starten ohne App-Sperre. Wähle die erlaubten Apps unter **Profil bearbeiten** erneut. Bei unveränderten Profilen bleibt die lokale Auswahl erhalten. Ein Abgleich oder eine Wiederherstellung startet keinen Timer und ändert keine laufende Sitzung.
+
+Nur verschlüsselte Tagwerk-Sicherungen und verschlüsselte Sicherheitskopien enthalten Fokusprofile. Die Wiederherstellung ersetzt den gesamten enthaltenen Profilbestand. Ein ausdrücklich leerer Bestand entfernt alle Profile. Fehlt der lokale Profilbestand beim Sichern, enthält auch eine verschlüsselte Datei keinen Profilbereich. Dateien ohne Profilbereich lassen vorhandene Profile unverändert. Nach einem Gerätewechsel lädt Tagwerk die fehlenden Profile beim nächsten Abgleich aus iCloud. Bis dahin neu angelegte Profile bleiben erhalten. Die App-Auswahl ist auch in verschlüsselten Dateien nicht enthalten.
+
 ## App-Sperre im Fokus-Timer
 
 Unter **Einstellungen → Fokus-Timer → App-Sperre** ist **Apps während des Fokus sperren** voreingestellt. Der Timer startet ohne Sperre und ohne Nachfrage, bis du Bildschirmzeit für dein Gerät freigibst und deine Auswahl bestätigst. Wähle unter **Erlaubte Apps** einmalig 1 bis 50 einzelne Apps aus. Der Schalter pausiert die Sperre und behält die Auswahl lokal. **App-Sperre zurücksetzen** schaltet die Funktion aus und löscht die Auswahl. Auch bei entzogenem Zugriff oder nicht erneuerbaren Kennungen entfällt die Auswahl. Die Einstellung und die Ausnahmen werden weder gesichert noch synchronisiert.
@@ -237,9 +245,9 @@ Ist der Sicherungsordner nicht erreichbar, speichert Tagwerk die neue Kopie loka
 
 In einem Build mit CloudKit ist der Abgleich bei der ersten Nutzung und nach einem Update standardmäßig eingeschaltet. Hast du ihn auf diesem Gerät ausgeschaltet, bleibt er aus. Bei der Einrichtung oder unter **Einstellungen → Datensicherung → iCloud-Synchronisation** kannst du das jederzeit ändern. Tagwerk nutzt deinen auf dem Gerät angemeldeten Apple Account. Das erste Gerät speichert die Daten in dessen privater iCloud-Datenbank. Eine Neuinstallation mit demselben Account übernimmt einen vorhandenen Stand automatisch. Für einen Gerätewechsel prüfe vor dem Löschen der App den letzten erfolgreichen Abgleich und tippe bei Bedarf auf **Jetzt abgleichen**.
 
-- Tagwerk synchronisiert lokale Aufgaben, Tagesplanung und Schätzungen, Notizen samt Anhängen, Tagebuch und Bible Study, Routinen, Gewohnheiten, Freunde mit Verlauf, Warte-Vermerke, abgeschlossene Fokuszeiten, Finanzen, Einkaufskategorien und übertragbare Einstellungen. Der Abgleich ist unabhängig von den Schaltern für den Dateiexport.
+- Tagwerk synchronisiert lokale Aufgaben, Tagesplanung und Schätzungen, Notizen samt Anhängen, Tagebuch und Bible Study, Routinen, Gewohnheiten, Freunde mit Verlauf, Warte-Vermerke, Fokusprofile, abgeschlossene Fokuszeiten, persönliche Experimente samt Antworten und Fazit, den in Tagwerk erfassten Schlafverlauf samt Anzahl möglicher Schnarchphasen, Finanzen, Einkaufskategorien und übertragbare Einstellungen. Der Abgleich ist unabhängig von den Schaltern für den Dateiexport.
 - Kalender, Erinnerungen, GitHub und Jira liefern ihre Einträge nach Freigabe oder Anmeldung selbst. Kalender- und Listenkennungen können sich beim Wechsel ändern. Prüfe dann die Quellenauswahl und die Zuordnungen.
-- Zugangsdaten, Berechtigungen, lokale Sperren, Wecker und laufende Timer, Chats, Cache und persönliche Gesundheitsdaten sind ausgenommen. Health gibt erlaubte Werte erneut frei. Tagwerk filtert selbst geschriebene Messwerte beim Lesen heraus. Für vollständige eigene Erfassungen einschließlich der Mahlzeitendetails nutze zusätzlich eine verschlüsselte lokale Dateisicherung.
+- Zugangsdaten, Berechtigungen, lokale Sperren, Wecker und laufende Timer, Chats, Cache und Daten aus Health sind ausgenommen. Health gibt erlaubte Werte erneut frei. Tagwerk filtert selbst geschriebene Messwerte beim Lesen heraus. Für vollständige eigene Erfassungen einschließlich der Mahlzeitendetails nutze zusätzlich eine verschlüsselte lokale Dateisicherung.
 - Tagwerk gleicht nach Änderungen, beim Wechsel in den Hintergrund und während der Nutzung regelmäßig ab. Offline bleiben Änderungen lokal, bis ein Abgleich gelingt. Der Abgleich überträgt auch Löschungen. Bei konkurrierenden Änderungen am selben Eintrag bestimmst du unter **Datensicherung**, welche Fassung gilt. Ändert sich während der Prüfung ein Konflikt oder kommt einer hinzu oder fällt weg, zeigt Tagwerk die verbleibenden Konflikte erneut zur Prüfung an. Ohne Konflikte läuft der Abgleich automatisch weiter. Unabhängige Änderungen bleiben erhalten. Ausschalten beendet den Abgleich auf diesem Gerät und lässt den Stand in iCloud erhalten.
 
 ### CloudKit für signierte Builds
@@ -252,7 +260,7 @@ Die Standardkonfiguration für Personal Teams bleibt ohne iCloud. Das TestFlight
 
 ## Schlafzeit und Tagesstart
 
-Eine laufende Schlafzeitmessung behält ihre Startzeit über einen Neustart der App hinweg. Ton und Mikrofon bleiben danach ausgeschaltet. Beim Beenden der Messung erscheint die Nacht im Verlauf.
+Eine laufende Schlafzeitmessung behält ihre Startzeit über einen Neustart der App hinweg. Ton und Mikrofon bleiben danach ausgeschaltet. Beim Beenden der Messung über die Schlafansicht oder durch den Wecker erscheint die Nacht im [Schlafverlauf](docs/schlaf-verlauf.md). Dateisicherungen enthalten den Verlauf nur mit Verschlüsselung. Der private iCloud-Abgleich folgt dem separaten iCloud-Schalter.
 
 Der Tagesstart speichert die drei Dankbarkeitsfelder nach einer halben Sekunde Schreibpause. Beim Verlassen oder beim Wechsel in den Hintergrund speichert er offene Änderungen sofort. Erst „Abschließen“ markiert den Tagesstart als erledigt.
 
@@ -324,13 +332,15 @@ Tippe auf einen bestehenden Artikel, um Name, Menge oder Kategorie zu ändern. S
 
 Unter **Erfassen → Wochenrückblick → Experiment anlegen** kannst du eine Frage zum Vorlesungspuffer, zur Lernzeit oder zur Länge eines Fokusblocks wählen oder eine eigene Frage formulieren. Lege zwei Varianten, die Abendfrage und eine Skala von 1 bis 5 fest. Ein höherer Wert sollte für dich besser sein. Es kann jeweils ein Experiment laufen.
 
-Wähle für vier oder sechs Wochen einen oder zwei Wochentage, an denen beide Varianten möglich sind. Je zwei aufeinanderfolgende gleiche Wochentage bilden ein Paar. Tagwerk lost vorab pro Paar aus, ob A oder B zuerst kommt. Die Tagesansicht zeigt die jeweilige Variante.
+Wähle eine gerade Anzahl von Wochen ab zwei Wochen und einen bis sieben Wochentage, an denen beide Varianten möglich sind. Je zwei aufeinanderfolgende gleiche Wochentage bilden ein Paar. Tagwerk lost vorab pro Paar aus, ob A oder B zuerst kommt. Die Tagesansicht zeigt die jeweilige Variante.
 
-Beim **Vorlesungspuffer** hält „Tag planen“ nach deiner einmaligen Bestätigung an A-Tagen 30 Minuten ab der eingestellten Uhrzeit intern frei. Der übliche Terminabstand zählt mit. Tagwerk legt dafür keinen Termin an und verschiebt keine bestehenden Einträge. „Heute freigeben“ hebt die Freihaltung für diesen Tag auf. Die Zuordnung zu A bleibt bestehen. An B-Tagen gilt die normale Planung. Eine spontane Pause ist immer möglich. Die übrigen Vorlagen geben Hinweise und starten keinen Timer.
+Beim **Vorlesungspuffer** hält „Tag planen“ nach deiner einmaligen Bestätigung an A-Tagen 30 Minuten ab der eingestellten Uhrzeit intern frei. Der übliche Terminabstand zählt mit. Tagwerk legt dafür keinen Termin an und verschiebt keine bestehenden Einträge. „Heute freigeben“ hebt die Freihaltung für diesen Tag auf. Die Zuordnung zu A bleibt bestehen. An B-Tagen gilt die normale Planung. Eine spontane Pause ist immer möglich. Beim **Fokusblock** schlägt Tagwerk im Startdialog für A 25 Minuten und für B 50 Minuten vor. Du kannst die Dauer ändern. Kein Experiment startet automatisch einen Timer.
 
 Im **Tagesabschluss** siehst du die für den Tag geplante Variante und kannst eine Bewertung, den tatsächlichen Ablauf und eine Besonderheit eintragen. Bearbeitbare vergangene Versuchstage bleiben im Tagesabschluss auch nach dem regulären Ende oder einem Abbruch erreichbar. Du kannst einen Tag auch auslassen oder einen ausgefallenen Anlass kennzeichnen. Im Wochenrückblick siehst du die Werte über den gesamten Versuch und kannst sie korrigieren. Nur vollständige Paare zählen. „Ohne Besonderheiten“ blendet Paare mit mindestens einem markierten Tag für den Vergleich aus. Kleine Fallzahlen, Erwartungen und fehlende Antworten begrenzen die Aussagekraft. Die Beobachtung belegt keine Ursache.
 
-Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Experimente sind von Tagwerks Datenabgleich und Dateisicherungen ausgenommen. Gerätesicherungen des Betriebssystems können sie enthalten.
+Ein vorzeitiger Abbruch beendet Hinweise und Freihaltungen. Die Einträge bleiben unter **Frühere Experimente** erhalten. Die Löschaktion entfernt den ganzen Versuch einschließlich aller Antworten und des Fazits. Bei aktiviertem iCloud-Abgleich gilt die Löschung auch auf den verbundenen Geräten.
+
+[Persönliche Experimente sichern und abgleichen](docs/experimente-sicherung.md) beschreibt den Gerätewechsel und Konflikte. Tagwerk nimmt Versuche mit Fragen, Antworten und Fazit nur in verschlüsselte Dateien auf. Der private iCloud-Abgleich hat einen eigenen Schalter. Gerätesicherungen des Betriebssystems können die Daten ebenfalls enthalten.
 
 ## Finanzen
 

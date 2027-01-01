@@ -19,10 +19,23 @@ public struct GitHubAPI: Sendable {
 
     private let transport: HTTPTransport
     private let tokens: TokenManager
+    private var boundSession: Int?
+    private var beforeRetry: (@Sendable () async throws -> Void)?
+    private var beforeSend: (@MainActor @Sendable () throws -> Void)?
 
     public init(transport: HTTPTransport, tokens: TokenManager) {
         self.transport = transport
         self.tokens = tokens
+    }
+
+    /// Keep a multi-request operation on one sign-in. Only the writer's copy has a dispatch check.
+    func inSession(_ session: Int, beforeRetry: (@Sendable () async throws -> Void)? = nil,
+                   beforeSend: (@MainActor @Sendable () throws -> Void)? = nil) -> Self {
+        var copy = self
+        copy.boundSession = session
+        copy.beforeRetry = beforeRetry
+        copy.beforeSend = beforeSend
+        return copy
     }
 
     // MARK: Reading
@@ -293,30 +306,49 @@ public struct GitHubAPI: Sendable {
 
     /// The viewer's open projects, all pages. `maxPages` only guards against a response that never ends; a failing
     /// page fails the whole call, so a cached full list is never replaced by a silently truncated one.
-    func viewerProjects(maxPages: Int = 50) async throws -> (login: String, projects: [ProjectInfo]) {
+    func viewerProjects(maxPages: Int = 50, expectedViewerID: String? = nil,
+                        writeTargets: Set<String> = []) async throws -> (login: String, projects: [ProjectInfo]) {
         var login = ""
+        var viewerID = expectedViewerID
+        var missing = writeTargets
         var nodes: [ProjectsQuery.ProjectNode] = []
         var cursor: String?
         for _ in 0..<max(maxPages, 1) {
             let data: ProjectsQuery.ViewerData = try await query(ProjectsQuery.viewerProjects,
                                                                  variables: CursorVariables(cursor: cursor))
+            guard !data.viewer.login.isEmpty, login.isEmpty || login == data.viewer.login,
+                  viewerID == nil || viewerID == data.viewer.id else { throw TaskWriteError.accessDenied }
             login = data.viewer.login
+            viewerID = data.viewer.id
             let page = data.viewer.projectsV2
+            // A missing permission on a live response is not a grant, even for legacy catalogs.
+            for node in page.nodes where writeTargets.contains(node.id) {
+                guard !node.closed, node.viewerCanUpdate == true else { throw TaskWriteError.accessDenied }
+                missing.remove(node.id)
+            }
             nodes += page.nodes
             // A page that claims a successor without a new cursor would repeat itself forever.
             guard let info = page.pageInfo, info.hasNextPage, let next = info.endCursor, next != cursor else { break }
             cursor = next
         }
+        guard missing.isEmpty else { throw TaskWriteError.notFound }
         let projects = nodes.filter { !$0.closed }.map(\.info).sorted { $0.number < $1.number }
         return (login, projects)
     }
 
     /// Adds authentication; after HTTP 401 refreshes the token once and retries.
     private func send(method: String, url: URL, body: Data?) async throws -> Data {
-        let token = try await authToken { try await tokens.validAccessToken() }
+        let session = if let boundSession { boundSession } else { await tokens.session }
+        let token = try await authToken { try await tokens.validAccessToken(in: session) }
         let (data, response) = try await perform(method: method, url: url, body: body, token: token)
         guard response.statusCode == 401 else { return try check(data, response) }
-        let fresh = try await authToken { try await tokens.handleUnauthorized(failedToken: token) }
+        let fresh = try await authToken {
+            let refreshed = try await tokens.handleUnauthorized(failedToken: token, in: session)
+            guard let beforeRetry else { return refreshed }
+            try await beforeRetry()
+            // The verification request may itself have rotated the credential or lost the session.
+            return try await tokens.validAccessToken(in: session)
+        }
         let (retryData, retryResponse) = try await perform(method: method, url: url, body: body, token: fresh)
         return try check(retryData, retryResponse)
     }
@@ -337,6 +369,7 @@ public struct GitHubAPI: Sendable {
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        try await beforeSend?()
         do {
             return try await transport.send(request)
         } catch is CancellationError {

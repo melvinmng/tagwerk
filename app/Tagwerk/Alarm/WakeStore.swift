@@ -52,6 +52,12 @@ struct WakeRun: Identifiable, Codable, Equatable {
         var tickets: [WakeTicket] = []
         var pending: [WakeRun]?
     }
+    @ObservationIgnored weak var sleepSession: SleepSession? {
+        didSet {
+            // The alarm intent may have run before the app finished opening its store.
+            if active != nil { sleepSession?.stop() }
+        }
+    }
     private var state = State()
     private let file: URL
     private let system: any WakeScheduling
@@ -72,6 +78,12 @@ struct WakeRun: Identifiable, Codable, Equatable {
     var error: String?
     var plans: [WakePlan] { state.plans }
     private var unreadable = false
+
+    /// Only a readable store can distinguish an empty schedule from a failed load.
+    func plansForBackup() throws -> [WakePlan] {
+        guard !unreadable else { throw CocoaError(.fileReadCorruptFile) }
+        return state.plans
+    }
 
     init(file: URL = URL.applicationSupportDirectory.appending(path: "wake-plans.json"),
          system: any WakeScheduling = SystemWakeScheduler(), output: any WakeAudioOutput = AlarmAudioOutput(),
@@ -438,7 +450,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
             }
             let start = ticket.startOfAlert(for: plan, at: now)
             pending.append(WakeRun(plan: plan, sourceID: id, beganAt: start, quietUntil: deadline))
-            SleepView.endSession()
+            sleepSession?.stop()
         }
         snapshot.pending = pending
         persistOrKeepInMemory(snapshot)

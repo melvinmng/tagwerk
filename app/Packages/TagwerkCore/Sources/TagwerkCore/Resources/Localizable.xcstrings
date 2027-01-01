@@ -1728,6 +1728,16 @@
         }
       }
     },
+    "Eine Wiedervorlage ist fällig.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A review is due."
+          }
+        }
+      }
+    },
     "Eine halbe Stunde vorm Schlafen ins Bett legen": {
       "localizations": {
         "en": {
@@ -1898,6 +1908,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The full cross-check is missing: %@. Enter height, year of birth and sex under Settings › Capture › Body."
+          }
+        }
+      }
+    },
+    "Für diese Aufgabe ist kein Aufwand mehr offen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There’s no remaining work for this task."
+          }
+        }
+      }
+    },
+    "Für diesen Tag ist weniger Aufwand offen als vorgeschlagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The proposed block is longer than the work left for this day."
           }
         }
       }

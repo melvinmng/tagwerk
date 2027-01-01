@@ -86,6 +86,10 @@ extension AppEnvironment {
     /// UI test mode only: hands the route of `-TagwerkUITestRoute` to the router, which the root view then opens like a link.
     /// Called together with `openUITestScreen()`, before the app reports itself as ready.
     func openUITestRoute() {
+        if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestDecisionTap") {
+            notificationDelegate.handle(NotificationPayload.userInfo(for: .decisionReviews))
+            return
+        }
         guard let route = UITestMode.route else { return }
         router.open(route)
     }

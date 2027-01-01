@@ -7,6 +7,7 @@ enum ControlAction: Equatable, Sendable {
     case logWater(milliliters: Int)
     case checkHabit(id: UUID)
     case setFocus(Bool)
+    case setFocusProfile(id: UUID, enabled: Bool)
     /// Shows a screen of the app. Navigates only; never writes anything (like a `tagwerk://` link).
     case open(AppRoute)
 }
@@ -16,7 +17,7 @@ enum ControlAction: Equatable, Sendable {
 /// Activity intents, which run in the app's process; in the widget extension the handler stays `nil`.
 @MainActor
 enum ControlActionBridge {
-    static var handler: (@MainActor (ControlAction) async -> Void)?
+    static var handler: (@MainActor (ControlAction) async throws -> Void)?
 }
 
 /// "+250 ml" of the water control. Adding twice records twice, on purpose.
@@ -34,7 +35,7 @@ struct ControlLogWaterIntent: LiveActivityIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        await ControlActionBridge.handler?(.logWater(milliliters: milliliters))
+        try await ControlActionBridge.handler?(.logWater(milliliters: milliliters))
         return .result()
     }
 }
@@ -55,7 +56,7 @@ struct ControlCheckHabitIntent: LiveActivityIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        if let habit { await ControlActionBridge.handler?(.checkHabit(id: habit.id)) }
+        if let habit { try await ControlActionBridge.handler?(.checkHabit(id: habit.id)) }
         return .result()
     }
 }
@@ -71,7 +72,32 @@ struct ControlSetFocusIntent: SetValueIntent, LiveActivityIntent {
     init() {}
 
     func perform() async throws -> some IntentResult {
-        await ControlActionBridge.handler?(.setFocus(value))
+        try await ControlActionBridge.handler?(.setFocus(value))
+        return .result()
+    }
+}
+
+/// An unconfigured control does nothing. Only a public profile identity crosses the process boundary.
+struct ControlSetProfileIntent: SetValueIntent, LiveActivityIntent {
+    static let title: LocalizedStringResource = "Fokusprofil"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Vorausgewählt")
+    var value: Bool
+
+    @Parameter(title: "Fokusprofil")
+    var profileID: String?
+
+    init() {}
+
+    init(id: UUID?) {
+        profileID = id?.uuidString
+    }
+
+    func perform() async throws -> some IntentResult {
+        if let profileID, let id = UUID(uuidString: profileID) {
+            try await ControlActionBridge.handler?(.setFocusProfile(id: id, enabled: value))
+        }
         return .result()
     }
 }
@@ -100,7 +126,7 @@ struct ControlOpenIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         if let route = AppRoute(rawValue: route), Self.allowedRoutes.contains(route) {
-            await ControlActionBridge.handler?(.open(route))
+            try await ControlActionBridge.handler?(.open(route))
         }
         return .result()
     }

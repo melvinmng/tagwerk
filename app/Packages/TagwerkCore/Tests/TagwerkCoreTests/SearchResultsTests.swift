@@ -6,6 +6,28 @@ import Testing
     private let calendar = makeCalendar()
     private let now = instant(2026, 11, 19, 10)
 
+    @Test func bookIndexMatchesOnlyTitlesAndDropsRemovedMetadata() throws {
+        let chapterID = UUID()
+        let title = BookSearchItem(bookID: "private-id", bookTitle: "Küste", pages: 2...30)
+        let chapter = BookSearchItem(bookID: title.bookID, bookTitle: title.title, chapterID: chapterID,
+                                     chapterTitle: "Rückkehr", pages: 17...30)
+        var input = SearchInput(books: [title, chapter])
+        var index = SearchIndex()
+        func ids(_ text: String, filter: SearchFilter = .all) throws -> [String] {
+            let query = try #require(SearchQuery(text))
+            return SearchResults.make(query: query, filter: filter, includeCompleted: false, input: input,
+                                      now: now, calendar: calendar, index: &index).sections.flatMap(\.rows).map(\.id)
+        }
+        #expect(try ids("kuste") == [title.id])
+        #expect(try ids("RUCKKEHR") == [chapter.id])
+        #expect(try ids("private-id").isEmpty)
+        #expect(try ids("17").isEmpty)
+        #expect(try ids("Küste", filter: .tasks).isEmpty)
+        #expect(try ids("Küste", filter: .events).isEmpty)
+        input.books = []
+        #expect(try ids("Rückkehr").isEmpty)
+    }
+
     @Test func warmIndexFollowsChangedCalendarNamesAndSameIDNoteEdits() throws {
         let id = UUID()
         let visible = NoteSearchItem(id: id, text: "Title\nDraft", kindLabel: "Note", updatedAt: now, scanText: "Receipt")
@@ -77,7 +99,8 @@ import Testing
             online: [online("I_1", "Statistik-Bug")],
             notes: [NoteSearchItem(id: UUID(), text: "Statistik Ideen", kindLabel: "Notiz", updatedAt: instant(2026, 11, 1))],
             shopping: [ShoppingSearchItem(id: "s", name: "Statistik-Heft", quantity: nil)],
-            friends: [FriendSearchItem(id: UUID(), name: "Statistik Schmidt", detail: "Freunde")])
+            friends: [FriendSearchItem(id: UUID(), name: "Statistik Schmidt", detail: "Freunde")],
+            books: [BookSearchItem(bookID: "b", bookTitle: "Statistik", pages: 1...8)])
     }
 
     private func repository(_ owner: String, _ name: String) -> GitHubTargetSearchItem {

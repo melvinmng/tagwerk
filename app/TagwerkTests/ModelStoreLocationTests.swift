@@ -11,7 +11,7 @@ import Testing
 /// The following unversioned release adds personal plans, with no change to the persisted settings.
 private enum Legacy3a02f96aStore {
     static func modelTypes(includingPersonalPlans: Bool) -> [any PersistentModel.Type] {
-        [AppSettings.self] + ModelContainerFactory.modelTypes.filter {
+        [AppSettings.self] + ModelContainerFactory.preSleepModelTypes.filter {
             $0 != Tagwerk.AppSettings.self && (includingPersonalPlans || $0 != PersonalIssuePlanRecord.self)
         }
     }
@@ -279,13 +279,16 @@ struct ModelStoreLocationTests {
         }
 
         #expect(legacyTables.count == (includingPersonalPlans ? 64 : 63))
+        #expect(!legacyTables.contains("ZDECISIONRECORD"))
         #expect(legacyTables.contains("ZPERSONALISSUEPLANRECORD") == includingPersonalPlans)
         #expect(legacyColumns.count >= 179)
         let newColumns = [
             "ZAPPLEMODELFALLBACKENABLED", "ZMODULESETUPVERSION", "ZREMOTEMODULEENABLED",
             "ZNOTESMODULEENABLED", "ZSHOPPINGMODULEENABLED", "ZCAPTUREMODULEENABLED",
             "ZALARMMODULEENABLED", "ZFRIENDSMODULEENABLED", "ZEXPERIMENTSMODULEENABLED",
-            "ZJOURNALMODULEENABLED", "ZBIBLESTUDYMODULEENABLED",
+            "ZJOURNALMODULEENABLED", "ZBIBLESTUDYMODULEENABLED", "ZSTUDYGOALSMODULEENABLED",
+            "ZDECISIONSMODULEENABLED", "ZDECISIONLOCKENABLED",
+            "ZRECALLMODULEENABLED", "ZDECISIONREVIEWNOTIFICATIONS",
         ]
         for column in newColumns {
             #expect(!legacyColumns.contains(column))
@@ -294,6 +297,24 @@ struct ModelStoreLocationTests {
         // Release the upgraded contexts before removing the temporary directory.
         try autoreleasepool {
             try verifyUpgrade(at: storeURL, plan: plan, includingPersonalPlans: includingPersonalPlans)
+        }
+        let goal = try StudyGoalBackup(StudyGoalBackupTests.sample())
+        try autoreleasepool {
+            let upgraded = try ModelContainerFactory.make(url: storeURL)
+            upgraded.mainContext.insert(goal.makeRecord())
+            try upgraded.mainContext.save()
+        }
+        try autoreleasepool {
+            let reopened = try ModelContainerFactory.make(url: storeURL)
+            let context = reopened.mainContext
+            let settings = try AppSettings.current(in: context)
+            #expect(!settings.decisionsModuleEnabled)
+            #expect(!settings.decisionReviewNotifications)
+            #expect(!settings.decisionLockEnabled)
+            #expect(try context.fetchCount(FetchDescriptor<DecisionRecord>()) == 0)
+            #expect(try context.fetchCount(FetchDescriptor<LocalTask>()) == 1)
+            #expect(try StudyGoalBackup.collect(in: context) == [goal])
+            #expect(!settings.studyGoalsModuleEnabled && !settings.recallModuleEnabled)
         }
     }
 
@@ -325,6 +346,8 @@ struct ModelStoreLocationTests {
 
         let settings = try AppSettings.current(in: context)
         #expect(settings.setupCompleted)
+        #expect(!settings.decisionsModuleEnabled && !settings.decisionLockEnabled)
+        #expect(try context.fetchCount(FetchDescriptor<DecisionRecord>()) == 0)
         #expect(settings.noteLockEnabled)
         #expect(settings.noteLockPrivateFolders)
         #expect(settings.financeEnabled)
@@ -337,6 +360,7 @@ struct ModelStoreLocationTests {
         #expect(RemoteSelection(active: settings.jiraSelections["site"].map(Set.init), remembered: nil).mode == .manual)
         #expect(settings.appleModelFallbackEnabled)
         #expect(settings.moduleSetupVersion == 0)
+        #expect(!settings.decisionReviewNotifications)
 
         // Existing-install classification upgrades cleanly without forcing fresh onboarding.
         let modules = ModuleController(settings: settings, context: context)
@@ -348,6 +372,8 @@ struct ModelStoreLocationTests {
         #expect(modules.isEnabled(.finance))
         #expect(modules.isEnabled(.advice))
         #expect(modules.isEnabled(.bibleStudy))
+        #expect(!modules.isEnabled(.studyGoals))
+        #expect(try context.fetchCount(FetchDescriptor<StudyGoalRecord>()) == 0)
     }
 
     @Test @MainActor func storeRecovery_archivesSidecarsAndAllowsFreshStore() throws {

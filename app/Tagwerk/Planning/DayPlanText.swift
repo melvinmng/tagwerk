@@ -32,6 +32,18 @@ enum DayPlanText {
 
     // MARK: Reasons
 
+    static var historyAdjustment: String { String(localized: "Dauer nach Historie angepasst.") }
+
+    static func manualBlockReason(adjusted: Bool) -> String {
+        adjusted ? String(localized: "Block von Hand festgelegt. Gesamtaufwand nach Historie angepasst.")
+            : String(localized: "Block von Hand festgelegt.")
+    }
+
+    static func explainEffort(_ reason: String, adjusted: Bool) -> String {
+        guard adjusted else { return reason }
+        return historyAdjustment + " " + reason
+    }
+
     /// The reason of one placement. `deadlineMinutes` is the wall-clock time of the deadline of a task with `deadline`.
     static func reason(for placement: DayPlacement, endMinutes: Int, deadlineMinutes: Int?, recoveryMinutes: Int,
                        calendar: Calendar, movement: MovementRule = MovementRule()) -> String {
@@ -115,6 +127,14 @@ enum DayPlanText {
     static func previewSummary(blocks: Int, minutes: Int) -> String {
         let count = blockCount(blocks)
         return String(localized: "\(count) · \(CapacityText.duration(minutes)) · noch nichts im Kalender")
+    }
+
+    @MainActor
+    static func leftOutSummary(_ entries: [UnscheduledTask], planning: PlanningModel, on day: PlanDay) -> String {
+        let minutes = entries.compactMap { entry in
+            entry.adjustedRemainingMinutes ?? planning.unscheduledWork(for: entry, on: day).remaining
+        }.reduce(0, +)
+        return leftOutLine(count: entries.count, firstTitle: entries.first?.title, minutes: minutes)
     }
 
     static func leftOutLine(count: Int, firstTitle: String?, minutes: Int) -> String {

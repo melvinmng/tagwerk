@@ -36,8 +36,10 @@ final class RoutinesModel {
         case leftover
         /// The guided weekly planning (#164).
         case week
+        case resumeWeek(PlanDay)
         /// The card of the daily advice (#364).
         case advice
+        case recallStudy
 
         var id: String {
             switch self {
@@ -45,7 +47,9 @@ final class RoutinesModel {
             case .evening(let day): "evening-\(day.dayKey)"
             case .leftover: "leftover"
             case .week: "week"
+            case .resumeWeek(let day): "week-\(day.dayKey)"
             case .advice: "advice"
+            case .recallStudy: "recallStudy"
             }
         }
     }
@@ -127,7 +131,21 @@ final class RoutinesModel {
 
     func openLeftover() { sheet = .leftover }
 
-    func openWeek() { sheet = .week }
+    /// Only a successful handoff from the wizard sets this. The saved reflection is read again on return.
+    private(set) var weekToResume: PlanDay?
+
+    func pauseWeek(_ week: PlanDay) { weekToResume = week }
+
+    func resumeWeek() {
+        guard let weekToResume else { return }
+        sheet = .resumeWeek(weekToResume)
+        self.weekToResume = nil
+    }
+
+    func openWeek() {
+        weekToResume = nil
+        sheet = .week
+    }
 
     /// "Unerledigtes verschieben" is offered in the wrap-up of the real today only (#163). After midnight the wrap-up still
     /// belongs to yesterday; the leftovers the planning knows then are those of the new day, so nothing is offered.

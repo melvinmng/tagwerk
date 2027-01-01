@@ -120,9 +120,10 @@ struct EveningSheet: View {
                 }
 
                 if environment.modules.isEnabled(.books), environment.settings.booksInEvening,
-                   day == model.eveningDay, let book = environment.books.active,
-                   book.due(day) || book.position.action == day {
-                    BookSession(book: book, day: day)
+                   day == model.eveningDay {
+                    ForEach(environment.books.sessions(on: day)) { book in
+                        BookSession(book: book, day: day)
+                    }
                 }
 
                 // Sundays: the weekly planning is one tap away (it contains the reflection).

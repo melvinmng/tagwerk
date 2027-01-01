@@ -1,3 +1,4 @@
+import HealthBridge
 import SwiftUI
 import UIKit
 import AVFoundation
@@ -32,14 +33,16 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
 }
 
 @MainActor @Observable final class SleepSession {
-    static let shared = SleepSession()
     private static let startKey = "wake.sleepStart"
-    private static let nightsKey = "wake.nights"
+    static let pendingKey = "wake.pendingNight"
     private let defaults: UserDefaults
+    private let now: () -> Date
+    let history: SleepHistoryStore
+    let healthSync: SleepHealthSync
     private(set) var start: Date?
-    fileprivate var nights: [Night] {
-        didSet { defaults.set(try? JSONEncoder().encode(nights), forKey: Self.nightsKey) }
-    }
+    private(set) var nights: [Night] = []
+    private(set) var historyError = false
+    private(set) var revision = UUID()
     var error: String?
     var recording = false
     var sound = false
@@ -50,21 +53,90 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
     private var engine: AVAudioEngine?
     private var analyzer: SnoreAnalyzer?
 
-    init(defaults: UserDefaults = .standard) {
+    init(history: SleepHistoryStore, defaults: UserDefaults, now: @escaping () -> Date = Date.init,
+         sleepHealth: (any SleepHealthStoring)? = nil) {
+        healthSync = SleepHealthSync(health: sleepHealth, defaults: defaults, history: history)
+        self.history = history
         self.defaults = defaults
-        nights = defaults.data(forKey: Self.nightsKey).flatMap {
-            try? JSONDecoder().decode([Night].self, from: $0)
-        } ?? []
+        self.now = now
         // Restore only the timer. Audio requires a fresh, explicit session start.
-        if let savedStart = defaults.object(forKey: Self.startKey) as? Date, savedStart <= .now {
+        if let savedStart = defaults.object(forKey: Self.startKey) as? Date, savedStart <= now() {
             start = savedStart
         } else {
             defaults.removeObject(forKey: Self.startKey)
         }
+        reloadHistory()
+    }
+
+    /// Never present a pending migration or a failed stop as an empty portable history.
+    func requireCompleteHistory() throws {
+        if defaults.object(forKey: Self.pendingKey) != nil || defaults.object(forKey: SleepHistoryStore.legacyKey) != nil {
+            throw SleepHistoryStore.Failure.pendingMigration
+        }
+    }
+
+    func reloadHistory(afterReplacement: Bool = false) {
+        if afterReplacement { revision = UUID() }
+        do {
+            if let pending = defaults.object(forKey: Self.pendingKey) {
+                guard let data = pending as? Data else { throw SleepHistoryStore.Failure.invalidData }
+                let night = try JSONDecoder().decode(Night.self, from: data)
+                guard night.isValid else { throw SleepHistoryStore.Failure.invalidData }
+                if start == night.start {
+                    defaults.removeObject(forKey: Self.startKey)
+                    start = nil
+                }
+                try history.insert([night])
+                defaults.removeObject(forKey: Self.pendingKey)
+            }
+            try history.migrate(defaults: defaults)
+            nights = try history.nights()
+            historyError = false
+            healthSync.schedule()
+        } catch {
+            historyError = true
+        }
+    }
+
+    private func updateHistory(_ change: () throws -> Void) -> Bool {
+        do {
+            try change()
+            nights = try history.nights()
+            historyError = false
+            return true
+        } catch {
+            historyError = true
+            return false
+        }
+    }
+
+    func delete(_ removed: [Night], undo: UndoCenter) {
+        guard let first = removed.first, updateHistory({ try history.remove(removed) }) else { return }
+        healthSync.setDeleted(true, for: removed)
+        let title = first.start.formatted(date: .abbreviated, time: .shortened)
+        undo.showDeletion(title) { [weak self, revision] in
+            guard let self, self.revision == revision else { return }
+            if self.updateHistory({ try self.history.insert(removed) }) { self.healthSync.setDeleted(false, for: removed) }
+        }
+    }
+
+    func shorten(_ original: Night, to end: Date) -> SleepTrim? {
+        var proposed = nights
+        guard let trim = proposed.shorten(original, to: end),
+              updateHistory({ try history.setEnd(of: original, to: end) }) else { return nil }
+        healthSync.changedEnd(from: trim.original, to: trim.shortened)
+        return trim
+    }
+
+    func undoTrim(_ trim: SleepTrim) {
+        guard trim.restoredHistory(in: nights) != nil else { return }
+        if updateHistory({ try history.setEnd(of: trim.shortened, to: trim.original.end) }) {
+            healthSync.changedEnd(from: trim.shortened, to: trim.original)
+        }
     }
 
     func begin(requestPermission: @MainActor () async -> Bool = { await AVAudioApplication.requestRecordPermission() }) async {
-        guard start == nil, !busy else { return }
+        guard start == nil, !busy, defaults.object(forKey: Self.pendingKey) == nil else { return }
         let request = UUID()
         pendingStart = request
         defer { if pendingStart == request { pendingStart = nil } }
@@ -106,7 +178,7 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
                 player.play()
                 self.player = player
             }
-            let startedAt = Date.now
+            let startedAt = now()
             defaults.set(startedAt, forKey: Self.startKey)
             start = startedAt
         } catch { stop(); self.error = error.localizedDescription }
@@ -122,13 +194,26 @@ private final class SnoreAnalyzer: NSObject, SNResultsObserving, @unchecked Send
         }
         ownsAudio = false
         if let start {
-            nights.insert(Night(start: start, end: .now, snores: analyzer?.count), at: 0)
-            defaults.removeObject(forKey: Self.startKey)
+            // Stage only this stop until the save succeeds. A retry or relaunch must
+            // keep the original UUID, end and analyzer count, even after an alarm.
+            let night = Night(start: start, end: max(start, now()), snores: analyzer?.count,
+                              timeZoneID: TimeZone.current.identifier)
+            do {
+                guard defaults.object(forKey: Self.pendingKey) == nil else { throw SleepHistoryStore.Failure.pendingMigration }
+                let data = try JSONEncoder().encode(night)
+                defaults.set(data, forKey: Self.pendingKey)
+                guard defaults.data(forKey: Self.pendingKey) == data else { throw SleepHistoryStore.Failure.pendingMigration }
+                healthSync.stageStop(night)
+                defaults.removeObject(forKey: Self.startKey)
+                self.start = nil
+                reloadHistory()
+            } catch {
+                historyError = true
+            }
         }
         player = nil
         engine = nil
         analyzer = nil
-        start = nil
     }
 }
 
@@ -137,11 +222,10 @@ struct SleepView: View {
     @Environment(\.openURL) private var openURL
     @State private var editingNight: Night?
 
-    static func endSession() { SleepSession.shared.stop() }
-
     var body: some View {
-        @Bindable var session = SleepSession.shared
-        let scale = max(43_200, session.nights.map(\.duration).max() ?? 0)
+        @Bindable var session = environment.sleepSession
+        let nights = session.nights
+        let scale = max(43_200, nights.map(\.duration).max() ?? 0)
         Form {
             DaylightHeader(evening: true, title: String(localized: "Schlafzeit"),
                            detail: session.start == nil ? String(localized: "Bereit für die Nacht") : String(localized: "Zeitmessung läuft"))
@@ -154,6 +238,11 @@ struct SleepView: View {
             } header: {
                 Text("Nächste Weckzeit")
             }
+            if session.historyError {
+                Section {
+                    SleepHistoryErrorView(session: session)
+                }
+            }
             Section {
                 if let start = session.start {
                     VStack(alignment: .leading, spacing: 8) {
@@ -163,8 +252,12 @@ struct SleepView: View {
                         if session.sound { Label("Regenrauschen", systemImage: "cloud.rain") }
                         if session.recording { Label("Schnarcherkennung aktiv", systemImage: "waveform") }
                     }
-                    Button("Aufzeichnung beenden") { session.stop() }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                    Button { session.stop() } label: {
+                        Text("Aufzeichnung beenden")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .primaryFormAction().controlSize(.large)
                 } else {
                     Toggle(isOn: $session.sound) {
                         Label {
@@ -194,9 +287,10 @@ struct SleepView: View {
                     } label: {
                         HStack {
                             if session.busy { ProgressView() }
-                            Text("Schlafzeit starten")
-                        }.frame(maxWidth: .infinity)
+                            Text("Schlafzeit starten").fixedSize(horizontal: false, vertical: true)
+                        }.frame(maxWidth: .infinity, minHeight: 44)
                     }.primaryFormAction().controlSize(.large)
+                        .disabled(session.historyError)
                 }
             } footer: {
                 WrappingTextLabel(
@@ -205,15 +299,16 @@ struct SleepView: View {
                 )
             }
             .disabled(session.busy)
-            if !session.nights.isEmpty {
+            SleepHealthSection(sync: session.healthSync)
+            if !nights.isEmpty {
                 Section {
-                    ForEach(session.nights) { night in
+                    ForEach(nights) { night in
                         nightRow(night, scale: scale)
                     }.onDelete { offsets in
-                        guard let index = offsets.first else { return }
-                        environment.undo.removeRows(offsets, from: $session.nights,
-                                                    title: session.nights[index].start.formatted(date: .abbreviated, time: .shortened))
+                        let removed = offsets.compactMap { nights.indices.contains($0) ? nights[$0] : nil }
+                        session.delete(removed, undo: environment.undo)
                     }
+                    .disabled(session.historyError)
                 } header: {
                     Text("Verlauf").foregroundStyle(.secondaryText)
                 }
@@ -221,12 +316,12 @@ struct SleepView: View {
         }
         .navigationTitle("Schlaf")
         .sheet(item: $editingNight) { night in
-            SleepEndEditor(night: night, nights: $session.nights) { trim in
+            SleepEndEditor(night: night, session: session) { trim in
                 let title = trim.original.start.formatted(date: .abbreviated, time: trim.original.timeStyle)
+                let revision = session.revision
                 var notice = UndoCenter.Notice(title: title) { [session] in
-                    if let restored = trim.restoredHistory(in: session.nights) {
-                        session.nights = restored
-                    }
+                    guard session.revision == revision else { return }
+                    session.undoTrim(trim)
                 }
                 notice.caption = "Schlafzeit gekürzt"
                 notice.symbol = "scissors"
@@ -284,12 +379,15 @@ struct SleepView: View {
                         .font(.footnote)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("sleep.night")
             if night.duration > 1 {
                 Button {
                     editingNight = night
                 } label: {
                     Label("Schlafzeit kürzen", systemImage: "scissors")
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.borderless)
@@ -298,5 +396,17 @@ struct SleepView: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
+    }
+}
+
+struct SleepHistoryErrorView: View {
+    let session: SleepSession
+
+    var body: some View {
+        WrappingTextLabel(text: String(localized: "Der Schlafverlauf konnte nicht geladen oder gespeichert werden."),
+                          color: UIColor(Color.redText))
+        Button { session.reloadHistory() } label: {
+            Text("Erneut versuchen").fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+        }
     }
 }

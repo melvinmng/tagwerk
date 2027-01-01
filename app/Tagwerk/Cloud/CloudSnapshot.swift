@@ -5,19 +5,71 @@ import Foundation
 typealias CloudRows = [String: Data]
 
 enum CloudFailure: Error, Equatable {
-    case unavailable, accountChanged, missingSnapshot, invalidData, newerVersion, conflict, changed, protectionRequired
+    case unavailable, accountChanged, missingSnapshot, invalidData, newerVersion, conflict, changed, protectionRequired, overlappingExperiments
 }
 
 struct CloudSnapshot: Codable, Equatable {
     var version = 1
     var rows: CloudRows
     var files: [String: UUID] = [:]
+    /// Remains present after the last deletion, unlike a snapshot from before playbook support.
+    var playbooksVersion: Int?
+    /// Persists even after the last profile is removed. Absence means the writer did not track profiles.
+    var focusProfilesVersion: Int?
 
     static func digest(_ data: Data) -> Data { Data(SHA256.hash(data: data)) }
 
+    static let combinedVersion = 5
+
+    /// A downgraded app can inherit hashes for newer tables. If it can read their snapshot,
+    /// its three-way merge can mistake missing adapters for local deletions.
+    static func requiredVersion(for rows: CloudRows, tracksProfiles: Bool = false) -> Int {
+        let protectedTables = [SleepNightBackup.modelName, ExperimentBackup.modelName,
+                               PlaybookBackup.modelName, StudyGoalBackup.modelName]
+        var hasProfiles = tracksProfiles
+        var version = 1
+        for key in rows.keys {
+            let name = key.prefix { $0 != "/" }
+            if name == DecisionBackup.modelName { return combinedVersion }
+            if FocusProfileCloud.isProfile(key) {
+                hasProfiles = true
+            } else if protectedTables.contains(where: { $0 == name }) {
+                version = max(version, 3)
+            } else if name == RecallDeckBackup.modelName || name == RecallCardBackup.modelName {
+                version = max(version, 2)
+            }
+        }
+        // The first v4 profile reader does not understand all v3 tables. An empty
+        // profile catalog still needs its deletion marker and the same protection.
+        guard hasProfiles else { return version }
+        return version == 3 ? combinedVersion : FocusProfileCloud.snapshotVersion
+    }
+
+    /// Keep a tracked empty catalog distinct from an older writer that knew nothing about it.
+    static func forSync(rows: CloudRows, tracksPlaybooks: Bool, tracksProfiles: Bool) -> Self {
+        let hasCatalog = tracksProfiles || rows.keys.contains(where: FocusProfileCloud.isProfile)
+        let version = requiredVersion(for: rows, tracksProfiles: hasCatalog)
+        return Self(version: version, rows: rows, playbooksVersion: tracksPlaybooks ? 1 : nil,
+                    focusProfilesVersion: hasCatalog ? FocusProfileCloud.catalogVersion : nil)
+    }
+
     static func decode(_ data: Data) throws -> Self {
         let snapshot = try PropertyListDecoder().decode(Self.self, from: data)
-        guard snapshot.version == 1 else { throw CloudFailure.newerVersion }
+        let decisions = snapshot.rows.keys.contains { $0.hasPrefix(DecisionBackup.modelName + "/") }
+        // Previous writers could store sleep, experiments, playbooks and goals in v1/v2.
+        // Accept interim decision snapshots, but always republish them as v5. Earlier
+        // readers may recognize a different table in the same v3/v4 payload and drop decisions.
+        switch snapshot.version {
+        case 1 where !decisions: break
+        case 2 where !decisions && snapshot.rows.keys.contains(where: { $0.hasPrefix(RecallDeckBackup.modelName + "/") }): break
+        case 3 where decisions || requiredVersion(for: snapshot.rows) == 3: break
+        case FocusProfileCloud.snapshotVersion: break
+        case combinedVersion:
+            guard requiredVersion(for: snapshot.rows, tracksProfiles: snapshot.focusProfilesVersion != nil) == combinedVersion
+            else { throw CloudFailure.newerVersion }
+        default: throw CloudFailure.newerVersion
+        }
+        try FocusProfileCloud.validateVersion(of: snapshot)
         guard !snapshot.rows.isEmpty, Set(snapshot.files.keys) == Set(snapshot.rows.keys.filter(isFile)),
               Set(snapshot.files.values).count == snapshot.files.count else { throw CloudFailure.invalidData }
         return snapshot
@@ -72,15 +124,15 @@ enum CloudMerge {
     case needsReview(CloudConflictReview)
 
     static func merge(local: CloudRows, remote: CloudRows, baseline: CloudRows?, defaults: CloudRows,
-                      resolution: CloudResolution? = nil) -> CloudMerge {
+                      resolution: CloudResolution? = nil, linkedConflicts: Set<String> = []) -> CloudMerge {
         let base = baseline ?? defaults.mapValues(CloudSnapshot.digest)
         var merged = remote
         var conflicts: [String: CloudConflictReview.Versions] = [:]
         for key in Set(local.keys).union(remote.keys) where local[key] != remote[key] {
             let here = local[key].map(CloudSnapshot.digest)
             let there = remote[key].map(CloudSnapshot.digest)
-            if here == base[key] { continue }
-            if there == base[key] {
+            if !linkedConflicts.contains(key), here == base[key] { continue }
+            if !linkedConflicts.contains(key), there == base[key] {
                 merged[key] = local[key]
             } else {
                 conflicts[key] = .init(local: here, remote: there)
@@ -122,9 +174,16 @@ enum CloudConflictDescriber {
         switch prefix {
         case "LocalTask", "LocalOccurrenceCompletion": String(localized: "Aufgabe")
         case "NoteRecord": String(localized: "Notiz")
+        case DecisionBackup.modelName: String(localized: "Entscheidungen")
+        case RecallDeckBackup.modelName: String(localized: "Lernstapel")
+        case RecallCardBackup.modelName: String(localized: "Lernkarten")
         case "NoteFolderRecord": String(localized: "Notizordner")
         case "NoteAttachmentRecord": String(localized: "Anhang")
         case "HabitRecord", "HabitCheckRecord": String(localized: "Gewohnheit")
+        case "ExperimentRecord", "ExperimentDayRecord": String(localized: "Experiment")
+        case "StudyGoalRecord": String(localized: "Lernziel")
+        case "SleepNightRecord": String(localized: "Schlafverlauf")
+        case "PlaybookRecord": String(localized: "Playbook")
         case "RoutineDayRecord", "EveningChecklistItemRecord": String(localized: "Routine")
         case "FriendRecord", "FriendContactRecord": String(localized: "Freunde")
         case "WaitingMark": String(localized: "Warte-Vermerk")
@@ -133,6 +192,7 @@ enum CloudConflictDescriber {
             String(localized: "Finanzen")
         case "ShoppingCategory", "ShoppingAssignment": String(localized: "Einkaufsliste")
         case "BibleStudySessionRecord", "BibleReadingPlanRecord": String(localized: "Bible Study")
+        case FocusProfileCloud.modelName: String(localized: "Fokusprofil")
         case "FocusSessionRecord", "FocusMarkRecord", "EffortSampleRecord": String(localized: "Fokus")
         case "WeekReflectionRecord": String(localized: "Wochenrückblick")
         case "DayAssignment", "DayOverrideRecord", "DayLunchRecord", "EventTaskLink",
@@ -148,6 +208,7 @@ enum CloudConflictDescriber {
     }
 
     private static func extractTitle(prefix: String, suffix: String, localData: Data?, remoteData: Data?) -> String {
+        if prefix == DecisionBackup.modelName { return categoryName(for: prefix) }
         if prefix == "settings" || prefix == "protection" {
             return settingTitle(for: suffix)
         }
@@ -156,7 +217,8 @@ enum CloudConflictDescriber {
             return String(localized: "Gesperrte Notiz")
         }
         if prefix.hasPrefix("Finance") { return String(localized: "Finanzeintrag") }
-        if prefix.hasPrefix("Note") {
+        if prefix == FocusProfileCloud.modelName { return categoryName(for: prefix) }
+        if prefix == "StudyGoalRecord" || prefix == "SleepNightRecord" || prefix == "PlaybookRecord" || prefix.hasPrefix("Note") || prefix.hasPrefix("Experiment") || prefix.hasPrefix("Recall") {
             return categoryName(for: prefix)
         }
         if let label = firstString(in: [localData, remoteData], keys: ["title", "name", "filename", "book", "person", "dayKey", "weekKey"]) {
@@ -185,6 +247,7 @@ enum CloudConflictDescriber {
 
     private static func settingTitle(for key: String) -> String {
         switch key {
+        case "decisionsModuleEnabled": String(localized: "Entscheidungen")
         case "privateFolders": String(localized: "Schutz privater Ordner")
         default: key
         }

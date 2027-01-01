@@ -29,8 +29,12 @@ struct CloudSection: View {
         } footer: {
             Text("Standardmäßig gleicht Tagwerk Einstellungen, lokale Aufgaben, Planung, Routinen, Freunde, Finanzen und alle Notizen mit Anhängen über deinen Apple Account ab. Dazu gehören auch gesperrte Notizen und dein Tagebuch. Löschungen gelten auf allen verbundenen Geräten. Beim Ausschalten bleiben die Daten in iCloud.")
                 .foregroundStyle(.secondaryText)
-            Text("Gesundheitsdaten, Chats, Wecker und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.")
-                .foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Deine private iCloud synchronisiert Fokusprofile mit Timer, Anspruch und Aufgabenfiltern. Die App-Auswahl und laufende Sitzungen bleiben auf diesem Gerät.")
+            WrappingTextLabel.footnote("Auch persönliche Experimente mit Fragen, Antworten und Fazit werden über deine private iCloud synchronisiert.")
+            WrappingTextLabel.footnote("Playbooks werden mit allen Schritten und Notizen abgeglichen. Der gewählte Zieltermin und die Auswahl in der Vorschau bleiben auf diesem Gerät.")
+            WrappingTextLabel.footnote("Lernziele, Einheiten und Abrufbewertungen werden auch bei ausgeblendetem Modul mit deiner privaten iCloud abgeglichen.")
+            WrappingTextLabel.footnote("Auch gesperrte Entscheidungen und Prüfungen werden über dein privates iCloud-Konto abgeglichen. Übernommene Karten sind zunächst gesperrt.")
+            WrappingTextLabel.footnote("Der Abgleich umfasst auch abgeschlossene Schlafzeiten aus Tagwerk und die Anzahl möglicher Schnarchphasen. Daten aus Health, Chats, Wecker, laufende Timer und Anmeldungen bleiben ausgenommen. Kalender, Erinnerungen, GitHub und Jira werden nach Freigabe erneut geladen.")
         }
         .sheet(item: $presentedReview) { presented in
             if let current = cloud.review {
@@ -56,6 +60,7 @@ struct CloudSection: View {
         case .newerVersion: String(localized: "Aktualisiere Tagwerk, um den iCloud-Stand zu lesen.")
         case .conflict: String(localized: "Einträge wurden auf beiden Geräten unterschiedlich geändert. Der Abgleich wartet auf deine Entscheidung.")
         case .changed: String(localized: "Der Stand hat sich geändert. Tagwerk versucht es erneut.")
+        case .overlappingExperiments: String(localized: "Die Zeiträume zweier Experimente überschneiden sich. Prüfe beide Versuche vor dem nächsten Abgleich. Einen laufenden oder geplanten Versuch kannst du vorzeitig beenden. Deine Einträge bleiben erhalten.")
         case .protectionRequired: String(localized: "Richte einen Gerätecode ein, damit geschützte Inhalte gesperrt bleiben.")
         }
     }
@@ -79,6 +84,15 @@ private struct CloudConflictSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                if review.items.contains(where: { FocusProfileCloud.isProfile($0.key) }) {
+                    Text("Die Auswahl gilt jeweils für das ganze Fokusprofil. Bei geänderten Profilen musst du erlaubte Apps auf diesem Gerät neu wählen.")
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if review.items.contains(where: { $0.key.hasPrefix(ExperimentBackup.modelName + "/") }) {
+                    Text("Bei einem Experiment gilt die Auswahl für den ganzen Versuch mit allen Tagespaaren und dem Fazit.")
+                        .font(.subheadline)
+                }
                 if !review.items.isEmpty {
                     Section {
                         ForEach(review.items) { item in
@@ -93,9 +107,11 @@ private struct CloudConflictSheet: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text(detailText(for: item))
                                     .font(.caption)
+                                    .fixedSize(horizontal: false, vertical: true)
                                     .foregroundStyle(.secondaryText)
                             }
                             .padding(.vertical, 2)
+                            .accessibilityElement(children: .combine)
                         }
                     } header: {
                         Text("Betroffene Einträge (\(review.items.count))")

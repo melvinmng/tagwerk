@@ -19,23 +19,26 @@ struct ExperimentReviewSection: View {
     private var store: ExperimentStore { planning.experiments }
 
     var body: some View {
+        let openExperiments = store.openExperiments
         Section {
             if store.loadFailed {
                 Text("Die Experimente konnten nicht geladen werden.").foregroundStyle(.redText)
                 Button("Erneut versuchen") { store.reload() }
-            } else if let active = store.active {
-                Button { route = .report(active.id) } label: {
-                    ExperimentReviewRow(experiment: active, today: store.today)
+            } else if !openExperiments.isEmpty {
+                ForEach(openExperiments) { experiment in
+                    Button { route = .report(experiment.id) } label: {
+                        ExperimentReviewRow(experiment: experiment, today: store.today)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("experiment.open")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("experiment.open")
             } else {
                 Button { route = .create } label: {
                     Label("Experiment anlegen", systemImage: "flask")
                 }
                 .accessibilityIdentifier("experiment.create")
             }
-            if !history.isEmpty {
+            if !store.history.isEmpty {
                 Button { route = .history } label: {
                     Label("Frühere Experimente", systemImage: "clock.arrow.circlepath")
                 }
@@ -44,14 +47,12 @@ struct ExperimentReviewSection: View {
         } header: {
             Text("Persönliche Experimente").foregroundStyle(.secondaryText)
         } footer: {
-            if store.active == nil && !store.loadFailed {
+            if openExperiments.isEmpty && !store.loadFailed {
                 Text("Vergleiche zwei Varianten im Alltag. Es läuft immer nur ein Experiment. Alle Angaben sind freiwillig.")
                     .foregroundStyle(.secondaryText)
             }
         }
     }
-
-    private var history: [PersonalExperiment] { store.experiments.filter { !$0.isActive(on: store.today) } }
 }
 
 struct ExperimentSheet: View {
@@ -71,7 +72,7 @@ struct ExperimentSheet: View {
             }
         case .history:
             NavigationStack {
-                List(history) { experiment in
+                List(store.history) { experiment in
                     NavigationLink {
                         ExperimentReport(planning: planning, id: experiment.id)
                     } label: {
@@ -79,7 +80,7 @@ struct ExperimentSheet: View {
                     }
                 }
                 .overlay {
-                    if history.isEmpty {
+                    if store.history.isEmpty {
                         ContentUnavailableView("Keine früheren Experimente", systemImage: "flask")
                     }
                 }
@@ -89,8 +90,6 @@ struct ExperimentSheet: View {
             }
         }
     }
-
-    private var history: [PersonalExperiment] { store.experiments.filter { !$0.isActive(on: store.today) } }
 
     private var closeButton: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
@@ -107,7 +106,7 @@ private struct ExperimentReviewRow: View {
                 .font(.subheadline.weight(.medium)).foregroundStyle(.secondaryText)
             Text(experiment.plan.question).font(.headline).fixedSize(horizontal: false, vertical: true)
             Text(experiment.coverage).font(.subheadline).foregroundStyle(.secondaryText)
-            ProgressView(value: Double(experiment.rated), total: Double(experiment.days.count))
+            ProgressView(value: Double(experiment.rated), total: Double(experiment.dayCount))
                 .accessibilityHidden(true)
         }
         .padding(.vertical, 4)
@@ -121,6 +120,7 @@ struct ExperimentReport: View {
     let id: UUID
     @Environment(\.dismiss) private var dismiss
     @State private var omitMarked = false
+    @State private var pairOffset = 0
     @State private var stopping = false
     @State private var deleting = false
     @State private var failed = false
@@ -175,8 +175,19 @@ struct ExperimentReport: View {
     }
 
     private func pairs(_ results: ExperimentComparison, experiment: PersonalExperiment) -> some View {
-        Section {
-            ForEach(results.pairs) { pair in
+        let pageSize = 14
+        let total = experiment.dayCount / 2
+        let upper = min(total, pairOffset + pageSize)
+        let visible = experiment.pairs(in: pairOffset..<upper, results: results)
+        return Section {
+            if total > pageSize {
+                Text("Paare \(pairOffset + 1) bis \(upper) von \(total)").font(.headline)
+                Button("Vorherige Paare") { pairOffset = max(0, pairOffset - pageSize) }
+                    .disabled(pairOffset == 0)
+                Button("Nächste Paare") { pairOffset = upper }
+                    .disabled(upper == total)
+            }
+            ForEach(visible) { pair in
                 DisclosureGroup {
                     ForEach([pair.a, pair.b]) { entry in
                         if experiment.canRecord(on: entry.day, today: store.today) {
@@ -210,16 +221,21 @@ struct ExperimentReport: View {
     }
 
     private func pairLine(_ entry: ExperimentDay, _ experiment: PersonalExperiment) -> some View {
-        HStack(spacing: 8) {
-            ExperimentBadge(arm: entry.arm)
-            Text(ExperimentText.date(entry.day, calendar: store.calendar)).monospacedDigit()
-            Spacer(minLength: 0)
-            if entry.context != nil { Image(systemName: "flag.fill").foregroundStyle(.orangeText).accessibilityLabel("Besonderheit") }
-            Text(experiment.dayStatus(entry, today: store.today))
-                .monospacedDigit().foregroundStyle(entry.rating == nil ? Color.secondaryText : Color.primary)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { pairSummary(entry, experiment) }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 4) { pairSummary(entry, experiment) }
         }
         .font(.subheadline)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func pairSummary(_ entry: ExperimentDay, _ experiment: PersonalExperiment) -> some View {
+        ExperimentBadge(arm: entry.arm)
+        Text(ExperimentText.date(entry.day, calendar: store.calendar)).monospacedDigit()
+        if entry.context != nil { Image(systemName: "flag.fill").foregroundStyle(.orangeText).accessibilityLabel("Besonderheit") }
+        Text(experiment.dayStatus(entry, today: store.today))
+            .monospacedDigit().foregroundStyle(entry.rating == nil ? Color.secondaryText : Color.primary)
     }
 
     private func entryLabel(_ entry: ExperimentDay, _ experiment: PersonalExperiment) -> some View {
@@ -265,7 +281,7 @@ struct ExperimentReport: View {
 
     private func management(_ experiment: PersonalExperiment) -> some View {
         Section {
-            if experiment.isActive(on: store.today) {
+            if experiment.isOpen(on: store.today) {
                 Button("Vorzeitig beenden") { stopping = true }
                     .accessibilityIdentifier("experiment.stop")
                     .confirmationDialog("Experiment vorzeitig beenden?", isPresented: $stopping, titleVisibility: .visible) {

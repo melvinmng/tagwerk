@@ -17,15 +17,29 @@ enum FocusIntentAction: String, Sendable {
 /// process, so the handler is there when a button is tapped; in the widget extension it stays `nil`.
 @MainActor
 enum FocusActionBridge {
-    static var handler: (@MainActor (FocusIntentAction) async -> Void)?
+    static var handler: (@MainActor (FocusIntentAction, UUID) async -> Void)?
+
+    static func send(_ action: FocusIntentAction, sessionID: String?) async {
+        guard let sessionID, let id = UUID(uuidString: sessionID) else { return }
+        await handler?(action, id)
+    }
 }
 
 struct FocusPauseIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Fokus pausieren"
     static let isDiscoverable = false
 
+    @Parameter(title: "Fokus")
+    var sessionID: String?
+
+    init() {}
+
+    init(sessionID: UUID?) {
+        self.sessionID = sessionID?.uuidString
+    }
+
     func perform() async throws -> some IntentResult {
-        await FocusActionBridge.handler?(.togglePause)
+        await FocusActionBridge.send(.togglePause, sessionID: sessionID)
         return .result()
     }
 }
@@ -34,8 +48,17 @@ struct FocusCompleteIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Aufgabe erledigen"
     static let isDiscoverable = false
 
+    @Parameter(title: "Fokus")
+    var sessionID: String?
+
+    init() {}
+
+    init(sessionID: UUID?) {
+        self.sessionID = sessionID?.uuidString
+    }
+
     func perform() async throws -> some IntentResult {
-        await FocusActionBridge.handler?(.complete)
+        await FocusActionBridge.send(.complete, sessionID: sessionID)
         return .result()
     }
 }
@@ -44,8 +67,17 @@ struct FocusContinueIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Fokus fortsetzen"
     static let isDiscoverable = false
 
+    @Parameter(title: "Fokus")
+    var sessionID: String?
+
+    init() {}
+
+    init(sessionID: UUID?) {
+        self.sessionID = sessionID?.uuidString
+    }
+
     func perform() async throws -> some IntentResult {
-        await FocusActionBridge.handler?(.keepGoing)
+        await FocusActionBridge.send(.keepGoing, sessionID: sessionID)
         return .result()
     }
 }
@@ -54,8 +86,17 @@ struct FocusPostponeIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Aufgabe verschieben"
     static let isDiscoverable = false
 
+    @Parameter(title: "Fokus")
+    var sessionID: String?
+
+    init() {}
+
+    init(sessionID: UUID?) {
+        self.sessionID = sessionID?.uuidString
+    }
+
     func perform() async throws -> some IntentResult {
-        await FocusActionBridge.handler?(.postpone)
+        await FocusActionBridge.send(.postpone, sessionID: sessionID)
         return .result()
     }
 }
@@ -64,8 +105,17 @@ struct FocusShowCurrentIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Aktuelle Phase zeigen"
     static let isDiscoverable = false
 
+    @Parameter(title: "Fokus")
+    var sessionID: String?
+
+    init() {}
+
+    init(sessionID: UUID?) {
+        self.sessionID = sessionID?.uuidString
+    }
+
     func perform() async throws -> some IntentResult {
-        await FocusActionBridge.handler?(.showCurrent)
+        await FocusActionBridge.send(.showCurrent, sessionID: sessionID)
         return .result()
     }
 }

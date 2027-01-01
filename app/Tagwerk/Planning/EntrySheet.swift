@@ -32,6 +32,7 @@ struct EntrySheet: View {
     let entry: DayEntry
     let model: PlanningModel
     let onShowTask: (TaskID) -> Void
+    var onStudyFocus: ((StudyBlockFocus) -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
@@ -168,6 +169,37 @@ struct EntrySheet: View {
             TravelInfoRow(event: event, model: model)
             if let notes = event.notes, !notes.isEmpty, !CalendarBlockRules.isBlockNote(notes) {
                 WrappingTextLabel(text: notes, style: .subheadline, color: UIColor(Color.secondaryText))
+            }
+        }
+
+        if let onStudyFocus, let opened = entry.calendarEvent, StudyBlock.sameOccurrence(opened, event) {
+            StudyBlockFocusSection(event: opened) { selection in
+                onStudyFocus(selection)
+                dismiss()
+            }
+            .disabled(timeDraft != nil || savingTime || savingReminders)
+        }
+
+        if !isBlock, MeetingPreparation(environment: environment, model: model).canPrepare(event) {
+            Section {
+                NavigationLink {
+                    MeetingPreparationView(event: event, model: model)
+                } label: {
+                    Label("Vorbereiten", systemImage: "list.bullet.clipboard")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier(AccessibilityID.Meeting.prepare)
+                .disabled(timeDraft != nil || savingTime)
+                NavigationLink {
+                    MeetingFollowUpView(store: MeetingFollowUpStore(environment: environment, model: model, event: event))
+                } label: {
+                    Label("Nachbereiten", systemImage: "checklist")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier(AccessibilityID.Meeting.followUp)
+                .accessibilityHint("Hält Entscheidungen und Aufgaben fest. Die Einladung bleibt unverändert.")
+                .disabled(timeDraft != nil || savingTime)
             }
         }
 

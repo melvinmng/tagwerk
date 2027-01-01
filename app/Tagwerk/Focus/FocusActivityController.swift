@@ -36,11 +36,13 @@ final class FocusActivityController: FocusActivityControlling {
         ActivityContent(state: Self.state(for: content), staleDate: content.phaseEnd)
     }
 
-    func adopt() -> Bool {
+    func adopt(for sessionID: UUID?) -> Bool {
         let existing = Activity<FocusActivityAttributes>.activities
-        guard let first = existing.first else { return false }
-        activityID = first.id
-        let extras = existing.dropFirst().map(\.id)
+        guard let matching = existing.first(where: { sessionID == nil || $0.attributes.sessionID == sessionID }) else {
+            return false
+        }
+        activityID = matching.id
+        let extras = existing.map(\.id).filter { $0 != matching.id }
         if !extras.isEmpty { Task { await Self.end(only: Set(extras)) } }
         return true
     }
@@ -51,7 +53,8 @@ final class FocusActivityController: FocusActivityControlling {
         // Never two: a leftover activity ends before the new one starts.
         await endExistingActivities()
         guard generation == current else { return }
-        let attributes = FocusActivityAttributes(title: content.title, isPomodoro: content.isPomodoro, hasTask: content.hasTask)
+        let attributes = FocusActivityAttributes(title: content.title, isPomodoro: content.isPomodoro,
+                                                 hasTask: content.hasTask, sessionID: content.sessionID)
         activityID = (try? Activity.request(attributes: attributes, content: activityContent(content), pushType: nil))?.id
     }
 

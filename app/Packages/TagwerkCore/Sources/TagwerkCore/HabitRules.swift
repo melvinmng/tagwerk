@@ -17,6 +17,7 @@ public enum HabitSource: String, Sendable, Codable, CaseIterable {
     /// "Bewegung": a workout was recorded or the step goal was reached. It is a source of its own and may exist next to one habit
     /// with "Training erfasst" and one with "Schrittziel erreicht". An older app that reads a backup with it falls back to `manual`.
     case movement
+    case reading
 }
 
 /// A closed pause of a habit; both ends are included.
@@ -75,11 +76,12 @@ public struct HabitFacts: Sendable, Equatable {
     public var journalDays: Set<PlanDay>
     /// Days with a completed Bible Study session.
     public var bibleStudyDays: Set<PlanDay>
+    public var readingDays: Set<PlanDay>
 
     public init(manualChecks: [UUID: Set<PlanDay>] = [:], waterMilliliters: [PlanDay: Int] = [:], workoutDays: Set<PlanDay> = [],
                 steps: [PlanDay: Int] = [:], daylightMinutes: [PlanDay: Int] = [:], goalWaterMilliliters: Int = 0,
                 goalSteps: Int = 0, closedDays: Set<PlanDay> = [], journalDays: Set<PlanDay> = [],
-                bibleStudyDays: Set<PlanDay> = []) {
+                bibleStudyDays: Set<PlanDay> = [], readingDays: Set<PlanDay> = []) {
         self.manualChecks = manualChecks
         self.waterMilliliters = waterMilliliters
         self.workoutDays = workoutDays
@@ -90,6 +92,7 @@ public struct HabitFacts: Sendable, Equatable {
         self.closedDays = closedDays
         self.journalDays = journalDays
         self.bibleStudyDays = bibleStudyDays
+        self.readingDays = readingDays
     }
 
     public static let empty = HabitFacts()
@@ -162,6 +165,7 @@ public enum HabitRules {
         case .daylight: facts.daylightMinutes[day].map { $0 >= habit.daylightMinutes } ?? false
         case .eveningClosed: facts.closedDays.contains(day)
         case .journal: facts.journalDays.contains(day)
+        case .reading: facts.readingDays.contains(day)
         case .bibleStudy: facts.bibleStudyDays.contains(day)
         }
     }

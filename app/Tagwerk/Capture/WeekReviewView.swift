@@ -6,10 +6,14 @@ import TagwerkCore
 /// and completed tasks.
 struct WeekReviewView: View {
     @State var model: WeekReviewModel
+    @State private var decisionDestination: DecisionDestination?
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
     @State private var picking = false
     @State private var experimentDestination: ExperimentDestination?
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("tagwerk.patternLabEnabled") private var patternLabEnabled = false
+    @State private var showingPatterns = false
 
     var body: some View {
         PagedContainer(canGoBack: true, canGoForward: model.canGoForward, isLocked: false, excludesLeadingEdge: true,
@@ -23,13 +27,27 @@ struct WeekReviewView: View {
         }
         .opaqueNavigationBar()
         .navigationTitle("Wochenrückblick")
+        .navigationDestination(item: $decisionDestination) { target in
+            DecisionsPage(initialCardID: target.cardID)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .animation(.snappy, value: model.review)
         .sensoryFeedback(.selection, trigger: model.weekStart)
         .task { await model.reload() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.refreshSleep() } }
+            else { model.clearSleepHealth() }
+        }
         // Keep the presentation alive across lazy list updates, including when a start or stop replaces the source row.
         .sheet(item: $experimentDestination) { destination in
-            ExperimentSheet(planning: environment.planning, destination: destination)
+            if environment.modules.isEnabled(.experiments) {
+                ExperimentSheet(planning: environment.planning, destination: destination)
+            }
+        }
+        .sheet(isPresented: $showingPatterns) {
+            if patternLabEnabled && environment.modules.isEnabled(.capture) {
+                PatternLab(model: model)
+            }
         }
         .safeAreaInset(edge: .top) { ReflectionFailureBar(model: model) }
         .navigationBarBackButtonHidden(model.hasUnsavedReflection)
@@ -60,9 +78,18 @@ struct WeekReviewView: View {
             List {
                 Section {
                     header
+                    let end = model.weekStart.adding(days: 6, calendar: model.calendar)
+                    let range = ProjectProgress.range(of: .custom(start: model.weekStart, end: end),
+                                                      now: UITestMode.now(), calendar: model.calendar)
+                    ProjectStatusDraftButton(project: nil, range: range)
                 }
+                DecisionReviewSection(scope: .week(start: model.weekStart, today: model.today),
+                                      destination: $decisionDestination)
                 if let review = model.review, review.weekStart == model.weekStart {
                     summary(review, proxy: proxy)
+                    if let sleep = model.weekSleep, sleep.isVisible {
+                        SleepWeekSection(review: sleep) { await model.refreshSleep() }
+                    }
                     if review.daysWithMeals > 0 { caloriesSection(review) }
                     // Steps can be the only recorded values in a week.
                     if model.showsSteps { stepsSection(review) }
@@ -77,6 +104,21 @@ struct WeekReviewView: View {
                 EffortReviewSection(model: model)
                 // Phase 7: also in a week without any entry.
                 WeekReflectionSections(model: model, experimentDestination: $experimentDestination)
+                if environment.modules.isEnabled(.capture) {
+                    Section {
+                        Toggle(isOn: $patternLabEnabled) {
+                            WrappingTextLabel(text: String(localized: "Musterlabor aktivieren"))
+                        }
+                        .accessibilityLabel("Musterlabor aktivieren")
+                        .accessibilityIdentifier("patterns.enable")
+                        if patternLabEnabled {
+                            Button("Musterlabor öffnen") { showingPatterns = true }
+                                .accessibilityIdentifier("patterns.open")
+                        }
+                    } footer: {
+                        Text("Vergleiche zwei Signale aus bereits vorhandenen Daten auf diesem Gerät.")
+                    }
+                }
             }
             .listSectionSpacing(.compact)
             .contentMargins(.top, 12, for: .scrollContent)

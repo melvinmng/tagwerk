@@ -15,7 +15,7 @@ struct HabitSuggestionsTests {
         let all = HabitSuggestions.all
         #expect(all.map(\.name) == ["Tag reflektieren", "Bett machen", "Bewegung", "Journal schreiben", "Duschen", "Sonnenlicht",
                                     "Wasser trinken", "Lernen", "Lesen", "Bible Study"])
-        #expect(all.map(\.source) == [.eveningClosed, .manual, .movement, .journal, .manual, .manual, .water, .manual, .manual, .bibleStudy])
+        #expect(all.map(\.source) == [.eveningClosed, .manual, .movement, .journal, .manual, .manual, .water, .manual, .reading, .bibleStudy])
         #expect(all.first { $0.key == "sunlight" }?.source == .manual)
         #expect(Set(all.map(\.key)).count == 10 && all.allSatisfy { !$0.symbol.isEmpty })
         // Each automatic source is wanted by one suggestion only.

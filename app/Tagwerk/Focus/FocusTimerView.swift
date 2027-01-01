@@ -13,6 +13,16 @@ struct FocusTimerView: View {
     private var focus: FocusTimerModel { environment.focus }
 
     var body: some View {
+        if let target = focus.studyReview {
+            StudyReview(target: target, store: StudyGoalStore(context: environment.modelContainer.mainContext,
+                                                             settings: environment.settings), fromFocus: true)
+                .id(target.id)
+        } else {
+            timer
+        }
+    }
+
+    private var timer: some View {
         NavigationStack {
             Group {
                 if let session = focus.session {
@@ -60,6 +70,16 @@ struct FocusTimerView: View {
                     Text(session.title.isEmpty ? String(localized: "Fokus") : session.title)
                         .font(.title2.weight(.semibold))
                         .multilineTextAlignment(.center)
+                    if let profile = session.profile, !profile.name.isEmpty {
+                        VStack(spacing: 2) {
+                            Text(verbatim: profile.name)
+                            if let load = profile.load { Text("Anspruch · \(TaskLoadText.choiceName(load))") }
+                        }
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("focus.profile.running")
+                    }
                     Text(FocusTimerText.phaseLine(phase: snapshot.phase, settings: session.state.settings))
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
@@ -80,6 +100,7 @@ struct FocusTimerView: View {
                 if snapshot.phase == .finished {
                     Text(FocusTimerText.focusedText(seconds: snapshot.focusedSeconds))
                         .font(.largeTitle.weight(.semibold))
+                    if session.study != nil { finishStudy(session) }
                     finishedChoices(session: session)
                 } else {
                     FocusRing(remainingSeconds: snapshot.remainingSeconds, phaseSeconds: snapshot.phaseSeconds,
@@ -87,6 +108,7 @@ struct FocusTimerView: View {
                               endsAt: FocusTimerText.endsAt(snapshot.phaseEnd, calendar: environment.planning.calendar),
                               diameter: typeSize.isAccessibilitySize ? 170 : 240)
                     buttons(session: session, snapshot: snapshot)
+                    if session.study != nil { finishStudy(session) }
                     FocusShieldStatus(shield: focus.shield, date: date)
                     if snapshot.phase.isBreak {
                         Button { Task { await focus.skipBreak() } } label: {
@@ -130,6 +152,19 @@ struct FocusTimerView: View {
             pause
             if hasTask { done }
         }
+    }
+
+    private func finishStudy(_ session: FocusTimerModel.Session) -> some View {
+        Button {
+            AppTelemetry.client.record(.focusFinish)
+            Task { await focus.finishStudy(sessionID: session.id) }
+        } label: {
+            Text("Lernen abschließen und bewerten")
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .accessibilityIdentifier("study.finish")
     }
 
     /// After the whole session: the four choices of before.

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TagwerkCore
 @testable import GitHubKit
 
 struct GitHubProjectPagingTests {
@@ -24,8 +25,22 @@ struct GitHubProjectPagingTests {
     @Test func viewerProjects_requestsHundredPerPage() async throws {
         transport.enqueueJSON("/graphql", page(1...2, hasNext: false, cursor: nil))
         _ = try await makeAPI().viewerProjects()
+        #expect(ProjectsQuery.viewerProjects.contains("viewer { id login"))
         #expect(transport.requests.first?.bodyString.contains("projectsV2(first: 100") == true)
         #expect(!ProjectsQuery.viewerProjects.contains("first: 20, query"))
+    }
+
+    @Test func viewerProjectsRequiresTheApprovedIdentityOnEveryPage() async {
+        let first = #"{"data":{"viewer":{"id":"U_1","login":"octo","projectsV2":{"pageInfo":{"hasNextPage":true,"endCursor":"C1"},"nodes":[]}}}}"#
+        let changed = #"{"data":{"viewer":{"id":"U_2","login":"octo","projectsV2":{"nodes":[]}}}}"#
+        for last in [changed, Fixtures.viewerProjects] {
+            transport.enqueueJSON("/graphql", first)
+            transport.enqueueJSON("/graphql", last)
+            await #expect(throws: TaskWriteError.accessDenied) {
+                try await makeAPI().viewerProjects(expectedViewerID: "U_1")
+            }
+        }
+        #expect(transport.requests.count == 4)
     }
 
     @Test func viewerProjects_followsCursorUntilTheLastPage() async throws {

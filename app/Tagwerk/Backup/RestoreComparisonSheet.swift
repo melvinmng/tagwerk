@@ -30,6 +30,33 @@ enum RestoreComparison {
         if device.finance > 0 || (fileHoldsFinance && file.finance > 0) {
             rows.append(Row(title: String(localized: "Finanzen"), device: device.finance, file: fileHoldsFinance ? file.finance : nil))
         }
+        if device.studyGoals > 0 || file.studyGoals > 0 {
+            rows.append(Row(title: String(localized: "Lernziele"), device: device.studyGoals,
+                            file: inspection.entities.studyGoals?.count))
+        }
+        if device.sleepNights > 0 || file.sleepNights > 0 {
+            rows.append(Row(title: String(localized: "Schlafverlauf"), device: device.sleepNights,
+                            file: inspection.entities.sleepNights?.count))
+        }
+        if device.decks > 0 || file.decks > 0 {
+            let recall = inspection.entities.recall
+            rows.append(Row(title: String(localized: "Lernstapel"), device: device.decks, file: recall?.decks.count))
+            rows.append(Row(title: String(localized: "Lernkarten"), device: device.cards, file: recall?.cards.count))
+        }
+        if !device.focusProfilesUnavailable, device.focusProfiles > 0 || file.focusProfiles > 0 {
+            rows.append(Row(title: String(localized: "Fokusprofile"), device: device.focusProfiles,
+                            file: inspection.entities.focusProfiles?.profiles.count))
+        }
+        if !device.experimentsUnavailable, device.experiments > 0 || file.experiments > 0 {
+            rows.append(Row(title: String(localized: "Persönliche Experimente"), device: device.experiments,
+                            file: inspection.entities.experiments?.count))
+            rows.append(Row(title: String(localized: "Bewertete Versuchstage"), device: device.experimentRatings,
+                            file: inspection.entities.experiments == nil ? nil : file.experimentRatings))
+        }
+        if device.playbooks > 0 || file.playbooks > 0 {
+            rows.append(Row(title: String(localized: "Playbooks"), device: device.playbooks,
+                            file: inspection.entities.playbooks?.count))
+        }
         rows.append(Row(title: String(localized: "Tagebuch, Bible Study"), device: device.privateNotes,
                         file: inspection.header.includesPrivateNotes ? file.privateNotes : nil))
         return rows
@@ -39,6 +66,23 @@ enum RestoreComparison {
     /// Tagwerk writes before it cannot hold them because the encryption of the backup is off: nothing brings them back afterwards.
     static func warnsAboutFinance(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
         inspection.header.includesFinance == true && device.finance > 0 && !encryptionEnabled
+    }
+
+    static func warnsAboutSleep(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
+        inspection.entities.sleepNights != nil && device.sleepNights > 0 && !encryptionEnabled
+    }
+
+    static func warnsAboutFocusProfiles(device: BackupService.Counts, inspection: BackupService.Inspection,
+                                        encryptionEnabled: Bool) -> Bool {
+        inspection.entities.focusProfiles != nil && device.focusProfiles > 0 && !encryptionEnabled
+    }
+
+    static func warnsAboutExperiments(device: BackupService.Counts, inspection: BackupService.Inspection,
+                                      encryptionEnabled: Bool) -> Bool {
+        inspection.entities.experiments != nil && device.experiments > 0 && !encryptionEnabled
+    }
+    static func warnsAboutPlaybooks(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
+        inspection.entities.playbooks != nil && device.playbooks > 0 && !encryptionEnabled
     }
 
     /// The moment the file was written; `nil` when the header holds no readable date.
@@ -61,6 +105,32 @@ struct RestoreComparisonSheet: View {
     private var warnsAboutFinance: Bool {
         RestoreComparison.warnsAboutFinance(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
     }
+
+    private var warnsAboutSleep: Bool {
+        RestoreComparison.warnsAboutSleep(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
+    private var warnsAboutDecisions: Bool {
+        inspection.entities.decisions != nil && !encryptionEnabled
+    }
+
+    private var warnsAboutStudyGoals: Bool {
+        inspection.entities.studyGoals != nil && device.studyGoals > 0 && !encryptionEnabled
+    }
+
+    private var warnsAboutPlaybooks: Bool {
+        RestoreComparison.warnsAboutPlaybooks(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
+    private var warnsAboutExperiments: Bool {
+        RestoreComparison.warnsAboutExperiments(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
+    private var warnsAboutFocusProfiles: Bool {
+        RestoreComparison.warnsAboutFocusProfiles(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
+
+    private var needsWarning: Bool { warnsAboutFinance || warnsAboutSleep || warnsAboutExperiments || warnsAboutPlaybooks || warnsAboutStudyGoals || warnsAboutDecisions || warnsAboutFocusProfiles }
 
     var body: some View {
         NavigationStack {
@@ -89,6 +159,26 @@ struct RestoreComparisonSheet: View {
                             }
                         }
                     }
+                    if inspection.entities.decisions != nil {
+                        WrappingTextLabel(text: String(localized: "Entscheidungen und Moduleinstellung werden ersetzt. Übernommene Karten sind zunächst gesperrt."),
+                                          identifier: "restore.decisions")
+                    }
+                    if let profiles = inspection.entities.focusProfiles, device.focusProfiles > 0 || !profiles.profiles.isEmpty {
+                        WrappingTextLabel.footnote("Neue und geänderte Fokusprofile starten ohne App-Sperre. Wähle erlaubte Apps auf diesem Gerät neu. Eine laufende Sitzung bleibt unverändert.")
+                    }
+                    if !encryptionEnabled, device.decks > 0, inspection.entities.recall != nil {
+                        Text("Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lernstapel und Lernkarten.")
+                            .foregroundStyle(.orangeText)
+                    }
+                    if let library = inspection.readingLibrary, !library.books.isEmpty {
+                        LabeledContent("Lesepläne in der Sicherung", value: library.books.count.formatted())
+                        Text("Bei identischen PDFs wird der gespeicherte Lesestand übernommen. Andere Bücher bleiben erhalten.")
+                            .font(.footnote).foregroundStyle(.secondaryText)
+                        if !encryptionEnabled {
+                            Text("Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Lesepläne.")
+                                .foregroundStyle(.orangeText)
+                        }
+                    }
                     Divider()
                     Text("Bleibt erhalten").font(.headline).accessibilityAddTraits(.isHeader)
                     ForEach(rows.filter { $0.file == nil }, id: \.title) { row in
@@ -96,17 +186,64 @@ struct RestoreComparisonSheet: View {
                             Text(verbatim: String(row.device)).foregroundStyle(.secondaryText)
                         }
                     }
+                    if inspection.entities.decisions == nil {
+                        Text("Entscheidungen und Moduleinstellung").fixedSize(horizontal: false, vertical: true)
+                    }
                     WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira."),
                                       style: .footnote, color: UIColor(Color.secondaryText))
                     WrappingTextLabel(text: addedLater, style: .subheadline)
-                    if warnsAboutFinance {
+                    if device.focusProfilesUnavailable {
+                        Text("Die Fokusprofile konnten nicht geladen werden.").foregroundStyle(.redText)
+                    }
+                    if device.experimentsUnavailable {
+                        Text("Die Experimente konnten nicht geladen werden.").foregroundStyle(.redText)
+                    }
+                    if needsWarning {
                         VStack(alignment: .leading, spacing: 10) {
-                            Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
-                                .font(.headline).foregroundStyle(.orangeText)
-                            WrappingTextLabel(
-                                text: String(localized: "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist."),
-                                identifier: "restore.financeWarning"
-                            )
+                            if warnsAboutFinance {
+                                Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
+                                    .font(.headline).foregroundStyle(.orangeText)
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist."),
+                                    identifier: "restore.financeWarning"
+                                )
+                            }
+                            if warnsAboutStudyGoals {
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Lernziele werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Lernziele."),
+                                    identifier: "restore.studyWarning"
+                                )
+                            }
+                            if warnsAboutSleep {
+                                WrappingTextLabel(
+                                    text: String(localized: "Der Schlafverlauf auf diesem iPhone wird ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie den bisherigen Verlauf nicht."),
+                                    identifier: "restore.sleepWarning"
+                                )
+                            }
+                            if warnsAboutFocusProfiles {
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Fokusprofile auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Fokusprofile."),
+                                    identifier: "restore.focusProfilesWarning"
+                                )
+                            }
+                            if warnsAboutExperiments {
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Experimente auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie keine bisherigen Experimente."),
+                                    identifier: "restore.experimentsWarning"
+                                )
+                            }
+                            if warnsAboutPlaybooks {
+                                WrappingTextLabel(
+                                    text: String(localized: "Die Playbooks auf diesem iPhone werden ersetzt. Ohne Verschlüsselung enthält die Sicherheitskopie die bisherigen Vorlagen nicht."),
+                                    identifier: "restore.playbooksWarning"
+                                )
+                            }
+                            if warnsAboutDecisions {
+                                WrappingTextLabel(
+                                    text: String(localized: "Ohne Backup-Passwort enthält die Sicherheitskopie keine bisherigen Entscheidungen oder Prüfungen."),
+                                    identifier: "restore.decisionWarning"
+                                )
+                            }
                             Button(action: onProtect) {
                                 Text("Abbrechen und Verschlüsselung öffnen")
                                     .multilineTextAlignment(.center)
@@ -120,11 +257,14 @@ struct RestoreComparisonSheet: View {
                         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
                     Button(role: .destructive, action: onReplace) {
-                        Text(warnsAboutFinance ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
+                        Text(needsWarning ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .secondaryFormAction()
                     .tint(.redText)
+                    .disabled((device.experimentsUnavailable && inspection.entities.experiments != nil)
+                              || (device.focusProfilesUnavailable && (encryptionEnabled || inspection.entities.focusProfiles != nil)))
                     .accessibilityIdentifier("restore.replace")
                 }
                 .padding(16)

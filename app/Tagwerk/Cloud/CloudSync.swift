@@ -9,6 +9,7 @@ final class CloudSync {
         var account: String
         var hashes: CloudRows?
         var date: Date?
+        var profileGeneration: UUID?
     }
 
     private(set) var enabled: Bool
@@ -24,6 +25,8 @@ final class CloudSync {
     @ObservationIgnored private let refresh: () async -> Void
     @ObservationIgnored private var scheduled: Task<Void, Never>?
     @ObservationIgnored nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
+    @ObservationIgnored nonisolated(unsafe) private var batchObserver: (any NSObjectProtocol)?
+    @ObservationIgnored nonisolated(unsafe) private var playbookObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var requested = false
     @ObservationIgnored private var resetHistory = false
     @ObservationIgnored private var lastSyncedRemote: CloudSnapshot?
@@ -48,24 +51,61 @@ final class CloudSync {
         lastSync = (try? checkpoint())?.date
     }
 
-    func observe(_ context: ModelContext) {
+    func observe(_ context: ModelContext, experiments: ExperimentStore? = nil) {
         guard observer == nil else { return }
         local.enableChangeTracking()
-        observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { [weak self] notification in
-            let entityNames = Self.changedEntityNames(in: notification)
-            Task { @MainActor in
-                guard let self else { return }
-                let shouldSync: Bool
-                if let entityNames {
-                    shouldSync = self.local.markDirty(entityNames: entityNames)
-                } else {
-                    self.local.markAllDirty()
-                    shouldSync = true
-                }
-                guard self.enabled, shouldSync else { return }
-                self.schedule()
+        local.focusProfiles.catalogDidChange = { [weak self] in
+            guard let self, self.enabled else { return }
+            self.schedule()
+        }
+        // The experiment writer has its own rollback scope. Its saves do not appear
+        // in the main context's notification stream.
+        experiments?.didSave = { [weak self] in
+            guard let self else { return }
+            self.local.markDirty(entityNames: [ExperimentBackup.modelName])
+            if self.enabled { self.schedule() }
+        }
+        batchObserver = NotificationCenter.default.addObserver(forName: TaskBatchAppWriter.didCommit,
+                                                                object: context.container.mainContext, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.didSave([LocalTaskBackup.modelName, TaskLoadBackup.modelName, TaskActivityBackup.modelName,
+                               WaitingMarkBackup.modelName, NoteBackup.modelName, FriendBackup.modelName,
+                               FriendContactBackup.modelName])
             }
         }
+        playbookObserver = NotificationCenter.default.addObserver(forName: PlaybookStore.didCommit, object: context,
+                                                                   queue: nil) { [weak self] _ in
+            // PlaybookStore posts synchronously on the main actor after a successful save.
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.local.markDirty(entityNames: [PlaybookBackup.modelName])
+                if self.enabled { self.schedule() }
+            }
+        }
+        observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { [weak self] notification in
+            let entityNames = Self.changedEntityNames(in: notification)
+            // A save between a download and the final read must invalidate the cache before
+            // another main-actor task can resume and overwrite that edit.
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self?.didSave(entityNames) }
+            } else {
+                Task { @MainActor in self?.didSave(entityNames) }
+            }
+        }
+    }
+
+    /// DecisionStore saves through isolated contexts outside the main-context observer.
+    func decisionsDidChange() {
+        didSave([DecisionBackup.modelName])
+    }
+
+    private func didSave(_ entityNames: Set<String>?) {
+        if let entityNames {
+            guard local.markDirty(entityNames: entityNames) else { return }
+        } else {
+            local.markAllDirty()
+        }
+        if enabled { schedule() }
     }
 
     private nonisolated static func changedEntityNames(in notification: Notification) -> Set<String>? {
@@ -84,6 +124,8 @@ final class CloudSync {
 
     deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let batchObserver { NotificationCenter.default.removeObserver(batchObserver) }
+        if let playbookObserver { NotificationCenter.default.removeObserver(playbookObserver) }
     }
 
     func setEnabled(_ value: Bool) {
@@ -171,21 +213,56 @@ final class CloudSync {
         try Task.checkCancellation()
         guard try await database.account() == account else { throw CloudFailure.accountChanged }
         if remote == nil, state?.hashes != nil { throw CloudFailure.missingSnapshot }
+        if let remote { try RecallCloud.validateKeys(in: remote.rows) }
         if state == nil { try save(Checkpoint(account: account)) }
         flush()
         let checkingConflicts = review != nil || resolution != nil
         if !checkingConflicts, !local.hasPendingLocalChanges, let remote, remote == lastSyncedRemote, state?.hashes != nil {
             return
         }
+        // Reading consumes dirty flags. A failed publish must retry even when the remote did not change.
+        lastSyncedRemote = nil
         let original = try local.read(forceFullRefresh: checkingConflicts)
         let merged: CloudRows
+        let playbookPrefix = PlaybookBackup.modelName + "/"
+        let hasLocalPlaybooks = original.keys.contains { $0.hasPrefix(playbookPrefix) }
+        var tracksPlaybooks = false
         if let remote {
+            try FocusProfileCloud.validateVersion(of: remote)
+            _ = try FocusProfileCloud.catalog(in: remote.rows)
+            try local.checkFocusHistory(in: remote.rows)
+            if let version = remote.playbooksVersion, version != 1 { throw CloudFailure.newerVersion }
+            let playbooks = try CloudLocalStore.playbooks(from: remote.rows)
+            tracksPlaybooks = remote.playbooksVersion != nil || !playbooks.isEmpty
+            var baseline = FocusProfileCloud.baseline(state?.hashes, for: remote)
+            // The excluded index can disappear while SwiftData and its checkpoint survive.
+            // Keep other tables' history even if a new profile was saved before reconnecting.
+            if remote.focusProfilesVersion != nil, !local.focusProfiles.matchesCheckpoint(generation: state?.profileGeneration) {
+                baseline = baseline?.filter { !FocusProfileCloud.isProfile($0.key) }
+            }
+            if !tracksPlaybooks && hasLocalPlaybooks {
+                // Older clients cannot express a playbook deletion, even after a previous sync.
+                baseline = baseline?.filter { !$0.key.hasPrefix(playbookPrefix) }
+            }
+            _ = try CloudLocalStore.sleepNights(from: remote.rows)
+            let remoteExperiments = try CloudLocalStore.experiments(from: remote.rows)
+            let localExperiments = try CloudLocalStore.experiments(from: original)
+            do { try ExperimentBackup.checkIdentities(remoteExperiments, against: localExperiments) }
+            catch { throw CloudFailure.invalidData }
+            try CloudLocalStore.studyGoals(from: remote.rows)
             let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
-            switch CloudMerge.merge(local: here, remote: remote.rows, baseline: state?.hashes,
-                                    defaults: initial, resolution: resolution) {
+            let remoteRows = try DecisionCloud.migrate(remote: remote.rows, local: here, baseline: &baseline, defaults: initial)
+            var linked = try RecallCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline)
+            linked.formUnion(try LocalTaskCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline))
+            switch CloudMerge.merge(local: here, remote: remoteRows, baseline: baseline,
+                                    defaults: initial, resolution: resolution, linkedConflicts: linked) {
             case .merged(let rows):
+                // Individually valid snapshots can still contain two independently started plans.
+                _ = try CloudLocalStore.experiments(from: rows)
+                // Sharing a unit or answer ID across independently edited goals is invalid.
+                if rows != remote.rows && rows != original { try CloudLocalStore.studyGoals(from: rows) }
                 merged = rows
             case .needsReview(let current):
                 review = current
@@ -198,9 +275,14 @@ final class CloudSync {
             merged = original
         }
 
+        _ = try RecallCloud.library(in: merged)
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
-        var snapshot = CloudSnapshot(rows: merged)
+        // An older installation with a newer checkpoint could otherwise mistake unsupported rows for local deletions.
+        // Each decision is independent and both inputs were validated before the merge.
+        _ = try local.requiresDecisionProtection(for: merged)
+        var snapshot = CloudSnapshot.forSync(rows: merged, tracksPlaybooks: tracksPlaybooks || hasLocalPlaybooks,
+                                             tracksProfiles: remote?.focusProfilesVersion != nil)
         var uploads: [UUID: URL] = [:]
         var downloads: [String: URL] = [:]
         for (key, value) in merged where CloudSnapshot.isFile(key) {
@@ -245,7 +327,14 @@ final class CloudSync {
             guard try local.read(forceFullRefresh: checkingConflicts) == original else { throw CloudFailure.changed }
             try local.apply(merged, downloads: downloads)
         }
-        try save(Checkpoint(account: account, hashes: merged.mapValues(CloudSnapshot.digest), date: Date()))
+        do {
+            try save(Checkpoint(account: account, hashes: merged.mapValues(CloudSnapshot.digest), date: Date(),
+                                profileGeneration: local.focusProfiles.generation))
+        } catch {
+            // The import has already committed, even when the checkpoint cannot be written.
+            if merged != original { await refresh() }
+            throw error
+        }
         lastSyncedRemote = snapshot
         if merged != original { await refresh() }
     }

@@ -235,9 +235,12 @@ extension AIEnvironment {
     /// simulator, a signed-in demo session with scripted answers instead.
     static func make(settings: AppSettings, localModel: (any AppleLanguageModelGenerating)? = nil) -> AIEnvironment {
         let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
-        let resolvedLocal: any AppleLanguageModelGenerating = localModel
+        var resolvedLocal: any AppleLanguageModelGenerating = localModel
             ?? (isTestHost ? UnavailableAppleLanguageModel() : SystemAppleLanguageModel())
         #if DEBUG && targetEnvironment(simulator)
+        if localModel == nil, UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkLocalPreview") {
+            resolvedLocal = DemoLocalPreview()
+        }
         if ProcessInfo.processInfo.arguments.contains(DemoAITransport.launchArgument) {
             let transport = DemoAITransport()
             let store = InMemoryChatGPTCredentialStore(tokens: DemoAITransport.tokens, clientID: "demo")
@@ -253,5 +256,11 @@ extension AIEnvironment {
         let session = ChatGPTSessionStore(store: KeychainChatGPTCredentialStore(), transport: transport)
         return AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport),
                              settings: settings, localModel: resolvedLocal)
+    }
+}
+
+extension AIEnvironment {
+    func allowsLocalHelper(_ tool: LocalHelperTool) -> Bool {
+        hasLocalFallback && (tool != .brainDump || settings.notesModuleEnabled != false)
     }
 }

@@ -31,9 +31,14 @@ extension IntentServices: ControlWriting {}
 protocol ControlFocusSwitching: AnyObject {
     @discardableResult
     func setRunning(_ on: Bool) async -> Bool
+    func setFocusProfile(id: UUID, enabled: Bool) throws
 }
 
-extension FocusTimerModel: ControlFocusSwitching {}
+extension FocusTimerModel: ControlFocusSwitching {
+    func setFocusProfile(id: UUID, enabled: Bool) throws {
+        try profiles.select(.control(id, enabled: enabled))
+    }
+}
 
 /// The app's router as the opening controls see it.
 @MainActor
@@ -58,11 +63,12 @@ final class ControlActionRouter {
         self.router = router
     }
 
-    func handle(_ action: ControlAction) async {
+    func handle(_ action: ControlAction) async throws {
         switch action {
         case .logWater(let milliliters): _ = await writer.logWater(milliliters: milliliters)
         case .checkHabit(let id): _ = await writer.checkHabit(id: id)
         case .setFocus(let on): await focus.setRunning(on)
+        case .setFocusProfile(let id, let enabled): try focus.setFocusProfile(id: id, enabled: enabled)
         case .open(let route): router.openControlRoute(route)
         }
     }
@@ -70,6 +76,6 @@ final class ControlActionRouter {
     /// Makes the controls reach this router. Called once at launch.
     func install() {
         // Held by the bridge for the life of the process, like the dependencies of the App Intents.
-        ControlActionBridge.handler = { [self] action in await handle(action) }
+        ControlActionBridge.handler = { [self] action in try await handle(action) }
     }
 }

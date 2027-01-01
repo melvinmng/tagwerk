@@ -23,6 +23,11 @@ private final class FakeControlWriter: ControlWriting {
 @MainActor
 private final class FakeFocusSwitch: ControlFocusSwitching {
     private(set) var requests: [Bool] = []
+    private(set) var selections: [ControlAction] = []
+
+    func setFocusProfile(id: UUID, enabled: Bool) {
+        selections.append(.setFocusProfile(id: id, enabled: enabled))
+    }
 
     func setRunning(_ on: Bool) async -> Bool {
         requests.append(on)
@@ -49,31 +54,31 @@ struct ControlActionBridgeTests {
 
     private var router: ControlActionRouter { ControlActionRouter(writer: writer, focus: focus, router: opener) }
 
-    @Test func logWater_callsServices() async {
-        await router.handle(.logWater(milliliters: 250))
-        await router.handle(.logWater(milliliters: 250))
+    @Test func logWater_callsServices() async throws {
+        try await router.handle(.logWater(milliliters: 250))
+        try await router.handle(.logWater(milliliters: 250))
         // Two taps are two entries, on purpose.
         #expect(writer.waterAmounts == [250, 250])
     }
 
-    @Test func checkHabit_callsServices() async {
+    @Test func checkHabit_callsServices() async throws {
         let id = UUID()
-        await router.handle(.checkHabit(id: id))
+        try await router.handle(.checkHabit(id: id))
         #expect(writer.checkedHabits == [id])
     }
 
-    @Test func setFocusTrue_startsFreeSession() async {
-        await router.handle(.setFocus(true))
+    @Test func setFocusTrue_startsFreeSession() async throws {
+        try await router.handle(.setFocus(true))
         #expect(focus.requests == [true])
     }
 
-    @Test func setFocusFalse_stopsSession() async {
-        await router.handle(.setFocus(false))
+    @Test func setFocusFalse_stopsSession() async throws {
+        try await router.handle(.setFocus(false))
         #expect(focus.requests == [false])
     }
 
-    @Test func open_handsTheRouteToTheRouter() async {
-        await router.handle(.open(.shopping))
+    @Test func open_handsTheRouteToTheRouter() async throws {
+        try await router.handle(.open(.shopping))
         #expect(opener.routes == [.shopping])
         #expect(writer.waterAmounts.isEmpty && writer.checkedHabits.isEmpty && focus.requests.isEmpty)
     }
@@ -159,6 +164,47 @@ struct ControlActionBridgeTests {
         #expect(writer.waterAmounts == [500])
         #expect(focus.requests == [true])
         #expect(writer.checkedHabits == [habitID])
+    }
+
+    @Test func profileControlRoutesOnlyValidIdentitiesWithoutTouchingTheTimer() async throws {
+        let saved = ControlActionBridge.handler
+        defer { ControlActionBridge.handler = saved }
+        router.install()
+        let id = UUID()
+        let unconfigured = ControlSetProfileIntent(id: nil)
+        unconfigured.value = true
+        _ = try await unconfigured.perform()
+        unconfigured.profileID = "invalid"
+        _ = try await unconfigured.perform()
+        let configured = ControlSetProfileIntent(id: id)
+        configured.value = true
+        _ = try await configured.perform()
+        configured.value = false
+        _ = try await configured.perform()
+        #expect(focus.selections == [.setFocusProfile(id: id, enabled: true), .setFocusProfile(id: id, enabled: false)])
+        #expect(focus.requests.isEmpty && opener.routes.isEmpty)
+    }
+
+    @Test func profileControlPropagatesAStorageFailure() async {
+        let saved = ControlActionBridge.handler
+        defer { ControlActionBridge.handler = saved }
+        ControlActionBridge.handler = { _ in throw CocoaError(.fileWriteUnknown) }
+        let intent = ControlSetProfileIntent(id: UUID())
+        intent.value = true
+        await #expect(throws: CocoaError.self) { _ = try await intent.perform() }
+    }
+
+    @Test func profilePickerResolvesOnlyExistingIdentitiesEvenWithDuplicateNames() async throws {
+        let saved = FocusProfileEntitySource.profiles
+        defer { FocusProfileEntitySource.profiles = saved }
+        let first = ControlFocusProfile(id: UUID(), name: "Study")
+        let second = ControlFocusProfile(id: UUID(), name: "Study")
+        FocusProfileEntitySource.profiles = { [first, second] }
+        let query = FocusProfileEntityQuery()
+        let all = try await query.suggestedEntities()
+        #expect(all.map(\.id) == [first.id, second.id])
+        let requested = try await query.entities(for: [UUID(), second.id])
+        #expect(requested.map(\.id) == [second.id] && requested.first?.name == "Study")
     }
 
     @Test func handlerIsInstalledAtLaunch() {

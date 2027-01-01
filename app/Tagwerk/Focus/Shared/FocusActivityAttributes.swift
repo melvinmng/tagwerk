@@ -29,6 +29,8 @@ struct FocusActivityAttributes: ActivityAttributes {
     var isPomodoro: Bool
     /// Whether the session belongs to a task, so "Erledigt" has something to tick off; `nil` for an older activity.
     var hasTask: Bool? = nil
+    /// Older activities decode without an identity and are replaced on restore.
+    var sessionID: UUID? = nil
 }
 
 /// The link a tap on the Live Activity opens.

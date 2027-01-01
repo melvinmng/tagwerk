@@ -18,6 +18,7 @@ struct DayView: View {
     @State private var linkingToDeadline: CalendarEvent?
     @State private var unmarking: CalendarEvent?
     @State private var blockFor: TaskItem?
+    @State private var preparing: CalendarEvent?
     @State private var sheetEntry: DayEntry?
     /// The event whose travel time is edited from the travel menu (PL11b).
     @State private var editingTravel: CalendarEvent?
@@ -58,7 +59,17 @@ struct DayView: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { TravelSheetCloseButton() } }
             }
         }
-        .sheet(item: $sheetEntry) { entry in EntrySheet(entry: entry, model: model, onShowTask: onShowTask) }
+        .sheet(item: $preparing) { event in
+            NavigationStack {
+                MeetingPreparationView(event: event, model: model)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            SheetToolbarButton(.done) { preparing = nil }
+                        }
+                    }
+            }
+        }
+        .modifier(PlanEntryPresentation(entry: $sheetEntry, model: model, onShowTask: onShowTask))
         .sheet(item: $linkingToDeadline) { event in DeadlinePickerSheet(event: event, model: model) }
         .seriesMarkQuestion(isPresented: Binding(get: { markingSeries != nil }, set: { if !$0 { markingSeries = nil } }),
                             event: markingSeries, model: model)
@@ -117,8 +128,10 @@ struct DayView: View {
     private func summary(_ plan: DayPlan) -> some View {
         let today = model.scope == .day && plan.day == model.today
         CapacityCard(model: model, plan: plan) { editingHours = true }
+        LocalHelperButton(source: .day(model, plan.day))
         ExperimentDayCard(planning: model, plan: plan)
         if today {
+            MeetingPreparationCard(events: plan.events + plan.blocks, model: model) { preparing = $0 }
             RoutineCard(model: environment.routines, plan: plan)
         }
         DeadlineCard(model: model, actions: deadlineActions, day: plan.day)

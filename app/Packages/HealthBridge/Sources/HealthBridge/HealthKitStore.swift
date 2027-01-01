@@ -454,3 +454,67 @@ extension HealthKitStore {
 public enum HealthBridgeError: Error, Equatable, Sendable {
     case workoutNotSaved
 }
+
+extension HealthKitStore: SleepHealthStoring {
+    private static var sleepType: HKCategoryType { HKCategoryType(.sleepAnalysis) }
+
+    static func sleepTypes(for permission: SleepPermission) -> (share: Set<HKSampleType>, read: Set<HKObjectType>) {
+        switch permission {
+        case .read: ([], [sleepType])
+        case .write: ([sleepType], [])
+        }
+    }
+
+    public func requestSleepPermission(_ permission: SleepPermission) async throws {
+        guard Self.isAvailable else { throw SleepAccessError.unavailable }
+        let types = Self.sleepTypes(for: permission)
+        try await store.requestAuthorization(toShare: types.share, read: types.read)
+    }
+
+    private enum SleepAccessError: Error { case unavailable }
+
+    public func sleepWriteAccess() async -> HealthWriteAccess {
+        guard Self.isAvailable else { return .unavailable }
+        return HealthMapping.writeAccess(store.authorizationStatus(for: Self.sleepType))
+    }
+
+    public func foreignSleep(in interval: DateInterval) async throws -> [HealthSleepInterval] {
+        try Task.checkCancellation()
+        guard Self.isAvailable else { throw SleepAccessError.unavailable }
+        guard interval.duration > 0 else { return [] }
+        // Fetch overlapping samples in full. An overnight sample may start before the reporting period.
+        let period = HKQuery.predicateForSamples(withStart: interval.start, end: interval.end, options: [])
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.categorySample(type: Self.sleepType, predicate: period)], sortDescriptors: [])
+        do {
+            let samples = try await descriptor.result(for: store)
+            return samples.compactMap { sample in
+                HealthMapping.foreignSleep(value: sample.value, start: sample.startDate, end: sample.endDate,
+                                           metadata: sample.metadata, sourceBundleID: sample.sourceRevision.source.bundleIdentifier,
+                                           ownBundleID: ownBundleID)
+            }
+        } catch let error as HKError where error.code == .errorNoData {
+            return []
+        }
+    }
+
+    public func saveTimeInBed(id: UUID, start: Date, end: Date, timeZoneID: String?, version: Int) async throws -> Bool {
+        try Task.checkCancellation()
+        guard Self.isAvailable, start < end, mayWrite(type: Self.sleepType) else { return false }
+        let sample = HKCategorySample(type: Self.sleepType, value: HKCategoryValueSleepAnalysis.inBed.rawValue,
+                                      start: start, end: end, metadata: HealthMapping.sleepMetadata(
+                                        id: id, version: version, timeZoneID: timeZoneID))
+        try await store.save(sample)
+        return true
+    }
+
+    public func deleteTimeInBed(id: UUID) async throws -> Bool {
+        try Task.checkCancellation()
+        guard Self.isAvailable, mayWrite(type: Self.sleepType) else { return false }
+        let identifier = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier,
+                                                     allowedValues: [HealthMapping.sleepIdentifier(id)])
+        let own = NSCompoundPredicate(andPredicateWithSubpredicates: [HealthMapping.ownSourcePredicate(), identifier])
+        try await delete(type: Self.sleepType, predicate: own)
+        return true
+    }
+}

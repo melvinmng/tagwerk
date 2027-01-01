@@ -233,7 +233,7 @@ struct FocusTimerModelTests {
     private final class ProbeActivity: FocusActivityControlling {
         weak var model: FocusTimerModel?
         private(set) var presentedAtEnd: [Bool] = []
-        func adopt() -> Bool { false }
+        func adopt(for sessionID: UUID?) -> Bool { false }
         var duringStart: (@MainActor () async -> Void)?
         var duringUpdate: (@MainActor () async -> Void)?
         var duringEnd: (@MainActor () async -> Void)?

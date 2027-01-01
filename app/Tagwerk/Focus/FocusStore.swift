@@ -21,11 +21,16 @@ final class FocusStore {
 
     /// The session that has not ended yet; the newest one if a crash ever left several.
     func runningSession() -> FocusSessionRecord? {
+        try? fetchRunningSession()
+    }
+
+    /// A failed fetch must not look like permission to start another linked timer.
+    func fetchRunningSession() throws -> FocusSessionRecord? {
         _ = revision
         var descriptor = FetchDescriptor<FocusSessionRecord>(predicate: #Predicate { $0.outcomeRaw == nil && $0.endedAt == nil },
                                                              sortBy: [SortDescriptor(\.start, order: .reverse)])
         descriptor.fetchLimit = 1
-        return (try? context.fetch(descriptor))?.first
+        return try context.fetch(descriptor).first
     }
 
     /// Every session without an outcome, for cleaning up after a crash.
@@ -48,6 +53,19 @@ final class FocusStore {
             return
         }
         revision += 1
+    }
+
+    /// Include early stops, even when they were too short to earn a focus reward.
+    func readingSeconds(for id: UUID) throws -> Int {
+        _ = revision
+        let descriptor = FetchDescriptor<FocusSessionRecord>(predicate: #Predicate {
+            $0.readingID == id && $0.endedAt != nil
+        })
+        return try context.fetch(descriptor).reduce(0) { total, record in
+            let (seconds, overflow) = total.addingReportingOverflow(record.focusedSeconds)
+            guard !overflow, record.focusedSeconds >= 0 else { throw CocoaError(.fileReadCorruptFile) }
+            return seconds
+        }
     }
 
     /// Sessions of a task that ended after `since` (all of them without `since`), without the discarded ones.

@@ -39,8 +39,14 @@ struct FocusShieldStore {
     func replace(with state: FocusShieldState?, now: () -> Date) throws {
         do {
             try coordinate { url in
-                try persist(state, at: url)
-                apply(state?.activeExceptions(at: now()))
+                if let plan = state?.plan, let id = plan.selectionID {
+                    let tokens = try profileTokens(id, beside: url)
+                    try persist(state, at: url)
+                    apply(plan.isWorking(at: now()) ? tokens : nil)
+                } else {
+                    try persist(state, at: url)
+                    apply(state?.activeExceptions(at: now()))
+                }
             }
         } catch {
             apply(nil)
@@ -52,6 +58,17 @@ struct FocusShieldStore {
         try coordinate { url in
             guard var state = try load(url), let plan = state.plan, plan.owns(name) else { return }
             let date = now()
+            if let id = plan.selectionID {
+                // A missing, damaged or expired profile must never borrow the global exceptions.
+                if let tokens = try? profileTokens(id, beside: url), plan.work.contains(where: { $0.end > date }) {
+                    apply(plan.isWorking(at: now()) ? tokens : nil)
+                } else {
+                    apply(nil)
+                    state.plan = nil
+                    try persist(state, at: url)
+                }
+                return
+            }
             guard state.isEnabled, state.isConfigured else {
                 apply(nil)
                 state.plan = nil
@@ -77,6 +94,60 @@ struct FocusShieldStore {
             if state.exceptions != original { try persist(state, at: url) }
             apply(state.activeExceptions(at: now()))
         }
+    }
+
+    /// Selection files live under the same backup-excluded lock as the active plan.
+    func writeProfile(_ tokens: Set<ApplicationToken>) throws -> UUID {
+        return try coordinate { url in
+            let id = UUID()
+            let file = profileFile(id, beside: url)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try writeTokens(FocusProfileExceptions(id: id, tokens: tokens), to: file)
+            return id
+        }
+    }
+
+    /// On cold launch, verify local opt-in without asking Managed Settings to refresh before authorization.
+    func hasStoredProfile(_ id: UUID) -> Bool {
+        do {
+            try coordinate { url in
+                let stored = try storedProfile(at: profileFile(id, beside: url))
+                try stored.validate(for: id)
+            }
+            return true
+        } catch { return false }
+    }
+
+    func readProfile(_ id: UUID) throws -> Set<ApplicationToken> {
+        try coordinate { try profileTokens(id, beside: $0) }
+    }
+
+    func removeProfile(_ id: UUID) throws {
+        try coordinate { try FileManager.default.removeItem(at: profileFile(id, beside: $0)) }
+    }
+
+    func revokeProfiles() throws {
+        try coordinate { try FileManager.default.removeItem(at: $0.deletingLastPathComponent().appending(path: "profiles")) }
+    }
+
+    private func profileFile(_ id: UUID, beside url: URL) -> URL {
+        url.deletingLastPathComponent().appending(path: "profiles").appending(path: id.uuidString)
+    }
+
+    private func writeTokens(_ selection: FocusProfileExceptions<ApplicationToken>, to file: URL) throws {
+        try PropertyListEncoder().encode(selection).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    private func storedProfile(at file: URL) throws -> FocusProfileExceptions<ApplicationToken> {
+        try PropertyListDecoder().decode(FocusProfileExceptions<ApplicationToken>.self, from: Data(contentsOf: file))
+    }
+
+    private func profileTokens(_ id: UUID, beside url: URL) throws -> Set<ApplicationToken> {
+        let file = profileFile(id, beside: url)
+        let selection = try storedProfile(at: file)
+        let updated = try selection.refreshed(for: id, using: Self.refresh)
+        if updated.tokens != selection.tokens { try writeTokens(updated, to: file) }
+        return updated.tokens
     }
 
     static func refresh(_ exceptions: Set<ApplicationToken>) throws -> Set<ApplicationToken> {

@@ -64,6 +64,10 @@ public struct SearchDocument: Sendable {
         self.init(title: friendName, issueNumber: nil, fields: [])
     }
 
+    public init(bookTitle: String) {
+        self.init(title: bookTitle, issueNumber: nil, fields: [])
+    }
+
     public init(shoppingName: String, quantity: String?) {
         self.init(title: shoppingName, issueNumber: nil, fields: [(.quantity, quantity)])
     }

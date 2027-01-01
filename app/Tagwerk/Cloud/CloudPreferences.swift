@@ -57,6 +57,7 @@ struct CloudPreferences {
         add("planCalendarID", \.planCalendarID)
         add("deadlineCalendarIDs", \.deadlineCalendarIDs)
         add("defaultTaskMinutes", \.defaultTaskMinutes)
+        addOptionalValue("deadlineForecastEnabled", \.deadlineForecastEnabled)
         add("defaultEventMinutes", \.defaultEventMinutes)
         add("mergeDuplicateEvents", \.mergeDuplicateEvents)
         add("dayTimelineStyle", \.dayTimelineStyle)
@@ -161,6 +162,7 @@ struct CloudPreferences {
         addOptional("alarmModuleEnabled", \.alarmModuleEnabled)
         addOptional("friendsModuleEnabled", \.friendsModuleEnabled)
         addOptional("experimentsModuleEnabled", \.experimentsModuleEnabled)
+        addOptionalValue("decisionsModuleEnabled", \.decisionsModuleEnabled)
         addOptional("journalModuleEnabled", \.journalModuleEnabled)
         addOptional("bibleStudyModuleEnabled", \.bibleStudyModuleEnabled)
     }
@@ -183,5 +185,7 @@ struct CloudPreferences {
             }
             if try field.read(settings) != value { try field.apply(settings, value) }
         }
+        // A later module activation cannot renew the local notification consent.
+        if !settings.decisionsModuleEnabled { settings.decisionReviewNotifications = false }
     }
 }

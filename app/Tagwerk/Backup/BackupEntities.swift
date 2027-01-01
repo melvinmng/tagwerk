@@ -24,6 +24,7 @@ struct AppSettingsBackup: Codable, Equatable {
     var planCalendarID: String?
     var deadlineCalendarIDs: [String]?
     var defaultTaskMinutes: Int
+    var deadlineForecastEnabled: Bool?
     var defaultEventMinutes: Int?
     var mergeDuplicateEvents: Bool
     var dayTimelineStyle: String
@@ -196,6 +197,7 @@ struct AppSettingsBackup: Codable, Equatable {
         planCalendarID = record.planCalendarID
         deadlineCalendarIDs = record.deadlineCalendarIDs
         defaultTaskMinutes = record.defaultTaskMinutes
+        deadlineForecastEnabled = record.deadlineForecastEnabled
         defaultEventMinutes = record.defaultEventMinutes
         mergeDuplicateEvents = record.mergeDuplicateEvents
         dayTimelineStyle = record.dayTimelineStyle
@@ -343,6 +345,7 @@ struct AppSettingsBackup: Codable, Equatable {
         record.planCalendarID = planCalendarID
         record.deadlineCalendarIDs = deadlineCalendarIDs
         record.defaultTaskMinutes = defaultTaskMinutes
+        if let deadlineForecastEnabled { record.deadlineForecastEnabled = deadlineForecastEnabled }
         record.defaultEventMinutes = min(240, max(15, defaultEventMinutes ?? 60))
         record.mergeDuplicateEvents = mergeDuplicateEvents
         record.dayTimelineStyle = dayTimelineStyle
@@ -553,6 +556,20 @@ struct BackupEntities: Codable, Equatable {
     var taskLoads: [TaskLoadBackup]?
     /// Optional: alarm configurations stored outside SwiftData. Older files omit this list and leave existing alarms untouched.
     var wakePlans: [WakePlan]?
+    /// Only encrypted archives carry this list. Missing preserves the local history.
+    var sleepNights: [SleepNightBackup]?
+    /// Only the encrypted writer supplies this group. Missing preserves the entire local collection.
+    var recall: RecallArchive?
+    /// Missing leaves both experiment tables intact. An encrypted empty list explicitly clears both.
+    var experiments: [ExperimentBackup]?
+    /// Older archives omit this key. An encrypted, explicitly empty list clears the library.
+    var playbooks: [PlaybookBackup]?
+    /// Encrypted archives only. Absence preserves all existing goals, an empty array clears them.
+    var studyGoals: [StudyGoalBackup]?
+    /// Cards and their module preference travel together in encrypted files only.
+    var decisions: DecisionArchive?
+    /// A missing catalog keeps local profiles. Only an encrypted file can explicitly clear them.
+    var focusProfiles: FocusProfileCatalog?
 
     init() {}
 
@@ -610,88 +627,135 @@ struct BackupEntities: Codable, Equatable {
         taskActivities = try container.decodeIfPresent([TaskActivityBackup].self, forKey: .taskActivities)
         taskLoads = try container.decodeIfPresent([TaskLoadBackup].self, forKey: .taskLoads)
         waitingMarks = try container.decodeIfPresent([WaitingMarkBackup].self, forKey: .waitingMarks)
+        if container.contains(.decisions) { decisions = try container.decode(DecisionArchive.self, forKey: .decisions) }
+        if container.contains(.recall) { recall = try container.decode(RecallArchive.self, forKey: .recall) }
         wakePlans = try container.decodeIfPresent([WakePlan].self, forKey: .wakePlans)
+        sleepNights = try container.decodeIfPresent([SleepNightBackup].self, forKey: .sleepNights)
+        if let sleepNights { try SleepNightBackup.validate(sleepNights) }
+        if container.contains(.focusProfiles) {
+            let catalog = try container.decode(FocusProfileCatalog.self, forKey: .focusProfiles)
+            try catalog.validateImport()
+            focusProfiles = catalog
+        }
+        if container.contains(.experiments) {
+            let values = try container.decode([ExperimentBackup].self, forKey: .experiments)
+            _ = try ExperimentBackup.validated(values)
+            experiments = values
+        }
+        if container.contains(.playbooks) {
+            let values = try container.decode([PlaybookBackup].self, forKey: .playbooks)
+            try PlaybookBackup.validate(values)
+            playbooks = values
+        }
+        studyGoals = try container.decodeIfPresent([StudyGoalBackup].self, forKey: .studyGoals)
+        if let studyGoals { try StudyGoalBackup.validate(studyGoals) }
     }
 
     /// Model names of everything the file holds, for the completeness check against the schema.
-    static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, FriendBackup.modelName, FriendContactBackup.modelName, FinanceAccountBackup.modelName, FinanceBalanceBackup.modelName, FinanceRecurringBackup.modelName, FinancePlannedItemBackup.modelName, FinanceGoalBackup.modelName, FinanceCalculationBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName, WaitingMarkBackup.modelName, TaskLoadBackup.modelName]
+    static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, FriendBackup.modelName, FriendContactBackup.modelName, FinanceAccountBackup.modelName, FinanceBalanceBackup.modelName, FinanceRecurringBackup.modelName, FinancePlannedItemBackup.modelName, FinanceGoalBackup.modelName, FinanceCalculationBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName, WaitingMarkBackup.modelName, TaskLoadBackup.modelName, SleepNightBackup.modelName,
+        RecallDeckBackup.modelName, RecallCardBackup.modelName,
+        ExperimentBackup.modelName, ExperimentBackup.dayModelName,
+        PlaybookBackup.modelName,
+        StudyGoalBackup.modelName, DecisionBackup.modelName]
+}
+
+/// A failed read must never become an empty table in a backup.
+@MainActor
+protocol BackupRecordSource {
+    func backupRecords<Record: PersistentModel>(_ type: Record.Type) throws -> [Record]
+}
+
+extension ModelContext: BackupRecordSource {
+    func backupRecords<Record: PersistentModel>(_ type: Record.Type) throws -> [Record] {
+        try fetch(FetchDescriptor<Record>())
+    }
 }
 
 extension BackupEntities {
     /// All records of the models in the backup. `includePrivate: false` leaves out journal and Bible Study content: the notes of
     /// those kinds, their system folders, the sessions and the attachments of those notes. `includeFinance: false` leaves the six
-    /// finance lists empty and the finance settings out. `attachments` supplies the bytes of the attachments; without it the file
-    /// holds none.
+    /// finance lists empty and the finance settings out. Every included attachment must match its recorded size.
     @MainActor
-    init(collecting context: ModelContext, settings: AppSettings, includePrivate: Bool, includeFinance: Bool = false,
-         attachments: NoteAttachmentStore? = nil, wakePlans: [WakePlan]? = nil) {
+    init(collecting source: any BackupRecordSource, settings: AppSettings, includePrivate: Bool, includeFinance: Bool = false,
+         attachments: NoteAttachmentStore? = nil, wakePlans: [WakePlan]? = nil) throws {
         self.init()
         self.settings = AppSettingsBackup(settings)
-        localTasks = Self.fetch(LocalTask.self, in: context).map(LocalTaskBackup.init)
-        localOccurrenceCompletions = Self.fetch(LocalOccurrenceCompletion.self, in: context).map(LocalOccurrenceCompletionBackup.init)
-        dayAssignments = Self.fetch(DayAssignment.self, in: context).map(DayAssignmentBackup.init)
-        dayOverrides = Self.fetch(DayOverrideRecord.self, in: context).map(DayOverrideBackup.init)
-        reminderEstimates = Self.fetch(ReminderEstimateRecord.self, in: context).map(ReminderEstimateBackup.init)
-        eventTaskLinks = Self.fetch(EventTaskLink.self, in: context).map(EventTaskLinkBackup.init)
-        recurringEffortValues = Self.fetch(RecurringEffortValue.self, in: context).map(RecurringEffortValueBackup.init)
-        recurringEffortOverrides = Self.fetch(RecurringEffortOverride.self, in: context).map(RecurringEffortOverrideBackup.init)
-        recurringOccurrencesDone = Self.fetch(RecurringOccurrenceDone.self, in: context).map(RecurringOccurrenceDoneBackup.init)
-        dayLunches = Self.fetch(DayLunchRecord.self, in: context).map(DayLunchBackup.init)
-        eventAvailabilityMarks = Self.fetch(EventAvailabilityMark.self, in: context).map(EventAvailabilityMarkBackup.init)
-        eventMergeDecisions = Self.fetch(EventMergeDecision.self, in: context).map(EventMergeDecisionBackup.init)
-        eventTravelOverrides = Self.fetch(EventTravelOverride.self, in: context).map(EventTravelOverrideBackup.init)
-        reminderOverrides = Self.fetch(ReminderOverrideRecord.self, in: context).map(ReminderOverrideBackup.init)
-        eventDeadlineMarks = Self.fetch(EventDeadlineMark.self, in: context).map(EventDeadlineMarkBackup.init)
-        deadlineEventLinks = Self.fetch(DeadlineEventLink.self, in: context).map(DeadlineEventLinkBackup.init)
-        deadlineSuggestionDismissals = Self.fetch(DeadlineSuggestionDismissal.self, in: context).map(DeadlineSuggestionDismissalBackup.init)
-        meals = Self.fetch(MealRecord.self, in: context).map(MealBackup.init)
-        drinks = Self.fetch(DrinkRecord.self, in: context).map(DrinkBackup.init)
-        workouts = Self.fetch(WorkoutRecord.self, in: context).map(WorkoutBackup.init)
-        weights = Self.fetch(WeightRecord.self, in: context).map(WeightBackup.init)
-        shoppingCategories = Self.fetch(ShoppingCategory.self, in: context).map(ShoppingCategoryBackup.init)
-        shoppingAssignments = Self.fetch(ShoppingAssignment.self, in: context).map(ShoppingAssignmentBackup.init)
-        let allFolders = Self.fetch(NoteFolderRecord.self, in: context)
+        localTasks = try source.backupRecords(LocalTask.self).map(LocalTaskBackup.init)
+        localOccurrenceCompletions = try source.backupRecords(LocalOccurrenceCompletion.self).map(LocalOccurrenceCompletionBackup.init)
+        dayAssignments = try source.backupRecords(DayAssignment.self).map(DayAssignmentBackup.init)
+        dayOverrides = try source.backupRecords(DayOverrideRecord.self).map(DayOverrideBackup.init)
+        reminderEstimates = try source.backupRecords(ReminderEstimateRecord.self).map(ReminderEstimateBackup.init)
+        eventTaskLinks = try source.backupRecords(EventTaskLink.self).map(EventTaskLinkBackup.init)
+        recurringEffortValues = try source.backupRecords(RecurringEffortValue.self).map(RecurringEffortValueBackup.init)
+        recurringEffortOverrides = try source.backupRecords(RecurringEffortOverride.self).map(RecurringEffortOverrideBackup.init)
+        recurringOccurrencesDone = try source.backupRecords(RecurringOccurrenceDone.self).map(RecurringOccurrenceDoneBackup.init)
+        dayLunches = try source.backupRecords(DayLunchRecord.self).map(DayLunchBackup.init)
+        eventAvailabilityMarks = try source.backupRecords(EventAvailabilityMark.self).map(EventAvailabilityMarkBackup.init)
+        eventMergeDecisions = try source.backupRecords(EventMergeDecision.self).map(EventMergeDecisionBackup.init)
+        eventTravelOverrides = try source.backupRecords(EventTravelOverride.self).map(EventTravelOverrideBackup.init)
+        reminderOverrides = try source.backupRecords(ReminderOverrideRecord.self).map(ReminderOverrideBackup.init)
+        eventDeadlineMarks = try source.backupRecords(EventDeadlineMark.self).map(EventDeadlineMarkBackup.init)
+        deadlineEventLinks = try source.backupRecords(DeadlineEventLink.self).map(DeadlineEventLinkBackup.init)
+        deadlineSuggestionDismissals = try source.backupRecords(DeadlineSuggestionDismissal.self).map(DeadlineSuggestionDismissalBackup.init)
+        meals = try source.backupRecords(MealRecord.self).map(MealBackup.init)
+        drinks = try source.backupRecords(DrinkRecord.self).map(DrinkBackup.init)
+        workouts = try source.backupRecords(WorkoutRecord.self).map(WorkoutBackup.init)
+        weights = try source.backupRecords(WeightRecord.self).map(WeightBackup.init)
+        shoppingCategories = try source.backupRecords(ShoppingCategory.self).map(ShoppingCategoryBackup.init)
+        shoppingAssignments = try source.backupRecords(ShoppingAssignment.self).map(ShoppingAssignmentBackup.init)
+        let allFolders = try source.backupRecords(NoteFolderRecord.self)
         let privateFolderIDs = Self.privateBackupFolderIDs(in: allFolders.map(\.info))
-        notes = Self.fetch(NoteRecord.self, in: context)
+        notes = try source.backupRecords(NoteRecord.self)
             .filter { includePrivate || Self.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: privateFolderIDs) }
             .map(NoteBackup.init)
         noteFolders = allFolders
             .filter { includePrivate || !privateFolderIDs.contains($0.id) }
             .map(NoteFolderBackup.init)
         let keptNoteIDs = Set(notes.map(\.id))
-        noteAttachments = attachments.map { store in
-            store.records().filter { $0.noteID.map(keptNoteIDs.contains) ?? false }
-                .compactMap { record in store.data(for: record.id).map { NoteAttachmentBackup(record, data: $0) } }
-        } ?? []
-        bibleStudySessions = includePrivate ? Self.fetch(BibleStudySessionRecord.self, in: context).map(BibleStudySessionBackup.init) : []
-        bibleReadingPlans = includePrivate ? Self.fetch(BibleReadingPlanRecord.self, in: context).map(BibleReadingPlanBackup.init) : []
-        friends = Self.fetch(FriendRecord.self, in: context).map(FriendBackup.init)
-        friendContacts = Self.fetch(FriendContactRecord.self, in: context).map(FriendContactBackup.init)
-        if includeFinance {
-            financeAccounts = Self.fetch(FinanceAccountRecord.self, in: context).map(FinanceAccountBackup.init)
-            financeBalances = Self.fetch(FinanceBalanceRecord.self, in: context).map(FinanceBalanceBackup.init)
-            financeRecurring = Self.fetch(FinanceRecurringRecord.self, in: context).map(FinanceRecurringBackup.init)
-            financePlannedItems = Self.fetch(FinancePlannedItemRecord.self, in: context).map(FinancePlannedItemBackup.init)
-            financeGoals = Self.fetch(FinanceGoalRecord.self, in: context).map(FinanceGoalBackup.init)
-            financeCalculations = Self.fetch(FinanceCalculationRecord.self, in: context).map(FinanceCalculationBackup.init)
-            financeSettings = FinanceSettingsBackup(settings)
+        // Do not open files for excluded private notes or orphaned records.
+        for record in try source.backupRecords(NoteAttachmentRecord.self) {
+            guard let noteID = record.noteID, keptNoteIDs.contains(noteID) else { continue }
+            guard let attachments,
+                  let data = try? Data(contentsOf: attachments.fileURL(for: record)),
+                  data.count == record.byteCount else { throw BackupService.BackupError.attachmentUnavailable }
+            noteAttachments.append(NoteAttachmentBackup(record, data: data))
         }
-        habits = Self.fetch(HabitRecord.self, in: context).map(HabitBackup.init)
-        habitChecks = Self.fetch(HabitCheckRecord.self, in: context).map(HabitCheckBackup.init)
-        routineDays = Self.fetch(RoutineDayRecord.self, in: context).map(RoutineDayBackup.init)
-        eveningChecklistItems = Self.fetch(EveningChecklistItemRecord.self, in: context).map(EveningChecklistItemBackup.init)
-        focusMarks = Self.fetch(FocusMarkRecord.self, in: context).map(FocusMarkBackup.init)
+        bibleStudySessions = includePrivate ? try source.backupRecords(BibleStudySessionRecord.self).map(BibleStudySessionBackup.init) : []
+        bibleReadingPlans = includePrivate ? try source.backupRecords(BibleReadingPlanRecord.self).map(BibleReadingPlanBackup.init) : []
+        friends = try source.backupRecords(FriendRecord.self).map(FriendBackup.init)
+        friendContacts = try source.backupRecords(FriendContactRecord.self).map(FriendContactBackup.init)
+        if includeFinance {
+            financeAccounts = try source.backupRecords(FinanceAccountRecord.self).map(FinanceAccountBackup.init)
+            financeBalances = try source.backupRecords(FinanceBalanceRecord.self).map(FinanceBalanceBackup.init)
+            financeRecurring = try source.backupRecords(FinanceRecurringRecord.self).map(FinanceRecurringBackup.init)
+            financePlannedItems = try source.backupRecords(FinancePlannedItemRecord.self).map(FinancePlannedItemBackup.init)
+            financeGoals = try source.backupRecords(FinanceGoalRecord.self).map(FinanceGoalBackup.init)
+            financeCalculations = try source.backupRecords(FinanceCalculationRecord.self).map(FinanceCalculationBackup.init)
+            if settings.financeEnabled || hasFinanceRecords {
+                financeSettings = FinanceSettingsBackup(settings)
+            }
+        }
+        habits = try source.backupRecords(HabitRecord.self).map(HabitBackup.init)
+        habitChecks = try source.backupRecords(HabitCheckRecord.self).map(HabitCheckBackup.init)
+        routineDays = try source.backupRecords(RoutineDayRecord.self).map(RoutineDayBackup.init)
+        eveningChecklistItems = try source.backupRecords(EveningChecklistItemRecord.self).map(EveningChecklistItemBackup.init)
+        focusMarks = try source.backupRecords(FocusMarkRecord.self).map(FocusMarkBackup.init)
         // Only closed sessions: a running one is device-bound state and is left out.
-        focusSessions = Self.fetch(FocusSessionRecord.self, in: context).filter { $0.outcomeRaw != nil }.map(FocusSessionBackup.init)
-        effortSamples = Self.fetch(EffortSampleRecord.self, in: context).map(EffortSampleBackup.init)
-        weekReflections = Self.fetch(WeekReflectionRecord.self, in: context).map(WeekReflectionBackup.init)
-        goalPlans = Self.fetch(GoalPlanRecord.self, in: context).map(GoalPlanBackup.init)
-        dayHealth = Self.fetch(DayHealthRecord.self, in: context).map(DayHealthBackup.init)
-        foods = Self.fetch(FoodRecord.self, in: context).map(FoodBackup.init)
-        taskActivities = Self.fetch(TaskActivityRecord.self, in: context).map(TaskActivityBackup.init)
-        waitingMarks = Self.fetch(WaitingMark.self, in: context).map(WaitingMarkBackup.init)
-        taskLoads = Self.fetch(TaskLoadRecord.self, in: context).map(TaskLoadBackup.init)
+        focusSessions = try source.backupRecords(FocusSessionRecord.self).filter { $0.outcomeRaw != nil }.map(FocusSessionBackup.init)
+        effortSamples = try source.backupRecords(EffortSampleRecord.self).map(EffortSampleBackup.init)
+        weekReflections = try source.backupRecords(WeekReflectionRecord.self).map(WeekReflectionBackup.init)
+        goalPlans = try source.backupRecords(GoalPlanRecord.self).map(GoalPlanBackup.init)
+        dayHealth = try source.backupRecords(DayHealthRecord.self).map(DayHealthBackup.init)
+        foods = try source.backupRecords(FoodRecord.self).map(FoodBackup.init)
+        taskActivities = try source.backupRecords(TaskActivityRecord.self).map(TaskActivityBackup.init)
+        waitingMarks = try source.backupRecords(WaitingMark.self).map(WaitingMarkBackup.init)
+        taskLoads = try source.backupRecords(TaskLoadRecord.self).map(TaskLoadBackup.init)
         self.wakePlans = wakePlans
+    }
+
+    var hasFinanceRecords: Bool {
+        !financeAccounts.isEmpty || !financeBalances.isEmpty || !financeRecurring.isEmpty ||
+            !financePlannedItems.isEmpty || !financeGoals.isEmpty || !financeCalculations.isEmpty
     }
 
     /// Replaces the data of every model in the file with the content of the file. The settings record is updated in place. When
@@ -700,13 +764,14 @@ extension BackupEntities {
     /// data (`BackupService.Header.includesFinance`): only then are the six finance models replaced and the finance settings applied;
     /// otherwise everything financial on this device stays as it is.
     ///
-    /// Nothing outside the store changes before the records are saved: the settings are applied and the files of the replaced
+    /// Finance settings are committed with their records. General settings are applied and the files of the replaced
     /// attachments are removed only after the final save succeeded. If a step after the first save throws, the previous
     /// settings are put back and the attachment files written so far are removed; the records themselves come back from the
     /// caller's safety copy (see `BackupService.restore`).
     @MainActor
     func restore(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, replaceFinance: Bool = false,
-                 attachments: NoteAttachmentStore? = nil) throws {
+                 attachments: NoteAttachmentStore? = nil, pendingReadingIDs: Set<UUID>? = nil,
+                 didSaveDeletions: () -> Void = {}) throws {
         let previousSettings = AppSettingsBackup(settings)
         let previousFinanceSettings = FinanceSettingsBackup(settings)
         let previousGoalPlansMigrated = settings.goalPlansMigrated
@@ -714,8 +779,9 @@ extension BackupEntities {
         var writtenAttachmentFiles: [URL] = []
         do {
             try replaceEntities(into: context, settings: settings, replacePrivate: replacePrivate, replaceFinance: replaceFinance,
-                                attachments: attachments,
-                                obsoleteAttachmentFiles: &obsoleteAttachmentFiles, writtenAttachmentFiles: &writtenAttachmentFiles)
+                                attachments: attachments, pendingReadingIDs: pendingReadingIDs,
+                                obsoleteAttachmentFiles: &obsoleteAttachmentFiles, writtenAttachmentFiles: &writtenAttachmentFiles,
+                                didSaveDeletions: didSaveDeletions)
         } catch {
             // Files of the old attachments stay: the safety copy needs them and a record may still point at them.
             let keep = Set(obsoleteAttachmentFiles)
@@ -724,7 +790,6 @@ extension BackupEntities {
         }
         // The entities are persisted: the settings and the cleanup of the disk follow.
         self.settings?.apply(to: settings)
-        if replaceFinance { financeSettings?.apply(to: settings) }
         // A file without goal plans: the plans of this device would not match the restored single goals, so the first plan is
         // rebuilt from them.
         if goalPlans == nil { settings.goalPlansMigrated = false }
@@ -744,86 +809,89 @@ extension BackupEntities {
 
     @MainActor
     private func replaceEntities(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, replaceFinance: Bool,
-                                 attachments: NoteAttachmentStore?, obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL]) throws {
-        let existingFolders = Self.fetch(NoteFolderRecord.self, in: context)
+                                 attachments: NoteAttachmentStore?, pendingReadingIDs: Set<UUID>?,
+                                 obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL],
+                                 didSaveDeletions: () -> Void) throws {
+        // Validate provenance and local UUID collisions before the first destructive save.
+        if let studyGoals { try StudyGoalBackup.replace(studyGoals, in: context) }
+        if let sleepNights { try SleepNightBackup.replace(sleepNights, in: context) }
+        if let experiments { try ExperimentBackup.replace(experiments, in: context) }
+        if let playbooks { try PlaybookBackup.replace(playbooks, in: context) }
+        let existingFolders = try context.backupRecords(NoteFolderRecord.self)
         let existingPrivateFolders = Self.privateBackupFolderIDs(in: existingFolders.map(\.info))
-        // Private notes and folders that stay on this device keep their IDs: a file that holds the same ID (a note moved into the
-        // journal after the backup was written) must not insert a second record or overwrite the private one.
-        let keptNoteIDs = Set(Self.fetch(NoteRecord.self, in: context)
-            .filter { !(replacePrivate || Self.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: existingPrivateFolders)) }
+        // Preserve private notes even if the incoming file has a note with the same ID.
+        let existingNotes = try context.backupRecords(NoteRecord.self)
+        let keptNoteIDs = Set(existingNotes
+            .filter { !replacePrivate && !Self.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: existingPrivateFolders) }
             .map(\.id))
         let keptFolderIDs: Set<UUID> = replacePrivate ? [] : existingPrivateFolders
         if let attachments {
-            // The attachments of notes that stay on this device (private notes not in the file) stay too.
-            let protectedNoteIDs = Set(Self.fetch(NoteRecord.self, in: context)
-                .filter { !replacePrivate && !Self.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: existingPrivateFolders) }
-                .map(\.id))
-            // Only the records go now; their files are removed once the replacement is saved.
-            obsoleteAttachmentFiles = attachments.stageDelete(
-                ids: attachments.records().filter { $0.noteID.map { !protectedNoteIDs.contains($0) } ?? true }.map(\.id))
+            // Only stage files belonging to notes covered by the safety copy. Orphans are handled by the notes store.
+            let replacedIDs = Set(existingNotes.map(\.id)).subtracting(keptNoteIDs)
+            obsoleteAttachmentFiles = try attachments.stageDelete(noteIDs: replacedIDs)
         }
-        Self.delete(LocalTask.self, in: context) { _ in true }
-        Self.delete(LocalOccurrenceCompletion.self, in: context) { _ in true }
-        Self.delete(DayAssignment.self, in: context) { _ in true }
-        Self.delete(DayOverrideRecord.self, in: context) { _ in true }
-        Self.delete(ReminderEstimateRecord.self, in: context) { _ in true }
-        Self.delete(EventTaskLink.self, in: context) { _ in true }
-        Self.delete(RecurringEffortValue.self, in: context) { _ in true }
-        Self.delete(RecurringEffortOverride.self, in: context) { _ in true }
-        Self.delete(RecurringOccurrenceDone.self, in: context) { _ in true }
-        Self.delete(DayLunchRecord.self, in: context) { _ in true }
-        Self.delete(EventAvailabilityMark.self, in: context) { _ in true }
-        Self.delete(EventMergeDecision.self, in: context) { _ in true }
-        Self.delete(EventTravelOverride.self, in: context) { _ in true }
-        Self.delete(ReminderOverrideRecord.self, in: context) { _ in true }
-        Self.delete(EventDeadlineMark.self, in: context) { _ in true }
-        Self.delete(DeadlineEventLink.self, in: context) { _ in true }
-        Self.delete(DeadlineSuggestionDismissal.self, in: context) { _ in true }
-        Self.delete(MealRecord.self, in: context) { _ in true }
-        Self.delete(DrinkRecord.self, in: context) { _ in true }
-        Self.delete(WorkoutRecord.self, in: context) { _ in true }
+        try Self.deleteAll(LocalTask.self, in: context)
+        try Self.deleteAll(LocalOccurrenceCompletion.self, in: context)
+        try Self.deleteAll(DayAssignment.self, in: context)
+        try Self.deleteAll(DayOverrideRecord.self, in: context)
+        try Self.deleteAll(ReminderEstimateRecord.self, in: context)
+        try Self.deleteAll(EventTaskLink.self, in: context)
+        try Self.deleteAll(RecurringEffortValue.self, in: context)
+        try Self.deleteAll(RecurringEffortOverride.self, in: context)
+        try Self.deleteAll(RecurringOccurrenceDone.self, in: context)
+        try Self.deleteAll(DayLunchRecord.self, in: context)
+        try Self.deleteAll(EventAvailabilityMark.self, in: context)
+        try Self.deleteAll(EventMergeDecision.self, in: context)
+        try Self.deleteAll(EventTravelOverride.self, in: context)
+        try Self.deleteAll(ReminderOverrideRecord.self, in: context)
+        try Self.deleteAll(EventDeadlineMark.self, in: context)
+        try Self.deleteAll(DeadlineEventLink.self, in: context)
+        try Self.deleteAll(DeadlineSuggestionDismissal.self, in: context)
+        try Self.deleteAll(MealRecord.self, in: context)
+        try Self.deleteAll(DrinkRecord.self, in: context)
+        try Self.deleteAll(WorkoutRecord.self, in: context)
         // Files from before the body weights leave those of this device untouched.
-        if weights != nil { Self.delete(WeightRecord.self, in: context) { _ in true } }
-        Self.delete(ShoppingCategory.self, in: context) { _ in true }
-        Self.delete(ShoppingAssignment.self, in: context) { _ in true }
-        Self.delete(NoteRecord.self, in: context) { replacePrivate || Self.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: existingPrivateFolders) }
-        Self.delete(NoteFolderRecord.self, in: context) { replacePrivate || !existingPrivateFolders.contains($0.id) }
-        if replacePrivate { Self.delete(BibleStudySessionRecord.self, in: context) { _ in true } }
-        if replacePrivate { Self.delete(BibleReadingPlanRecord.self, in: context) { _ in true } }
-        Self.delete(FriendRecord.self, in: context) { _ in true }
-        Self.delete(FriendContactRecord.self, in: context) { _ in true }
-        // A file without finance data leaves the finance data of this device alone: it is a plain file, or one from before the area.
-        if replaceFinance {
-            Self.delete(FinanceAccountRecord.self, in: context) { _ in true }
-            Self.delete(FinanceBalanceRecord.self, in: context) { _ in true }
-            Self.delete(FinanceRecurringRecord.self, in: context) { _ in true }
-            Self.delete(FinancePlannedItemRecord.self, in: context) { _ in true }
-            Self.delete(FinanceGoalRecord.self, in: context) { _ in true }
-            Self.delete(FinanceCalculationRecord.self, in: context) { _ in true }
+        if weights != nil { try Self.deleteAll(WeightRecord.self, in: context) }
+        try Self.deleteAll(ShoppingCategory.self, in: context)
+        try Self.deleteAll(ShoppingAssignment.self, in: context)
+        for note in existingNotes where !keptNoteIDs.contains(note.id) { context.delete(note) }
+        for folder in existingFolders where !keptFolderIDs.contains(folder.id) { context.delete(folder) }
+        if replacePrivate { try Self.deleteAll(BibleStudySessionRecord.self, in: context) }
+        if replacePrivate { try Self.deleteAll(BibleReadingPlanRecord.self, in: context) }
+        try Self.deleteAll(FriendRecord.self, in: context)
+        try Self.deleteAll(FriendContactRecord.self, in: context)
+        try Self.deleteAll(HabitRecord.self, in: context)
+        try Self.deleteAll(HabitCheckRecord.self, in: context)
+        try Self.deleteAll(RoutineDayRecord.self, in: context)
+        try Self.deleteAll(EveningChecklistItemRecord.self, in: context)
+        try Self.deleteAll(FocusMarkRecord.self, in: context)
+        // Local drafts own their elapsed time, including early stops. Keep the original rows
+        // even on ID collisions. Without a readable library, retain all linked rows.
+        var keptSessionIDs = Set<UUID>()
+        if focusSessions != nil {
+            for session in try context.backupRecords(FocusSessionRecord.self) {
+                let pending = session.readingID.map { pendingReadingIDs?.contains($0) ?? true } ?? false
+                if session.outcomeRaw == nil || pending { keptSessionIDs.insert(session.id) }
+                else { context.delete(session) }
+            }
         }
-        Self.delete(HabitRecord.self, in: context) { _ in true }
-        Self.delete(HabitCheckRecord.self, in: context) { _ in true }
-        Self.delete(RoutineDayRecord.self, in: context) { _ in true }
-        Self.delete(EveningChecklistItemRecord.self, in: context) { _ in true }
-        Self.delete(FocusMarkRecord.self, in: context) { _ in true }
-        // A running focus session belongs to the live timer of this device and stays; only closed sessions are replaced. Files
-        // from before the focus data was part of the backup leave the sessions and samples of this device untouched.
-        if focusSessions != nil { Self.delete(FocusSessionRecord.self, in: context) { $0.outcomeRaw != nil } }
-        if effortSamples != nil { Self.delete(EffortSampleRecord.self, in: context) { _ in true } }
-        Self.delete(WeekReflectionRecord.self, in: context) { _ in true }
-        Self.delete(GoalPlanRecord.self, in: context) { _ in true }
+        if effortSamples != nil { try Self.deleteAll(EffortSampleRecord.self, in: context) }
+        try Self.deleteAll(WeekReflectionRecord.self, in: context)
+        try Self.deleteAll(GoalPlanRecord.self, in: context)
         // Files from before the stored Health values leave those of this device untouched.
-        if dayHealth != nil { Self.delete(DayHealthRecord.self, in: context) { _ in true } }
+        if dayHealth != nil { try Self.deleteAll(DayHealthRecord.self, in: context) }
         // Files from before "Meine Lebensmittel" leave the foods of this device untouched.
-        if foods != nil { Self.delete(FoodRecord.self, in: context) { _ in true } }
+        if foods != nil { try Self.deleteAll(FoodRecord.self, in: context) }
         // Files from before the project progress leave the activity log of this device untouched.
-        if taskActivities != nil { Self.delete(TaskActivityRecord.self, in: context) { _ in true } }
+        if taskActivities != nil { try Self.deleteAll(TaskActivityRecord.self, in: context) }
         // Files from before "Warte auf" leave the waiting marks of this device untouched.
-        if waitingMarks != nil { Self.delete(WaitingMark.self, in: context) { _ in true } }
+        if waitingMarks != nil { try Self.deleteAll(WaitingMark.self, in: context) }
         // Files from before the task load ratings leave the ratings of this device untouched.
-        if taskLoads != nil { Self.delete(TaskLoadRecord.self, in: context) { _ in true } }
+        if taskLoads != nil { try Self.deleteAll(TaskLoadRecord.self, in: context) }
         // Unique keys of the old records must be gone before records with the same keys come in.
         try context.save()
+        // All tables above share this first commit. A failed save still only needs a context rollback.
+        didSaveDeletions()
         for item in localTasks { context.insert(item.makeRecord()) }
         for item in localOccurrenceCompletions { context.insert(item.makeRecord()) }
         for item in dayAssignments { context.insert(item.makeRecord()) }
@@ -869,7 +937,16 @@ extension BackupEntities {
         if replacePrivate { for item in bibleReadingPlans { context.insert(item.makeRecord()) } }
         for item in friends { context.insert(item.makeRecord()) }
         for item in friendContacts { context.insert(item.makeRecord()) }
+        // Finance IDs have no uniqueness constraint. Keep deletion, insertion and preferences
+        // in the same commit, even if a different table requires an earlier deletion pass.
         if replaceFinance {
+            try Self.deleteAll(FinanceAccountRecord.self, in: context)
+            try Self.deleteAll(FinanceBalanceRecord.self, in: context)
+            try Self.deleteAll(FinanceRecurringRecord.self, in: context)
+            try Self.deleteAll(FinancePlannedItemRecord.self, in: context)
+            try Self.deleteAll(FinanceGoalRecord.self, in: context)
+            try Self.deleteAll(FinanceCalculationRecord.self, in: context)
+            financeSettings?.apply(to: settings)
             for item in financeAccounts { context.insert(item.makeRecord()) }
             for item in financeBalances { context.insert(item.makeRecord()) }
             for item in financeRecurring { context.insert(item.makeRecord()) }
@@ -882,7 +959,6 @@ extension BackupEntities {
         for item in routineDays { context.insert(item.makeRecord()) }
         for item in eveningChecklistItems { context.insert(item.makeRecord()) }
         for item in focusMarks { context.insert(item.makeRecord()) }
-        let keptSessionIDs = Set(Self.fetch(FocusSessionRecord.self, in: context).map(\.id))
         for item in focusSessions ?? [] where item.outcomeRaw != nil && !keptSessionIDs.contains(item.id) { context.insert(item.makeRecord()) }
         for item in effortSamples ?? [] { context.insert(item.makeRecord()) }
         for item in weekReflections { context.insert(item.makeRecord()) }
@@ -915,12 +991,7 @@ extension BackupEntities {
     }
 
     @MainActor
-    private static func fetch<Record: PersistentModel>(_ type: Record.Type, in context: ModelContext) -> [Record] {
-        (try? context.fetch(FetchDescriptor<Record>())) ?? []
-    }
-
-    @MainActor
-    private static func delete<Record: PersistentModel>(_ type: Record.Type, in context: ModelContext, where matches: (Record) -> Bool) {
-        for record in fetch(type, in: context) where matches(record) { context.delete(record) }
+    private static func deleteAll<Record: PersistentModel>(_ type: Record.Type, in context: ModelContext) throws {
+        for record in try context.backupRecords(type) { context.delete(record) }
     }
 }

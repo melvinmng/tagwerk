@@ -70,13 +70,13 @@ targets:
         NSRemindersFullAccessUsageDescription: "Tagwerk liest und bearbeitet deine Erinnerungen, um sie mit deinen anderen Aufgaben zusammenzuführen."
         NSContactsUsageDescription: "Tagwerk durchsucht freigegebene Kontakte lokal nach Namen und Organisation. Nur ausgewählte Personen werden übernommen."
         NSCalendarsFullAccessUsageDescription: "Tagwerk liest deinen Kalender, um deinen Tag zu planen."
-        NSHealthShareUsageDescription: "Tagwerk zeigt deine Trainings, Schritte, Aktivitätsenergie, dein Gewicht und deine Körperdaten aus Health im Tab „Erfassen“ und liest auf Wunsch Ernährungseinträge anderer Apps."
-        NSHealthUpdateUsageDescription: "Tagwerk speichert deine Mahlzeiten mit ihren Nährwerten, dein Wasser, deine Trainings und dein Gewicht in Health."
+        NSHealthShareUsageDescription: "Tagwerk zeigt deine Trainings, Schritte, Aktivitätsenergie, dein Gewicht und deine Körperdaten aus Health im Tab „Erfassen“ und liest auf Wunsch Ernährungseinträge anderer Apps. Auf Wunsch zeigt der Wochenrückblick Schlafzeiten aus Health und von der Apple Watch."
+        NSHealthUpdateUsageDescription: "Tagwerk speichert deine Mahlzeiten mit ihren Nährwerten, dein Wasser, deine Trainings und dein Gewicht in Health. Auf Wunsch sichert Tagwerk die Dauer deiner Schlaftimer als Bettzeit."
         NSSpeechRecognitionUsageDescription: "Tagwerk wandelt deine Sprache auf dem Gerät in Text um, damit du Nachrichten diktieren und gesprochene Weckaufgaben lösen kannst."
         NSMicrophoneUsageDescription: "Tagwerk verarbeitet Sprache und auf Wunsch Schlafgeräusche lokal auf deinem iPhone."
         NSAlarmKitUsageDescription: "Tagwerk stellt deine Wecker und Wach-Prüfungen auch bei gesperrtem Bildschirm."
         NSMotionUsageDescription: "Tagwerk zählt Schritte und Bewegungen für deine Weckaufgaben."
-        NSFaceIDUsageDescription: "Tagwerk entsperrt damit gesperrte Notizen, private Ordner und den Bereich Finanzen."
+        NSFaceIDUsageDescription: "Tagwerk entsperrt damit gesperrte Notizen, private Ordner, Finanzen und Entscheidungen."
         NSCameraUsageDescription: "Tagwerk nutzt die Kamera für Fotos, Strichcodes und lokale Weckaufgaben."
         GitHubClientID: $(GITHUB_CLIENT_ID)
         JiraOAuthOrigin: $(JIRA_OAUTH_ORIGIN)

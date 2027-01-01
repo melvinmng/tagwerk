@@ -125,8 +125,10 @@ public struct PlanInputDay: Sendable, Hashable {
         hasMovement = events.contains {
             $0.end > dayStart && $0.start < dayEnd && MovementRule.isMovementURL($0.url)
         }
+        // Study blocks constrain the free slots above. Their labels, including manual renames,
+        // never belong in the model's event list.
         var listed = events
-            .filter { $0.end > dayStart && $0.start < dayEnd }
+            .filter { $0.end > dayStart && $0.start < dayEnd && !StudyBlockLink.matches($0.url?.absoluteString ?? "") }
             .sorted { $0.start < $1.start }
             .map { event in
                 let linked = linkedEventIDs.contains(event.id)
@@ -203,7 +205,7 @@ public struct PlanInputTask: Sendable, Hashable {
     public var earliestStartDay: PlanDay?
     /// The important deadline the task belongs to (epic due date or a linked deadline event).
     public var anchor: DueDate?
-    /// Effort still open (estimate minus existing blocks); `nil` without estimate.
+    /// Open effort after existing blocks or an explicit remainder. Already includes any local correction.
     public var remainingMinutes: Int?
     /// Suggested share for one day when a large effort is spread over the days before its deadline.
     public var sessionMinutes: Int?
@@ -214,6 +216,14 @@ public struct PlanInputTask: Sendable, Hashable {
     public var expectedMinutes: Int?
     /// Effective cognitive demand of a task on the day plan. Unrated tasks have no value.
     public var ratedLoad: RatedLoad?
+    /// A locally budgeted session may be shorter than the usual 15-minute minimum.
+    public var usesExactDuration = false
+
+    /// Preview and acceptance use the same daily share and minimum, including short study sessions.
+    func dayBlockMinutes(for open: Int) -> Int {
+        let minimum = usesExactDuration ? 1 : DayPlannerConstants.minimumBlockMinutes
+        return max(minimum, min(sessionMinutes ?? .max, open))
+    }
 
     public init(id: String, source: TaskSource, title: String, due: DueDate?, priority: Priority?, minutes: Int?,
                 important: Bool, plannedDay: PlanDay?, anchor: DueDate?) {
@@ -284,12 +294,40 @@ public enum PlanSelectionRules {
     public static let maximumUndatedFill = 5
 }
 
+/// A historical expectation is a total. A manually supplied remainder is already net of work and reservations.
+public struct PlanningEffort: Equatable, Sendable {
+    public let remainingMinutes: Int?
+    public let adjustedTotalMinutes: Int?
+
+    public init(estimateMinutes: Int?, expectedMinutes: Int?, blockedMinutes: Int, manualRemainingMinutes: Int? = nil) {
+        if let manualRemainingMinutes {
+            remainingMinutes = max(0, manualRemainingMinutes)
+            adjustedTotalMinutes = nil
+            return
+        }
+        guard let estimateMinutes else {
+            remainingMinutes = nil
+            adjustedTotalMinutes = nil
+            return
+        }
+        if let expectedMinutes, estimateMinutes > 0, expectedMinutes > 0, expectedMinutes != estimateMinutes {
+            adjustedTotalMinutes = expectedMinutes
+        } else {
+            adjustedTotalMinutes = nil
+        }
+        remainingMinutes = max(0, (adjustedTotalMinutes ?? estimateMinutes) - max(0, blockedMinutes))
+    }
+}
+
 /// Selects and orders the tasks for a planning call (proposal 2026-11-18, §1 with the user's change):
 /// - **Core** (always, limited only by the maximum): planned on the day, overdue (any age; counts as due
 ///   today), due or anchored within the window, every P1 (at most 10).
 /// - **Fill-up** while the summed effort stays below the budget (factor × free time) or below the minimum
 ///   count: day tasks of the next days (work ahead), due within twice the window, P2 without date, other
 ///   undated tasks (at most 5).
+/// - `applyHistoryToDay`: resolve historical totals before selection, ranking and daily shares for the rule planner.
+///   Other callers retain the original expectation as metadata.
+/// - `manualRemainingMinutes`: net overrides, including zero, keyed by task.
 /// - `only`: exactly these tasks ("Mit KI planen", re-checks), without rules and limits.
 /// - `excluding`: recurring reminders (their effort is reserved elsewhere).
 /// Order: core before fill-up; overdue/today first, then P1, then target date, priority, due, source, title.
@@ -298,6 +336,7 @@ public func makePlanInput(scope: PlanScope, days: [PlanInputDay], tasks: [TaskIt
                           defaultTaskMinutes: Int, only: Set<TaskID>? = nil, excluding: Set<TaskID> = [],
                           lookaheadDays: Set<PlanDay> = [], blockedMinutes: [TaskID: Int] = [:],
                           earliestWorkDay: PlanDay? = nil, expectedMinutes: [String: Int] = [:],
+                          applyHistoryToDay: Bool = false, manualRemainingMinutes: [TaskID: Int] = [:],
                           calendar: Calendar = .current) -> PlanInput {
     // A day plan counts window, daily share and order from the planned day (plan-tomorrow, F5); "overdue"
     // stays measured against the real today. `earliest` moves past today only once today's work time is over.
@@ -309,9 +348,14 @@ public func makePlanInput(scope: PlanScope, days: [PlanInputDay], tasks: [TaskIt
     func isImportant(_ task: TaskItem) -> Bool {
         task.priority == .p1 || (task.isEpic && task.due != nil) || anchor(of: task) != nil
     }
-    func remaining(_ task: TaskItem) -> Int? {
-        task.estimateMinutes.map { max(0, $0 - (blockedMinutes[task.id] ?? 0)) }
+    let useHistory = scope == .day && applyHistoryToDay
+    func effort(_ task: TaskItem) -> PlanningEffort {
+        PlanningEffort(estimateMinutes: task.estimateMinutes,
+                       expectedMinutes: useHistory ? expectedMinutes[task.id.key] : nil,
+                       blockedMinutes: blockedMinutes[task.id] ?? 0,
+                       manualRemainingMinutes: manualRemainingMinutes[task.id])
     }
+    func remaining(_ task: TaskItem) -> Int? { effort(task).remainingMinutes }
     func minutes(_ task: TaskItem) -> Int { remaining(task) ?? defaultTaskMinutes }
     func deadline(_ task: TaskItem) -> PlanDay? {
         [task.due.map(PlanDay.init), anchor(of: task).map(PlanDay.init)].compactMap { $0 }.min()
@@ -342,10 +386,11 @@ public func makePlanInput(scope: PlanScope, days: [PlanInputDay], tasks: [TaskIt
                                  minutes: task.estimateMinutes, important: isImportant(task), plannedDay: assignments[task.id],
                                  anchor: anchor(of: task))
         item.earliestStartDay = task.earliestStartDay
-        item.remainingMinutes = remaining(task)
+        let resolved = effort(task)
+        item.remainingMinutes = resolved.remainingMinutes
         item.sessionMinutes = session(task)
         item.latestStart = latestStart(task)
-        item.expectedMinutes = expectedMinutes[task.id.key]
+        item.expectedMinutes = useHistory ? resolved.adjustedTotalMinutes : expectedMinutes[task.id.key]
         return item
     }
 
@@ -649,7 +694,8 @@ public struct PlanViolation: Sendable, Hashable {
     public enum Reason: Sendable, Hashable, CaseIterable {
         case unknownTask, duplicate, invalidMinutes, invalidTime, invalidDay, outsidePeriod, inThePast, dayOff
         case outsideWorkHours, overlapsLunch, overlapsEvent, overlapsBlock, afterDue, afterDeadline
-        case alreadyAssigned, overCapacity, wrongScope, invalidDayChange, notAnExtension, notPlannedThatDay, noEffect
+        case alreadyAssigned, noRemainingEffort, exceedsDayEffort, overCapacity, wrongScope
+        case invalidDayChange, notAnExtension, notPlannedThatDay, noEffect
 
         /// The rule that was broken, in the app language (shown on the screen and sent back to the model).
         public var text: String {
@@ -669,6 +715,8 @@ public struct PlanViolation: Sendable, Hashable {
             case .afterDue: String(localized: "Der Vorschlag liegt nach der Fälligkeit.", bundle: .module)
             case .afterDeadline: String(localized: "Der Vorschlag liegt nach der zugehörigen Deadline.", bundle: .module)
             case .alreadyAssigned: String(localized: "Die Aufgabe ist schon einem Tag zugeordnet.", bundle: .module)
+            case .noRemainingEffort: String(localized: "Für diese Aufgabe ist kein Aufwand mehr offen.", bundle: .module)
+            case .exceedsDayEffort: String(localized: "Für diesen Tag ist weniger Aufwand offen als vorgeschlagen.", bundle: .module)
             case .overCapacity: String(localized: "Die Kapazität des Tages ist überschritten.", bundle: .module)
             case .wrongScope: String(localized: "Die Antwort passt nicht zum Zeitraum.", bundle: .module)
             case .invalidDayChange: String(localized: "Die längere Arbeitszeit liegt außerhalb von 7 bis 21 Uhr oder über 12 Stunden.", bundle: .module)
@@ -692,7 +740,9 @@ public struct PlanViolation: Sendable, Hashable {
 
 /// Checks the model's suggestions against the input. Invalid ones are dropped and reported;
 /// estimates and unscheduled entries are kept only for known tasks.
-public func validate(_ output: PlanOutput, input: PlanInput) -> (accepted: PlanOutput, violations: [PlanViolation]) {
+/// At acceptance, recheck the daily share for automatic placements. Explicitly resized blocks still require open work.
+public func validate(_ output: PlanOutput, input: PlanInput, enforcingDayEffortFor automaticTasks: Set<String> = [])
+    -> (accepted: PlanOutput, violations: [PlanViolation]) {
     let tasks = Dictionary(input.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     switch (output, input.scope) {
     case (.day(let plan), .day):
@@ -707,7 +757,8 @@ public func validate(_ output: PlanOutput, input: PlanInput) -> (accepted: PlanO
             violations.append(PlanViolation(taskId: block.taskId, reason: .duplicate))
         }
         blocks.removeAll { movedIDs.contains($0.taskId) }
-        var (acceptedBlocks, blockViolations, overbookedAfter) = validateBlocks(blocks, input: stage.input, tasks: effectiveTasks)
+        var (acceptedBlocks, blockViolations, overbookedAfter) = validateBlocks(
+            blocks, input: stage.input, tasks: effectiveTasks, enforcingDayEffortFor: automaticTasks)
         // A longer day needs an effect: a block in the added time or an overbooked day (proposal §3).
         var dayChanges = stage.dayChanges
         if let original = input.days.first {
@@ -724,7 +775,8 @@ public func validate(_ output: PlanOutput, input: PlanInput) -> (accepted: PlanO
                 let unchanged = validateChanges(dayChanges: [], moves: plan.moves, input: input, tasks: tasks,
                                                 estimates: estimateMap(estimates)).input
                 let unchangedTasks = Dictionary(unchanged.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-                (acceptedBlocks, blockViolations, overbookedAfter) = validateBlocks(blocks, input: unchanged, tasks: unchangedTasks)
+                (acceptedBlocks, blockViolations, overbookedAfter) = validateBlocks(
+                    blocks, input: unchanged, tasks: unchangedTasks, enforcingDayEffortFor: automaticTasks)
             }
         }
         var risks = plan.risks
@@ -827,8 +879,8 @@ private func validateChanges(dayChanges: [PlanDayChange], moves: [PlanMove], inp
     return (effective, acceptedChanges, acceptedMoves, violations)
 }
 
-private func validateBlocks(_ blocks: [PlanBlock], input: PlanInput,
-                            tasks: [String: PlanInputTask]) -> ([PlanBlock], [PlanViolation], Int) {
+private func validateBlocks(_ blocks: [PlanBlock], input: PlanInput, tasks: [String: PlanInputTask],
+                            enforcingDayEffortFor automaticTasks: Set<String>) -> ([PlanBlock], [PlanViolation], Int) {
     var violations: [PlanViolation] = []
     guard let day = input.days.first else {
         return ([], blocks.map { PlanViolation(taskId: $0.taskId, reason: .outsidePeriod) }, 0)
@@ -846,6 +898,11 @@ private func validateBlocks(_ blocks: [PlanBlock], input: PlanInput,
         guard !seen.contains(block.taskId) else { reject(.duplicate); continue }
         guard let task = tasks[block.taskId] else { reject(.unknownTask); continue }
         seen.insert(block.taskId)
+        guard task.remainingMinutes != 0 else { reject(.noRemainingEffort); continue }
+        if let remaining = task.remainingMinutes, automaticTasks.contains(task.id),
+           block.minutes > task.dayBlockMinutes(for: remaining) {
+            reject(.exceedsDayEffort); continue
+        }
         if let earliest = task.earliestStartDay, day.day < earliest { reject(.outsidePeriod); continue }
         guard block.minutes > 0 else { reject(.invalidMinutes); continue }
         guard let wallStart = minutes(fromTime: block.start) else { reject(.invalidTime); continue }
@@ -1077,7 +1134,7 @@ extension PlanInput {
             workdayLimits: Limits(earliestStart: timeString(WorkdayLimits.earliest), latestEnd: timeString(WorkdayLimits.latest),
                                   normalMaximumHours: WorkdayLimits.normalMaximum / 60,
                                   emergencyMaximumHours: WorkdayLimits.emergencyMaximum / 60),
-            tasks: tasks.map { task in
+            tasks: tasks.filter { !StudyBlockLink.matches($0.id) }.map { task in
                 Task(id: task.id, source: task.source.rawValue, title: task.title, due: task.due.map(dueString),
                      priority: task.priority?.label, minutes: task.minutes, remainingMinutes: task.remainingMinutes,
                      sessionMinutes: task.sessionMinutes, latestStart: task.latestStart.map(dayString),

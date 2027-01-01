@@ -33,7 +33,7 @@ struct WeekView: View {
             case .arrived: weekPreview(offset: 0)
             }
         }
-        .sheet(item: $sheetEntry) { entry in EntrySheet(entry: entry, model: model, onShowTask: onShowTask) }
+        .modifier(PlanEntryPresentation(entry: $sheetEntry, model: model, onShowTask: onShowTask))
         .sheet(item: $linkingToDeadline) { event in DeadlinePickerSheet(event: event, model: model) }
         .seriesMarkQuestion(isPresented: Binding(get: { markingSeries != nil }, set: { if !$0 { markingSeries = nil } }),
                             event: markingSeries, model: model)
@@ -56,6 +56,9 @@ struct WeekView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
+            }
+            if environment.settings.deadlineForecastEnabled, model.range.upperBound >= model.today {
+                Section { DeadlineForecastEntry(scope: .calendar(model.range)) }
             }
             let marks = model.currentExtras
             ForEach(model.days) { plan in

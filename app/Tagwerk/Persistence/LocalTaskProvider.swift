@@ -137,10 +137,17 @@ final class LocalTaskProvider: TaskProvider {
             task.isCompleted && task.completedAt != nil
         })
         let tasks = ((try? context.fetch(descriptor)) ?? []).compactMap(\.completedAt)
+        return tasks.filter { $0 >= start && $0 < end } + ((try? occurrenceCompletionDates(in: interval)) ?? [])
+    }
+
+    /// The final completion is stored on the task itself. Only earlier occurrences are additional.
+    func occurrenceCompletionDates(in interval: DateInterval) throws -> [Date] {
+        let start = interval.start
+        let end = interval.end
         let occurrences = FetchDescriptor<LocalOccurrenceCompletion>(predicate: #Predicate { completion in
             completion.completedAt >= start && completion.completedAt < end
         })
-        return tasks.filter { $0 >= start && $0 < end } + ((try? context.fetch(occurrences)) ?? []).map(\.completedAt)
+        return try context.fetch(occurrences).map(\.completedAt)
     }
 
     /// All completed local tasks with their completion moment, for the search. Tasks completed before
@@ -169,7 +176,13 @@ final class LocalTaskProvider: TaskProvider {
         task.estimateMinutes = draft.estimateMinutes
         task.recurrence = draft.recurrence
         context.insert(task)
-        try save()
+        do {
+            try save()
+        } catch {
+            // A later save must not commit a failed creation alongside a retry.
+            context.delete(task)
+            throw error
+        }
         return Self.item(task)
     }
 

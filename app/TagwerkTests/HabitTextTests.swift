@@ -133,7 +133,7 @@ struct HabitTextTests {
         var data = HabitFacts.empty
         data.goalWaterMilliliters = 2000
         data.goalSteps = 8000
-        for source in [HabitSource.manual, .workout, .daylight, .eveningClosed, .journal, .bibleStudy] {
+        for source in [HabitSource.manual, .workout, .daylight, .eveningClosed, .journal, .bibleStudy, .reading] {
             #expect(HabitText.sourceProgress(habit(start: day(11, 1), source: source), on: today, facts: data) == nil, "\(source)")
         }
     }

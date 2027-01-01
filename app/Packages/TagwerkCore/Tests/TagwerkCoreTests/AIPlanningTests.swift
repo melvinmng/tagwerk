@@ -66,6 +66,50 @@ struct AIPlanningTests {
         #expect(result.violations.isEmpty)
     }
 
+    @Test func validate_coveredEffortDoesNotOccupyAnOtherwiseFreeSlot() {
+        var covered = task("covered")
+        covered.remainingMinutes = 0
+        var short = task("short")
+        short.remainingMinutes = 5
+        let output = dayOutput([block("covered", "14:00"), block("short", "14:00", 15), block("unknown", "15:00")])
+        let result = validate(output, input: input(tasks: [covered, short, task("unknown", minutes: nil)]))
+        #expect(acceptedBlocks(result.accepted) == ["local:short", "local:unknown"])
+        #expect(result.violations == [PlanViolation(taskId: "local:covered", reason: .noRemainingEffort)])
+    }
+
+    @Test func validate_rechecksTheNetEffortBeforeOccupyingTheSlot() {
+        var reduced = task("reduced")
+        reduced.remainingMinutes = 15
+        let output = dayOutput([block("reduced", "14:00"), block("other", "14:00")])
+        let result = validate(output, input: input(tasks: [reduced, task("other")]), enforcingDayEffortFor: [reduced.id])
+        #expect(acceptedBlocks(result.accepted) == ["local:other"])
+        #expect(result.violations == [PlanViolation(taskId: reduced.id, reason: .exceedsDayEffort)])
+    }
+
+    @Test func validate_limitsAutomaticBlocksToTheDailyShareAndKeepsExplicitDurations() {
+        var spread = task("spread", minutes: 360)
+        spread.remainingMinutes = 240
+        spread.sessionMinutes = 60
+        let output = dayOutput([block("spread", "14:00", 90)])
+        let automatic = validate(output, input: input(tasks: [spread]), enforcingDayEffortFor: [spread.id])
+        #expect(automatic.violations.map(\.reason) == [.exceedsDayEffort])
+        let manual = validate(output, input: input(tasks: [spread]))
+        #expect(acceptedBlocks(manual.accepted) == [spread.id])
+        spread.remainingMinutes = 0
+        let covered = validate(output, input: input(tasks: [spread]))
+        #expect(covered.violations.map(\.reason) == [.noRemainingEffort])
+    }
+
+    @Test func validate_preservesShortExactDurations() {
+        var exact = task("study", minutes: 5)
+        exact.remainingMinutes = 5
+        exact.usesExactDuration = true
+        let short = validate(dayOutput([block("study", "14:00", 5)]), input: input(tasks: [exact]), enforcingDayEffortFor: [exact.id])
+        #expect(acceptedBlocks(short.accepted) == [exact.id])
+        let rounded = validate(dayOutput([block("study", "14:00", 15)]), input: input(tasks: [exact]), enforcingDayEffortFor: [exact.id])
+        #expect(rounded.violations.map(\.reason) == [.exceedsDayEffort])
+    }
+
     @Test func validate_blockOverEvent_rejected() {
         let day = planDay(today, events: [event("Meeting", 14, to: 15)])
         let result = validate(dayOutput([block("a", "14:30", 30)]), input: input(days: [day], tasks: [task("a")]))
@@ -653,6 +697,51 @@ struct AIPlanningTests {
         #expect(day.contains(#""id":"local:unrated","important":false,"minutes":60"#))
         #expect(!day.contains(#""loadSource":"#))
         #expect(!week.contains(#""load":"#))
+    }
+
+    @Test func historicalTotalsAreAppliedBeforeSubtractingBlocksAndDividingSessions() throws {
+        var task = item("Synthetic", due: DueDate(year: 2026, month: 11, day: 20))
+        task.estimateMinutes = 300
+        func input(expected: Int, blocked: Int, manual: Int? = nil, scope: PlanScope = .day) -> PlanInput {
+            makePlanInput(scope: scope, days: [planDay(today)], tasks: [task], assignments: [:], anchors: [:],
+                          today: today, nowMinutes: nowMinutes, timeZoneID: "Europe/Berlin", defaultTaskMinutes: 30,
+                          only: [task.id], blockedMinutes: [task.id: blocked], expectedMinutes: [task.id.key: expected],
+                          applyHistoryToDay: true, manualRemainingMinutes: manual.map { [task.id: $0] } ?? [:], calendar: calendar)
+        }
+        let increased = input(expected: 600, blocked: 90)
+        let candidate = try #require(increased.tasks.first)
+        #expect(candidate.minutes == 300)
+        #expect(candidate.remainingMinutes == 510)
+        #expect(candidate.sessionMinutes == 240)
+        #expect(candidate.latestStart == today)
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: increased)).placements.first?.minutes == 240)
+
+        let reduced = input(expected: 150, blocked: 90)
+        #expect(reduced.tasks.first?.sessionMinutes == nil)
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: reduced)).placements.first?.minutes == 60)
+        let covered = input(expected: 150, blocked: 160)
+        #expect(covered.tasks.first?.remainingMinutes == 0)
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: covered)).placements.isEmpty)
+        let manual = input(expected: 600, blocked: 90, manual: 35)
+        #expect(manual.tasks.first?.expectedMinutes == nil)
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: manual)).placements.first?.minutes == 35)
+        #expect(input(expected: 600, blocked: 90, manual: 0).tasks.first?.remainingMinutes == 0)
+        #expect(input(expected: 600, blocked: 90, scope: .week).tasks.first?.remainingMinutes == 210)
+    }
+
+    @Test func historyNeedsAValidDifferentEstimateAndNeverSubtractsFromAManualRemainder() {
+        #expect(PlanningEffort(estimateMinutes: nil, expectedMinutes: 45, blockedMinutes: 5).remainingMinutes == nil)
+        #expect(PlanningEffort(estimateMinutes: 30, expectedMinutes: 30, blockedMinutes: 5).adjustedTotalMinutes == nil)
+        #expect(PlanningEffort(estimateMinutes: 30, expectedMinutes: 0, blockedMinutes: 5).remainingMinutes == 25)
+        #expect(PlanningEffort(estimateMinutes: 30, expectedMinutes: 60, blockedMinutes: 40).remainingMinutes == 20)
+        var direct = task("Manual", minutes: 60)
+        direct.expectedMinutes = 90
+        var input = self.input(tasks: [direct])
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: input)).placements.first?.minutes == 90)
+        input.tasks[0].remainingMinutes = 20
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: input)).placements.first?.minutes == 20)
+        input.tasks[0].remainingMinutes = 5
+        #expect(TagwerkCore.planDay(DayPlanRequest(input: input)).placements.first?.minutes == 15)
     }
 
     @Test func input_withoutHistory_isUnchanged() throws {

@@ -37,6 +37,7 @@ enum NotificationPayload {
 
     static func userInfo(for target: PlannedNotification.Target) -> [String: String] {
         switch target {
+        case .decisionReviews: ["review": "1"]
         case .task(let id):
             [taskKey: id.key]
         case .event(let id, let day):
@@ -45,6 +46,7 @@ enum NotificationPayload {
     }
 
     static func target(from userInfo: [String: String]) -> PlannedNotification.Target? {
+        if userInfo == ["review": "1"] { return .decisionReviews }
         if let key = userInfo[taskKey], let id = TaskID(key: key) { return .task(id) }
         guard let eventID = userInfo[eventID], let text = userInfo[day] else { return nil }
         let parts = text.split(separator: "-").compactMap { Int($0) }
@@ -87,22 +89,29 @@ final class SystemNotificationCenter: NotificationCenterClient {
         }
     }
 
-    func add(_ notification: PlannedNotification) async throws {
-        let content = UNMutableNotificationContent()
-        content.title = notification.title
-        content.body = notification.body
-        content.sound = .default
-        content.interruptionLevel = .active
-        content.threadIdentifier = notification.source?.rawValue ?? "deadline"
-        content.userInfo = NotificationPayload.userInfo(for: notification.target)
+    static func trigger(for notification: PlannedNotification) -> UNCalendarNotificationTrigger {
+        // Decision reviews follow the device clock even when the app is suspended during travel.
+        if let local = notification.localDeliveryComponents {
+            return UNCalendarNotificationTrigger(dateMatching: local, repeats: false)
+        }
         // Absolute moment with its time zone, so a trip does not shift a timed deadline until the next reschedule.
         // A fixed offset keeps the repeated hour at the end of summer time unambiguous.
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: TimeZone.current.secondsFromGMT(for: notification.fireDate)) ?? .current
         var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: notification.fireDate)
         parts.timeZone = calendar.timeZone
-        let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
-        let request = UNNotificationRequest(identifier: notification.id, content: content, trigger: trigger)
+        return UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+    }
+
+    func add(_ notification: PlannedNotification) async throws {
+        let content = UNMutableNotificationContent()
+        content.title = notification.title
+        content.body = notification.body
+        content.sound = .default
+        content.interruptionLevel = .active
+        content.threadIdentifier = notification.target == .decisionReviews ? "review" : (notification.source?.rawValue ?? "deadline")
+        content.userInfo = NotificationPayload.userInfo(for: notification.target)
+        let request = UNNotificationRequest(identifier: notification.id, content: content, trigger: Self.trigger(for: notification))
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             center.add(request) { error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }

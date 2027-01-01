@@ -3,6 +3,18 @@ import XCTest
 final class PlanDayControlsUITests: UITestCase {
     override var launchesInSetUp: Bool { false }
 
+    func testLocalDayPreview() {
+        launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkLocalPreview"])
+        let button = app.buttons["local.explain_local_day"].firstMatch
+        guard revealInDayView(button) else { return }
+        XCTAssertEqual(button.label, "Tagesübersicht lokal erklären")
+        button.tap()
+        waitFor("Zeit für offene Aufgaben")
+        XCTAssertFalse(app.buttons["Als neue Notiz sichern"].exists)
+        tapButton("Schließen")
+        waitUntilGone(app.navigationBars["Lokale Vorschau"])
+    }
+
     func testDayControls() throws {
         try checkDayControls("en", english: true)
         try checkDayControls("de", english: false)

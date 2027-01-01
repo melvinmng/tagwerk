@@ -89,6 +89,25 @@ struct GitHubAPITests {
         #expect(transport.requests(to: "/login/oauth/access_token").count == 1)
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: ["second", "first"])
+    func unauthorizedIssuePostCannotCrossSignIns(replacementToken: String) async throws {
+        let gated = GatedTransport(transport)
+        let first = GitHubCredentials(accessToken: "first", refreshToken: "refresh", accessExpiresAt: nil, refreshExpiresAt: nil)
+        let store = MemoryCredentialStore(first)
+        let tokens = TokenManager(store: store, client: DeviceFlowClient(clientID: "fixture", transport: gated))
+        let writer = GitHubWriter(api: GitHubAPI(transport: gated, tokens: tokens))
+        transport.enqueueJSON("/repos/team/demo/issues", status: 401, "{}")
+        let pending = Task { try await writer.createIssue(repository: "team/demo", title: "Test", body: nil, assignees: []) }
+        await gated.gate.waitUntilEntered()
+        let second = GitHubCredentials(accessToken: replacementToken, refreshToken: nil, accessExpiresAt: nil, refreshExpiresAt: nil)
+        try await tokens.store(second)
+        await gated.gate.release()
+
+        await #expect(throws: CancellationError.self) { try await pending.value }
+        #expect(transport.requests.map { $0.url?.path } == ["/repos/team/demo/issues"])
+        #expect(store.current == second)
+    }
+
     @Test func api_graphQLErrors_throw() async {
         transport.enqueueJSON("/graphql", #"{"errors":[{"message":"Your token has not been granted the required scopes"}]}"#)
         await #expect(throws: GitHubAPIError.graphQL("Your token has not been granted the required scopes")) {

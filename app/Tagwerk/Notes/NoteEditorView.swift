@@ -16,6 +16,7 @@ struct NoteEditorView: View {
     /// Whether the page offers the assistant. The note in its own sheet (`NoteEditorSheet`) does not: the chat is a sheet
     /// over the tabs and cannot appear on top of another sheet.
     let showsAssistant: Bool
+    private let initialEditingLine: Int?
 
     enum Mode { case view, edit }
 
@@ -42,6 +43,7 @@ struct NoteEditorView: View {
     @State var failureText: String?
     @State var isMovingNote = false
     @State var isAddingToShopping = false
+    @State var recallProposal: RecallNoteProposal?
     @State var translation: RecipeTranslationModel?
     @State private var flushID = UUID()
     /// A hint after an action that ends in a sheet ("Als „…“ gesichert.", the result of the shopping list).
@@ -59,10 +61,11 @@ struct NoteEditorView: View {
     /// so the editor opens with the cursor at the end. A constant, not a setting (decided by the device check).
     static let usesTapToEdit = true
 
-    init(noteID: UUID, store: NoteStore, showsAssistant: Bool = true) {
+    init(noteID: UUID, store: NoteStore, showsAssistant: Bool = true, initialEditingLine: Int? = nil) {
         self.noteID = noteID
         self.store = store
         self.showsAssistant = showsAssistant
+        self.initialEditingLine = initialEditingLine
     }
 
     var body: some View {
@@ -184,6 +187,14 @@ struct NoteEditorView: View {
                                                                 onTableFinished: finishTable, onEditTableAsText: { beginEditing(atLine: $0) }))
             .checkboxTask($checkboxTask, model: environment.taskList, isCurrent: isCurrentCheckboxTask, onCreated: markCheckboxAsTask)
             .alert(notice ?? "", isPresented: noticeBinding) { Button("OK", role: .cancel) {} }
+            .sheet(item: $recallProposal) { proposal in
+                RecallCardEditor(source: proposal.source, proposedSides: {
+                    guard case .present(let current) = store.noteState(id: proposal.source.id) else { return ("", "") }
+                    return RecallPrefill.note(current.text) ?? ("", "")
+                }, permitsProposal: {
+                    proposal.isCurrent(notes: store, recall: environment.recall)
+                })
+            }
             .sheet(isPresented: $isMovingNote) {
                 NoteFolderPickerSheet(store: store, title: "Bewegen nach", currentFolderID: note?.folderID,
                                       destinationLock: environment.noteLock) { target in
@@ -228,6 +239,7 @@ struct NoteEditorView: View {
                 guard !hasConflict else { return }
                 // A running Bible Study session starts with the cursor below its new section.
                 if isRunningSession { selection = TextSelection(insertionPoint: text.endIndex) }
+                if let initialEditingLine { beginEditing(atLine: initialEditingLine) }
                 resumeTextRecognition()
             }
             .onChange(of: text) { _, value in inserts.finishAttachmentUndo(environment.undo, unlessUnchanged: value) }
@@ -246,7 +258,7 @@ struct NoteEditorView: View {
                 guard isLoaded, !wasDeleted else { return }
                 let ready = synchronize(.save, leaving: true)
                 // A cover or picker can make the editor disappear briefly.
-                guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting, !isMovingNote else { return }
+                guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting, !isMovingNote, recallProposal == nil else { return }
                 imports.cancelAll()
                 if ready { store.finishEditing(noteID) }
             }
@@ -293,6 +305,7 @@ struct NoteEditorView: View {
         isMovingNote = false
         isAddingToShopping = false
         translation = nil
+        recallProposal = nil
         checkboxTask = nil
         inserts.dismissAll()
         failureText = nil

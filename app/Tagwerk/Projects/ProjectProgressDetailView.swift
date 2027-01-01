@@ -134,6 +134,12 @@ struct ProjectProgressDetailView: View {
         }
         periodSection(range)
         headerSection(summary, range: range, proxy: proxy)
+        if environment.settings.deadlineForecastEnabled {
+            let complete: Bool = if case .loaded = state { !load.isTruncated } else { false }
+            Section {
+                DeadlineForecastEntry(scope: .project(reference, facts: load.facts, incomplete: !complete))
+            }
+        }
         if load.facts.isEmpty {
             Section { Text("In diesem Projekt gibt es noch nichts.").foregroundStyle(.secondaryText) }
         } else {
@@ -185,6 +191,7 @@ struct ProjectProgressDetailView: View {
             } else {
                 LabeledContent("Aktuell offen") { Text(verbatim: "0").foregroundStyle(.secondaryText) }
             }
+            ProjectStatusDraftButton(project: reference, range: range)
             // Outside the combined element of the figures: it is a link of its own.
             if let load = store.facts(of: reference) { ProjectBoardEntryRow(reference: reference, load: load) }
             if reference.kind == .gitHubRepository, let url = URL(string: "https://github.com/\(reference.id)") {

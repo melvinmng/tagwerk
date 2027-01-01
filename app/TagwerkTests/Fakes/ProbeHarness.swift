@@ -4,7 +4,7 @@ import SwiftData
 import TagwerkCore
 @testable import Tagwerk
 
-/// The parts of a planning model that the event probe tests need, with the fixed clock of `testNow()`
+/// The parts of a planning model that the event probe tests need, defaulting to the clock of `testNow()`
 /// (Wednesday, 2026-11-18, 10:00 in Berlin). Working time is Monday to Friday 9:00-18:00 with lunch 12:00-13:00.
 @MainActor
 final class ProbeHarness {
@@ -18,12 +18,16 @@ final class ProbeHarness {
     let blocks: BlockPlanner
     let estimator = FakeTravelEstimator()
     let calendar = testCalendar()
-    let today = PlanDay(year: 2026, month: 11, day: 18)
+    private let observation: Date
+    let today: PlanDay
 
     /// - Parameters:
     ///   - tasks: The open tasks of the local source.
     ///   - travel: Switches "Fahrzeit berücksichtigen" on with a home address, so that trips are known or unknown.
-    init(tasks: [TaskItem] = [], travel: Bool = false) throws {
+    ///   - now: Fixed observation time shared by the task list, travel service and planner.
+    init(tasks: [TaskItem] = [], travel: Bool = false, now: Date = testNow()) throws {
+        observation = now
+        today = PlanDay(date: now, calendar: calendar)
         container = try ModelContainerFactory.make(inMemory: true)
         settings = try AppSettings.current(in: container.mainContext)
         settings.planCalendarID = "plan"
@@ -40,20 +44,21 @@ final class ProbeHarness {
             ListInfo(id: "deadlines", title: "Fristen", colorHex: nil, kind: .calDAV),
         ]
         local = FakeTaskProvider(source: .local, tasks: tasks)
-        taskList = TaskListModel(providers: [local], now: testNow, calendar: calendar)
+        taskList = TaskListModel(providers: [local], now: { now }, calendar: calendar)
         planStore = PlanStore(context: container.mainContext)
         blocks = BlockPlanner(store: calendarStore, planStore: planStore, links: EventLinkStore(context: container.mainContext),
                               settings: settings, calendar: calendar)
     }
 
     /// A planning model that has loaded the tasks and the calendar.
-    func makeModel() async -> PlanningModel {
+    func makeModel(suggestions: SuggestionStore? = nil) async -> PlanningModel {
         await taskList.reload()
-        let service = settings.travelTimeEnabled ? TravelTimeService(estimator: estimator, cacheURL: nil, now: testNow) : nil
+        let now = observation
+        let service = settings.travelTimeEnabled ? TravelTimeService(estimator: estimator, cacheURL: nil, now: { now }) : nil
         let model = PlanningModel(taskList: taskList, calendarStore: calendarStore, reminderStore: accessStore,
                                   planStore: planStore, efforts: RecurringEffortStore(context: container.mainContext),
                                   blocks: blocks, settings: settings, marks: EventMarkStore(context: container.mainContext),
-                                  now: testNow, calendar: calendar, travelTimes: service)
+                                  suggestions: suggestions, now: { now }, calendar: calendar, travelTimes: service)
         await model.reload()
         return model
     }
