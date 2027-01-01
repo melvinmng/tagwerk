@@ -69,11 +69,10 @@ final class WaitingManageUITests: WaitingUITestCase {
         tapButton(AccessibilityID.Waiting.sheetSave)
         waitUntilGone(person)
         expandWaiting()
-        // The confirmation capsule covers the only waiting row in the Remote segment.
-        waitUntilGone(app.buttons["Rückgängig"].firstMatch, timeout: 2 * Self.timeout)
-        _ = scrollClearOfTabBar(row(title))
+        // Undo timers are intentionally disabled in UI tests and with VoiceOver.
+        let point = scrollClearOfTabBar(row(title), above: app.buttons["Rückgängig"].firstMatch)
         XCTAssertTrue(label(of: title).contains("Sam"), label(of: title))
-        row(title).press(forDuration: 1.0)
+        point.press(forDuration: 1.0)
         menuButton("Zurück in den Ablauf").tap()
         eventually("The Jira issue must return without the local waiting mark") {
             self.row(title).exists && !self.label(of: title).contains("Sam") && self.label(of: title).contains("APP-42")

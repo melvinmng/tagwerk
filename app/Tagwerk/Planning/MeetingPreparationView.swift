@@ -20,9 +20,7 @@ struct MeetingPreparationView: View {
                             editor = preparation.openNote(for: event)
                             failed = editor == nil
                         } label: {
-                            Label("Meeting-Notiz öffnen", systemImage: "square.and.pencil")
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(minHeight: 44)
+                            FormActionLabel("Meeting-Notiz öffnen", systemImage: "square.and.pencil")
                         }
                         .accessibilityIdentifier(AccessibilityID.Meeting.note)
                         .accessibilityHint("Startet eine neue Notiz mit Agenda, Entscheidungen und offenen Punkten oder öffnet die vorhandene.")

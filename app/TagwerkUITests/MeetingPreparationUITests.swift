@@ -44,6 +44,11 @@ final class MeetingPreparationUITests: DayPlannerUITestCase {
         if !english {
             XCTAssertTrue(app.staticTexts["Angebot Müller prüfen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         }
+        // The pushed page can expose its controls while its sheet is still expanding.
+        let bar = app.navigationBars[english ? "Prepare" : "Vorbereiten"].firstMatch
+        eventually("The briefing has not reached full width") {
+            bar.exists && abs(bar.frame.width - self.app.frame.width) < 2
+        }
         waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "Plan › Meeting preparation", for: [.textClipped, .sufficientElementDescription])
         note.tap()

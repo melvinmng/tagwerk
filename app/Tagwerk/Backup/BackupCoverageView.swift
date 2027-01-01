@@ -40,8 +40,7 @@ struct BackupCoverageView: View {
                 Text("Gesichert")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Alles in einer einzelnen Datei. Beim Wiederherstellen werden die gesicherten Daten ersetzt.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Alles in einer einzelnen Datei. Beim Wiederherstellen werden die gesicherten Daten ersetzt.")
             }
 
             Section {

@@ -122,8 +122,13 @@ final class PlaybookUITests: UITestCase {
         undo.tap()
         let removal = app.buttons["playbooks.undo.confirm"].firstMatch
         scrollTo(removal)
-        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(
-            format: "identifier == %@ AND label CONTAINS %@", "playbooks.task", "Ticket")).firstMatch.exists)
+        // The underlying run still lists both tasks. Inspect only the pending deletion.
+        let preview = app.collectionViews.containing(.button, identifier: "playbooks.undo.confirm").firstMatch
+        XCTAssertTrue(preview.exists)
+        let tasks = preview.descendants(matching: .any).matching(identifier: "playbooks.task")
+        XCTAssertEqual(tasks.count, 1)
+        XCTAssertTrue(tasks.firstMatch.label.contains("Outline"), tasks.firstMatch.label)
+        XCTAssertFalse(tasks.matching(NSPredicate(format: "label CONTAINS %@", "Ticket")).firstMatch.exists)
         removal.tap()
         waitUntilGone(removal)
         let undone = app.descendants(matching: .any).matching(NSPredicate(

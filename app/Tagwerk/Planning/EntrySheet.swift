@@ -36,6 +36,7 @@ struct EntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var updatedEvent: CalendarEvent?
     @State private var eventReminders: EventReminderModel?
     @State private var showingReminders = false
@@ -136,12 +137,30 @@ struct EntrySheet: View {
             let relative = deadline.map { DeadlineText(calendar: model.calendar).relative($0.day, today: model.today) }
             eventHeader(event, deadline: relative)
             if !isBlock, lockReason(event) == nil, model.writableCalendars.contains(where: { $0.id == event.calendarID }) {
-                Picker("Kalender", selection: Binding(get: { timeDraft?.calendarID ?? event.calendarID }, set: { id in
+                let selection = Binding(get: { timeDraft?.calendarID ?? event.calendarID }, set: { id in
                     var draft = timeDraft ?? EventDraft(event)
                     draft.calendarID = id
                     timeDraft = draft
-                })) {
-                    ForEach(model.writableCalendars) { Text($0.title).tag($0.id) }
+                })
+                Group {
+                    if typeSize.isAccessibilitySize, let title = model.calendarTitle(selection.wrappedValue) {
+                        Menu {
+                            Picker("Kalender", selection: selection) {
+                                ForEach(model.writableCalendars) { Text($0.title).tag($0.id) }
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Label("Kalender", systemImage: "chevron.up.chevron.down")
+                                WrappingTextLabel(text: title)
+                            }
+                        }
+                        .accessibilityLabel("Kalender")
+                        .accessibilityValue(Text(verbatim: title))
+                    } else {
+                        Picker("Kalender", selection: selection) {
+                            ForEach(model.writableCalendars) { Text($0.title).tag($0.id) }
+                        }
+                    }
                 }
                 .disabled(savingTime)
                 if let timeDraft, timeDraft.calendarID != event.calendarID {
