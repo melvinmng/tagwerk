@@ -47,7 +47,7 @@ enum ProjectsQuery {
 
     /// One page of the viewer's open projects; the cursor is `null` for the first page.
     static let viewerProjects = """
-    query($cursor: String) { viewer { login projectsV2(first: 100, after: $cursor, query: "is:open") {
+    query($cursor: String) { viewer { id login projectsV2(first: 100, after: $cursor, query: "is:open") {
       pageInfo { hasNextPage endCursor }
       nodes {
         id number title closed viewerCanUpdate
@@ -397,6 +397,7 @@ enum ProjectsQuery {
                 let pageInfo: PageInfo?
                 let nodes: [ProjectNode]
             }
+            let id: String?
             let login: String
             let projectsV2: Page
         }

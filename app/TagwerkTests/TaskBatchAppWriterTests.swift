@@ -274,7 +274,7 @@ struct TaskBatchAppWriterTests {
 
     private func githubProvider(_ transport: BatchGitHubTransport) throws -> GitHubTaskProvider {
         let credentials = MemoryCredentials()
-        try credentials.save(GitHubCredentials(accessToken: "fixture", refreshToken: nil, accessExpiresAt: nil, refreshExpiresAt: nil))
+        try credentials.save(GitHubCredentials(accessToken: "fixture", refreshToken: "refresh", accessExpiresAt: nil, refreshExpiresAt: nil))
         let tokens = TokenManager(store: credentials, client: DeviceFlowClient(clientID: "fixture", transport: transport))
         return GitHubTaskProvider(api: GitHubAPI(transport: transport, tokens: tokens), tokens: tokens,
                                   cache: SwiftDataGitHubCache(context: container.mainContext),
@@ -305,6 +305,55 @@ struct TaskBatchAppWriterTests {
         #expect(await writer.createExternal(step) == .notCreated(.unavailable))
         #expect(await transport.requests == requests)
         #expect(journal.saves == 0)
+    }
+
+    @Test func githubCreationChecksLiveViewerEvenWithoutAProjectOrReload() async throws {
+        let transport = BatchGitHubTransport()
+        let github = try githubProvider(transport)
+        let writer = await writer(remote: github)
+        let step = Step(id: UUID(), target: .github(login: "viewer", repository: "team/demo", projectIDs: []),
+                        title: "Issue", sourceAccountID: "U_1")
+        try await writer.validate(step)
+        await transport.changeViewer()
+        #expect(github.viewerID == "U_1")
+        #expect(await writer.createExternal(step) == .notCreated(.unavailable))
+        #expect(await transport.creates == 0)
+    }
+
+    @Test func githubViewerChangedDuringUnauthorizedPostCannotReceiveTheRetry() async throws {
+        let transport = BatchGitHubTransport()
+        let github = try githubProvider(transport)
+        let writer = await writer(remote: github)
+        let step = Step(id: UUID(), target: .github(login: "viewer", repository: "team/demo", projectIDs: []),
+                        title: "Issue", sourceAccountID: "U_1")
+        try await writer.validate(step)
+        await transport.rejectNextIssuePost { await transport.changeViewer() }
+        _ = await writer.createExternal(step)
+        #expect(github.viewerID == "U_1")
+        #expect(await transport.refreshes == 1)
+        #expect(await transport.creates == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func githubProjectRevokedWhilePostIsInFlightStopsRetryAfterRefresh(staleGrantOnRetry: Bool) async throws {
+        let transport = BatchGitHubTransport()
+        await transport.setProjectWritable(true)
+        let github = try githubProvider(transport)
+        let writer = await writer(remote: github)
+        let step = Step(id: UUID(), target: .github(login: "viewer", repository: "team/demo", projectIDs: ["board"]),
+                        title: "Issue", sourceAccountID: "U_1")
+        try await writer.validate(step)
+        await transport.rejectNextIssuePost {
+            await transport.setProjectWritable(false)
+            _ = try await github.openTasks()
+            // Even a conflicting grant from the retry lookup cannot override the live list revocation.
+            if staleGrantOnRetry { await transport.setProjectWritable(true) }
+        }
+        _ = await writer.createExternal(step)
+        #expect(github.viewerID == "U_1")
+        #expect(github.projects.first?.canWrite == false)
+        #expect(await transport.refreshes == 1)
+        #expect(await transport.creates == 1)
     }
 
     @Test func githubOnlyRetriesTheLookupTimeoutAfterExplicitApproval() async throws {
@@ -416,10 +465,18 @@ struct TaskBatchAppWriterTests {
 /// By default the issue POST succeeds and the subsequent GraphQL lookup fails.
 private actor BatchGitHubTransport: GitHubKit.HTTPTransport {
     private(set) var creates = 0
+    private(set) var refreshes = 0
     private(set) var requests = 0
+    private var createdIssue = false
     private var viewerID = "U_1"
+    private var projectWritable: Bool?
+    private var beforeUnauthorized: (@MainActor @Sendable () async throws -> Void)?
 
     func changeViewer() { viewerID = "U_2" }
+    func setProjectWritable(_ writable: Bool) { projectWritable = writable }
+    func rejectNextIssuePost(after action: @escaping @MainActor @Sendable () async throws -> Void) {
+        beforeUnauthorized = action
+    }
 
     private var lookup: (@MainActor @Sendable () throws -> Void)?
     private var postTimeout = false
@@ -431,21 +488,36 @@ private actor BatchGitHubTransport: GitHubKit.HTTPTransport {
         requests += 1
         guard let url = request.url else { throw URLError(.badURL) }
         let output: String
+        var status = 200
         switch (request.httpMethod, url.path) {
         case ("GET", "/user/repos"):
             output = #"[{"full_name":"team/demo"}]"#
+        case ("POST", "/login/oauth/access_token"):
+            refreshes += 1
+            output = #"{"access_token":"rotated","expires_in":28800,"refresh_token":"next"}"#
         case ("POST", "/repos/team/demo/issues"):
             creates += 1
             if postTimeout { throw URLError(.timedOut) }
-            output = #"{"node_id":"I_1"}"#
-        case ("POST", "/graphql") where creates == 0:
+            if let action = beforeUnauthorized {
+                beforeUnauthorized = nil
+                try await action()
+                status = 401
+                output = "{}"
+            } else {
+                createdIssue = true
+                output = #"{"node_id":"I_1"}"#
+            }
+        case ("POST", "/graphql") where !createdIssue:
             let action = lookup
             lookup = nil
             try await action?()
-            output = #"{"data":{"viewer":{"id":"\#(viewerID)","login":"viewer","projectsV2":{"nodes":[]}},"search":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}"#
+            let project = projectWritable.map {
+                #"{"id":"board","number":1,"title":"Team","closed":false,"viewerCanUpdate":\#($0),"fields":{"nodes":[]}}"#
+            } ?? ""
+            output = #"{"data":{"viewer":{"id":"\#(viewerID)","login":"viewer","projectsV2":{"nodes":[\#(project)]}},"search":{"nodes":[],"pageInfo":{"hasNextPage":false}},"nodes":[]}}"#
         default: throw URLError(.badServerResponse)
         }
-        guard let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else {
+        guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else {
             throw URLError(.badURL)
         }
         return (Data(output.utf8), response)
