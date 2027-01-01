@@ -31,6 +31,8 @@ final class CloudLocalStore {
     private var fileVersions: [URL: (date: Date, size: Int, digest: Data)] = [:]
 
     /// When change tracking is enabled (via `CloudSync.observe`), only dirty tables are re-fetched on `read()`.
+    // Only valid during our own synchronous save when didSave omits identifiers.
+    private(set) var savingEntityNames: Set<String>?
     private var tracksChanges = false
     private var dirtyAll = true
     private var dirtyPreferences = true
@@ -117,7 +119,9 @@ final class CloudLocalStore {
                 markAllDirty()
             } else {
                 markDirty(entityNames: pending)
+                savingEntityNames = pending
             }
+            defer { savingEntityNames = nil }
             try context.save()
         }
 

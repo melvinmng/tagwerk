@@ -19,6 +19,7 @@ final class EventTaskLink {
 
 @MainActor
 final class EventLinkStore {
+    static let didUnlink = Notification.Name("Tagwerk.EventLinkStore.didUnlink")
     private let context: ModelContext
     private let fetchLinks: (ModelContext) throws -> [EventTaskLink]
     private let saveContext: (ModelContext) throws -> Void
@@ -76,8 +77,23 @@ final class EventLinkStore {
             context.insert(record)
             restore = { self.context.delete(record) }
         case let (record?, nil):
-            context.delete(record)
-            restore = { self.context.insert(record) }
+            // Reinserting a deleted model does not reliably restore it to pending fetches.
+            // A failed delete must leave the shared context and its other edits untouched.
+            let writer = ModelContext(context.container)
+            writer.autosaveEnabled = false
+            do {
+                guard let stored = try fetchLinks(writer).first(where: { $0.eventKey == eventID }),
+                      stored.persistentModelID == record.persistentModelID,
+                      stored.taskKey == record.taskKey else { return false }
+                writer.delete(stored)
+                try saveContext(writer)
+            } catch {
+                writer.rollback()
+                return false
+            }
+            lastKnownLinks[eventID] = nil
+            NotificationCenter.default.post(name: Self.didUnlink, object: context)
+            return true
         case (nil, nil):
             return true
         }

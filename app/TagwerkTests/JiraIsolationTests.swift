@@ -591,7 +591,11 @@ struct JiraIsolationTests {
         let githubID = TaskID(source: .github, rawValue: "42")
         let sameTitle = makeTask("APP-42", source: .local)
         let titleEvent = searchEvent("APP-42", start: testNow())
-        #expect(resolveLinks(events: [titleEvent], tasks: [task, sameTitle], manual: [:]).first?.taskID == sameTitle.id)
+        #expect(resolveLinks(events: [titleEvent], tasks: [sameTitle], manual: [:]).first?.taskID == sameTitle.id)
+        for candidates in [[task, sameTitle], [sameTitle, task]] {
+            #expect(resolveLinks(events: [titleEvent], tasks: candidates, manual: [:]).isEmpty)
+            #expect(resolveLinks(events: [titleEvent], tasks: candidates, manual: [titleEvent.id: sameTitle.id]).first?.taskID == sameTitle.id)
+        }
         #expect(resolveLinks(events: [titleEvent], tasks: [task], manual: [:]).first?.taskID == task.id)
         #expect(resolveLinks(events: [titleEvent], tasks: [task], manual: [titleEvent.id: githubID]).first?.taskID == githubID)
         #expect(resolveLinks(events: [block], tasks: [], manual: [block.id: githubID]).first?.taskID == task.id)

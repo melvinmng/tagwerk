@@ -26,6 +26,7 @@ final class CloudSync {
     @ObservationIgnored private var scheduled: Task<Void, Never>?
     @ObservationIgnored nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
     @ObservationIgnored nonisolated(unsafe) private var batchObserver: (any NSObjectProtocol)?
+    @ObservationIgnored nonisolated(unsafe) private var unlinkObserver: (any NSObjectProtocol)?
     @ObservationIgnored nonisolated(unsafe) private var playbookObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var requested = false
     @ObservationIgnored private var resetHistory = false
@@ -73,6 +74,10 @@ final class CloudSync {
                                FriendContactBackup.modelName])
             }
         }
+        unlinkObserver = NotificationCenter.default.addObserver(forName: EventLinkStore.didUnlink, object: context,
+                                                                 queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.didSave([EventTaskLinkBackup.modelName]) }
+        }
         playbookObserver = NotificationCenter.default.addObserver(forName: PlaybookStore.didCommit, object: context,
                                                                    queue: nil) { [weak self] _ in
             // PlaybookStore posts synchronously on the main actor after a successful save.
@@ -100,7 +105,7 @@ final class CloudSync {
     }
 
     private func didSave(_ entityNames: Set<String>?) {
-        if let entityNames {
+        if let entityNames = entityNames ?? local.savingEntityNames {
             guard local.markDirty(entityNames: entityNames) else { return }
         } else {
             local.markAllDirty()
@@ -114,9 +119,14 @@ final class CloudSync {
         var names: Set<String> = []
         var foundKey = false
         for key in keys {
-            if let identifiers = userInfo[key] as? [PersistentIdentifier] {
-                foundKey = true
-                for identifier in identifiers { names.insert(identifier.entityName) }
+            guard let value = userInfo[key] ?? userInfo[key.rawValue] else { continue }
+            foundKey = true
+            if let identifiers = value as? [PersistentIdentifier] {
+                names.formUnion(identifiers.map(\.entityName))
+            } else if let identifiers = value as? Set<PersistentIdentifier> {
+                names.formUnion(identifiers.map(\.entityName))
+            } else {
+                return nil
             }
         }
         return foundKey ? names : nil
@@ -125,6 +135,7 @@ final class CloudSync {
     deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
         if let batchObserver { NotificationCenter.default.removeObserver(batchObserver) }
+        if let unlinkObserver { NotificationCenter.default.removeObserver(unlinkObserver) }
         if let playbookObserver { NotificationCenter.default.removeObserver(playbookObserver) }
     }
 

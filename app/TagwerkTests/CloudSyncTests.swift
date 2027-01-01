@@ -1556,6 +1556,19 @@ struct CloudSyncTests {
         device.context.insert(LocalTask(title: "Zweite Aufgabe"))
         await device.sync.sync()
         #expect(device.store.tableFetchCount == initialFetches + 1)
+        #expect(db.snapshot?.rows.keys.filter { $0.hasPrefix("LocalTask/") }.count == 2)
+
+        let links = EventLinkStore(context: device.context)
+        let task = TaskID(source: .local, rawValue: UUID().uuidString)
+        try #require(links.link(eventID: "event", to: task))
+        await device.sync.sync()
+        try #require(db.snapshot?.rows["EventTaskLink/event"] != nil)
+        try #require(links.unlink(eventID: "event"))
+        let beforeUnlink = device.store.tableFetchCount
+        await device.sync.sync()
+        #expect(device.store.tableFetchCount == beforeUnlink + 1)
+        #expect(db.snapshot?.rows["EventTaskLink/event"] == nil)
+        #expect(db.snapshot?.rows.keys.filter { $0.hasPrefix("LocalTask/") }.count == 2)
     }
 }
 

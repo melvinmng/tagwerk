@@ -106,11 +106,14 @@ struct TelemetryBoundaryTests {
             "Tagwerk/Projects/ProjectProgressDetailView.swift",
             "Tagwerk/Search/SearchSheet.swift"
         ]
-        let editorEntryPoints = taskEntryPoints.union([
+        let editorEntryPoints: Set<String> = [
+            "Tagwerk/Tasks/TaskListView.swift",
+            "Tagwerk/Search/SearchSheet.swift",
+            "Tagwerk/Projects/ProjectTaskEditor.swift",
             "Tagwerk/Tasks/GitHubInboxView.swift",
             "Tagwerk/Tasks/GitHubPersonalInboxView.swift",
-            "Tagwerk/Projects/ProjectBoardView.swift"
-        ])
+        ]
+        var projectEditors: Set<String> = []
         var measuredEditors: Set<String> = []
         var measuredTaskForms: Set<String> = []
         var found: Set<String> = []
@@ -121,6 +124,7 @@ struct TelemetryBoundaryTests {
                 let relative = String(file.path.dropFirst(appRoot.path.count + 1))
                 if relative.contains("/Tests/") || relative.hasPrefix("Packages/TagwerkTelemetry/") { continue }
                 let source = try String(contentsOf: file, encoding: .utf8)
+                if source.contains("ProjectTaskEditor(") { projectEditors.insert(relative) }
                 if (source.contains("TaskEditorView(") || source.contains("AppTaskEditorSheet("))
                     && (source.contains("measuresUsage: true") || source.contains(".measureTaskUsage(true)")) {
                     measuredEditors.insert(relative)
@@ -136,6 +140,7 @@ struct TelemetryBoundaryTests {
         #expect(found == allowed)
         #expect(measuredTaskForms == taskEntryPoints)
         #expect(measuredEditors == editorEntryPoints)
+        #expect(projectEditors == ["Tagwerk/Projects/ProjectBoardView.swift", "Tagwerk/Projects/ProjectProgressDetailView.swift"])
     }
 
     @Test func testAndShippingManifestsDescribeTheirActualCollection() throws {

@@ -1928,13 +1928,26 @@ struct BackupTests {
     }
 
     @Test func restore_ofOlderFileWithoutAttachments_works() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let target = try makeTargetWithAttachment(directory: directory)
+        try #require(FileManager.default.fileExists(atPath: target.oldFile.path))
+        let minimal = Data("{\"format\":\"tagwerk-backup\",\"schemaVersion\":1,\"appVersion\":\"1\",\"createdAt\":\"x\",\"includesPrivateNotes\":true,\"entities\":{}}".utf8)
+        try target.service.restore(try target.service.inspect(minimal))
+        #expect(target.files.records().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: target.oldFile.path))
+    }
+
+    @Test func restoreLeavesUnownedAttachmentsOutsideTheSafetyCopyUntouched() throws {
         let target = try makeTarget()
         let stray = NoteAttachmentRecord(noteID: UUID(), fileName: "alt.pdf", typeIdentifier: "com.adobe.pdf", byteCount: 1)
         target.container.mainContext.insert(stray)
         try target.container.mainContext.save()
-        let minimal = Data("{\"format\":\"tagwerk-backup\",\"schemaVersion\":1,\"appVersion\":\"1\",\"createdAt\":\"x\",\"includesPrivateNotes\":true,\"entities\":{}}".utf8)
-        try target.service.restore(try target.service.inspect(minimal))
-        #expect(target.files.records().isEmpty)
+        let id = stray.id
+        let copy = try target.service.inspect(target.service.makeSafetyCopyData())
+        #expect(copy.entities.noteAttachments.isEmpty)
+        try target.service.restore(copy)
+        #expect(target.files.records().map(\.id) == [id])
     }
 
     @Test func restoreWithoutPrivate_keepsTheAttachmentsOfTheExistingJournal() throws {
@@ -3243,6 +3256,9 @@ struct BackupTests {
         incoming.entities.wakePlans = [replacement]
         context.insert(LocalTask(title: "Only on this device"))
         try context.save()
+        target.settings.shoppingItemsLanguage = "en"
+        try context.save()
+        let originalAnswer = target.settings.voiceAnswerLanguage
         let safetyCopy = try service.makeSafetyCopyData()
 
         // The atomic replacement needs to create a file next to the still readable original.
@@ -3259,6 +3275,8 @@ struct BackupTests {
         #expect(system.writes == [ticket])
         #expect(Set(system.live.keys) == [ticket.id])
 
+        #expect(target.settings.voiceAnswerLanguage == originalAnswer)
+        #expect(target.settings.shoppingItemsLanguage == "en")
         unlockDirectory(directory)
         try service.restore(incoming, recoveringFrom: safetyCopy)
         #expect(attempts == 2)

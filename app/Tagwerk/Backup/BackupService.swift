@@ -578,6 +578,8 @@ final class BackupService {
             catch { throw BackupError.restoreNotStarted }
         }
         let previousNoteLock = settings.noteLockEnabled
+        let previousAnswerLanguage = settings.voiceAnswerLanguage
+        let previousShoppingLanguage = settings.shoppingItemsLanguage
         var savedDeletions = false
         do {
             try inspection.entities.restore(into: context, settings: settings, replacePrivate: inspection.header.includesPrivateNotes,
@@ -660,10 +662,11 @@ final class BackupService {
                                      replaceFinance: false, attachments: attachments, pendingReadingIDs: pendingReadingIDs)
                 // The device lock is absent from both kinds of safety copy. Only relax it
                 // after the original notes have replaced every imported locked note.
-                if settings.noteLockEnabled != previousNoteLock {
-                    settings.noteLockEnabled = previousNoteLock
-                    try context.save()
-                }
+                settings.noteLockEnabled = previousNoteLock
+                // Recovery is not a new import. Undo language migration and device-local resets.
+                settings.voiceAnswerLanguage = previousAnswerLanguage
+                settings.shoppingItemsLanguage = previousShoppingLanguage
+                try context.save()
             } catch {
                 context.rollback()
                 logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")
