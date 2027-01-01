@@ -193,7 +193,7 @@ struct BookReader: View {
                 }
             }
             guard current != saved, available, library.activeIDs.contains(book.id) else { return }
-            do {
+            do throws(BookLibrary.UpdateFailure) {
                 try library.saveReaderPage(current, for: book, replacing: saved)
                 saved = current
             } catch { failure = error.message }
