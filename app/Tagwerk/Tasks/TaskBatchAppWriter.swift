@@ -192,6 +192,7 @@ struct TaskBatchAppWriter: TaskBatchWriter {
                     context.insert(TaskLoadRecord(taskKey: id.key, level: load, source: .manual, updatedAt: reservation.date))
                 }
                 guard let item = try await reader.task(id: id) else { throw TaskWriteError.notFound }
+                context.insert(TaskActivityRecord(TaskActivityRules.created(item, at: reservation.date)))
                 items.append(item)
                 ids[step.id] = id
             }

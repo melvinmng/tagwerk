@@ -1018,13 +1018,12 @@ final class TaskListModel {
         return updated
     }
 
-    /// Publish only after the isolated local transaction committed every task and rating.
+    /// The batch transaction already saved tasks, ratings and activity. Only update the list here.
     func didCreateLocalBatch(_ created: [TaskItem]) {
         nextGeneration(for: .local)
         items.append(contentsOf: created)
         refreshReminderMarks()
         refreshWaitingMarks()
-        onActivity?(created.map { TaskActivityRules.created($0, at: now()) })
     }
 
     /// Only called after a confirmed local undo has committed. No provider deletion is dispatched.

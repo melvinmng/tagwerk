@@ -52,9 +52,11 @@ struct TaskBatchAppWriterTests {
         #expect(store.createCount == 1)
         let items = writer.model.items
         #expect(items.map(\.id.source) == [.local, .reminders])
-        #expect(activity.map(\.taskKey) == items.map(\.id.key))
         let agenda = try #require(items.first)
         let call = try #require(items.last)
+        #expect(activity.map(\.taskKey) == [call.id.key])
+        let localEntries = TaskActivityStore(context: ModelContext(container)).entries()
+        #expect(localEntries.map(\.taskKey) == [agenda.id.key])
         #expect(agenda.notes == "- [ ] Review" && agenda.estimateMinutes == 45)
         #expect(call.container.id == "work" && call.due == reminder.due && call.estimateMinutes == 10 && call.priority == .p2)
         let ratings = TaskLoadStore(context: ModelContext(container)).all()
@@ -64,20 +66,79 @@ struct TaskBatchAppWriterTests {
         #expect(Set(writer.model.items.map(\.id)) == Set(items.map(\.id)))
     }
 
-    @Test func stagingFailureRollsBackTasksAndLoadsAndNeverWritesToReminders() async throws {
+    @MainActor
+    private final class CommitLog {
+        var snapshots: [[TaskActivityEntry]] = []
+
+        func observe(_ container: ModelContainer) -> NSObjectProtocol {
+            NotificationCenter.default.addObserver(forName: TaskBatchAppWriter.didCommit,
+                                                   object: container.mainContext, queue: nil) { _ in
+                MainActor.assumeIsolated {
+                    self.snapshots.append(TaskActivityStore(context: ModelContext(container)).entries())
+                }
+            }
+        }
+    }
+
+    @Test func localBatchCommitsActivityOnceWithoutSavingPendingMainContextChanges() async throws {
+        let writer = await writer()
+        let main = container.mainContext
+        main.autosaveEnabled = false
+        let activity = TaskActivityStore(context: main)
+        writer.model.onActivity = { activity.record($0) }
+        let pending = WaitingMark(taskKey: TaskID(source: .local, rawValue: UUID().uuidString).key)
+        main.insert(pending)
+        let commits = CommitLog()
+        let observer = commits.observe(container)
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        let other = Step(id: UUID(), target: .local, title: "Minutes")
+        let batch = ConfirmedTaskBatch(id: UUID(), steps: [local, other])
+        let first = try await run(batch, using: writer)
+        #expect(try await run(batch, using: writer) == first)
+
+        let reader = ModelContext(container)
+        #expect(main.hasChanges)
+        let pendingMarks = try main.fetch(FetchDescriptor<WaitingMark>())
+        #expect(pendingMarks.first === pending)
+        #expect(try reader.fetchCount(FetchDescriptor<WaitingMark>()) == 0)
+        #expect(try reader.fetchCount(FetchDescriptor<LocalTask>()) == 2)
+        let entries = try reader.fetch(FetchDescriptor<TaskActivityRecord>()).map(\.entry)
+        #expect(entries.count == 2)
+        #expect(commits.snapshots.count == 1)
+        let snapshot = try #require(commits.snapshots.first)
+        #expect(snapshot.count == 2 && Set(snapshot) == Set(entries))
+        for step in batch.steps {
+            let reservation = try #require(first.reservations[step.id])
+            let item = try #require(writer.model.items.first { $0.id == reservation.taskID })
+            #expect(entries.contains(TaskActivityRules.created(item, at: reservation.date)))
+        }
+    }
+
+    @Test func stagingFailureRollsBackTasksLoadsAndActivityAndNeverWritesToReminders() async throws {
+        let commits = CommitLog()
+        let observer = commits.observe(container)
+        defer { NotificationCenter.default.removeObserver(observer) }
         var writer = await writer()
         let other = Step(id: UUID(), target: .local, title: "Minutes", load: .medium)
         let batch = ConfirmedTaskBatch(id: UUID(), steps: [reminder, local, other])
+        var stagedCount = 0
         writer.stageLocal = { context, ids in
             #expect(ids.count == 2 && context.hasChanges)
+            let staged = try context.fetch(FetchDescriptor<TaskActivityRecord>())
+            stagedCount = staged.count
+            #expect(Set(staged.map(\.taskKey)) == Set(ids.values.map(\.key)))
             throw TestTaskBatchJournal.Failure.storage
         }
         let failed = try await run(batch, using: writer)
+        #expect(stagedCount == 2)
         #expect(failed.retryableIDs == [local.id, other.id] && failed.pendingIDs == [reminder.id])
         #expect(writer.model.items.isEmpty && store.createCount == 0)
         let reader = ModelContext(container)
         #expect(try reader.fetchCount(FetchDescriptor<LocalTask>()) == 0)
         #expect(try reader.fetchCount(FetchDescriptor<TaskLoadRecord>()) == 0)
+        #expect(try reader.fetchCount(FetchDescriptor<TaskActivityRecord>()) == 0)
+        #expect(commits.snapshots.isEmpty)
     }
 
     @Test func accessRevokedBetweenWritesAllowsOnlyTheMissedReminderToBeRetried() async throws {
