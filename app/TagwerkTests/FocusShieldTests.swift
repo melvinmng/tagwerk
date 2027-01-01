@@ -549,7 +549,7 @@ struct FocusShieldTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appending(path: id.uuidString)
         try Data([1]).write(to: file)
-        probe.granted = false
+        probe.access = .denied
         let restored = probe.controller(clock)
         restored.checkRevocation(denied: true)
         await restored.settle()
@@ -557,7 +557,7 @@ struct FocusShieldTests {
         #expect(!FileManager.default.fileExists(atPath: file.path))
         profile.name = "Imported"
         try profiles.replaceCatalog(.init(profiles: [profile]))
-        probe.granted = true
+        probe.access = .approved
         restored.sync(running, profile: .init(name: profile.name, load: nil, selectionID: profiles.selectionID(for: profile)))
         await restored.settle()
         #expect(restored.usesProfile && !restored.isConfigured && restored.plan == nil)

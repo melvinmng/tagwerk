@@ -203,9 +203,10 @@ struct FinanceForecastModelTests {
             ("2027-11-30", false, nil),
             ("2027-12-01", false, nil),
         ]
-        let records = cases.map { testCase in
-            store.addPlannedItem(FinancePlannedItemDraft(title: testCase.key, amountCents: 500,
-                                                       dayKey: testCase.key, isIncluded: testCase.isIncluded))
+        let records = try cases.map { testCase in
+            let draft = FinancePlannedItemDraft(title: testCase.key, amountCents: 500,
+                                                dayKey: testCase.key, isIncluded: testCase.isIncluded)
+            return try #require(store.addPlannedItem(draft))
         }
         let cash = try #require(store.addAccount(name: "Cash", kind: .cash))
         let allIDs = store.plannedItems().map(\.id)
