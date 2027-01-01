@@ -213,7 +213,9 @@ private struct UndoCapsuleHost: ViewModifier {
                                        undo.perform()
                                    })
                     .id(notice.id)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    // Keep the action in its final hit area throughout presentation. A moving
+                    // capsule can pass over a native tab bar or a task row during a tap.
+                    .transition(.opacity)
             }
         }
         .animation(.spring(duration: 0.35), value: visibleNotice?.id)
