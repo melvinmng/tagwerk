@@ -164,6 +164,7 @@ struct TravelRow: View {
 /// geschätzt", "Keine", "25 min · manuell"). It opens `TravelOverrideView`, where the time can be set by hand. Shown for
 /// timed events while the setting "Fahrzeit berücksichtigen" is on.
 struct TravelInfoRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let event: CalendarEvent
     let model: PlanningModel
 
@@ -171,14 +172,26 @@ struct TravelInfoRow: View {
         if model.settings.travelTimeEnabled, !event.isAllDay {
             let transport = model.settings.travelTransport
             let segment = model.days.lazy.compactMap { $0.travel.first { $0.eventID == event.id && $0.direction == .toEvent } }.first
+            let summary = TravelText.overrideSummary(model.travelOverrideMode(for: event), segment: segment, transport: transport)
+            let color: Color = segment?.isTight == true ? .orangeText : .secondaryText
             NavigationLink {
                 TravelOverrideView(event: event, model: model)
             } label: {
-                LabeledContent {
-                    Text(TravelText.overrideSummary(model.travelOverrideMode(for: event), segment: segment, transport: transport))
-                        .foregroundStyle(segment?.isTight == true ? Color.orangeText : Color.secondaryText)
-                } label: {
-                    Label("Fahrzeit", systemImage: TravelText.symbol(transport))
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Image(systemName: TravelText.symbol(transport)).accessibilityHidden(true)
+                        WrappingTextLabel(text: String(localized: "Fahrzeit"))
+                        WrappingTextLabel(text: summary, color: UIColor(color))
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("Fahrzeit"))
+                    .accessibilityValue(Text(verbatim: summary))
+                } else {
+                    LabeledContent {
+                        Text(summary).foregroundStyle(color)
+                    } label: {
+                        Label("Fahrzeit", systemImage: TravelText.symbol(transport))
+                    }
                 }
             }
         }
