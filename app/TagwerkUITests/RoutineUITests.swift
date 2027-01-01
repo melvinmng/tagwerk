@@ -32,7 +32,11 @@ final class RoutineUITests: UITestCase {
         scrollTo(field, maxSwipes: 20)
         field.tap()
         field.typeText("Raum buchen")
-        tapButton("local.outline_brain_dump")
+        tapButton(AccessibilityID.Common.hideKeyboard)
+        waitUntilGone(app.keyboards.firstMatch)
+        let outline = app.buttons["local.outline_brain_dump"].firstMatch
+        dragUntilClearOfBars(outline, towardsTopWhileAbsent: false, what: "Local brain dump preview")
+        outline.tap()
         waitFor("Teamtreffen am Freitag")
         let save = app.buttons["Als neue Notiz sichern"]
         XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout))
@@ -293,7 +297,8 @@ final class RoutineUITests: UITestCase {
     private func revealPlanningRow(_ row: XCUIElement, maxSwipes: Int) {
         for _ in 0..<maxSwipes {
             if row.exists && row.isHittable { return }
-            dragPage(towardsTop: false, inUpperHalf: true)
+            // Avoid momentum skipping a whole day between snapshots.
+            dragPageSlowly(by: -app.frame.height * 0.26)
         }
         XCTAssertTrue(row.exists && row.isHittable, "The planning row is not reachable")
     }

@@ -105,7 +105,7 @@ struct PatternLab: View {
                         signalMenu(title: "Erstes Signal", selection: $first, other: $second, id: "patterns.first")
                         signalMenu(title: "Zweites Signal", selection: $second, other: $first, id: "patterns.second")
                     } footer: {
-                        Text("Explorativ. Ein Zusammenhang belegt keine Ursache.")
+                        WrappingTextLabel.footnote("Explorativ. Ein Zusammenhang belegt keine Ursache.")
                     }
                     Section {
                         Picker("Zeiteinheit", selection: $period) {

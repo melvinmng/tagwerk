@@ -22,7 +22,13 @@ final class PatternLabUITests: UITestCase {
         tab(english ? "Log" : "Erfassen")
         onScreen(label: english ? "Weekly review" : "Wochenrückblick").tap()
         let toggle = app.switches["patterns.enable"].firstMatch
-        _ = scrollClearOfTabBar(toggle, maxSwipes: 40)
+        // The switch is the final section after a long, variable-height review.
+        let bottom = app.tabBars.firstMatch.frame.minY
+        for _ in 0..<12 {
+            if toggle.exists && toggle.isHittable && toggle.frame.maxY < bottom { break }
+            app.swipeUp()
+        }
+        _ = scrollClearOfTabBar(toggle, maxSwipes: 12)
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertFalse(app.buttons["patterns.open"].exists)
         if name.contains("Disabled") { XCTAssertFalse(app.buttons["experiment.create"].exists) }
@@ -56,9 +62,12 @@ final class PatternLabUITests: UITestCase {
         for id in ["patterns.csv", "patterns.json"] {
             let export = reveal(id)
             export.tap()
-            // The picker can use the simulator language independently of the app.
-            let cancel = onScreen(label: "Abbrechen|Cancel", matching: true)
-            cancel.tap()
+            // Files can render the cancel glyph outside the app's accessibility
+            // hierarchy. Dismiss the actual document sheet without saving.
+            let picker = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].firstMatch
+            XCTAssertTrue(picker.fastWaitForExistence(timeout: 3 * Self.timeout))
+            picker.swipeDown()
+            waitUntilGone(picker)
             eventually("The picker did not return to the comparison") { export.exists && export.isHittable }
             XCTAssertFalse(app.alerts["Export fehlgeschlagen"].exists)
         }
