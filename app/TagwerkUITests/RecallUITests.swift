@@ -78,7 +78,10 @@ final class RecallUITests: UITestCase {
         XCTAssertTrue(side.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(side.value as? String, "Red planet")
         tapRow("recall.flip")
-        tapRow("recall.rate.easy")
+        // The study sheet covers the tab bar. The final row can use its full height.
+        let easy = app.buttons["recall.rate.easy"].firstMatch
+        scrollTo(easy, maxSwipes: 16)
+        easy.tap()
         XCTAssertTrue(app.staticTexts["recall.result"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         tapButton("Done")
         XCTAssertTrue(morning.fastWaitForExistence(timeout: Self.timeout))

@@ -69,7 +69,11 @@ struct BookFocusControls: View {
                             if snapshot.isPaused { await focus.resume() } else { await focus.pause() }
                         }
                     } label: {
-                        if snapshot.isPaused { Text("Lesefokus fortsetzen") } else { Text("Lesefokus pausieren") }
+                        Group {
+                            if snapshot.isPaused { Text("Lesefokus fortsetzen") } else { Text("Lesefokus pausieren") }
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .bookAction(snapshot.isPaused ? "resumeFocus" : "pauseFocus", for: book)

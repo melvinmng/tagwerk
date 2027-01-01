@@ -197,6 +197,8 @@ final class BooksUITests: UITestCase {
         let resume = action("resumeFocus", book: "Alpenlicht")
         XCTAssertEqual(resume.label, "Lesefokus fortsetzen")
         try AuditAllowlist.audit(app, screen: "AX5 Bücher · Lesefokus", for: [.textClipped])
+        // Dynamic Type audits can move the action behind the pinned search field.
+        revealBookRow(resume, above: true)
         resume.tap()
         action("stopFocus", book: "Alpenlicht").tap()
         _ = action("discardTime", book: "Alpenlicht")
@@ -232,6 +234,8 @@ final class BooksUITests: UITestCase {
         let accept = action("acceptPace", book: "Alpenlicht")
         XCTAssertEqual(accept.label, "Use 3 min per page")
         try AuditAllowlist.audit(app, screen: "AX5 Books · Reading pace", for: [.textClipped])
+        // Dynamic Type audits can move the action behind the pinned search field.
+        revealBookRow(accept, above: true)
         accept.tap()
         waitUntilGone(accept)
         let undo = action("undo", book: "Alpenlicht")
