@@ -115,7 +115,7 @@ struct WeekCapacitySections: View {
                         .accessibilityIdentifier(AccessibilityID.WeekPlanning.choice(day.id.dayKey))
                     }
                 } label: {
-                    Label("Tag zuordnen", systemImage: "calendar.badge.plus")
+                    FormActionLabel("Tag zuordnen", systemImage: "calendar.badge.plus")
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 44)
                 }

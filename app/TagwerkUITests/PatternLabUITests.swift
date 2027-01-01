@@ -14,7 +14,7 @@ final class PatternLabUITests: UITestCase {
 
     private func reveal(_ id: String) -> XCUIElement {
         let element = app.descendants(matching: .any)[id].firstMatch
-        dragUntilClearOfBars(element, towardsTopWhileAbsent: false, what: id)
+        scrollTo(element, maxSwipes: 24)
         return element
     }
 
@@ -22,12 +22,13 @@ final class PatternLabUITests: UITestCase {
         tab(english ? "Log" : "Erfassen")
         onScreen(label: english ? "Weekly review" : "Wochenrückblick").tap()
         let toggle = app.switches["patterns.enable"].firstMatch
-        dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Pattern lab toggle")
+        _ = scrollClearOfTabBar(toggle, maxSwipes: 40)
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertFalse(app.buttons["patterns.open"].exists)
         if name.contains("Disabled") { XCTAssertFalse(app.buttons["experiment.create"].exists) }
         tapSettingsSwitch(toggle)
-        reveal("patterns.open").tap()
+        eventually("Pattern lab did not turn on") { toggle.exists && toggle.value as? String == "1" }
+        scrollClearOfTabBar(app.buttons["patterns.open"].firstMatch, maxSwipes: 12).tap()
         XCTAssertTrue(app.navigationBars[english ? "Pattern lab" : "Musterlabor"].fastWaitForExistence(timeout: Self.timeout))
     }
 

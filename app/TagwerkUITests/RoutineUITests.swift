@@ -27,9 +27,9 @@ final class RoutineUITests: UITestCase {
     func testLocalBrainDumpPreviewAtAX5() throws {
         tab("Erfassen")
         captureButton("Tagesstart").tap()
+        XCTAssertTrue(app.navigationBars["Tagesstart"].fastWaitForExistence(timeout: Self.timeout))
         let field = app.textFields["Brain Dump"]
-        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
-        scrollTo(field)
+        scrollTo(field, maxSwipes: 20)
         field.tap()
         field.typeText("Raum buchen")
         tapButton("local.outline_brain_dump")
@@ -288,11 +288,21 @@ final class RoutineUITests: UITestCase {
         )).firstMatch
     }
 
+    // At AX5 the bottom actions occupy the lower third of the sheet.
+    // A recurring task can be taller than the entire remaining list.
+    private func revealPlanningRow(_ row: XCUIElement, maxSwipes: Int) {
+        for _ in 0..<maxSwipes {
+            if row.exists && row.isHittable { return }
+            dragPage(towardsTop: false, inUpperHalf: true)
+        }
+        XCTAssertTrue(row.exists && row.isHittable, "The planning row is not reachable")
+    }
+
     private func checkTrainingDetails(english: Bool) {
         let training = app.descendants(matching: .any).matching(NSPredicate(
             format: "identifier == %@ AND label CONTAINS %@", AccessibilityID.WeekPlanning.task, "Training"
         )).firstMatch
-        scrollTo(training, maxSwipes: 18)
+        revealPlanningRow(training, maxSwipes: 24)
         let label = training.label
         XCTAssertTrue(label.contains(english ? "Recurring · 45 min remaining" : "Wiederholung · 45 min offen"), label)
         XCTAssertTrue(label.contains(english ? "Planned for Fri 25/12" : "Geplant am Fr. 25.12."), label)
@@ -329,8 +339,9 @@ final class RoutineUITests: UITestCase {
             }
         }
         let open = app.buttons[AccessibilityID.WeekPlanning.openCalendar].firstMatch
-        scrollTo(open)
-        open.tap()
+        let target = scrollClearOfTabBar(open, above: app.buttons["Zurück"].firstMatch, maxSwipes: 20)
+        XCTAssertTrue(open.isEnabled)
+        target.tap()
         waitUntilGone(app.navigationBars["Wochenplanung"])
         eventually("The planner should open the actual week tab") {
             self.app.tabBars.buttons["Planen"].isSelected && self.app.buttons["Woche"].firstMatch.isSelected
@@ -350,13 +361,13 @@ final class RoutineUITests: UITestCase {
     func testWeeklyPlanningEnglishLargestTextExposesCapacityAndAssignmentForVoiceOver() throws {
         openCapacityStep(english: true)
         let header = weeklyDay(24)
-        scrollTo(header, maxSwipes: 24)
+        revealPlanningRow(header, maxSwipes: 32)
         XCTAssertTrue(header.label.contains("Thu 24/12"))
         XCTAssertTrue(header.label.contains("free"))
         waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "Weekly planning capacity at AX5", for: [.textClipped, .contrast])
         let menu = literatureMenu
-        scrollTo(menu, maxSwipes: 16)
+        revealPlanningRow(menu, maxSwipes: 24)
         XCTAssertGreaterThanOrEqual(menu.frame.height, Self.minimumTapTarget)
         XCTAssertTrue(menu.label.contains("Assign “Literatur sichten” to a day"))
         XCTAssertTrue((menu.value as? String)?.contains("Due on Thu 24/12") == true)

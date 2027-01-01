@@ -20,13 +20,16 @@ struct WeekPlanningSheet: View {
 
     var body: some View {
         NavigationStack {
-            TimelineView(.everyMinute) { context in
-                stepList
-                    .onChange(of: model.step, initial: true) { _, step in
-                        if step == .deadlines || step == .plan { refreshCapacity() }
-                    }
-                    .onChange(of: context.date) { _, _ in refreshCapacity() }
-                    .onChange(of: environment.planning.pendingClearToken) { _, _ in refreshCapacity() }
+            VStack(spacing: 0) {
+                TimelineView(.everyMinute) { context in
+                    stepList
+                        .onChange(of: model.step, initial: true) { _, step in
+                            if step == .deadlines || step == .plan { refreshCapacity() }
+                        }
+                        .onChange(of: context.date) { _, _ in refreshCapacity() }
+                        .onChange(of: environment.planning.pendingClearToken) { _, _ in refreshCapacity() }
+                }
+                navigation
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Wochenplanung")
@@ -34,7 +37,6 @@ struct WeekPlanningSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { close() } }
             }
-            .safeAreaInset(edge: .bottom) { navigation }
             .task { await model.load() }
             .safeAreaInset(edge: .top) { ReflectionFailureBar(model: model.weekReview) }
         }
@@ -77,6 +79,7 @@ struct WeekPlanningSheet: View {
             if !model.isFirstStep {
                 Button { model.back() } label: { Text("Zurück").frame(maxWidth: .infinity) }
                     .secondaryFormAction()
+                    .tint(.primary)
             }
             if model.isLastStep {
                 Button(action: finish) { Text("Fertig").frame(maxWidth: .infinity) }
@@ -90,7 +93,7 @@ struct WeekPlanningSheet: View {
         .controlSize(.large)
         .padding(.horizontal)
         .padding(.vertical, 10)
-        .background(.bar)
+        .background(Color(uiColor: .systemBackground))
     }
 
     @discardableResult

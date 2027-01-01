@@ -111,7 +111,7 @@ final class FocusProfileUITests: UITestCase {
         eventually("The current draft still has a profile") { picker.exists && picker.value as? String == "No profile" }
         picker.tap()
         let defaults = app.buttons["focus.profile.preference"].firstMatch
-        dragUntilClearOfBars(defaults, towardsTopWhileAbsent: false, what: "Default profile")
+        scrollTo(defaults, maxSwipes: 20)
         XCTAssertEqual(defaults.label, "Select default profile")
         XCTAssertEqual(defaults.value as? String, "No profile")
         defaults.tap()
