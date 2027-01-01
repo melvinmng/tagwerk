@@ -129,8 +129,9 @@ struct StudySchedule {
         recurringOverflowMinutes = Int(clamping: capacities.reduce(Int128.zero) { $0 + Int128($1.recurringOverflowMinutes) })
         let bookings = snapshot.studyBookings(for: goals)
         let tomorrow = first.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        let todayInput = snapshot.days.first(where: { $0.id == first })?.input
         let remaining = bookings.mapValues { event in
-            Int(min(tomorrow, event.end).timeIntervalSince(max(snapshot.asOf, event.start)) / 60)
+            todayInput?.uncontestedMinutes(of: event, asOf: snapshot.asOf, calendar: calendar) ?? 0
         }
         plan = try StudyPlan(goals: goals, today: first, capacities: capacities, calendar: calendar,
                              taskBudget: tasks, bookedToday: remaining, resolveEvent: resolve)

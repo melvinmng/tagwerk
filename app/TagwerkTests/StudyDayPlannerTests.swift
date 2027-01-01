@@ -6,13 +6,13 @@ import Testing
 @testable import Tagwerk
 
 extension DayPlannerFlowTests {
-    private func studyFixture(withSibling: Bool = false) async throws -> (StudyGoalStore, DeadlineCapacityService, StudySession) {
+    private func studyFixture(withSibling: Bool = false, initialMinutes: Int = 5) async throws -> (StudyGoalStore, DeadlineCapacityService, StudySession) {
         settings.studyGoalsModuleEnabled = true
         local.tasks = []
         await taskList.reload()
         await planning.reload()
         let store = StudyGoalStore(context: container.mainContext, settings: settings)
-        let unit = StudyUnit(title: "Private unit", prompt: "Private prompt", initialMinutes: 5, reviewMinutes: 3)
+        let unit = StudyUnit(title: "Private unit", prompt: "Private prompt", initialMinutes: initialMinutes, reviewMinutes: 3)
         let exam = today.adding(days: 1, calendar: calendar)
         let sibling = StudyUnit(title: unit.title, prompt: "Different prompt", initialMinutes: 5, reviewMinutes: 3)
         try store.save(StudyGoal(title: "Private exam", exam: .manual(exam), units: withSibling ? [sibling, unit] : [unit]),
@@ -20,6 +20,36 @@ extension DayPlannerFlowTests {
         let service = DeadlineCapacityService(planning: planning)
         let schedule = try await store.schedule(using: service)
         return (store, service, try #require(schedule.sessions.first { $0.allocation.unitID == unit.id }))
+    }
+
+    @Test func busyAppointmentDisplacesBookedStudyTimeUntilFreedOrCancelled() async throws {
+        settings.bufferMinutes = 0
+        planStore.setOverride(.hours(WorkHours(startMinutes: 540, endMinutes: 570)), on: today)
+        let (goals, service, session) = try await studyFixture(initialMinutes: 30)
+        let start = today.date(wallMinutes: 540, calendar: calendar)
+        let end = today.date(wallMinutes: 570, calendar: calendar)
+        let study = CalendarEvent(id: "study", externalID: nil, calendarID: "plan", title: StudyBlock.title,
+                                  start: start, end: end, isAllDay: false, url: URL(string: session.id), isBusy: true, version: "1")
+        var meeting = CalendarEvent(id: "meeting", externalID: nil, calendarID: "work", title: "Private appointment",
+                                    start: start, end: end, isAllDay: false, url: nil, isBusy: true, version: "1")
+        calendarStore.storedEvents = [study, meeting]
+        let conflict = try await goals.schedule(using: service)
+        #expect(conflict.plan.shortfallMinutes == 30)
+        #expect(conflict.plan.days.first?.plannedMinutes == 0)
+        #expect(conflict.sessions.isEmpty)
+        #expect(conflict.booked == [session.id])
+
+        meeting.isBusy = false
+        calendarStore.storedEvents = [study, meeting]
+        let free = try await goals.schedule(using: service)
+        #expect(free.plan.shortfallMinutes == 0 && free.sessions == [session])
+
+        meeting.isBusy = true
+        meeting.isCancelled = true
+        calendarStore.storedEvents = [study, meeting]
+        let cancelled = try await goals.schedule(using: service)
+        #expect(cancelled.plan.shortfallMinutes == 0 && cancelled.sessions == [session])
+        #expect(calendarStore.writes.isEmpty && responder.calls.isEmpty)
     }
 
     @Test func studySelectionIsIdempotentLocalAndUsesTheRealPreviewApplyAndUndoFlow() async throws {
