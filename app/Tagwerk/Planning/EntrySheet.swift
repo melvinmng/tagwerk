@@ -150,7 +150,12 @@ struct EntrySheet: View {
                             }
                         } label: {
                             AdaptiveValueRow {
-                                Label("Kalender", systemImage: "chevron.up.chevron.down")
+                                HStack(spacing: 8) {
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .fixedSize()
+                                        .accessibilityHidden(true)
+                                    WrappingTextLabel(text: String(localized: "Kalender"), color: UIColor(Color.accentColor), compact: true)
+                                }
                             } value: {
                                 Text(verbatim: title)
                                     .lineLimit(nil)
