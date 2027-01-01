@@ -326,13 +326,13 @@ struct TaskListView: View {
                 await model.refreshFromTaskList()
                 // Only an explicit pull checks for new unassigned work after a confirmed empty inbox.
                 if environment.modules.isEnabled(.remote), let jira = environment.activeJiraInboxSource,
-                   model.sourceStates[.jira] == .loaded, !jira.inbox.isLoading, !Task.isCancelled {
-                    await jira.inbox.load(jira)
+                   model.sourceStates[.jira] == .loaded, !Task.isCancelled {
+                    await jira.inbox.refreshForNavigation(jira, manual: true)
                 }
                 await environment.shopping.reload()
             }
             .task {
-                await model.reload()
+                await model.refreshForNavigation()
                 await environment.shopping.reload()
             }
             .sheet(isPresented: $isCreating) { NewTaskSheet(model: model, usageSource: .taskList) }

@@ -12,6 +12,7 @@ final class JiraInbox {
     private(set) var failure: JiraFailure?
     private(set) var fetchedAt: Date?
     private(set) var filter: String?
+    @ObservationIgnored private var refresh: (id: UUID, task: Task<Void, Never>)?
     private var remaining: [JiraScope] = []
     private var cursor: String?
     private var visited = Set<String>()
@@ -31,6 +32,7 @@ final class JiraInbox {
     }
 
     func reset() {
+        refresh = nil
         revision += 1
         rows = []
         filter = nil
@@ -45,6 +47,28 @@ final class JiraInbox {
 
     static func scopes(_ provider: JiraTaskProvider) -> [JiraScope] {
         provider.catalog.scopes.filter { provider.selection?.contains($0.id) ?? true }
+    }
+
+    /// The unassigned query is independent of the assigned task snapshot. Filter,
+    /// directory and account changes invalidate the page, including its cursor.
+    func refreshForNavigation(_ source: JiraTaskProvider, filter requested: String? = nil,
+                              manual: Bool = false, now: Date = Date()) async {
+        guard source.inbox === self, source.api.session.active, !source.account.accountID.isEmpty else { reset(); return }
+        if filter != requested {
+            reset()
+            filter = requested
+        }
+        if let refresh { await refresh.task.value; return }
+        if !manual, failure == nil, let fetchedAt,
+           (0..<TaskListModel.navigationAge).contains(now.timeIntervalSince(fetchedAt)) { return }
+        let id = UUID()
+        let task = Task {
+            guard self.refresh?.id == id else { return }
+            await self.load(source, filter: requested)
+            if self.refresh?.id == id { self.refresh = nil }
+        }
+        refresh = (id, task)
+        await task.value
     }
 
     func load(_ source: JiraTaskProvider, filter requested: String? = nil, more: Bool = false) async {
@@ -134,7 +158,7 @@ final class JiraInbox {
             guard revision == request else { return }
             if error is CancellationError || Task.isCancelled { reset(); return }
             let reason = error as? JiraFailure ?? .network
-            if reason != .network {
+            if reason != .network && reason != .rateLimit {
                 reset()
                 filter = requested
             }

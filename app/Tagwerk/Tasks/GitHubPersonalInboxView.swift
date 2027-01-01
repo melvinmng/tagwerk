@@ -77,10 +77,11 @@ struct GitHubPersonalInboxView: View {
                     .allowsHitTesting(false)
             }
         }
+        .task { await list.refreshForNavigation(only: [.github]) }
         .refreshable {
             refreshing = true
             defer { refreshing = false }
-            await list.reload(only: [.github])
+            await list.refreshForNavigation(only: [.github], manual: true)
         }
         .alert("Zuweisung fehlgeschlagen", isPresented: Binding(get: { assignmentWarning != nil },
                set: { if !$0 { assignmentWarning = nil } })) {

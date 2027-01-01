@@ -327,11 +327,41 @@ final class TaskListModel {
         providers.first { $0.source == source }
     }
 
+    private struct RemoteScope: Equatable {
+        let provider: ObjectIdentifier
+        let account: String?
+        let selection: Set<String>?
+
+        @MainActor init(_ source: any TaskProvider) {
+            provider = ObjectIdentifier(source)
+            let github = source as? GitHubTaskProvider
+            let jira = source as? JiraTaskProvider
+            account = github?.account.uuidString ?? jira?.account.namespace
+            selection = github?.refreshSelection ?? jira?.selection
+        }
+    }
+
+    private struct Flight {
+        let generation: Int
+        let scope: RemoteScope
+        let task: Task<Void, Never>
+    }
+
+    @ObservationIgnored private var flights: [TaskSource: Flight] = [:]
+    @ObservationIgnored private var loadedScopes: [TaskSource: RemoteScope] = [:]
+    static let navigationAge: TimeInterval = 30 * 60
+
+    /// Entry and pull share remote work. Explicit invalidations after edits or setup
+    /// retain the original generation semantics and supersede any older snapshot.
+    func refreshForNavigation(only sources: Set<TaskSource>? = nil, manual: Bool = false) async {
+        await reload(only: sources, navigation: true, manual: manual)
+    }
+
     /// Only a pull-to-refresh of the task list is a measured synchronization. Never observe background loads.
     func refreshFromTaskList() async {
         let sources = remoteSources
         let measurement = sources.isEmpty ? nil : AppTelemetry.client.begin()
-        await reload()
+        await refreshForNavigation(manual: true)
         guard let measurement else { return }
         let states = sources.compactMap { sourceStates[$0] }
         if Task.isCancelled {
@@ -350,10 +380,32 @@ final class TaskListModel {
     /// Loads the given sources (all when `nil`) concurrently and publishes each source as soon as
     /// it answers, so a slow source never delays the others.
     func reload(only sources: Set<TaskSource>? = nil) async {
+        await reload(only: sources, navigation: false, manual: false)
+    }
+
+    private func reload(only sources: Set<TaskSource>?, navigation: Bool, manual: Bool) async {
         let targets = providers.filter { sources?.contains($0.source) ?? true }
-        let loads = targets.map { provider in
-            let generation = nextGeneration(for: provider.source)
-            return Task { await self.load(provider, generation: generation) }
+        let loads = targets.compactMap { provider -> Task<Void, Never>? in
+            let source = provider.source
+            let scope = RemoteScope(provider)
+            if navigation, source.isRemote {
+                if let flight = flights[source], flight.generation == generations[source], flight.scope == scope {
+                    return flight.task
+                }
+                if !manual, sourceStates[source] == .loaded, loadedScopes[source] == scope,
+                   let last = lastLoaded[source], (provider as? JiraTaskProvider)?.scopeWarning == nil {
+                    let age = now().timeIntervalSince(last)
+                    if (0..<Self.navigationAge).contains(age) { return nil }
+                    if (provider as? GitHubTaskProvider)?.shouldDeferAutomaticRead == true { return nil }
+                }
+            }
+            let generation = nextGeneration(for: source)
+            let task = Task {
+                await self.load(provider, generation: generation)
+                if self.flights[source]?.generation == generation { self.flights[source] = nil }
+            }
+            if source.isRemote { flights[source] = Flight(generation: generation, scope: scope, task: task) }
+            return task
         }
         for load in loads { await load.value }
 
@@ -444,6 +496,7 @@ final class TaskListModel {
             } else {
                 sourceStates[source] = .loaded
                 lastLoaded[source] = now()
+                if source.isRemote { loadedScopes[source] = RemoteScope(provider) }
                 onSourceLoadedLive?(source, loaded)
             }
         case .failure(TaskWriteError.signedOut):
@@ -462,6 +515,7 @@ final class TaskListModel {
     @discardableResult
     private func nextGeneration(for source: TaskSource) -> Int {
         let next = (generations[source] ?? 0) + 1
+        loadedScopes[source] = nil
         generations[source] = next
         return next
     }

@@ -130,7 +130,9 @@ struct JiraInboxView: View {
         }
         .task(id: Request(filter: filter, selection: source.selection, scopes: scopes)) {
             if let filter, !scopes.contains(where: { $0.id == filter }) { self.filter = nil; return }
-            await reload()
+            await environment.taskList.refreshForNavigation(only: [.jira])
+            guard !Task.isCancelled, environment.activeJiraInboxSource === source else { return }
+            await inbox.refreshForNavigation(source, filter: filter)
         }
         .onChange(of: issue) { _, _ in actionFailure = nil }
         .refreshable { await refreshSources() }
@@ -145,8 +147,9 @@ struct JiraInboxView: View {
     }
 
     private func refreshSources() async {
-        await environment.taskList.reload(only: [.jira])
-        await reload()
+        await environment.taskList.refreshForNavigation(only: [.jira], manual: true)
+        guard environment.activeJiraInboxSource === source else { return }
+        await inbox.refreshForNavigation(source, filter: filter, manual: true)
     }
 
     private func claim(_ row: JiraRecord) {

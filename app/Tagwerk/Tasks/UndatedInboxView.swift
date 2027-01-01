@@ -78,10 +78,11 @@ struct UndatedInboxView: View {
         }
         .navigationTitle("Ohne Fälligkeitsdatum")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await list.refreshForNavigation(only: Set(sources)) }
         .refreshable {
             assignmentWarning = nil
             accessLost = false
-            await list.reload(only: Set(sources))
+            await list.refreshForNavigation(only: Set(sources), manual: true)
         }
         .onChange(of: jira?.accessRevision) { old, new in
             if let old, let new, new > old { accessLost = true }
