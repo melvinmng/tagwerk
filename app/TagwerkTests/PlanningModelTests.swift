@@ -3507,6 +3507,19 @@ struct PlanningModelTests {
         #expect(model.mergeSuggestions.isEmpty)
     }
 
+    @Test func meetingActionsNeverTargetAnIssueFromAnotherRepository() async {
+        var issue = makeTask("Fix", source: .github)
+        issue.url = URL(string: "https://example.invalid/alpha/app/issues/12")
+        github.tasks = [issue]
+        calendarStore.storedEvents = [
+            event("other", "Review beta/server#12", day: 18, (10, 0), (11, 0)),
+            event("match", "Review ALPHA/app#12", day: 18, (11, 0), (12, 0))
+        ]
+        let model = await model()
+        #expect(model.linkedTask(eventID: "other") == nil)
+        #expect(model.linkedTask(eventID: "match")?.id == issue.id)
+    }
+
     @Test func deadlineEventLinkedToTaskIsNotABlock() async throws {
         settings.deadlineCalendarIDs = ["uni"]
         calendarStore.storedEvents = [CalendarEvent(id: "klausur", externalID: nil, calendarID: "uni", title: "Klausur",

@@ -9,35 +9,7 @@ public enum MeetingMatcher {
 
     /// Consider all references together. A manual association takes precedence over subject heuristics.
     public static func linkedTask(title: String, tasks: [TaskItem], manual: TaskID?) -> TaskID? {
-        if let manual { return manual }
-        let references = title.matches(of: /(?:([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+))?#([0-9]+)/)
-        let numbers = Set(references.map { String($0.2) })
-        let repositories = Set(references.compactMap { $0.1?.lowercased() })
-        guard numbers.count <= 1, repositories.count <= 1 else { return nil }
-        let tokens = Set(title.uppercased().split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "_" }.map(String.init))
-        func normalized(_ value: String) -> String {
-            value.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        }
-        let subject = normalized(title)
-        guard !subject.isEmpty else { return nil }
-        var matches = Set<TaskID>()
-        for item in tasks {
-            switch item.id.source {
-            case .github:
-                guard let url = item.url, numbers.contains(url.lastPathComponent) else { continue }
-                if let repository = repositories.first {
-                    let path = url.path.split(separator: "/").suffix(4)
-                    guard path.count == 4, let route = path.dropLast().last, route == "issues" || route == "pull",
-                          path.prefix(2).joined(separator: "/").lowercased() == repository else { continue }
-                }
-                matches.insert(item.id)
-            case .jira:
-                if let key = item.jiraKey, tokens.contains(key.uppercased()) { matches.insert(item.id) }
-            case .local, .reminders:
-                if normalized(item.title) == subject { matches.insert(item.id) }
-            }
-        }
-        return matches.count == 1 ? matches.first : nil
+        manual ?? EventTaskIndex(tasks).match(title)
     }
 
     public static func participants(attendees: [String], friends: [FriendName]) -> Set<UUID> {
