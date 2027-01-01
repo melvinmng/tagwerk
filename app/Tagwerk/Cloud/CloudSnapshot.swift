@@ -24,6 +24,7 @@ struct CloudSnapshot: Codable, Equatable {
     /// A downgraded app can inherit hashes for newer tables. If it can read their snapshot,
     /// its three-way merge can mistake missing adapters for local deletions.
     static func requiredVersion(for rows: CloudRows, tracksProfiles: Bool = false) -> Int {
+        if rows.keys.contains(where: { $0.hasPrefix(CounterCloud.prefix) }) { return CounterCloud.version }
         let protectedTables = [SleepNightBackup.modelName, ExperimentBackup.modelName,
                                PlaybookBackup.modelName, StudyGoalBackup.modelName]
         var hasProfiles = tracksProfiles
@@ -59,7 +60,10 @@ struct CloudSnapshot: Codable, Equatable {
         // Previous writers could store sleep, experiments, playbooks and goals in v1/v2.
         // Accept interim decision snapshots, but always republish them as v5. Earlier
         // readers may recognize a different table in the same v3/v4 payload and drop decisions.
+        let counters = snapshot.rows.keys.contains { $0.hasPrefix(CounterCloud.prefix) }
+        guard counters == (snapshot.version == CounterCloud.version) else { throw CloudFailure.newerVersion }
         switch snapshot.version {
+        case CounterCloud.version: break
         case 1 where !decisions: break
         case 2 where !decisions && snapshot.rows.keys.contains(where: { $0.hasPrefix(RecallDeckBackup.modelName + "/") }): break
         case 3 where decisions || requiredVersion(for: snapshot.rows) == 3: break
@@ -181,6 +185,7 @@ enum CloudConflictDescriber {
         case "NoteAttachmentRecord": String(localized: "Anhang")
         case "HabitRecord", "HabitCheckRecord": String(localized: "Gewohnheit")
         case "ExperimentRecord", "ExperimentDayRecord": String(localized: "Experiment")
+        case CounterRow.modelName: String(localized: "Zähler")
         case "StudyGoalRecord": String(localized: "Lernziel")
         case "SleepNightRecord": String(localized: "Schlafverlauf")
         case "PlaybookRecord": String(localized: "Playbook")
@@ -218,7 +223,7 @@ enum CloudConflictDescriber {
         }
         if prefix.hasPrefix("Finance") { return String(localized: "Finanzeintrag") }
         if prefix == FocusProfileCloud.modelName { return categoryName(for: prefix) }
-        if prefix == "StudyGoalRecord" || prefix == "SleepNightRecord" || prefix == "PlaybookRecord" || prefix.hasPrefix("Note") || prefix.hasPrefix("Experiment") || prefix.hasPrefix("Recall") {
+        if prefix == CounterRow.modelName || prefix == "StudyGoalRecord" || prefix == "SleepNightRecord" || prefix == "PlaybookRecord" || prefix.hasPrefix("Note") || prefix.hasPrefix("Experiment") || prefix.hasPrefix("Recall") {
             return categoryName(for: prefix)
         }
         if let label = firstString(in: [localData, remoteData], keys: ["title", "name", "filename", "book", "person", "dayKey", "weekKey"]) {

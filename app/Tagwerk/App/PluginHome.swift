@@ -69,6 +69,8 @@ struct DestinationPage: View {
     @ViewBuilder private var page: some View {
         switch destination {
         case .decisions: DecisionsPage()
+        case .counter:
+            if environment.modules.isEnabled(.counter) { CounterPage() }
         case .studyGoals:
             if environment.modules.isEnabled(.studyGoals) { StudyGoalsPage() }
         case .recall:

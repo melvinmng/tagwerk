@@ -5,6 +5,7 @@ import TagwerkCore
 enum TasksDestination: Hashable {
     case decisions
     case books
+    case counter
     case studyGoals
     case recall
     case shopping

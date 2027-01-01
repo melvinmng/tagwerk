@@ -290,6 +290,8 @@ final class BackupService {
         catch { throw BackupError.recordsUnavailable }
         var readingLibrary: ReadingLibraryBackup?
         if encrypted {
+            entities.counters = try context.backupRecords(CounterRecord.self).map(CounterRow.init)
+            try CounterRow.validate(entities.counters ?? [])
             entities.sleepNights = try collectSleepHistory()
             do {
                 entities.recall = try RecallStorage(context).archive
@@ -351,7 +353,7 @@ final class BackupService {
         }
         guard let envelope = try? decoder.decode(Envelope.self, from: data),
               encrypted || (envelope.entities.sleepNights == nil && envelope.entities.experiments == nil
-                            && envelope.entities.focusProfiles == nil && envelope.entities.playbooks == nil && envelope.entities.studyGoals == nil) else { throw BackupError.damaged }
+                            && envelope.entities.focusProfiles == nil && envelope.entities.playbooks == nil && envelope.entities.counters == nil && envelope.entities.studyGoals == nil) else { throw BackupError.damaged }
         let entities = envelope.entities
         if !encrypted || header.includesFinance != true {
             guard header.includesFinance != true, entities.financeSettings == nil,
@@ -556,6 +558,7 @@ final class BackupService {
             previousExperiments = nil
         }
         // Preserve protected data in memory when the device only writes plain safety copies.
+        let previousCounters = try context.backupRecords(CounterRecord.self).map(CounterRow.init)
         let previousGoals: [StudyGoalBackup]?
         if let incoming = inspection.entities.studyGoals {
             do { try StudyGoalBackup.validate(incoming) }
@@ -655,6 +658,7 @@ final class BackupService {
                 recovery.sleepNights = nil
                 recovery.experiments = nil
                 recovery.playbooks = nil
+                recovery.counters = previousCounters
                 recovery.studyGoals = nil
                 try recovery.restore(into: context, settings: settings, replacePrivate: true,
                                      replaceFinance: false, attachments: attachments, pendingReadingIDs: pendingReadingIDs)

@@ -199,6 +199,7 @@ final class CloudLocalStore {
         register(FinancePlannedItemBackup.self) { $0.id.uuidString }
         register(FinanceGoalBackup.self) { $0.id.uuidString }
         register(FinanceCalculationBackup.self) { $0.id.uuidString }
+        register(CounterRow.self) { $0.id.uuidString }
         register(HabitBackup.self) { $0.id.uuidString }
         register(HabitCheckBackup.self) { "\($0.habitID)/\($0.year)-\($0.month)-\($0.day)" }
         register(RoutineDayBackup.self) { $0.dayKey }

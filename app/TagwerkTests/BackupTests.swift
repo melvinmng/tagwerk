@@ -549,11 +549,13 @@ struct BackupTests {
         let deck = try recall.createDeck(name: "Example")
         try recall.createCard(deckID: deck, front: "Question", back: "Answer")
         try PlaybookStore(container: finance).save(samplePlaybook())
+        finance.mainContext.insert(CounterRow(.counter, label: "Example").makeRecord())
         finance.mainContext.insert(try StudyGoalBackup(StudyGoalBackupTests.sample()).makeRecord())
         let service = BackupService(context: finance.mainContext, settings: financeSettings, keyStore: .inMemory())
         try service.enableEncryption(with: cheapMaterial())
         let secured = try service.inspectFile(service.makeBackupFile().data).entities
         count(secured)
+        counts[CounterRow.modelName] = secured.counters?.count
         let decisions = try #require(secured.decisions)
         if !decisions.records.isEmpty { counts[DecisionBackup.modelName] = decisions.records.count }
         let archive = try #require(secured.recall)
