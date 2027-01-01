@@ -248,7 +248,8 @@ final class CloudSync {
             let initial = try local.defaults()
             guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
             let remoteRows = try DecisionCloud.migrate(remote: remote.rows, local: here, baseline: &baseline, defaults: initial)
-            let linked = try RecallCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline)
+            var linked = try RecallCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline)
+            linked.formUnion(try LocalTaskCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline))
             switch CloudMerge.merge(local: here, remote: remoteRows, baseline: baseline,
                                     defaults: initial, resolution: resolution, linkedConflicts: linked) {
             case .merged(let rows):

@@ -52,7 +52,7 @@ extension AppEnvironment {
     }
 
     private var batchStorage: LocalTaskBatchStorage {
-        LocalTaskBatchStorage(model: taskList, container: modelContainer)
+        LocalTaskBatchStorage(model: taskList, container: modelContainer, calendarStore: planning.calendarStore)
     }
 
     /// Opening a meeting or playbook after relaunch is read-only for task sources.

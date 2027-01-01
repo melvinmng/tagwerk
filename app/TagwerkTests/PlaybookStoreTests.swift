@@ -114,7 +114,7 @@ extension PlaybookStoreTests {
         let previous = try history.previous(templateID: template.id, target: day)
         #expect(previous.map(\.id) == [proposal.id])
         let id = try #require(previous.first?.id)
-        let storage = LocalTaskBatchStorage(model: restarted, container: container)
+        let storage = LocalTaskBatchStorage(model: restarted, container: container, calendarStore: FakeCalendarStore())
         let service = restarted.confirmedBatches
         #expect(try service.restore(id, journal: journal(), local: storage) == created)
         #expect(restarted.items.count == 2)
