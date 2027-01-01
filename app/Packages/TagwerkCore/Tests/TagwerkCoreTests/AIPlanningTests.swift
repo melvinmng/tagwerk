@@ -77,6 +77,39 @@ struct AIPlanningTests {
         #expect(result.violations == [PlanViolation(taskId: "local:covered", reason: .noRemainingEffort)])
     }
 
+    @Test func validate_rechecksTheNetEffortBeforeOccupyingTheSlot() {
+        var reduced = task("reduced")
+        reduced.remainingMinutes = 15
+        let output = dayOutput([block("reduced", "14:00"), block("other", "14:00")])
+        let result = validate(output, input: input(tasks: [reduced, task("other")]), enforcingDayEffortFor: [reduced.id])
+        #expect(acceptedBlocks(result.accepted) == ["local:other"])
+        #expect(result.violations == [PlanViolation(taskId: reduced.id, reason: .exceedsDayEffort)])
+    }
+
+    @Test func validate_limitsAutomaticBlocksToTheDailyShareAndKeepsExplicitDurations() {
+        var spread = task("spread", minutes: 360)
+        spread.remainingMinutes = 240
+        spread.sessionMinutes = 60
+        let output = dayOutput([block("spread", "14:00", 90)])
+        let automatic = validate(output, input: input(tasks: [spread]), enforcingDayEffortFor: [spread.id])
+        #expect(automatic.violations.map(\.reason) == [.exceedsDayEffort])
+        let manual = validate(output, input: input(tasks: [spread]))
+        #expect(acceptedBlocks(manual.accepted) == [spread.id])
+        spread.remainingMinutes = 0
+        let covered = validate(output, input: input(tasks: [spread]))
+        #expect(covered.violations.map(\.reason) == [.noRemainingEffort])
+    }
+
+    @Test func validate_preservesShortExactDurations() {
+        var exact = task("study", minutes: 5)
+        exact.remainingMinutes = 5
+        exact.usesExactDuration = true
+        let short = validate(dayOutput([block("study", "14:00", 5)]), input: input(tasks: [exact]), enforcingDayEffortFor: [exact.id])
+        #expect(acceptedBlocks(short.accepted) == [exact.id])
+        let rounded = validate(dayOutput([block("study", "14:00", 15)]), input: input(tasks: [exact]), enforcingDayEffortFor: [exact.id])
+        #expect(rounded.violations.map(\.reason) == [.exceedsDayEffort])
+    }
+
     @Test func validate_blockOverEvent_rejected() {
         let day = planDay(today, events: [event("Meeting", 14, to: 15)])
         let result = validate(dayOutput([block("a", "14:30", 30)]), input: input(days: [day], tasks: [task("a")]))

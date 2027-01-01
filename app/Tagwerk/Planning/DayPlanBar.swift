@@ -199,7 +199,7 @@ struct DayPlanBar: View {
     private func previewButtons(_ batch: SuggestionBatch, blocks: Int) -> some View {
         ActionGridLayout {
             Button {
-                Task { await apply() }
+                Task { await apply(batch) }
             } label: {
                 Text("Anwenden (\(blocks))")
             }
@@ -311,8 +311,8 @@ struct DayPlanBar: View {
         announcePreview()
     }
 
-    private func apply() async {
-        guard let outcome = await dayPlanner.apply(day: plan.day) else { return }
+    private func apply(_ batch: SuggestionBatch) async {
+        guard let outcome = await dayPlanner.apply(day: plan.day, confirmed: batch) else { return }
         AccessibilityNotification.Announcement(outcome.announcement).post()
     }
 

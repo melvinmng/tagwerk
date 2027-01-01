@@ -486,48 +486,33 @@ final class DayPlanner {
     /// "Anwenden": every placement of the preview is checked against fresh data and then written; what no longer fits is not
     /// written and is named in the result. The undo state is stored.
     @discardableResult
-    func apply(day: PlanDay) async -> ApplyOutcome? {
-        await planning.reload()
-        guard let batch = openBatch(on: day) else { return nil }
-        let blocks = batch.suggestions.filter { $0.kind == .block }
-        let before = previousAssignments(for: blocks)
-        await planner.acceptAll(scope: .day)
-        let created = planner.lastAcceptAll?.createdBlocks ?? []
-        planner.clearAcceptUndo()
-        return await finishApply(day: day, batch: batch, attempted: blocks, created: created, before: before)
+    func apply(day: PlanDay, confirmed: SuggestionBatch? = nil) async -> ApplyOutcome? {
+        guard let batch = confirmed ?? openBatch(on: day), batch.days == [day] else { return nil }
+        let blocks = batch.suggestions.filter { $0.kind == .block && $0.day == day }
+        return await apply(blocks, in: batch, on: day)
     }
 
     /// ✓ on one placement.
     @discardableResult
     func accept(_ suggestion: PlanSuggestion) async -> ApplyOutcome? {
-        await planning.reload()
-        guard let batch = store.batches().first(where: { $0.origin == .rules && $0.suggestions.contains { $0.id == suggestion.id } }),
-              let day = batch.days.first else { return nil }
-        let before = previousAssignments(for: [suggestion])
-        await planner.accept(suggestion)
-        let created = planner.lastAcceptAll?.createdBlocks ?? []
-        planner.clearAcceptUndo()
-        return await finishApply(day: day, batch: batch, attempted: [suggestion], created: created, before: before)
-    }
-
-    private func previousAssignments(for suggestions: [PlanSuggestion]) -> [AppliedDayPlan.Assignment] {
-        suggestions.compactMap { suggestion in
-            suggestion.taskID.map { AppliedDayPlan.Assignment(taskKey: suggestion.taskKey, day: planning.planStore.assignment(for: $0)) }
+        let day = suggestion.fromDay ?? suggestion.day
+        guard let batch = openBatch(on: day), batch.suggestions.contains(suggestion) else { return nil }
+        if suggestion.kind == .move {
+            // Moving to another day is a separate, explicitly confirmed action with its own undo.
+            await planner.accept(suggestion)
+            return nil
         }
+        return await apply([suggestion], in: batch, on: day)
     }
 
-    private func finishApply(day: PlanDay, batch: SuggestionBatch, attempted: [PlanSuggestion], created: [CalendarEvent],
-                             before: [AppliedDayPlan.Assignment]) async -> ApplyOutcome {
-        let current = store.batches().first { $0.id == batch.id }
-        let createdKeys = Set(created.compactMap { appliedKey(for: $0) })
-        var failed: [UnscheduledTask] = []
-        for suggestion in attempted where !createdKeys.contains(suggestion.taskKey) {
-            // A write error leaves the suggestion in the batch for another try; a failed check moved it to "nicht eingeplant".
-            if current?.suggestions.contains(where: { $0.id == suggestion.id }) == true { continue }
-            let entry = current?.unscheduled.first { $0.taskKey == suggestion.taskKey }
-            failed.append(UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
-                                          reason: DayPlanText.failedOnApplyReason(entry?.reason ?? ""),
-                                          code: UnscheduledCode.failedOnApply, adjustedRemainingMinutes: entry?.adjustedRemainingMinutes))
+    private func apply(_ attempted: [PlanSuggestion], in batch: SuggestionBatch, on day: PlanDay) async -> ApplyOutcome? {
+        guard let result = await planner.acceptRuleBlocks(attempted, in: batch) else { return nil }
+        let created = result.undo.createdBlocks
+        let failed = attempted.compactMap { suggestion -> UnscheduledTask? in
+            guard var entry = result.failures[suggestion.id] else { return nil }
+            entry.reason = DayPlanText.failedOnApplyReason(entry.reason)
+            entry.code = UnscheduledCode.failedOnApply
+            return entry
         }
         if !created.isEmpty {
             // Blocks of the same preview add up (one by one with ✓ or all at once); another preview starts a new plan.
@@ -539,8 +524,8 @@ final class DayPlanner {
                                                         minutes: Int(event.end.timeIntervalSince(event.start) / 60),
                                                         revision: AppliedDayPlan.Block.revision(of: event)))
             }
-            for assignment in before where !plan.previousAssignments.contains(where: { $0.taskKey == assignment.taskKey }) {
-                plan.previousAssignments.append(assignment)
+            for (id, previous) in result.undo.assignments where !plan.previousAssignments.contains(where: { $0.taskKey == id.key }) {
+                plan.previousAssignments.append(AppliedDayPlan.Assignment(taskKey: id.key, day: previous))
             }
             planning.appliedPlans.save(plan)
         }
