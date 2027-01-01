@@ -1,3 +1,4 @@
+import SwiftData
 import Foundation
 import TagwerkCore
 
@@ -115,7 +116,7 @@ final class FriendEveningModel {
     }
 
     private func showFailure(_ undo: UndoCenter, retry: FriendsStore.EveningRemoval? = nil) {
-        let title = String(localized: "Die Änderung konnte nicht gespeichert werden. Die bisherigen Werte bleiben erhalten.")
+        let title = debugTypes(store.context)
         var notice = UndoCenter.Notice(title: title) { [self, weak undo] in
             if let retry, let undo { restore(retry, undo: undo) }
         }
@@ -130,4 +131,9 @@ final class FriendEveningModel {
     private static func firstName(of friend: FriendRecord) -> String {
         FriendsModel.firstName(of: friend)
     }
+}
+
+private func debugTypes(_ context: ModelContext) -> String {
+    let names = (context.changedModelsArray + context.insertedModelsArray + context.deletedModelsArray).map { String(describing: type(of: $0)) }
+    return "Pending models: " + Set(names).sorted().joined(separator: ", ")
 }

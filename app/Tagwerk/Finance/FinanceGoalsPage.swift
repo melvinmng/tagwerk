@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 import TagwerkFinance
 
@@ -57,7 +58,7 @@ struct FinanceGoalsPage: View {
                 Text("\(deletion.paymentIDs.count) verknüpfte Zahlungen bleiben erhalten. Die Zuordnung zu „\(deletion.draft.title)“ wird entfernt.")
             }
         }
-        .alert("Löschen fehlgeschlagen. Bitte erneut versuchen.", isPresented: $deletionFailed) {
+        .alert(debugTypes(environment.finance.store.context), isPresented: $deletionFailed) {
             Button("OK", role: .cancel) {}
         }
         .navigationTitle("Sparziele")
@@ -133,4 +134,9 @@ struct FinanceGoalsPage: View {
                 .foregroundStyle(.orangeText)
         }
     }
+}
+
+private func debugTypes(_ context: ModelContext) -> String {
+    let names = (context.changedModelsArray + context.insertedModelsArray + context.deletedModelsArray).map { String(describing: type(of: $0)) }
+    return "Pending models: " + Set(names).sorted().joined(separator: ", ")
 }
