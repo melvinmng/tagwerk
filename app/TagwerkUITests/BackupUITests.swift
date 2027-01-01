@@ -111,13 +111,14 @@ final class BackupUITests: UITestCase {
     /// The initial position puts the cache row partly under the translucent tab bar. Measure both rows again
     /// on the list background, outside the exceptions for the initial position.
     private func auditRemoteBackupRows() throws {
-        let cache = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Self.cacheLabel)).firstMatch
-        let signIn = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Self.signInLabel)).firstMatch
-        dragUntilClearOfBars(signIn, towardsTopWhileAbsent: false, what: "The device-bound sign-ins")
-        waitUntilScreenIsStable()
-        scrollPageClearOfBarEdges(keepingVisible: cache)
-        XCTAssertTrue(isClearOfBars(cache), "The cache row must be fully visible for the contrast audit")
-        XCTAssertTrue(isClearOfBars(signIn), "The sign-in row must be fully visible for the contrast audit")
-        try AuditAllowlist.audit(app, screen: "Einstellungen › Datensicherung › Was wird gesichert? (unten)", for: .contrast)
+        // Password-only sections can now put the two rows more than a viewport apart.
+        for label in [Self.cacheLabel, Self.signInLabel] {
+            let row = app.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch
+            dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: label)
+            waitUntilScreenIsStable()
+            scrollPageClearOfBarEdges(keepingVisible: row)
+            XCTAssertTrue(isClearOfBars(row), "The contrast audit must include the complete row: \(label)")
+            try AuditAllowlist.audit(app, screen: "Einstellungen › Datensicherung › Was wird gesichert? (unten)", for: .contrast)
+        }
     }
 }

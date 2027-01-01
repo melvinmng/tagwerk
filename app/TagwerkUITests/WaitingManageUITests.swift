@@ -69,6 +69,8 @@ final class WaitingManageUITests: WaitingUITestCase {
         tapButton(AccessibilityID.Waiting.sheetSave)
         waitUntilGone(person)
         expandWaiting()
+        // The confirmation capsule covers the only waiting row in the Remote segment.
+        waitUntilGone(app.buttons["Rückgängig"].firstMatch, timeout: 2 * Self.timeout)
         _ = scrollClearOfTabBar(row(title))
         XCTAssertTrue(label(of: title).contains("Sam"), label(of: title))
         row(title).press(forDuration: 1.0)

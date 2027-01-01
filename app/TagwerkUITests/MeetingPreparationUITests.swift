@@ -32,7 +32,12 @@ final class MeetingPreparationUITests: DayPlannerUITestCase {
         XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.staticTexts["Team-Jour-fixe …"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         waitUntilGone(app.staticTexts["entry.title"].firstMatch)
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "@example.invalid")).firstMatch.exists)
+        // The planner behind the sheet still exposes the original event title.
+        let briefing = app.collectionViews.containing(.button, identifier: AccessibilityID.Meeting.note).firstMatch
+        XCTAssertTrue(briefing.exists)
+        XCTAssertTrue(briefing.staticTexts["Team-Jour-fixe …"].exists)
+        XCTAssertFalse(briefing.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@", "@example.invalid")).firstMatch.exists)
         scrollTo(note)
         XCTAssertEqual(note.label, english ? "Open meeting note" : "Meeting-Notiz öffnen")
         XCTAssertGreaterThanOrEqual(note.frame.height, Self.minimumTapTarget)

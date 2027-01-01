@@ -51,7 +51,7 @@ struct StudyBlockFocusSection: View {
     @ViewBuilder private var action: some View {
         if let selection, selection.event == event {
             Button { onStart(selection) } label: {
-                Label("Lernfokus starten", systemImage: "timer")
+                FormActionLabel("Lernfokus starten", systemImage: "timer")
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

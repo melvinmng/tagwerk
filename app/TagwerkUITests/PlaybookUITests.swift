@@ -116,7 +116,9 @@ final class PlaybookUITests: UITestCase {
         dragUntilClearOfBars(warning, towardsTopWhileAbsent: true, what: "Duplicate warning")
         tap("playbooks.run")
         let undo = app.buttons["playbooks.undo"].firstMatch
-        dragUntilClearOfBars(undo, towardsTopWhileAbsent: false, what: "Review local undo")
+        // The tab bar belongs to the underlying task list, outside this modal.
+        scrollTo(undo)
+        XCTAssertEqual(undo.label, "Lokale Rücknahme prüfen")
         undo.tap()
         let removal = app.buttons["playbooks.undo.confirm"].firstMatch
         scrollTo(removal)

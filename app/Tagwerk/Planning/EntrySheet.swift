@@ -185,7 +185,7 @@ struct EntrySheet: View {
                 NavigationLink {
                     MeetingPreparationView(event: event, model: model)
                 } label: {
-                    Label("Vorbereiten", systemImage: "list.bullet.clipboard")
+                    FormActionLabel("Vorbereiten", systemImage: "list.bullet.clipboard")
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier(AccessibilityID.Meeting.prepare)
@@ -193,7 +193,7 @@ struct EntrySheet: View {
                 NavigationLink {
                     MeetingFollowUpView(store: MeetingFollowUpStore(environment: environment, model: model, event: event))
                 } label: {
-                    Label("Nachbereiten", systemImage: "checklist")
+                    FormActionLabel("Nachbereiten", systemImage: "checklist")
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 44)
                 }
@@ -717,7 +717,7 @@ struct EntrySheet: View {
                         .foregroundStyle(.secondaryText)
                         .accessibilityLabel("Schreibgeschützt")
                 }
-                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
+                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText))
             }
         }
         .accessibilityElement(children: .combine)

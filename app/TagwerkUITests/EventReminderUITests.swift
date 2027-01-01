@@ -250,6 +250,9 @@ final class EventReminderUITests: UITestCase {
     func testReadOnlyEventOffersTagwerkNotifications() throws {
         openSprechstunde()
         XCTAssertEqual(rowValue, "Keine", "A read-only appointment starts without a notification")
+        // A partially exposed row can report hittable while the sheet is expanding.
+        waitUntilScreenIsStable()
+        dragUntilClearOfBars(reminderRow, towardsTopWhileAbsent: false, what: "Read-only reminders")
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout), "The page did not open")
         XCTAssertTrue(app.staticTexts["Tagwerk-Mitteilungen"].firstMatch.fastWaitForExistence(timeout: Self.timeout),
