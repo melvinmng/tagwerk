@@ -115,7 +115,7 @@ final class RecallUITests: UITestCase {
         XCTAssertFalse(app.buttons["recall.confirmExport"].exists)
         tapRow("recall.preview")
         tapRow("recall.confirmExport")
-        onScreen(label: "Abbrechen|Cancel", matching: true).tap()
+        onScreen(label: "Abbrechen|Cancel", matching: true, timeout: 3 * Self.timeout).tap()
         let confirm = app.buttons["recall.confirmExport"].firstMatch
         eventually("Folder selection did not return to the preview") { confirm.exists && confirm.isHittable }
         XCTAssertFalse(app.staticTexts["recall.success"].exists)
@@ -143,8 +143,9 @@ final class RecallUITests: UITestCase {
         tab("Plugins")
         tapRow("plugins.books")
         let summary = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "books.summary.")).firstMatch
-        scrollTo(summary, maxSwipes: 24)
+        dragUntilClearOfBars(summary, towardsTopWhileAbsent: false, what: "Book summary")
         summary.tap()
+        XCTAssertTrue(app.navigationBars[name.contains("English") ? "Summary" : "Zusammenfassung"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         tapRow("recall.fromBook")
         tapRow("recall.addDeck")
         typeIn("recall.name", text: "Island")
@@ -222,8 +223,9 @@ final class RecallUITests: UITestCase {
         tab("Plugins")
         tapRow("plugins.books")
         let summary = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "books.summary.")).firstMatch
-        scrollTo(summary, maxSwipes: 24)
+        dragUntilClearOfBars(summary, towardsTopWhileAbsent: false, what: "Book summary")
         summary.tap()
+        XCTAssertTrue(app.navigationBars[name.contains("English") ? "Summary" : "Zusammenfassung"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         let action = app.buttons["recall.fromBook"].firstMatch
         scrollTo(action, maxSwipes: 24)
         XCTAssertEqual(action.label, "Save as flashcard")

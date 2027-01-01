@@ -49,7 +49,6 @@ struct RecallMorningSection: View {
                     .contentShape(Rectangle())
                 }
                 .privacySensitive()
-                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Lernkarten, zwei Minuten üben")
                 .accessibilityValue(Text("Heute fällig oder neu: \(count)"))
                 .accessibilityIdentifier("recall.morning")

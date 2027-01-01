@@ -32,17 +32,28 @@ final class BooksUITests: UITestCase {
     private func action(_ action: String, book: String, above: Bool = false) -> XCUIElement {
         let predicate = NSPredicate(format: "identifier BEGINSWITH %@ AND value == %@", "books.\(action).", book)
         let button = app.buttons.matching(predicate).firstMatch
-        if above { scrollBack(to: button) } else { scrollTo(button, maxSwipes: 24) }
+        revealBookRow(button, above: above)
         XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTapTarget)
         return button
     }
 
-    private func scrollBack(to element: XCUIElement) {
-        for _ in 0..<24 {
-            if element.exists && element.isHittable { return }
-            dragPage(towardsTop: true)
+    /// The pinned search field covers part of the list even when the row reports hittable.
+    private func revealBookRow(_ element: XCUIElement, above: Bool) {
+        let search = app.descendants(matching: .any)["common.listSearch"].firstMatch
+        for _ in 0..<32 {
+            if element.exists {
+                let frame = element.frame
+                let top = search.exists ? search.frame.maxY : app.navigationBars.firstMatch.frame.maxY
+                let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.frame.maxY
+                if !frame.isEmpty, frame.minY >= top, frame.maxY <= bottom, element.isHittable { return }
+                if !frame.isEmpty {
+                    dragPageSlowly(by: (top + bottom) / 2 - frame.midY)
+                    continue
+                }
+            }
+            dragPage(towardsTop: above)
         }
-        XCTFail("Could not return to the book action above the current row.")
+        XCTFail("Could not reveal the complete book row: \(element)")
     }
 
     func testParallelGlobalBookSearchOpensPlannedRange() {
@@ -189,11 +200,11 @@ final class BooksUITests: UITestCase {
         resume.tap()
         action("stopFocus", book: "Alpenlicht").tap()
         _ = action("discardTime", book: "Alpenlicht")
-        scrollBack(to: time)
+        revealBookRow(time, above: true)
         let measured = time.label
         action("read", book: "Alpenlicht").tap()
         let saved = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'books.savedTime.'")).firstMatch
-        scrollBack(to: saved)
+        revealBookRow(saved, above: true)
         XCTAssertEqual(saved.label, measured)
         action("undo", book: "Alpenlicht").tap()
         waitUntilGone(saved)
@@ -223,7 +234,9 @@ final class BooksUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "AX5 Books · Reading pace", for: [.textClipped])
         accept.tap()
         waitUntilGone(accept)
-        action("undo", book: "Alpenlicht").tap()
+        let undo = action("undo", book: "Alpenlicht")
+        undo.tap()
+        waitUntilGone(undo)
         let keep = action("keepPace", book: "Alpenlicht", above: true)
         XCTAssertEqual(keep.label, "Keep current reading pace")
         keep.tap()
@@ -263,6 +276,7 @@ final class BooksUITests: UITestCase {
         let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
         XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(title.value as? String, "Wege über den Pass 2")
+        onScreen(label: "Lokal").tap()
         tapButton("Hinzufügen")
         waitUntilGone(title)
         readerPage(2)
@@ -350,7 +364,8 @@ final class BooksUITests: UITestCase {
         XCTAssertEqual(read.label, "Als gelesen markieren")
         try AuditAllowlist.audit(app, screen: "AX5 Bücher", for: [.textClipped])
         read.tap()
-        scrollTo(app.staticTexts["Bis Seite 1 gelesen"].firstMatch)
+        waitUntilGone(read)
+        revealBookRow(app.staticTexts["Bis Seite 1 gelesen"].firstMatch, above: true)
         _ = action("summary", book: "Alpenlicht")
         _ = action("read", book: "Blaue See")
         try AuditAllowlist.audit(app, screen: "AX5 Bücher · Zweiter Leseplan", for: [.textClipped])

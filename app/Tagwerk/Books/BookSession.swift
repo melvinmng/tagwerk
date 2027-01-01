@@ -18,7 +18,7 @@ struct BookSession: View {
     let day: PlanDay
     @Binding var reading: ReadingBook?
     var showsProgress = false
-    @State private var excerpt: BookExcerpt?
+    @Binding var excerpt: BookExcerpt?
     @State private var editing: ReadingBook?
     @State private var shifting = false
     @State private var failure: BookLibrary.UpdateFailure?
@@ -96,7 +96,6 @@ struct BookSession: View {
         } message: {
             Text(verbatim: failure?.message ?? "")
         }
-        .sheet(item: $excerpt) { BookSummary(excerpt: $0) }
         .sheet(isPresented: $shifting) { BookPlanEditor(book: book, shift: true, day: day, calendar: calendar) }
         .sheet(item: $editing) { snapshot in
             BookProgressEditor(book: snapshot, day: day)

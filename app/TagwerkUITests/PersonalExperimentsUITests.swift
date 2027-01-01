@@ -16,6 +16,7 @@ final class PersonalExperimentsUITests: UITestCase {
             onScreen(label: "Wochenrückblick").tap()
             XCTAssertTrue(reviewBar.fastWaitForExistence(timeout: Self.timeout))
         }
+        waitUntilScreenIsStable()
         let create = app.buttons["experiment.create"].firstMatch
         dragUntilClearOfBars(create, towardsTopWhileAbsent: false, what: "Create experiment")
         create.tap()

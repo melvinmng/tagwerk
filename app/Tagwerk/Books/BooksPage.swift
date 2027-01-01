@@ -118,7 +118,7 @@ struct BooksPage: View {
             }
         }
         ForEach(active) { book in
-            BookSession(book: book, day: day, reading: $reading, showsProgress: true)
+            BookSession(book: book, day: day, reading: $reading, showsProgress: true, excerpt: $excerpt)
             Section {
                 if book.position.read < book.last {
                     Button("Plan verschieben") { shift = true; editing = book }

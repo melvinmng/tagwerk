@@ -386,7 +386,7 @@ struct SleepView: View {
                 Button {
                     editingNight = night
                 } label: {
-                    Label("Schlafzeit kürzen", systemImage: "scissors")
+                    FormActionLabel("Schlafzeit kürzen", systemImage: "scissors")
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 44)
                 }
