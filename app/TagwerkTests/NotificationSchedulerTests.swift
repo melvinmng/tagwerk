@@ -302,6 +302,128 @@ struct NotificationSchedulerTests {
         #expect(center.pending.isEmpty)
     }
 
+    // MARK: Failed requests
+
+    private func retryScheduler(_ list: TaskListModel, gate: Gate, language: LocaleBox = LocaleBox(),
+                                now: @escaping () -> Date = testNow) -> NotificationScheduler {
+        NotificationScheduler(center: center, taskList: list, deadlineEvents: { _, _ in [] },
+                              settings: settings, now: now, calendar: calendar, locale: { language.locale },
+                              waitForRetry: { await gate.wait() })
+    }
+
+    @Test func retryBatchesFailuresOnceAndSkipsSuccessfulRequests() async throws {
+        local.tasks = ["A", "B", "C"].map { makeTask($0, source: .local, due: due(20)) }
+        let gate = Gate()
+        let scheduler = retryScheduler(await loadedList(), gate: gate)
+        let a = "tagwerk.task.local:A#0"
+        let b = "tagwerk.task.local:B#0"
+        let c = "tagwerk.task.local:C#0"
+        center.failingIDs = [a, b]
+        await scheduler.reschedule()
+        let retry = try #require(scheduler.pendingRetry)
+        #expect(center.pendingIDs == [c])
+        #expect(center.attempts.count == 3)
+        center.failingIDs = [b]
+        gate.open()
+        await retry.value
+        #expect(center.attempts.sorted() == [a, a, b, b, c])
+        #expect(center.pendingIDs == [a, c])
+        #expect(scheduler.pendingRetry == nil)
+    }
+
+    @Test func retryRebuildsDatesAndLanguageAndDropsCompletedOrDisabledTasks() async throws {
+        local.tasks = [makeTask("A", source: .local, due: due(20)), makeTask("B", source: .local, due: due(21))]
+        github.tasks = [makeTask("C", source: .github, due: due(20))]
+        let list = await loadedList()
+        let gate = Gate()
+        let language = LocaleBox()
+        let scheduler = retryScheduler(list, gate: gate, language: language)
+        let a = "tagwerk.task.local:A#0"
+        center.failingIDs = [a, "tagwerk.task.local:B#0", "tagwerk.task.github:C#0"]
+        center.seed(a, fireDate: testNow().addingTimeInterval(3600))
+        await scheduler.reschedule()
+        let retry = try #require(scheduler.pendingRetry)
+        #expect(center.pending.isEmpty)
+        local.tasks = [makeTask("A", source: .local, due: due(25))]
+        await list.reload()
+        settings.githubTaskNotifications = false
+        language.locale = Locale(identifier: "en_US")
+        center.failingIDs = []
+        gate.open()
+        await retry.value
+        #expect(center.pendingIDs == [a])
+        #expect(center.pending[a]?.fireDate == calendar.date(from: DateComponents(year: 2026, month: 11, day: 25, hour: 9)))
+        #expect(lastAdded(a)?.body.hasPrefix("Due ") == true)
+    }
+
+    @Test(arguments: [true, false])
+    func retryRechecksAuthorizationAndMinimumDelay(revokePermission: Bool) async throws {
+        local.tasks = [makeTask("A", source: .local, due: due(18, 12))]
+        let gate = Gate()
+        var current = testNow().addingTimeInterval(-90)
+        let scheduler = retryScheduler(await loadedList(), gate: gate, now: { current })
+        center.failingIDs = ["tagwerk.task.local:A#0"]
+        await scheduler.reschedule()
+        let retry = try #require(scheduler.pendingRetry)
+        center.failingIDs = []
+        if revokePermission { center.status = .denied } else { current = testNow().addingTimeInterval(-30) }
+        gate.open()
+        await retry.value
+        #expect(center.attempts.count == 1)
+        #expect(center.pending.isEmpty)
+    }
+
+    @Test func regularRescheduleSupersedesRetry() async throws {
+        local.tasks = [makeTask("A", source: .local, due: due(20))]
+        let gate = Gate()
+        let scheduler = retryScheduler(await loadedList(), gate: gate)
+        center.failingIDs = ["tagwerk.task.local:A#0"]
+        await scheduler.reschedule()
+        let retry = try #require(scheduler.pendingRetry)
+        center.failingIDs = []
+        await scheduler.reschedule()
+        gate.open()
+        await retry.value
+        #expect(center.attempts.count == 2)
+        #expect(center.pending.count == 1)
+        #expect(scheduler.pendingRetry == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func changeDuringFailedAddDoesNotArmObsoleteRetry() async {
+        local.tasks = [makeTask("A", source: .local, due: due(20))]
+        center.failingIDs = ["tagwerk.task.local:A#0"]
+        let scheduler = makeScheduler(await loadedList())
+        let gate = Gate()
+        center.addGate = gate
+        let first = Task { await scheduler.reschedule() }
+        await gate.waitUntilEntered()
+        settings.localTaskNotifications = false
+        scheduler.scheduleSoon()
+        gate.open()
+        await first.value
+        #expect(scheduler.pendingRetry == nil)
+        await scheduler.reschedule()
+        #expect(center.attempts.count == 1)
+        #expect(center.pending.isEmpty)
+    }
+
+    @Test func signOutExcludesOnlyThatSourceFromRetry() async throws {
+        local.tasks = [makeTask("A", source: .local, due: due(20))]
+        github.tasks = [makeTask("B", source: .github, due: due(20))]
+        let gate = Gate()
+        let scheduler = retryScheduler(await loadedList(), gate: gate)
+        center.failingIDs = ["tagwerk.task.local:A#0", "tagwerk.task.github:B#0"]
+        await scheduler.reschedule()
+        let retry = try #require(scheduler.pendingRetry)
+        // Even if the list still contains the issue, removal must take precedence.
+        await scheduler.removeNotifications(of: .github)
+        center.failingIDs = []
+        gate.open()
+        await retry.value
+        #expect(center.pendingIDs == ["tagwerk.task.local:A#0"])
+        #expect(center.attempts.count == 3)
+    }
+
     // MARK: Language
 
     final class LocaleBox { var locale = Locale(identifier: "de_DE") }

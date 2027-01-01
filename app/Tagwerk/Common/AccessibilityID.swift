@@ -53,6 +53,8 @@ enum AccessibilityID {
     }
 
     enum Friends {
+        static let circleFilter = "friends.circleFilter"
+        static let resetFilters = "friends.resetFilters"
         static let calendarQuestion = "friends.calendar.question"
         static let calendarAccept = "friends.calendar.accept"
         static let calendarDecline = "friends.calendar.decline"
@@ -259,6 +261,8 @@ enum AccessibilityID {
     }
 
     enum SettingsAccess {
+        static let calendars = "settings.access.calendars"
+        static let reminders = "settings.access.reminders"
         static let health = "settings.access.health"
     }
 
@@ -302,6 +306,9 @@ enum AccessibilityID {
     }
 
     enum Search {
+        static func shoppingHit(_ name: String) -> String { "search.shopping.\(name)" }
+        static func shoppingCheck(_ name: String) -> String { "search.shopping.check.\(name)" }
+
         /// A hit among the repositories of the GitHub account in the search; the full name "owner/name" makes it unique.
         static func repositoryHit(_ fullName: String) -> String { "search.repository.\(fullName)" }
         /// A hit among the GitHub projects in the search; the title makes it unique.

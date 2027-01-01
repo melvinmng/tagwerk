@@ -14,13 +14,15 @@ struct FocusCollectionView: View {
     }
 
     var body: some View {
-        FocusCollectionList(weeks: weeks)
+        FocusCollectionList(weeks: weeks, now: environment.planning.now)
     }
 }
 
 /// Keep each day hit target as wide as its column. The selected day supplies the full weekday and durations.
 struct FocusCollectionList: View {
     let weeks: [FocusCollectionWeek]
+    let now: () -> Date
+    @State private var period = FocusCollection.SearchPeriod.all
     @ScaledMetric(relativeTo: .body) private var scaledHeight = 150.0
     @State private var query = ""
     @State private var selectedWeek: Date?
@@ -42,6 +44,9 @@ struct FocusCollectionList: View {
             } else {
                 collection
                     .adaptiveListSearch(text: $query, prompt: Text("Aufgabentitel suchen"))
+                    .onChange(of: query) { _, text in
+                        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { period = .all }
+                    }
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .scrollDismissesKeyboard(.interactively)
@@ -54,7 +59,8 @@ struct FocusCollectionList: View {
 
     private var collection: some View {
         List {
-            if let matches = FocusCollection.search(in: weeks, query: query, title: FocusTimerText.sessionTitle) {
+            let scopedWeeks = period.weeks(in: weeks, now: now(), calendar: .tagwerk)
+            if let matches = FocusCollection.search(in: scopedWeeks, query: query, title: FocusTimerText.sessionTitle) {
                 searchResults(matches)
             } else {
                 DisclosureGroup {
@@ -75,6 +81,13 @@ struct FocusCollectionList: View {
     }
 
     @ViewBuilder private func searchResults(_ matches: [FocusBrick]) -> some View {
+        Picker("Zeitraum", selection: $period) {
+            Text("Alle Wochen").tag(FocusCollection.SearchPeriod.all)
+            Text("Diese Woche").tag(FocusCollection.SearchPeriod.thisWeek)
+            Text("Letzte Woche").tag(FocusCollection.SearchPeriod.lastWeek)
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("focus.collection.search.period")
         let duration = IntakeFormat.duration(minutes: FocusCollection.totalMinutes(matches))
         WrappingTextLabel(text: String(localized: "Insgesamt \(duration) Fokus"), style: .headline,
                           identifier: "focus.collection.search.total")

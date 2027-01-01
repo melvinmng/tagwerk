@@ -1,0 +1,17 @@
+[Unit]
+Description=Expire and replace encrypted Tagwerk recovery point
+RequiresMountsFor=/data/tagwerk-telemetry
+ConditionPathExists=/etc/tagwerk-telemetry/approved.env
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/tagwerk-telemetry/current
+EnvironmentFile=/etc/tagwerk-telemetry/approved.env
+Environment=CHECKPOINT_DIR=/data/tagwerk-telemetry/checkpoints
+ExecStart=/bin/bash checkpoint.sh expire
+ExecStart=/bin/bash checkpoint.sh scheduled
+UMask=0077
+LimitCORE=0
+TimeoutStartSec=300
+StandardOutput=null
+StandardError=null

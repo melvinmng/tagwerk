@@ -93,6 +93,43 @@ struct FinanceForecastModelTests {
         #expect(FinanceText.rhythmLine(record, today: model.forecastDay, calendar: model.calendar) == "alle 3 Monate · pausiert · Endet heute")
     }
 
+    @Test func goalSourceFollowsBalanceHistoryAndAccountLifecycle() async throws {
+        try #require(await model.lock.unlock())
+        let account = try #require(store.addAccount(name: "Reserve", kind: .savings))
+        let goal = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 120_000, targetDayKey: "2027-07-15",
+                                                  savedCents: 5_000, accountID: account.id))
+        #expect(model.goalSource(goal) == .account(name: "Reserve", balanceDay: nil, archived: false))
+        #expect(model.trackedGoal(goal)?.saved.cents == 0)
+
+        store.setBalance(accountID: account.id, day: today, cents: 0)
+        let yesterday = today.adding(days: -1, calendar: model.calendar)
+        store.setBalance(accountID: account.id, day: yesterday, cents: 10_000)
+        #expect(model.goalSource(goal) == .account(name: "Reserve", balanceDay: today, archived: false))
+        #expect(model.trackedGoal(goal)?.saved.cents == 0)
+
+        store.setBalance(accountID: account.id, day: today, cents: 30_000)
+        store.archive(account.id)
+        #expect(model.goalSource(goal) == .account(name: "Reserve", balanceDay: today, archived: true))
+        #expect(model.trackedGoal(goal)?.saved.cents == 30_000)
+
+        model.lock.lockNow()
+        #expect(model.lock.isConcealed)
+        #expect(model.goalSource(goal) == .unavailable)
+        try #require(await model.lock.unlock())
+        #expect(model.goalSource(goal) == .account(name: "Reserve", balanceDay: today, archived: true))
+
+        store.deleteAccount(account.id)
+        #expect(model.goalSource(goal) == .manual)
+        #expect(model.trackedGoal(goal)?.saved.cents == 5_000)
+    }
+
+    @Test func missingLinkedAccountIsNotAManualGoal() {
+        let goal = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 120_000, targetDayKey: "2027-07-15",
+                                                  savedCents: 5_000, accountID: UUID()))
+        #expect(model.goalSource(goal) == .unavailable)
+        #expect(model.trackedGoal(goal)?.saved.cents == 0)
+    }
+
     @Test func savingsGoalTracksTheLinkedAccountAndAnAssignedMonthlyRate() throws {
         let account = try #require(store.addAccount(name: "Reserve", kind: .savings))
         store.setBalance(accountID: account.id, day: today, cents: 30_000)
@@ -106,6 +143,32 @@ struct FinanceForecastModelTests {
         #expect(tracked.status.requiredPerMonth.cents == 12_858)
         #expect(tracked.status.isOnTrack)
         #expect(tracked.progress == Decimal(1) / 4)
+    }
+
+    @Test func deletingAccountUsesEachManualAmountAndUndoRestoresLinks() throws {
+        let id = try #require(store.addAccount(name: "Reserve", kind: .savings)).id
+        let otherID = try #require(store.addAccount(name: "Cash", kind: .cash)).id
+        store.setBalance(accountID: id, day: today, cents: 30_000)
+        let travel = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 120_000, targetDayKey: "2027-07-15",
+                                                    savedCents: 7_500, accountID: id))
+        let bike = store.addGoal(FinanceGoalDraft(title: "Bike", targetCents: 80_000, targetDayKey: "2027-08-15", accountID: id))
+        let other = store.addGoal(FinanceGoalDraft(title: "Other", targetCents: 5_000, targetDayKey: "2027-09-15", accountID: otherID))
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let expectedIDs = Set([travel.id, bike.id])
+        #expect(Set(store.goals(linkedTo: id).map(\.id)) == expectedIDs)
+        #expect(model.trackedGoal(travel)?.saved.cents == 30_000)
+
+        store.deleteAccount(id, undo: undo)
+        #expect(store.goals(linkedTo: id).isEmpty)
+        #expect(model.trackedGoal(travel)?.saved.cents == 7_500)
+        #expect(model.trackedGoal(bike)?.saved.cents == 0)
+        #expect(other.accountID == otherID)
+
+        undo.perform()
+        #expect(Set(store.goals(linkedTo: id).map(\.id)) == expectedIDs)
+        #expect(model.trackedGoal(travel)?.saved.cents == 30_000)
+        #expect(model.trackedGoal(bike)?.saved.cents == 30_000)
+        #expect(other.accountID == otherID)
     }
 
     @Test func excludingAPlannedExpenseUpdatesTheTableAndTheFollowingMonths() throws {

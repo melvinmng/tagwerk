@@ -3,6 +3,7 @@ import TagwerkCore
 
 /// Pages pushed onto the navigation stack of the "Aufgaben" tab (phase 5).
 enum TasksDestination: Hashable {
+    case books
     case shopping
     case shoppingSettings
     case shoppingCategories
@@ -15,6 +16,7 @@ enum TasksDestination: Hashable {
     case projectProgressOverview
     case gitHubInbox
     case gitHubPersonalInbox
+    case undatedInbox
     case jiraInbox
 
     static func inboxes(github: Bool, jira: Bool) -> [Self] {

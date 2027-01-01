@@ -26,7 +26,7 @@ final class WaitingListUITests: WaitingUITestCase {
     func testFollowUpSectionListsDueFollowUps() {
         openTasks()
         let offer = row("Angebot Druckerei prüfen")
-        XCTAssertTrue(offer.waitForExistence(timeout: Self.timeout), "The due follow-up is missing")
+        XCTAssertTrue(offer.fastWaitForExistence(timeout: Self.timeout), "The due follow-up is missing")
         XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.Waiting.followUpHeader].firstMatch.exists, "The section \"Nachfassen\" is missing")
         XCTAssertTrue(row("Rückruf Steuerberater").exists, "The second due follow-up is missing")
         XCTAssertTrue(label(of: "Angebot Druckerei prüfen").contains("wartet auf Anna Weber, nachfassen"),
@@ -70,7 +70,7 @@ final class WaitingListUITests: WaitingUITestCase {
 
     func testEmptyWithoutMarksShowsNoExtraSections() {
         openTasks()
-        XCTAssertTrue(row("Bericht überarbeiten").waitForExistence(timeout: Self.timeout), "The demo tasks are missing")
+        XCTAssertTrue(row("Bericht überarbeiten").fastWaitForExistence(timeout: Self.timeout), "The demo tasks are missing")
         XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.Waiting.followUpHeader].firstMatch.exists)
         // The end of the list: swipe far enough to be sure the head of "Warte auf" would be built if it existed.
         for _ in 0..<10 { dragPage(towardsTop: false) }
@@ -79,7 +79,7 @@ final class WaitingListUITests: WaitingUITestCase {
 
     func testWaitingListAudit() throws {
         openTasks()
-        XCTAssertTrue(row("Angebot Druckerei prüfen").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row("Angebot Druckerei prüfen").fastWaitForExistence(timeout: Self.timeout))
         dragUntilClearOfBars(row("Rückruf Steuerberater"), towardsTopWhileAbsent: false, what: "The due follow-up")
         // This is the existing Tasks screen with follow-ups visible. Reuse its exceptions for unchanged controls.
         try audit("Aufgaben")
@@ -101,9 +101,9 @@ final class WaitingListUITests: WaitingUITestCase {
         tapButton(AccessibilityID.Waiting.sheetSave)
         eventually("The sheet did not close") { !self.app.buttons[AccessibilityID.Waiting.sheetSave].exists }
         // The task is due today, so it stays in the list for today and carries the badge.
-        XCTAssertTrue(row("Literatur sichten").waitForExistence(timeout: Self.timeout), "The task left the list")
+        XCTAssertTrue(row("Literatur sichten").fastWaitForExistence(timeout: Self.timeout), "The task left the list")
         eventually("The row has no badge: \(label(of: "Literatur sichten"))") { self.label(of: "Literatur sichten").contains("wartet") }
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after setting the mark")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule after setting the mark")
     }
 
     func testSheetWithPersonAndWeekMovesTaskToWaiting() {
@@ -116,7 +116,7 @@ final class WaitingListUITests: WaitingUITestCase {
         eventually("The sheet did not close") { !self.app.buttons[AccessibilityID.Waiting.sheetSave].exists }
         // Without a due date the task rests until the follow-up day, so it moves into the closed section.
         eventually("The task still stands in the open list") { !self.row("Einkaufen").exists }
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No undo capsule after marking the task")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No undo capsule after marking the task")
         expandWaiting()
         scrollTo(row("Einkaufen"), maxSwipes: 8)
         XCTAssertTrue(label(of: "Einkaufen").contains("wartet auf Lea, nachfassen"), "Unexpected badge: \(label(of: "Einkaufen"))")
@@ -162,7 +162,7 @@ final class WaitingListUITests: WaitingUITestCase {
         openTasks()
         openMenu(of: "Einkaufen")
         menuButton("Warte auf …").tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.navigationBars["Warte auf …"].firstMatch.exists)
         XCTAssertEqual(app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch.label, "Name")
         try audit("Warte auf … (Sheet)")
@@ -190,7 +190,7 @@ final class WaitingListUITests: WaitingUITestCase {
         scrollClearOfTabBar(row("Logo-Varianten")).press(forDuration: 1.0)
         menuButton("Zurück in den Ablauf").tap()
         eventually("The badge stayed on the task: \(label(of: "Logo-Varianten"))") { !self.label(of: "Logo-Varianten").contains("wartet") }
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after the task went back")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule after the task went back")
         undoButtons.firstMatch.tap()
         eventually("Undo did not restore the mark: \(label(of: "Logo-Varianten"))") {
             self.label(of: "Logo-Varianten").contains("wartet auf Mira")
@@ -203,7 +203,7 @@ final class WaitingListUITests: WaitingUITestCase {
         _ = dialogButton("Morgen einplanen")
         _ = dialogButton("Ohne Einplanung")
         dialogButton("Heute einplanen").tap()
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after the answer")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule after the answer")
         let offer = row("Angebot Druckerei prüfen")
         scrollTo(offer)
         XCTAssertTrue(offer.exists && !offer.label.contains("wartet"), "The badge stayed on the task")
@@ -217,25 +217,52 @@ final class WaitingListUITests: WaitingUITestCase {
         }
     }
 
+    func testAnswerUndoKeepsNewPlanFromTaskMenu() {
+        let title = "Angebot Druckerei prüfen"
+        openTasks()
+        askAnswer(for: title)
+        dialogButton("Heute einplanen").tap()
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout))
+        scrollClearOfTabBar(row(title), above: undoButtons.firstMatch).press(forDuration: 1.0)
+        onScreen(label: "Morgen").tap()
+        waitUntilGone(app.buttons["Morgen"].firstMatch)
+        eventually("The answer capsule should still be available") { self.undoButtons.firstMatch.isHittable }
+        undoButtons.firstMatch.tap()
+
+        let conflict = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", "Rückgängig nicht möglich", "1 geänderte Aufgabe übersprungen"
+        )).firstMatch
+        XCTAssertTrue(conflict.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(undoButtons.firstMatch.exists)
+        let task = scrollClearOfTabBar(row(title), above: conflict)
+        XCTAssertFalse(label(of: title).contains("wartet"))
+        task.press(forDuration: 1.0)
+        menuButton("Warte auf …").tap()
+        tapButton(AccessibilityID.Waiting.followUpChoice("7"))
+        let plannedDay = app.descendants(matching: .any)[AccessibilityID.Waiting.sheetPlanning].firstMatch
+        scrollTo(plannedDay)
+        XCTAssertTrue(plannedDay.label.contains("Geplant für morgen"), plannedDay.label)
+    }
+
     func testBackToFlowMakesTaskUnplannedAgain() {
         let search = app.textFields["Ungeplante suchen"].firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "The unplanned drawer did not open")
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout), "The unplanned drawer did not open")
         openTasks()
         expandWaiting()
         openMenu(of: "Logo-Varianten")
         menuButton("Zurück in den Ablauf").tap()
         let undo = undoButtons.firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "The waiting mark was not removed")
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout), "The waiting mark was not removed")
         tab("Planen")
         if !search.isHittable {
             let drawer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ungeplant")).firstMatch
-            XCTAssertTrue(drawer.waitForExistence(timeout: Self.timeout), "The unplanned drawer is missing")
+            XCTAssertTrue(drawer.fastWaitForExistence(timeout: Self.timeout), "The unplanned drawer is missing")
             drawer.tap()
         }
         eventually("The unplanned drawer stayed collapsed") { search.isHittable }
         search.tap()
         search.typeText("Logo")
-        XCTAssertTrue(app.staticTexts["Logo-Varianten"].firstMatch.waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.staticTexts["Logo-Varianten"].firstMatch.fastWaitForExistence(timeout: Self.timeout),
                       "The task did not return to the unplanned drawer")
     }
 
@@ -244,9 +271,9 @@ final class WaitingListUITests: WaitingUITestCase {
         askAnswer(for: "Rückruf Steuerberater")
         dialogButton("Erledigt").tap()
         waitUntilGone(row("Rückruf Steuerberater"))
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after completing")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule after completing")
         undoButtons.firstMatch.tap()
-        XCTAssertTrue(row("Rückruf Steuerberater").waitForExistence(timeout: Self.timeout), "Undo did not bring the task back")
+        XCTAssertTrue(row("Rückruf Steuerberater").fastWaitForExistence(timeout: Self.timeout), "Undo did not bring the task back")
         eventually("Undo did not restore the mark: \(label(of: "Rückruf Steuerberater"))") {
             self.label(of: "Rückruf Steuerberater").contains("wartet auf Hr. Brandt")
         }
@@ -286,8 +313,12 @@ final class WaitingListUITests: WaitingUITestCase {
 
         waitUntilGone(row(title))
         let undo = undoButtons.firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
+        eventually("The undo button is not reachable") { undo.isHittable }
+        waitUntilScreenIsStable()
         undo.tap()
+        waitUntilGone(undo)
+        XCTAssertFalse(app.textFields["tasks.editorTitle"].exists, "Undo opened a task editor instead")
 
         eventually("Undo did not restore the follow-up") {
             let task = self.row(title)
@@ -302,7 +333,7 @@ final class WaitingListUITests: WaitingUITestCase {
         onScreen(label: "In 1 Woche").tap()
         // The follow-up is a week away now, so the task rests in the closed section.
         eventually("The task still stands in the open list") { !self.row("Rückruf Steuerberater").exists }
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No undo capsule after moving the follow-up")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No undo capsule after moving the follow-up")
         expandWaiting()
         scrollTo(row("Rückruf Steuerberater"), maxSwipes: 8)
         XCTAssertTrue(label(of: "Rückruf Steuerberater").contains("wartet auf Hr. Brandt, nachfassen"),
@@ -320,7 +351,7 @@ final class WaitingListUITests: WaitingUITestCase {
             openMenu(of: title)
             menuButton("Nachfassen verschieben").tap()
             onScreen(label: "Datum wählen …").tap()
-            XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(sheet.fastWaitForExistence(timeout: Self.timeout))
             XCTAssertTrue(app.datePickers.firstMatch.buttons.firstMatch.isHittable)
             tapButton(action)
             waitUntilGone(sheet)
@@ -335,7 +366,7 @@ final class WaitingListUITests: WaitingUITestCase {
         menuButton("Nachfassen verschieben").tap()
         onScreen(label: "Datum wählen …").tap()
         let sheet = app.navigationBars["Nachfassen am"].firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(sheet.fastWaitForExistence(timeout: Self.timeout))
         let date = app.datePickers.firstMatch.buttons.firstMatch
         XCTAssertTrue(date.isHittable)
         XCTAssertFalse(date.label.isEmpty)
@@ -348,12 +379,12 @@ final class WaitingListUITests: WaitingUITestCase {
         openTasks()
         _ = scrollClearOfTabBar(row("Angebot Druckerei prüfen"))
         row("Angebot Druckerei prüfen").swipeRight()
-        XCTAssertTrue(app.buttons["Zurück"].firstMatch.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Zurück\"")
+        XCTAssertTrue(app.buttons["Zurück"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The swipe offers no \"Zurück\"")
         XCTAssertFalse(app.buttons["Heute"].firstMatch.exists, "A waiting row still offers \"Heute\"")
         // Swiping another row closes the first one.
         _ = scrollClearOfTabBar(row("Rückruf Steuerberater"))
         row("Rückruf Steuerberater").swipeLeft()
-        XCTAssertTrue(app.buttons["Nachfassen"].firstMatch.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Nachfassen\"")
+        XCTAssertTrue(app.buttons["Nachfassen"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The swipe offers no \"Nachfassen\"")
         XCTAssertFalse(app.buttons["Verschieben"].firstMatch.exists, "A waiting row still offers \"Verschieben\"")
     }
 
@@ -362,7 +393,7 @@ final class WaitingListUITests: WaitingUITestCase {
         askAnswer(for: "Angebot Druckerei prüfen")
         _ = dialogButton("Heute einplanen")
         let question = app.staticTexts["Wie geht es weiter?"].firstMatch
-        XCTAssertTrue(question.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(question.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.staticTexts["Angebot Druckerei prüfen"].firstMatch.exists)
         let person = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Anna Weber")).firstMatch
         XCTAssertTrue(person.exists && person.isHittable, "The reply must identify the person we are waiting for")

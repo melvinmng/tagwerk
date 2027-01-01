@@ -196,7 +196,7 @@ struct SearchEntryTests {
         #expect(!model.results.sections.map(\.kind).contains(.shopping))
     }
 
-    @Test func checkingOffInTheSearchCompletesTheShoppingReminder() async {
+    @Test func shoppingWriteFailureKeepsTheSearchAndRetryOffersUndo() async throws {
         store.listInfos.append(ListInfo(id: "shop", title: "Einkauf", colorHex: nil, kind: .calDAV))
         store.records["milk"] = ReminderRecord(id: "milk", title: "Hafermilch", notes: nil, due: nil, ekPriority: 0,
                                                isCompleted: false, listID: "shop", lastModified: nil)
@@ -207,9 +207,27 @@ struct SearchEntryTests {
         guard case .shopping(let item, _)? = model.results.sections.first?.rows.first else {
             Issue.record("no shopping row"); return
         }
+        let saves = store.saveCount
+        store.failingSaveIDs = ["milk"]
         await model.checkOff(item)
+        #expect(model.failedShoppingItem == item)
+        #expect(model.text == "hafermilch")
+        #expect(titles(model) == ["Hafermilch"])
+        #expect(store.records["milk"]?.isCompleted == false)
+        #expect(environment.undo.notice == nil)
+
+        store.failingSaveIDs = []
+        await model.checkOff(item)
+        #expect(store.saveCount == saves, "A second tap must not retry behind the alert")
+        let retry = try #require(model.failedShoppingItem)
+        model.dismissShoppingFailure()
+        await model.checkOff(retry)
+        #expect(model.failedShoppingItem == nil)
+        #expect(model.text == "hafermilch")
         #expect(store.records["milk"]?.isCompleted == true)
+        #expect(store.saveCount == saves + 1)
         #expect(model.results.isEmpty)
+        #expect(environment.undo.notice?.title == "Hafermilch")
     }
 
     @Test func completedTasksOfTheLastTwelveMonthsAreRead() async {

@@ -440,11 +440,11 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private func commit(_ change: CanvasCommit) {
         switch change.entry {
         case .lunch(let day, let originalRange):
-            guard !isPreview, day == plan.day, day == model.anchor, model.lunch(on: day) == originalRange else {
+            guard !isPreview, day == plan.day, day == model.anchor,
+                  let proposal = model.storeGridLunch(change.range, replacing: originalRange, on: day) else {
                 localClearToken += 1
                 return
             }
-            let proposal = model.storeLunch(startMinutes: change.range.lowerBound, minutes: change.range.count, on: day)
             withAnimation { lunchOffer = LunchBarOffer(proposal: proposal) }
             Task { await model.reload() }
         case .event(let event, _):
@@ -457,6 +457,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         // Capture the preview before the new plan removes the recognizer. Start alignment
         // only after the save and reload, when the destination can actually scroll.
         let drop = eventDrag.map { (day: $0.day, screenY: viewportScreenY + $0.dropY) }
+        AppTelemetry.client.record(.eventsTime)
         writingEvent = true
         pendingSeriesCommit = nil
         Task {
@@ -681,6 +682,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 if typeSize < .xxLarge { Spacer(minLength: 0) }
                 Button(DayPanelText.moveAllTitle(day: panelPlan.day, today: model.today, calendar: model.calendar)) {
                     let day = plan.day
+                    AppTelemetry.client.record(.planningAssign)
                     Task { await model.moveTasks(tasks.map(\.id), to: day) }
                 }
                 .font(.caption.weight(.semibold))
@@ -726,6 +728,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             HStack(spacing: 8) {
                 if let commit {
                     Button(commitTitle) {
+                        AppTelemetry.client.record(.planningAssign)
                         let day = plan.day
                         Task {
                             switch commit {
@@ -792,6 +795,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                           isDropZone(value.location, dragging: true) else { return }
                     let minutes = canvasMinutes(atY: value.location.y)
                     drops += 1
+                    AppTelemetry.client.record(.planningBlock)
                     Task { await model.dropTask(key: task.id.key, atMinutes: minutes, on: plan.day) }
                 })
             .accessibilityLabel("Ins Raster ziehen")

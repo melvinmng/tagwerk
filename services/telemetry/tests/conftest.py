@@ -12,7 +12,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from telemetry.contract import allowed_releases, signature
+from telemetry.contract import LEGACY_USAGE, USAGE, allowed_releases, signature
 from telemetry.database import Store
 from telemetry.ingestion import create_ingest
 
@@ -21,7 +21,7 @@ PACKAGE = ROOT.parents[1] / "app/Packages/TagwerkTelemetry"
 WIRE = (PACKAGE / "Tests/TagwerkTelemetryTests/Fixtures/usage.json").read_bytes().strip()
 KEY = b"A" * 32
 PASSWORD = "r" * 32
-RELEASES = allowed_releases("1.0:42,1.0:43")
+RELEASES = allowed_releases("1.0:42,1.0:43,1.0:45:v2")
 
 
 def headers(body: bytes, shift: int = 0):
@@ -35,6 +35,8 @@ def sample(kind="day_generated", duration="lt1000", channel="usage", build=42):
     data = json.loads(WIRE)
     data.update(session=str(uuid4()).upper(), channel=channel, build=build)
     data["events"] = [{"seq": 1, "offset": 0, "kind": kind}]
+    if kind in USAGE - LEGACY_USAGE:
+        data.update(schema=2, build=45)
     if duration:
         data["events"][0]["duration"] = duration
     return json.dumps(data).encode()
@@ -91,6 +93,8 @@ log_parameter_max_length_on_error = 0
 
             with connect() as db:
                 db.execute((ROOT / "schema.sql").read_text())
+            with connect() as db:
+                db.execute((ROOT / "usage-v2.sql").read_text())
             yield connect
         finally:
             subprocess.run(["pg_ctl", "-D", data, "-m", "fast", "-w", "stop"], check=True)

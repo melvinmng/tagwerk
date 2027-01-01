@@ -366,10 +366,8 @@ final class BackupService {
     @discardableResult
     func writeSafetyCopy(into directory: URL) throws -> URL {
         let data = try makeSafetyCopyData()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent(BackupRules.safetyCopyName(for: now(), calendar: calendar, encrypted: BackupCrypto.isEncrypted(data)))
-        try data.write(to: url, options: [.atomic, .completeFileProtection])
-        return url
+        let store = SafetyCopyStore(localDirectory: directory, hiddenDirectory: nil, now: now, calendar: calendar)
+        return directory.appendingPathComponent(try store.write(data).id)
     }
 
     /// Writes the safety copy of the current state into the hidden folder of the backup folder (or, without one, the app documents)
@@ -391,8 +389,9 @@ final class BackupService {
         try withSafetyCopies { try $0.data(of: copy) }
     }
 
-    func deleteSafetyCopy(_ copy: SafetyCopy) {
-        withSafetyCopies { $0.delete(copy) }
+    func deleteSafetyCopy(_ copy: SafetyCopy) throws {
+        // Adoption also prunes unrelated copies and may move the selected file before deletion.
+        try withSafetyCopies(adoptCopies: false) { try $0.delete(copy) }
     }
 
     /// Whether safety copies go into the backup folder right now (otherwise they stay on this iPhone).
@@ -402,7 +401,7 @@ final class BackupService {
 
     /// Runs `body` with a store for the safety copies. The hidden folder is `.Sicherheitskopien` in the backup folder; its security
     /// scope is open while `body` runs. Copies of the old visible folder move over as soon as the backup folder is reachable.
-    private func withSafetyCopies<T>(_ body: (SafetyCopyStore) throws -> T) rethrows -> T {
+    private func withSafetyCopies<T>(adoptCopies: Bool = true, _ body: (SafetyCopyStore) throws -> T) rethrows -> T {
         var folder: URL?
         var scopedURL: URL?
         if let bookmark = settings.backupFolderBookmark {
@@ -418,6 +417,7 @@ final class BackupService {
         let store = SafetyCopyStore(localDirectory: localSafetyCopyDirectory,
                                     hiddenDirectory: folder?.appendingPathComponent(SafetyCopyStore.hiddenFolderName, isDirectory: true),
                                     now: now, calendar: calendar)
+        guard adoptCopies else { return try body(store) }
         if localSafetyCopyDirectory.standardizedFileURL == Self.safetyCopyDirectory.standardizedFileURL {
             store.adoptLegacyCopies(from: Self.legacySafetyCopyDirectory)
         }

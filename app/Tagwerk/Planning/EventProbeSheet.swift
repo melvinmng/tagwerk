@@ -292,6 +292,7 @@ struct EventProbeSheet: View {
     }
 
     private func write() {
+        AppTelemetry.client.record(.planningProbe)
         Task { _ = await model.confirmAccept() }
     }
 

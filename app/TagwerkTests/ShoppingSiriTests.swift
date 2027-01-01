@@ -97,6 +97,16 @@ struct ShoppingSiriTests {
         #expect(await test.services.shoppingArticleNames(matching: " , ", preferEnglish: false).isEmpty)
     }
 
+    @Test func freeTextEntityPreservesLongLists() async throws {
+        let test = try ShoppingSiriTests()
+        let text = ((1...27).map { "Artikel \($0)" } + ["1,5 kg Mehl"]).joined(separator: "\n")
+        let matches = await test.services.shoppingArticleNames(matching: text)
+        #expect(matches == [text])
+        let article = try #require(ShoppingArticleEntity.entities(for: matches).first)
+        #expect(String(localized: await test.services.addToShopping(article: article)) == "28 hinzugefügt.")
+        #expect(test.store.records.values.first { $0.title == "Mehl" }?.notes == "1,5 kg")
+    }
+
     @Test func entity_idIsTheName_andIsRebuiltFromIt() {
         let entity = ShoppingArticleEntity(name: "Hafermilch")
         #expect(entity.id == "Hafermilch" && entity.name == "Hafermilch")

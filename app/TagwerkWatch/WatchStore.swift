@@ -90,9 +90,7 @@ final class WatchStore {
     // MARK: From the phone and the disk
 
     func receive(_ snapshot: WatchSnapshot) {
-        state.receive(snapshot)
-        try? snapshot.write(to: directory)
-        persistQueue()
+        guard state.receive(snapshot, persistingTo: directory) else { return }
         refreshToken += 1
         WidgetCenter.shared.reloadAllTimelines()
     }

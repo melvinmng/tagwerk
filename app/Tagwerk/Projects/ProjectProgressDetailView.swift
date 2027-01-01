@@ -101,11 +101,11 @@ struct ProjectProgressDetailView: View {
         }
         // The figures of the page follow the new item once it is created.
         .sheet(item: $creating) { destination in
-            NewTaskSheet(model: environment.taskList, onCreated: { Task { await store.load(reference, force: true) } },
+            NewTaskSheet(model: environment.taskList, usageSource: .projectOrSearch, onCreated: { Task { await store.load(reference, force: true) } },
                          destination: destination)
         }
         .sheet(item: $editing, onDismiss: reloadAfterEditing) { item in
-            AppTaskEditorSheet(item: item, containers: editingContainers, allowsComments: true, respectsOffline: true)
+            AppTaskEditorSheet(item: item, measuresUsage: true, containers: editingContainers, allowsComments: true, respectsOffline: true)
         }
     }
 

@@ -17,7 +17,7 @@ final class TaskTitleCopyUITests: UITestCase {
         tab("Aufgaben")
         selectSegment("Remote")
         let row = app.buttons[AccessibilityID.Tasks.row("Beispielvorgang")].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(row.label.contains("APP-42"), row.label)
         assertCopiedTitle("Beispielvorgang", from: row)
     }
@@ -25,7 +25,7 @@ final class TaskTitleCopyUITests: UITestCase {
     func testCopyOfflineGitHubTaskTitle() {
         tab("Aufgaben")
         selectSegment("Remote")
-        XCTAssertTrue(app.buttons["GitHub offline"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["GitHub offline"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         let title = "Sprachmodell wechseln"
         let row = app.buttons[AccessibilityID.Tasks.row(title)].firstMatch
         assertCopiedTitle(title, from: row)
@@ -38,7 +38,7 @@ final class TaskTitleCopyUITests: UITestCase {
         tapButton("Neue Aufgabe")
         onScreen(label: "Lokal").tap()
         let field = app.textFields["Titel"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         field.tap()
         field.press(forDuration: 1.0)
         onScreen(.any, label: "Einsetzen|Einfügen|Paste", matching: true).tap()

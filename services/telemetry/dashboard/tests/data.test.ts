@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { catalog, count } from '../src/catalog.ts'
 import assert from 'node:assert/strict'
 import { draft, evidence, percent, series } from '../src/data.ts'
 import type { Finding, Period, Summary } from '../src/data.ts'
@@ -24,4 +25,19 @@ test('a draft is reproducible and contains only released evidence', () => {
   assert.ok(text.includes('[Synthetic test]') && text.includes(item.id))
   assert.equal(text,draft(item,'2026-12-26',true))
   assert.doesNotMatch(text,/https?:|@|[0-9a-f]{8}-[0-9a-f]{4}/i)
+})
+
+test('only a released sibling allows an observed zero, with independent build coverage', () => {
+  const focus = catalog.find(group => group.key === 'focus')!
+  const calendar = catalog.find(group => group.key === 'calendar')!
+  const missing = { usageSchemas: [1], features: [], outcomes: {} } as unknown as Summary
+  assert.equal(count(missing, focus, false), 'Outside scope')
+  assert.equal(count(missing, calendar, false), 'Outside scope')
+  assert.equal(count(missing, calendar, true), '—')
+  assert.equal(count({ ...missing, usageSchemas: [] }, focus, false), '—')
+  const current = { ...missing, usageSchemas: [2] }
+  assert.equal(count(current, focus, false, 'focus_pause'), '—')
+  const released = { ...current, features: [{ key: 'focus', n: 12 }], outcomes: { focus_start: 12 } }
+  assert.equal(count(released, focus, false, 'focus_pause'), 0)
+  assert.equal(count(released, focus, false, 'focus_start'), 12)
 })

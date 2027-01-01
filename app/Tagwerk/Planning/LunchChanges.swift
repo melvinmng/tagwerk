@@ -17,17 +17,32 @@ struct LunchBarOffer: Equatable {
 }
 
 extension PlanningModel {
-    /// The day's own break takes precedence over the default. Returns `nil` without a break.
+    /// Wall-clock minutes for the editor and defaults. A day override can also disable the break.
     func lunch(on day: PlanDay) -> Range<Int>? {
         let value = marks.lunch(on: day) ?? (settings.lunchStartMinutes, settings.lunchDurationMinutes)
         return value.minutes > 0 ? value.startMinutes..<(value.startMinutes + value.minutes) : nil
+    }
+
+    /// The timeline, grid and free slots use elapsed minutes from local midnight.
+    func elapsedLunch(on day: PlanDay) -> Range<Int>? {
+        lunch(on: day).flatMap { elapsedRange($0, on: day) }
+    }
+
+    /// Convert both grid endpoints before saving. A repeated hour can make a drop
+    /// impossible to represent with the stored wall times. Reject it instead of moving it.
+    func storeGridLunch(_ target: Range<Int>, replacing original: Range<Int>, on day: PlanDay) -> LunchDefaultProposal? {
+        guard elapsedLunch(on: day) == original else { return nil }
+        let start = day.wallMinutes(forElapsedMinutes: target.lowerBound, calendar: calendar)
+        let end = day.wallMinutes(forElapsedMinutes: target.upperBound, calendar: calendar)
+        guard start < end, elapsedRange(start..<end, on: day) == target else { return nil }
+        return storeLunch(startMinutes: start, minutes: end - start, on: day)
     }
 
     /// Moves or resizes the break on this day only (snapped to 15 min, kept inside the day).
     @discardableResult
     func storeLunch(startMinutes: Int, minutes: Int, on day: PlanDay) -> LunchDefaultProposal {
         let range = clampedBlock(startMinutes: snapped(minutes: startMinutes), duration: snapped(minutes: minutes),
-                                 dayLength: day.dayLengthMinutes(in: calendar))
+                                 dayLength: 24 * 60)
         marks.setLunch(startMinutes: range.lowerBound, minutes: range.count, on: day)
         return LunchDefaultProposal(day: day, range: range)
     }

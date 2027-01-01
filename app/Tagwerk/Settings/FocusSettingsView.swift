@@ -19,27 +19,35 @@ struct FocusSettingsView: View {
         })
     }
 
+    // Observe only writes from the controls, never restored or synchronized model values.
+    private func timerSelection<Value: Equatable>(_ selection: Binding<Value>) -> Binding<Value> {
+        Binding(get: { selection.wrappedValue }, set: { value in
+            if value != selection.wrappedValue { AppTelemetry.client.record(.focusSettings) }
+            selection.wrappedValue = value
+        })
+    }
+
     var body: some View {
         @Bindable var settings = environment.settings
         let planned = FocusTimerRules.plannedMinutes(for: settings.focusTimerSettings)
         Form {
             Section {
-                AdaptiveSegments(title: "Vorlage", selection: presetSelection, options: FocusPreset.allCases) {
+                AdaptiveSegments(title: "Vorlage", selection: timerSelection(presetSelection), options: FocusPreset.allCases) {
                     switch $0 {
                     case .classic: Text(verbatim: "25 / 5")
                     case .long: Text(verbatim: "50 / 10")
                     case .custom: Text("Eigene")
                     }
                 }
-                WrappingToggle("Pomodoro (Runden mit Pausen)", isOn: $settings.focusUsesPomodoro)
-                ValueStepper("Fokus", value: $settings.focusWorkMinutes, in: 5...120, step: 5, kind: .durationMinutes,
+                WrappingToggle("Pomodoro (Runden mit Pausen)", isOn: timerSelection($settings.focusUsesPomodoro))
+                ValueStepper("Fokus", value: timerSelection($settings.focusWorkMinutes), in: 5...120, step: 5, kind: .durationMinutes,
                              unit: "min", display: ValueStepper.minutesText)
                 if settings.focusUsesPomodoro {
-                    ValueStepper("Pause", value: $settings.focusShortBreakMinutes, in: 1...30, kind: .durationMinutes,
+                    ValueStepper("Pause", value: timerSelection($settings.focusShortBreakMinutes), in: 1...30, kind: .durationMinutes,
                                  unit: "min", display: ValueStepper.minutesText)
-                    ValueStepper("Lange Pause", value: $settings.focusLongBreakMinutes, in: 5...60, step: 5, kind: .durationMinutes,
+                    ValueStepper("Lange Pause", value: timerSelection($settings.focusLongBreakMinutes), in: 5...60, step: 5, kind: .durationMinutes,
                                  unit: "min", display: ValueStepper.minutesText)
-                    ValueStepper("Runden", value: $settings.focusRounds, in: 1...8) { "\($0)" }
+                    ValueStepper("Runden", value: timerSelection($settings.focusRounds), in: 1...8) { "\($0)" }
                 }
             } footer: {
                 Text("Mit Pomodoro wechseln sich Fokus und Pause ab, nach der letzten Runde folgt die lange Pause. Ohne Pomodoro läuft eine einzelne Fokuszeit. Ein Zeitblock ohne Pomodoro setzt die Fokuszeit auf seine Restlänge.")
@@ -53,7 +61,7 @@ struct FocusSettingsView: View {
             }
 
             Section {
-                Toggle("Dauer beim Start fragen", isOn: $settings.focusAsksDurationAtStart)
+                Toggle("Dauer beim Start fragen", isOn: timerSelection($settings.focusAsksDurationAtStart))
             } footer: {
                 Text("In der App wählst du die Dauer vor dem Start. Siri, Kontrollzentrum und Kurzbefehle verwenden immer die Werte von oben.")
                     .foregroundStyle(.secondaryText)

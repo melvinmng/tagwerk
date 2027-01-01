@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Exercise the release flow with local fixtures and no Apple or GitHub access.
 set -euo pipefail
+umask 077
 root=${0:A:h:h:h}
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -17,6 +18,10 @@ DEVELOPMENT_TEAM=ABCDEFGHIJ
 GITHUB_CLIENT_ID=test
 JIRA_OAUTH_ORIGIN=https://device.example.invalid
 CONFIG
+target_dir="$HOME/Library/Application Support/Tagwerk/Telemetry"
+mkdir "$target_dir"
+plutil -create xml1 "$target_dir/target.plist"
+plutil -insert host -string receiver.example.ts.net "$target_dir/target.plist"
 export JIRA_OAUTH_ORIGIN=https://inherited.example.invalid JIRA_ORIGIN=https://other.example.invalid
 cat >>bin/install-config.zsh <<'STUB'
 can_update_provisioning() { [[ ! -e $HOME/locked ]]; }
@@ -38,7 +43,7 @@ archive) tar -cf - app ;;
 *) exit 1 ;;
 esac
 STUB
-printf '#!/bin/zsh\nexit 0\n' >bin/xcodegen
+printf '#!/bin/zsh\n/usr/bin/python3 -I telemetry_config.py generate\n' >bin/xcodegen
 cat >bin/codesign <<'STUB'
 #!/bin/zsh
 [[ "$1" == -d ]] || exit 0
@@ -88,6 +93,7 @@ app="$2/Products/Applications/Tagwerk.app"
 [[ $(plutil -extract ITSAppUsesNonExemptEncryption raw Tagwerk/Info.plist) == false ]]
 mkdir -p "$app/PlugIns"
 cp Tagwerk/* "$app/"
+cp build/TelemetryTarget.plist "$app/"
 plutil -replace TagwerkCloudContainer -string iCloud.com.melvinmng.tagwerk "$app/Info.plist"
 if [[ -f $HOME/wrong-cloud-container ]]; then
   plutil -replace TagwerkCloudContainer -string iCloud.com.example.other "$app/Info.plist"
@@ -106,8 +112,27 @@ for pair in Tagwerk: TagwerkWidget:.widget TagwerkShare:.share TagwerkFocusMonit
   cp "$root/$folder/"{PrivacyInfo.xcprivacy,Info.plist} "$folder/"
   plutil -replace CFBundleIdentifier -string "com.melvinmng.tagwerk${pair#*:}" "$folder/Info.plist"
 done
+cp "$root/app/telemetry_config.py" app/
+mkdir app/TelemetryTest
+cp "$root/app/TelemetryTest/PrivacyInfo.xcprivacy" app/TelemetryTest/
 release="$tmp/bin/testflight-release.zsh"
 state="$HOME/Library/Developer/Tagwerk/TestFlight"
+target="$target_dir/target.plist"
+mandatory="$target_dir/require-approval.plist"
+chmod 0644 "$target"
+if "$release" --check; then exit 1; fi
+chmod 0600 "$target"
+mv "$target" actual
+ln -s "$tmp/actual" "$target"
+if "$release" --check; then exit 1; fi
+rm "$target"
+mv actual "$target"
+plutil -create xml1 "$mandatory"
+plutil -insert policy -string funnel-v1 "$mandatory"
+if "$release" --check; then exit 1; fi
+if "$release" --upload <<< UPLOAD; then exit 1; fi
+[[ ! -e calls && ! -e $state/last-build ]]
+mv "$mandatory" mandatory
 "$release" --check
 if "$release" --upload <<< NO; then exit 1; fi
 [[ ! -e calls && ! -e $state/last-build ]]
@@ -135,6 +160,20 @@ rm locked lock-after
 # must never be treated as evidence about the contents of an existing archive.
 paused="$state/Build-5/Tagwerk.xcarchive/Products/Applications/Tagwerk.app/Info.plist"
 before=$(<calls)
+telemetry="${paused:h}/TelemetryTarget.plist"
+mv mandatory "$mandatory"
+if "$release" --auto; then exit 1; fi
+[[ $(<calls) == "$before" && ! -e $state/upload-pending ]]
+mv "$mandatory" mandatory
+plutil -replace host -string unexpected.example.ts.net "$telemetry"
+if "$release" --auto >resume.log 2>&1; then exit 1; fi
+grep -q 'Telemetry target' resume.log
+if grep -q 'ts.net' resume.log; then exit 1; fi
+[[ $(<calls) == "$before" && ! -e $state/upload-pending ]]
+plutil -replace host -string receiver.example.ts.net "$telemetry"
+plutil -insert approval -string funnel-v1 "$telemetry"
+if "$release" --auto; then exit 1; fi
+plutil -remove approval "$telemetry"
 plutil -replace JiraOAuthOrigin -string https://unexpected.example.invalid "$paused"
 if "$release" --auto >resume.log 2>&1; then exit 1; fi
 grep -q 'Unexpected Jira origin' resume.log
@@ -176,11 +215,50 @@ for mode in --upload --auto; do
 done
 rm wrong-origin
 
+# Only an exact operator approval enables the signed resource and matching privacy manifest.
+export HEAD_FIXTURE=0123456789abcdef0123456789abcdef01234567
+number=$(( $(<"$state/last-build") + 1 ))
+mv mandatory "$mandatory"
+if "$release" --auto; then exit 1; fi
+review="$target_dir/approval.plist"
+cp "$target_dir/target.plist" "$review"
+plutil -insert release -string "1.0:$number" "$review"
+plutil -insert approval -string funnel-v1 "$review"
+plutil -insert commit -string wrong "$review"
+if "$release" --check; then exit 1; fi
+plutil -replace commit -string "$HEAD_FIXTURE" "$review"
+chmod 0644 "$review"
+if "$release" --check; then exit 1; fi
+chmod 0600 "$review"
+mv "$review" actual
+ln -s "$tmp/actual" "$review"
+if "$release" --check; then exit 1; fi
+rm "$review"
+mv actual "$review"
+"$release" --check
+touch lock-after
+"$release" --auto && exit 1 || [[ $? == 75 ]]
+rm locked lock-after
+candidate="$state/Build-$number/Tagwerk.xcarchive/Products/Applications/Tagwerk.app"
+[[ $(plutil -extract release raw "$candidate/TelemetryTarget.plist") == "1.0:$number" ]]
+cmp "$candidate/PrivacyInfo.xcprivacy" app/Tagwerk/PrivacyInfo.xcprivacy && exit 1
+mv "$review" "$review.held"
+if "$release" --auto; then exit 1; fi
+[[ ! -e "$state/upload-pending" ]]
+mv "$review.held" "$review"
+cp app/Tagwerk/PrivacyInfo.xcprivacy "$candidate/PrivacyInfo.xcprivacy"
+if "$release" --auto; then exit 1; fi
+cp app/TelemetryTest/PrivacyInfo.xcprivacy "$candidate/PrivacyInfo.xcprivacy"
+"$release" --auto
+[[ $(<"$state/last-uploaded") == "$HEAD_FIXTURE" ]]
+rm "$review" "$mandatory"
+
 # Keep private uploads isolated from the regular release history.
 export HOME="$tmp/internal" HEAD_FIXTURE=verified EXPECT_INTERNAL=true JIRA_BOARD_ACCESS=read
 unset JIRA_ORIGIN
 mkdir -p "$HOME/Library/Application Support/Tagwerk"
 cp "$tmp/Library/Application Support/Tagwerk/config" "$HOME/Library/Application Support/Tagwerk/config"
+cp -R "$target_dir" "$HOME/Library/Application Support/Tagwerk/"
 state="$HOME/Library/Developer/Tagwerk/TestFlight"
 if "$release" --upload-jira-internal <<< UPLOAD; then exit 1; fi
 export JIRA_TESTED_MAIN=verified

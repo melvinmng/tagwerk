@@ -71,6 +71,23 @@ struct AISettingsView: View {
                     Task { await ai.signOut() }
                 }
             } else {
+                if let request = ai.pendingTokenDeletion {
+                    let warning = String(localized: "Du bist auf diesem iPhone abgemeldet. Im Schlüsselbund können noch ChatGPT-Anmeldedaten gespeichert sein.")
+                    Text(verbatim: warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(.orangeText)
+                        .accessibilityIdentifier("chatGPT.deletionWarning")
+                        .onAppear { AccessibilityNotification.Announcement(warning).post() }
+                    Button("ChatGPT-Anmeldedaten erneut löschen") {
+                        Task {
+                            await ai.retryTokenDeletion(request)
+                            if ai.pendingTokenDeletion == request {
+                                AccessibilityNotification.Announcement(warning).post()
+                            }
+                        }
+                    }
+                }
+                ChatGPTPlanNotice()
                 if let message = signIn?.message { AIStatusRow(message: message) }
                 if signIn?.isSigningIn == true {
                     HStack(spacing: 8) {
@@ -272,6 +289,11 @@ struct AIPrivacyView: View {
                 Text("Aufgaben und Planung").foregroundStyle(.secondaryText)
             }
             Section {
+                WrappingTextLabel(text: String(localized: "Für eine Zusammenfassung mit ChatGPT wird nur der Text des gewählten Abschnitts oder Kapitels verwendet. Ohne Anmeldung kannst du auf unterstützten Geräten lokal zusammenfassen. Die Zusammenfassung wird nicht im Chat gespeichert."))
+            } header: {
+                Text("Bücher").foregroundStyle(.secondaryText)
+            }
+            Section {
                 WrappingTextLabel(text: String(localized: "Für eine geteilte Mail sendet Tagwerk nur dann Betreff, Absendername und Text (höchstens 12 000 Zeichen) an ChatGPT, wenn du in der Einstellung „Mails von ChatGPT zusammenfassen“ zugestimmt hast und auf „Mit ChatGPT zusammenfassen“ tippst. Anhänge, Adressen, Empfänger und der Link zur Mail gehören nicht zur Zusammenfassung. Fragst du später den Assistenten nach der Aufgabe, kann deren Notiz mit dem Link an ChatGPT gehen, wie bei jeder Aufgabe. Der Eingang für geteilte Inhalte liegt nur auf diesem iPhone und gehört nicht zur Datensicherung."))
             } header: {
                 Text("Geteilte Mails").foregroundStyle(.secondaryText)
@@ -292,7 +314,7 @@ struct AIPrivacyView: View {
                 Text("Zielplanung").foregroundStyle(.secondaryText)
             }
             Section {
-                WrappingTextLabel(text: String(localized: "„Abmelden“ löscht die Anmeldung bei ChatGPT von diesem iPhone. Danach sind die KI-Funktionen aus, bis du dich wieder anmeldest."))
+                WrappingTextLabel(text: String(localized: "„Abmelden“ beendet deine ChatGPT-Sitzung in Tagwerk. Falls Anmeldedaten im Schlüsselbund bleiben, kannst du das Löschen unter Einstellungen › KI erneut versuchen."))
             } header: {
                 Text("Abmelden").foregroundStyle(.secondaryText)
             }

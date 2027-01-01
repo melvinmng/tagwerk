@@ -7,7 +7,7 @@ extension EventProbeUITestCase {
     @discardableResult
     func revealProbeAction(_ action: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let footer = app.staticTexts[AccessibilityID.EventProbe.acceptNote].firstMatch
-        guard footer.waitForExistence(timeout: Self.timeout) else {
+        guard footer.fastWaitForExistence(timeout: Self.timeout) else {
             XCTFail("Missing confirmation bar", file: file, line: line)
             return false
         }
@@ -33,7 +33,7 @@ extension EventProbeUITestCase {
         guard revealProbeAction(compareButton, file: file, line: line) else { return }
         compareButton.tap()
         let comparisonBar = app.navigationBars["Alternativen"]
-        XCTAssertTrue(comparisonBar.waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(comparisonBar.fastWaitForExistence(timeout: Self.timeout),
                       "The comparison did not open", file: file, line: line)
     }
 
@@ -88,7 +88,7 @@ final class EventProbeAlternativesUITests: EventProbeUITestCase {
         guard revealProbeAction(extend) else { return }
         extend.tap()
         waitUntilGone(extend)
-        XCTAssertTrue(app.staticTexts["Keine Alternative gefunden"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Keine Alternative gefunden"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testNoAlternativeReturnsToTheInput() {

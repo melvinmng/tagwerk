@@ -17,9 +17,9 @@ struct EveningSheet: View {
     @State private var bibleSheet: JournalSheetTarget?
     @State private var isMovingLeftovers = false
     /// The task of the result list whose date is being chosen.
-    @State private var pickingDateFor: TaskID?
+    @State private var pickingDateFor: DateRequest?
     /// What the last bulk action did, with what is needed to take it back; the capsule of "Planen" is behind this sheet.
-    @State private var leftoverReport: LeftoverSheet.Report?
+    @State private var leftovers = EveningLeftovers()
 
     init(model: RoutinesModel, day: PlanDay, notes: NoteStore, isSignedIn: @escaping () -> Bool,
          isConcealed: @escaping @MainActor (NoteRecord) -> Bool = { _ in false }) {
@@ -119,6 +119,12 @@ struct EveningSheet: View {
                                        onJournal: { openJournal() }, onBibleStudy: { openBibleStudy(environment: environment) })
                 }
 
+                if environment.modules.isEnabled(.books), environment.settings.booksInEvening,
+                   day == model.eveningDay, let book = environment.books.active,
+                   book.due(day) || book.position.action == day {
+                    BookSession(book: book, day: day)
+                }
+
                 // Sundays: the weekly planning is one tap away (it contains the reflection).
                 if UITestMode.weekday(of: day, calendar: model.calendar) == 1 {
                     Section {
@@ -186,13 +192,14 @@ struct EveningSheet: View {
                 BibleStudyStartSheet(store: environment.notes) { noteID in bibleSheet = JournalSheetTarget(id: noteID) }
             }
             .sheet(item: $bibleSheet) { target in NoteEditorSheet(noteID: target.id) }
-            .sheet(item: Binding(get: { pickingDateFor.map(DateRequest.init) }, set: { pickingDateFor = $0?.id })) { request in
+            .sheet(item: $pickingDateFor) { request in
                 BulkDateSheet(title: "Datum wählen", calendar: model.calendar) { date in
-                    resolve(request.id) { await model.planning.moveTask(request.id, to: PlanDay(date: date, calendar: model.calendar)) }
+                    guard request.reportID == leftovers.reportID else { return }
+                    leftovers.resolve(request.id, action: .move(PlanDay(date: date, calendar: model.calendar)), planning: model.planning)
                 }
             }
             .sheet(isPresented: $isMovingLeftovers) {
-                LeftoverSheet(planning: model.planning, taskList: model.taskList) { report in leftoverReport = report }
+                LeftoverSheet(planning: model.planning, taskList: model.taskList) { leftovers.show($0) }
             }
         }
     }
@@ -222,7 +229,7 @@ struct EveningSheet: View {
                     .foregroundStyle(.secondaryText)
             }
         }
-        if let report = leftoverReport {
+        if let report = leftovers.report {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 : AnyLayout(HStackLayout())
@@ -249,38 +256,39 @@ struct EveningSheet: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).fixedSize(horizontal: false, vertical: true)
-                Text(LeftoverSheetText.unplacedReason(due: task.due, calendar: model.calendar)).font(.caption).foregroundStyle(.secondaryText)
+                if let failure = leftovers.failures[task.id] {
+                    Text(failure)
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onAppear { AccessibilityNotification.Announcement(task.title + ". " + failure).post() }
+                } else {
+                    Text(LeftoverSheetText.unplacedReason(due: task.due, calendar: model.calendar)).font(.caption).foregroundStyle(.secondaryText)
+                }
             }
             Spacer()
             Menu {
-                Button("Datum …", systemImage: "calendar") { pickingDateFor = task.id }
+                Button("Datum …", systemImage: "calendar") { pickingDateFor = DateRequest(id: task.id, reportID: leftovers.reportID) }
                 if let next = model.planning.nextPlanDay {
                     let title = LeftoverSheetText.forceMoveTitle(day: next, today: model.planning.today, calendar: model.calendar)
                     Button(title, systemImage: "arrow.right.circle") {
-                        resolve(task.id) { await model.planning.moveTask(task.id, to: next) }
+                        leftovers.resolve(task.id, action: .move(next), planning: model.planning)
                     }
                 }
                 Button("Erledigt", systemImage: "checkmark.circle") {
-                    resolve(task.id) { await model.taskList.complete(task.id); await model.planning.reload() }
+                    leftovers.resolve(task.id, action: .complete, planning: model.planning)
                 }
                 .disabled(task.id.source.isRemote)
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3).minimumTapTarget().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
+            .disabled(leftovers.pending.contains(task.id))
             .accessibilityLabel("Verschieben")
-        }
-    }
-
-    /// Runs the action for a task of the result list and takes the task out of the list.
-    private func resolve(_ id: TaskID, _ action: @escaping () async -> Void) {
-        Task {
-            await action()
-            leftoverReport?.unplacedTasks.removeAll { $0.id == id }
+            .accessibilityHint(Text(verbatim: leftovers.failures[task.id] ?? ""))
         }
     }
 
     private func undoLeftover(_ report: LeftoverSheet.Report) {
-        leftoverReport = nil
+        leftovers.show(nil)
         Task {
             for move in report.moves.reversed() { await model.planning.undo(move) }
             // The same group may still be offered by the capsule of "Planen".
@@ -317,6 +325,7 @@ struct EveningSheet: View {
 /// The task a date is picked for in the result list.
 private struct DateRequest: Identifiable {
     let id: TaskID
+    let reportID: UUID
 }
 
 /// The journal entry shown in a sheet over the wrap-up.

@@ -92,7 +92,7 @@ struct TelemetryTests {
         time.advance(.seconds(37))
         client.record(.proposalAccepted)
         await client.usage.sendOne()
-        let url = try #require(Bundle.module.url(forResource: "usage", withExtension: "json", subdirectory: "Fixtures"))
+        let url = try #require(Bundle.module.url(forResource: "usage-v2", withExtension: "json", subdirectory: "Fixtures"))
         let fixture = try String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .newlines)
         #expect(client.usage.lastReceipt == fixture)
     }
@@ -169,22 +169,57 @@ struct TelemetryTests {
         #expect(client.usage.pendingCount == 0)
     }
 
-    @Test func retryUsesTheSameBytesAndStopsAfterEightAttempts() async {
+    @Test func retryUsesTheSameBytesUntilExpiration() async {
         let recorder = Recorder(.retry)
         let time = TimeSource()
         let client = make(recorder, time: time)
         client.setEnabled(.usage, true)
         client.record(.taskSaved)
-        for delay in [1, 5, 15, 60, 240, 720, 1440, 1440] {
+        for delay in [1, 5, 15, 60, 240, 240, 240, 240, 240] {
             await client.usage.sendOne()
             await client.usage.sendOne()
             time.advance(.seconds(delay * 60))
         }
         let bodies = await recorder.received
-        #expect(bodies.count == 8)
+        #expect(bodies.count == 9)
         #expect(Set(bodies).count == 1)
+        #expect(client.usage.pendingCount == 1)
+        time.advance(.seconds(7 * 86400))
+        await client.usage.sendOne()
+        #expect(await recorder.received.count == 9)
         #expect(client.usage.pendingCount == 0)
         #expect(client.usage.lastReceipt == nil)
+    }
+
+    @Test func multiDayOutageSurvivesRestartAndReplaysOnlyUnrevokedBatches() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let time = TimeSource()
+        let outage = Recorder(.retry)
+        let first = make(outage, time: time, directory: directory)
+        first.setEnabled(.usage, true)
+        first.setEnabled(.diagnostics, true)
+        first.record(.syncOffline)
+        for _ in 0..<24 {
+            await first.usage.sendOne()
+            await first.diagnostics.sendOne()
+            time.advance(.seconds(4 * 3600))
+        }
+        let expected = try #require(await outage.received.first)
+        first.setActive(false)
+        first.usage.flushStorage()
+        first.diagnostics.flushStorage()
+        let restored = Recorder()
+        let next = make(restored, time: time, directory: directory)
+        next.setEnabled(.diagnostics, false)
+        await next.diagnostics.sendOne()
+        await next.usage.sendOne()
+        next.usage.flushStorage()
+        #expect(next.usage.pendingCount == 0 && next.diagnostics.pendingCount == 0)
+        let relaunched = make(restored, time: time, directory: directory)
+        await relaunched.usage.sendOne()
+        #expect(await restored.received == [expected])
+        relaunched.setEnabled(.usage, false)
     }
 
     @Test func persistentOfflineQueueExpiresAndRevocationErasesOnlyOnePurpose() async throws {
@@ -221,7 +256,7 @@ struct TelemetryTests {
 
         // A malformed queue must never enable collection or be replayed as raw bytes.
         expired.setEnabled(.usage, true)
-        let local = directory.appending(path: "usage/consent-v1.json")
+        let local = directory.appending(path: "usage/consent-v2.json")
         try Data("{\"note\":\"private\"}".utf8).write(to: local)
         let malformed = make(recorder, time: time, directory: directory)
         #expect(!malformed.usage.isEnabled)
@@ -300,5 +335,53 @@ struct TelemetryTests {
         #expect(request.value(forHTTPHeaderField: "X-Tagwerk-Signature") == "rEoE7yPVlZSwm2m6SRiPdYRtCkFRitTGlL8Odg2fSdg=")
         #expect(Set(TelemetryOutcome.allCases.compactMap(\.usage)) == Set(Signal.allCases.filter { $0.channel == .usage }))
         #expect(Set(TelemetryOutcome.allCases.compactMap(\.diagnostic)) == Set(Signal.allCases.filter { $0.channel == .diagnostics }))
+    }
+
+    @Test func repeatedEntriesAreBoundedAndCommandsRemainIndependent() async throws {
+        let recorder = Recorder()
+        let client = make(recorder)
+        client.setEnabled(.diagnostics, true)
+        client.record(.inboxJira)
+        client.setEnabled(.usage, true)
+        for _ in 0..<2 {
+            client.record(.inboxJira)
+            client.record(.sourcesGithub)
+            client.record(.focusStart)
+        }
+        #expect(client.usage.pendingCount == 4)
+        #expect(client.diagnostics.pendingCount == 0)
+        await client.usage.sendOne()
+        client.setActive(false)
+        client.setActive(true)
+        client.record(.inboxJira)
+        await client.usage.sendOne()
+        let batches = try await recorder.batches()
+        #expect(batches.map(\.schema) == [2, 2])
+        #expect(batches.first?.events.map(\.kind) == [.inboxJira, .sourcesGithub, .focusStart, .focusStart])
+        #expect(batches.allSatisfy { $0.events.allSatisfy { $0.duration == nil } })
+        #expect(batches.first?.session != batches.last?.session)
+    }
+
+    @Test func filterTimerAndLabelEventsAreBoundedAndCarryNoAttributes() async throws {
+        let recorder = Recorder()
+        let client = make(recorder)
+        client.setEnabled(.usage, true)
+        client.setEnabled(.diagnostics, true)
+        for _ in 0..<2 {
+            for event: TelemetryOutcome in [.tasksFilter, .focusSettings, .labelsOpen, .labelsAssign, .labelsRemove,
+                                             .labelsCreate, .labelsEdit, .labelsDelete] {
+                client.record(event)
+            }
+        }
+        #expect(client.diagnostics.pendingCount == 0)
+        await client.usage.sendOne()
+        let batches = try await recorder.batches()
+        let batch = try #require(batches.first)
+        #expect(batch.events.map(\.kind) == [.tasksFilter, .focusSettings, .labelsOpen, .labelsAssign, .labelsRemove,
+                                             .labelsCreate, .labelsEdit, .labelsDelete, .labelsCreate, .labelsEdit, .labelsDelete])
+        let data = try JSONEncoder().encode(batch.events)
+        let decoded = try JSONSerialization.jsonObject(with: data)
+        let rows = try #require(decoded as? [[String: Any]])
+        #expect(rows.allSatisfy { Set($0.keys) == ["seq", "offset", "kind"] })
     }
 }

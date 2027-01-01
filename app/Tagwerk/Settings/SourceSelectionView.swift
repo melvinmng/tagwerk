@@ -188,6 +188,11 @@ struct SourceSelectionView: View {
         var updated = current
         if updated.contains(id) { updated.remove(id) } else { updated.insert(id) }
         selection = updated.sorted()
+        switch source {
+        case .calendars: AppTelemetry.client.record(.sourcesCalendars)
+        case .reminders: AppTelemetry.client.record(.sourcesReminders)
+        case .projects: AppTelemetry.client.record(.sourcesGithub)
+        }
     }
 }
 
@@ -231,19 +236,54 @@ struct SourceSelectionRows {
     }
 }
 
-/// A navigation destination can be created before the settings form reads EventKit.
-/// Observe the collection in the destination so even a direct link sees the loaded sources.
+/// Observe access and items together, including while a deep-linked picker stays open.
 struct DeviceSourcesView: View {
     enum Kind { case calendars, deadlineCalendars, reminders }
 
     @Environment(AppEnvironment.self) private var environment
     let kind: Kind
-    @Binding var items: [ListInfo]
+    @Environment(\.openURL) private var openURL
     @State private var adding = false
     @State private var importing = false
     @State private var request: CalendarImport?
 
     var body: some View {
+        let sources = environment.deviceSources
+        let reminders = kind == .reminders
+        let access = reminders ? sources.reminderAccess : sources.calendarAccess
+        Group {
+            if access == .fullAccess {
+                picker(items: reminders ? sources.reminderLists : sources.calendars)
+            } else {
+                ContentUnavailableView {
+                    if reminders {
+                        Label("Kein Zugriff auf Erinnerungen", systemImage: "checklist")
+                    } else {
+                        Label("Kein Zugriff auf den Kalender", systemImage: "calendar")
+                    }
+                } actions: {
+                    switch access {
+                    case .notDetermined:
+                        Button("Erlauben") {
+                            Task {
+                                if reminders { await environment.requestAccess(for: .reminders) }
+                                else { await environment.requestCalendarAccess() }
+                            }
+                        }
+                    case .denied, .writeOnly:
+                        Button("Einstellungen öffnen") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    case .restricted: Text("Eingeschränkt")
+                    case .fullAccess: EmptyView()
+                    }
+                }
+            }
+        }
+        .task { await environment.refreshDeviceSources() }
+    }
+
+    @ViewBuilder private func picker(items: [ListInfo]) -> some View {
         @Bindable var settings = environment.settings
         switch kind {
         case .deadlineCalendars:
@@ -259,20 +299,18 @@ struct DeviceSourcesView: View {
                                 defaultSelection: CalendarSelection.defaultSelected(items),
                                 selection: $settings.selectedCalendarIDs)
                 .toolbar {
-                    if environment.gateway.calendarAccessState == .fullAccess {
-                        Menu {
-                            NavigationLink("Gemeinsame Kalender") { SharedCalendarGuide() }
-                            Button("Termin importieren …") { importing = true }
-                        } label: { Label("Kalenderoptionen", systemImage: "ellipsis.circle") }
-                        Button("Kalender hinzufügen", systemImage: "plus") { adding = true }
-                    }
+                    Menu {
+                        NavigationLink("Gemeinsame Kalender") { SharedCalendarGuide() }
+                        Button("Termin importieren …") { importing = true }
+                    } label: { Label("Kalenderoptionen", systemImage: "ellipsis.circle") }
+                    Button("Kalender hinzufügen", systemImage: "plus") { adding = true }
                 }
                 .fileImporter(isPresented: $importing, allowedContentTypes: [CalendarAttachment.contentType]) { result in
                     if let url = try? result.get() { request = CalendarImport(url: url) }
                 }
                 .sheet(item: $request) { CalendarImportSheet(request: $0) }
                 .sheet(isPresented: $adding) {
-                    CalendarCreationSheet { _ in items = environment.gateway.calendars() }
+                    CalendarCreationSheet { _ in Task { await environment.refreshDeviceSources() } }
                 }
         }
     }
@@ -332,6 +370,7 @@ private struct AddCalendarSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.create) {
                         guard let accountID else { return }
+                        AppTelemetry.client.record(.eventsCreate)
                         do {
                             try create(name, accountID)
                             dismiss()

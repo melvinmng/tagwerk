@@ -30,7 +30,7 @@ class FriendsEveningUITestCase: FriendsUITestCase {
             }
         }
         XCTAssertTrue(opened, "The entry Tagesabschluss is not reachable by scrolling", file: file, line: line)
-        XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout), "The evening sheet did not open",
+        XCTAssertTrue(app.navigationBars["Tagesabschluss"].fastWaitForExistence(timeout: Self.timeout), "The evening sheet did not open",
                       file: file, line: line)
     }
 
@@ -70,7 +70,7 @@ class FriendsEveningUITestCase: FriendsUITestCase {
     /// Closes the wrap-up with "Abschließen".
     func closeEvening(file: StaticString = #filePath, line: UInt = #line) {
         let finish = app.buttons["Abschließen"].firstMatch
-        XCTAssertTrue(finish.waitForExistence(timeout: Self.timeout), "The button \"Abschließen\" is missing", file: file, line: line)
+        XCTAssertTrue(finish.fastWaitForExistence(timeout: Self.timeout), "The button \"Abschließen\" is missing", file: file, line: line)
         finish.tap()
         waitUntilGone(app.navigationBars["Tagesabschluss"])
     }
@@ -142,7 +142,7 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
         scrollToChip("David")
         chip("David").press(forDuration: 1.2)
         let call = app.buttons["Telefoniert"].firstMatch
-        XCTAssertTrue(call.waitForExistence(timeout: Self.timeout), "The context menu has no \"Telefoniert\"")
+        XCTAssertTrue(call.fastWaitForExistence(timeout: Self.timeout), "The context menu has no \"Telefoniert\"")
         XCTAssertTrue(app.buttons["Geschrieben"].firstMatch.exists, "The context menu has no \"Geschrieben\"")
         call.tap()
         eventually("The chip of David is not marked after \"Telefoniert\"") { self.chipValue("David") == "eingetragen" }
@@ -158,7 +158,7 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
         openEvening()
         scrollTo(otherChip, maxSwipes: 20)
         otherChip.tap()
-        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The page \"Freunde\" did not open")
+        XCTAssertTrue(app.navigationBars["Freunde"].fastWaitForExistence(timeout: Self.timeout), "The page \"Freunde\" did not open")
         XCTAssertFalse(app.navigationBars["Tagesabschluss"].exists, "The wrap-up stays open behind the page")
     }
 
@@ -171,25 +171,25 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         eventually("The switch stays on") { (toggle.value as? String) == "0" }
         openEvening()
-        XCTAssertTrue(app.staticTexts["Zeit mit Gott"].waitForExistence(timeout: Self.timeout), "The wrap-up did not load")
+        XCTAssertTrue(app.staticTexts["Zeit mit Gott"].fastWaitForExistence(timeout: Self.timeout), "The wrap-up did not load")
         XCTAssertFalse(app.staticTexts["Wen hast du heute gesehen?"].exists, "The question shows with the switch off")
         XCTAssertFalse(chip("Jonas").exists, "A chip shows with the switch off")
     }
 
     func testEmptyEveningHasNoQuestion() {
         openEvening()
-        XCTAssertTrue(app.staticTexts["Zeit mit Gott"].waitForExistence(timeout: Self.timeout), "The wrap-up did not load")
+        XCTAssertTrue(app.staticTexts["Zeit mit Gott"].fastWaitForExistence(timeout: Self.timeout), "The wrap-up did not load")
         XCTAssertFalse(app.staticTexts["Wen hast du heute gesehen?"].exists, "The question shows without friends")
     }
 
     func testSearchFindsFriendAndOpensPage() {
         openSearch(typing: "Jonas")
         let hit = app.descendants(matching: .any)[AccessibilityID.FriendsSearch.hit("Jonas Weber")].firstMatch
-        XCTAssertTrue(hit.waitForExistence(timeout: 20), "The friend is not among the hits")
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: 20), "The friend is not among the hits")
         XCTAssertTrue(app.staticTexts["Freunde, 1"].exists, "The section \"Freunde\" with its count is missing")
         hit.tap()
         // The page of the person opens in "Aufgaben", over the list "Freunde".
-        XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailLogContact].waitForExistence(timeout: Self.timeout), "The page of Jonas did not open")
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailLogContact].fastWaitForExistence(timeout: Self.timeout), "The page of Jonas did not open")
         XCTAssertFalse(app.textFields["Suchen"].exists, "The search sheet is still open")
     }
 

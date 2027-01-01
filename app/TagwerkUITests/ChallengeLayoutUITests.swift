@@ -9,7 +9,7 @@ class ChallengeLayoutTestCase: UITestCase {
         let setup = prepared ? ["-TagwerkUITestChallengeReady"] : []
         launchApp(extraArguments: ["-TagwerkUITestScreen", "challenge.\(kind)"] + appearance + setup)
         let summary = app.descendants(matching: .any)["wake.challenge.summary"].firstMatch
-        guard summary.waitForExistence(timeout: Self.timeout) else {
+        guard summary.fastWaitForExistence(timeout: Self.timeout) else {
             XCTFail("Missing challenge summary for \(kind)")
             return
         }
@@ -33,14 +33,14 @@ class ChallengeLayoutTestCase: UITestCase {
                 eventually("Level 2 did not restore the example") { levels[1].isSelected && question.label.contains("19") }
             }
         } else {
-            XCTAssertTrue(difficulty.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(difficulty.fastWaitForExistence(timeout: Self.timeout))
             XCTAssertTrue(difficulty.isHittable)
             XCTAssertEqual(difficulty.buttons.count, 5)
         }
         try AuditAllowlist.audit(app, screen: "Wecker › \(kind)", for: [.textClipped])
         if kind == "math" {
             let example = app.descendants(matching: .any)["wake.challenge.example"].firstMatch
-            XCTAssertTrue(example.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(example.fastWaitForExistence(timeout: Self.timeout))
             difficulty.buttons["4"].firstMatch.tap()
             eventually("The editor should show multiplication on level 4") { example.label.contains("45 × 7") }
             try Self.exportLayout(app, screen: "Wecker › Rechnen · Stufe 4")
@@ -58,7 +58,7 @@ class ChallengeLayoutTestCase: UITestCase {
         guard !requiresSetup else { return }
         scrollTo(preview)
         preview.tap()
-        guard app.navigationBars["Vorschau"].waitForExistence(timeout: Self.timeout) else {
+        guard app.navigationBars["Vorschau"].fastWaitForExistence(timeout: Self.timeout) else {
             return XCTFail("Missing preview for \(kind)")
         }
         XCTAssertTrue(app.buttons["Notausstieg"].firstMatch.isHittable)
@@ -80,10 +80,10 @@ class ChallengeLayoutTestCase: UITestCase {
             let notice = app.staticTexts[warning].firstMatch
             if prepared {
                 let progress = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "0 von ")).firstMatch
-                XCTAssertTrue(progress.waitForExistence(timeout: Self.timeout))
+                XCTAssertTrue(progress.fastWaitForExistence(timeout: Self.timeout))
                 XCTAssertFalse(notice.exists)
             } else {
-                XCTAssertTrue(notice.waitForExistence(timeout: Self.timeout))
+                XCTAssertTrue(notice.fastWaitForExistence(timeout: Self.timeout))
                 XCTAssertFalse(app.staticTexts["Jetzt!"].exists)
                 XCTAssertFalse(app.staticTexts["Gehe mit deinem iPhone weiter."].exists)
             }
@@ -118,7 +118,7 @@ final class PuzzleLayoutUITests: ChallengeLayoutTestCase {
     func testEnglishTypingShowsTheSelectedPhraseInThePreview() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "challenge.typing", "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"])
         let difficulty = app.segmentedControls["wake.challenge.difficulty"].firstMatch
-        guard difficulty.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing difficulty picker") }
+        guard difficulty.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing difficulty picker") }
         difficulty.buttons["5"].firstMatch.tap()
         let phrase = "I am starting this new day with a clear mind"
         let summary = app.descendants(matching: .any)["wake.challenge.summary"].firstMatch
@@ -127,8 +127,8 @@ final class PuzzleLayoutUITests: ChallengeLayoutTestCase {
         let preview = app.buttons["Try challenge"].firstMatch
         scrollTo(preview)
         preview.tap()
-        XCTAssertTrue(app.navigationBars["Preview"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.staticTexts[phrase].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Preview"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts[phrase].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(app.staticTexts["wake.sound.status"].firstMatch.label, "Silent preview")
         try AuditAllowlist.audit(app, screen: "Alarms › Preview › Typing · Level 5", for: [.textClipped, .contrast])
     }

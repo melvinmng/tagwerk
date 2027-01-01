@@ -117,7 +117,9 @@ final class JiraConnection {
         let due = UITestMode.isGitHubTasksRequested ? PlanDay(date: UITestMode.now(), calendar: .tagwerk) : nil
         let blocked = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestJiraWaiting")
         let allowsDueDateOnCreate = !ProcessInfo.processInfo.arguments.contains("-TagwerkUITestJiraNoDueField")
-        let demo = DemoJira.provider(transport: DemoJira.Service(due: due, blocked: blocked, allowsDueDateOnCreate: allowsDueDateOnCreate))
+        let inbox = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestJiraInbox")
+        let demo = DemoJira.provider(transport: DemoJira.Service(due: due, blocked: blocked,
+                                                                allowsDueDateOnCreate: allowsDueDateOnCreate, inbox: inbox))
         provider = demo
         return demo
     }

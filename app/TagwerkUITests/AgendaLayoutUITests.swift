@@ -5,7 +5,11 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
     override var extraLaunchArguments: [String] {
         let appearance = name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let now = name.contains("RunningWeek") ? "2026-12-14T10:30" : "2026-12-14T09:30"
-        return ["-TagwerkUITestNow", now, "-TagwerkDemoAI", "-TagwerkUITestBusyAgenda"] + appearance
+        var arguments = ["-TagwerkUITestNow", now, "-TagwerkDemoAI", "-TagwerkUITestBusyAgenda"] + appearance
+        if name.contains("WeekOrders") {
+            arguments += ["-TagwerkUITestTimedDeadline", name.contains("Narrow") ? "-TagwerkUITestNarrow" : "-TagwerkUITestWidth402"]
+        }
+        return arguments
     }
 
     private func checkGroup(_ identifier: String, screen: String) throws {
@@ -23,7 +27,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
     func testDeadlineAndAllDayGroupsExpandIndependently() throws {
         openPlannerDay()
         let imminent = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Rückmeldung zum Entwurf")).firstMatch
-        XCTAssertTrue(imminent.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(imminent.fastWaitForExistence(timeout: Self.timeout))
         try checkGroup(AccessibilityID.DayPlanner.deadlines, screen: "Planen › Viele Deadlines")
         try checkGroup(AccessibilityID.DayPlanner.allDay, screen: "Planen › Ganztägige Termine")
     }
@@ -44,18 +48,54 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         let current = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", "Heute")).firstMatch
         current.tap()
         let month = app.buttons["Monatsansicht ›"].firstMatch
-        XCTAssertTrue(month.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(month.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Heute"].firstMatch.isHittable)
         XCTAssertGreaterThanOrEqual(month.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Datum wählen")
         month.tap()
-        XCTAssertTrue(app.buttons["planning.assistant.month"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["planning.assistant.month"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+    }
+
+    func testWeekOrdersDateOnlyAndTimedDeadlines() { checkWeekOrder() }
+
+    func testNarrowWeekOrdersDateOnlyAndTimedDeadlines() { checkWeekOrder() }
+
+    private func checkWeekOrder() {
+        waitFor("Sprechstunde")
+        tapButton("Woche")
+        XCTAssertTrue(app.buttons["planning.assistant.week"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        func row(_ title: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        }
+        let deadline = row("Anmeldung Abschlussarbeit")
+        let timedDeadline = row("Abstimmung zum Jahresabschluss")
+        let allDay = row("Aktionstag des Teams")
+        let seminar = row("Seminar")
+        for element in [deadline, allDay, seminar] {
+            guard element.fastWaitForExistence(timeout: Self.timeout) else {
+                XCTFail("Missing week row: \(element)")
+                return
+            }
+        }
+        XCTAssertLessThanOrEqual(deadline.frame.maxY, allDay.frame.minY + 1)
+        XCTAssertLessThanOrEqual(allDay.frame.maxY, seminar.frame.minY + 1)
+        scrollTo(timedDeadline)
+        let call = row("Rückruf beim Team")
+        let report = row("Projektbericht abgeben")
+        XCTAssertTrue(call.exists)
+        XCTAssertTrue(report.exists)
+        XCTAssertTrue(report.label.contains("16:50"))
+        XCTAssertLessThanOrEqual(call.frame.maxY, report.frame.minY + 1)
+        XCTAssertLessThanOrEqual(report.frame.maxY, timedDeadline.frame.minY + 1)
+        XCTAssertTrue(timedDeadline.label.contains("17:00"))
+        XCTAssertTrue(timedDeadline.label.contains("18:00"))
     }
 
     func testRunningWeekEventAndTaskBlockKeepBothTimes() throws {
         waitFor("Sprechstunde")
         tapButton("Woche")
-        XCTAssertTrue(app.buttons["planning.assistant.week"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["planning.assistant.week"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         for (title, start, end) in [("Seminar", "10:00", "12:30"),
                                     ("Übergabe für die nächste Schicht", "16:00", "16:15"),
@@ -84,7 +124,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         XCTAssertGreaterThanOrEqual(event.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Monatsdetails")
         event.tap()
-        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         let heading = app.staticTexts["entry.title"].firstMatch
         XCTAssertTrue(heading.label.contains("Aktionstag des Teams"))
@@ -100,7 +140,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         for (label, scope) in [("Woche", "week"), ("Monat", "month")] {
             tapButton(label)
             let control = app.buttons["planning.assistant.\(scope)"].firstMatch
-            guard control.waitForExistence(timeout: Self.timeout) else {
+            guard control.fastWaitForExistence(timeout: Self.timeout) else {
                 XCTFail("Missing planning action for \(scope)")
                 return
             }

@@ -15,11 +15,10 @@ Rules (evaluate):
   skipped, timed_out, ...)
   no conclusion yet or status not completed  pending: list again after --delay seconds, at most --attempts listings in total;
                                              still pending after the last listing: fails, naming the job
-  number of shard jobs differs from N        fails at once (the shards of a matrix are all created when the run starts, so a
-                                             missing or additional job is no consistency delay)
+  missing, duplicate or unexpected name      fails at once: exactly one job per index from 1 to N, with denominator N
 
-Exit code: 0 all shard jobs succeeded, or the jobs could not be listed (a warning; the gate then relies on the result of the
-matrix job, as before); 1 at least one shard job did not succeed, or the number of shard jobs is wrong; 2 invalid usage.
+Exit code: 0 all shard jobs succeeded; 1 incomplete evidence or a failed shard; 2 invalid usage.
+Only non-PR runs use --allow-listing-error to rely on the matrix if the jobs API is unavailable.
 The listing goes to stdout, annotations (`::error::`, `::warning::`) in the format of GitHub Actions workflow commands.
 
 The listing and the pause are injectable (run, list_jobs, sleep), so scripts/tests/test_ci_shard_gate.py runs without network.
@@ -67,21 +66,28 @@ def is_pending(job):
     return job.get("status") != "completed" or not job.get("conclusion")
 
 
-def evaluate(jobs, expected):
+def evaluate(jobs, expected, prefix=DEFAULT_PREFIX):
     """Classifies a listing. Returns (failed, pending, count_error):
     failed       jobs with a final conclusion other than success
     pending      jobs without a conclusion yet (or not completed)
-    count_error  a message when the number of jobs differs from expected, otherwise None"""
+    count_error  a message when the shard names or their count differ from the plan, otherwise None"""
     failed = [job for job in jobs if not is_pending(job) and job["conclusion"] != "success"]
     pending = [job for job in jobs if is_pending(job)]
     count_error = None
-    if len(jobs) != expected:
+    if expected < 1:
+        count_error = "Expected a positive number of UI shard jobs"
+    elif len(jobs) != expected:
         count_error = f"Expected {expected} UI shard jobs in this run, found {len(jobs)}"
+    else:
+        required = {f"{prefix}{number}/{expected})" for number in range(1, expected + 1)}
+        missing = sorted(required.difference(job.get("name") for job in jobs))
+        if missing:
+            count_error = f"Missing required UI shard jobs: {', '.join(missing)}"
     return failed, pending, count_error
 
 
 def check(repository, run_id, expected, attempts=DEFAULT_ATTEMPTS, delay=DEFAULT_DELAY_SECONDS, prefix=DEFAULT_PREFIX,
-          list_jobs=list_jobs, sleep=time.sleep, out=None):
+          list_jobs=list_jobs, sleep=time.sleep, out=None, allow_listing_error=False):
     """Lists the shard jobs until none is pending (at most attempts listings) and returns the exit code (0 or 1)."""
     out = out if out is not None else sys.stdout
     attempts = max(1, attempts)
@@ -89,12 +95,19 @@ def check(repository, run_id, expected, attempts=DEFAULT_ATTEMPTS, delay=DEFAULT
         try:
             jobs = list_jobs(repository, run_id, prefix)
         except ListingError as error:
-            print(f"::warning::The shard jobs could not be listed ({error}); the gate relies on the result of the matrix job.",
-                  file=out)
-            return 0
+            if allow_listing_error:
+                print(f"::warning::The shard jobs could not be listed ({error}); the gate relies on the result of the matrix job.",
+                      file=out)
+                return 0
+            if attempt == attempts:
+                print(f"::error::The shard jobs could not be listed ({error})", file=out)
+                return 1
+            print(f"::warning::Listing {attempt} of {attempts} failed ({error}); listing again in {delay} s.", file=out)
+            sleep(delay)
+            continue
         for job in jobs:
             print(describe(job), file=out)
-        failed, pending, count_error = evaluate(jobs, expected)
+        failed, pending, count_error = evaluate(jobs, expected, prefix)
 
         # A final verdict (failure, cancellation, wrong number of jobs) fails at once: waiting cannot change it.
         if failed or count_error or not pending or attempt == attempts:
@@ -123,11 +136,13 @@ def main(argv):
     parser.add_argument("--attempts", type=int, default=DEFAULT_ATTEMPTS, help="listings in total while a conclusion is pending")
     parser.add_argument("--delay", type=int, default=DEFAULT_DELAY_SECONDS, help="seconds between two listings")
     parser.add_argument("--prefix", default=DEFAULT_PREFIX, help="name prefix of the shard jobs")
+    parser.add_argument("--allow-listing-error", action="store_true", help="allow the matrix fallback for non-PR runs")
     try:
         args = parser.parse_args(argv)
     except SystemExit as error:
         return 2 if error.code else 0
-    return check(args.repository, args.run_id, args.expected, args.attempts, args.delay, args.prefix)
+    return check(args.repository, args.run_id, args.expected, args.attempts, args.delay, args.prefix,
+                 allow_listing_error=args.allow_listing_error)
 
 
 if __name__ == "__main__":

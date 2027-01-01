@@ -43,6 +43,7 @@ struct FoodEditDraft {
         }
     }
 
+    private let initialFields: Fields
     var fields: Fields {
         // Count writes, even when a partial decimal still parses as nil. UI-only changes do not touch the fields.
         didSet {
@@ -54,11 +55,15 @@ struct FoodEditDraft {
     private(set) var fieldRevision = 0
     var readFromLabel: Bool { fieldRevision > 0 }
 
+    /// Applying a label also changes the source on save, even when every value matches the seed.
+    var hasChanges: Bool { readFromLabel || fields != initialFields }
+
     private(set) var scanID: UUID?
     private var editedDuringScan = false
     private(set) var pendingReading: NutritionLabelReading?
 
     init(fields: Fields) {
+        initialFields = fields
         self.fields = fields
         showsFurtherNutrients = fields.nutrients.hasAny
     }

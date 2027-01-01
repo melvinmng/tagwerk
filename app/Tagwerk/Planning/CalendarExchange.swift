@@ -55,6 +55,7 @@ struct CalendarImportSheet: View {
                             Text("Dieser Termin ist in diesem Kalender bereits vorhanden.")
                         } else {
                             Button("Zum Kalender hinzufügen") {
+                                AppTelemetry.client.record(.eventsImport)
                                 saving = true
                                 Task {
                                     do {
@@ -83,6 +84,9 @@ struct CalendarImportSheet: View {
                     var item = try await Task.detached { try source.read() }.value
                     item.calendarID = environment.planning.writableCalendars.first?.id ?? ""
                     draft = item
+                } catch CalendarFile.Failure.cancelled {
+                    draft = nil
+                    self.error = String(localized: "Dieser Termin wurde abgesagt. Du kannst ihn nicht hinzufügen. Bestehende Termine bleiben unverändert.")
                 } catch {
                     self.error = String(localized: "Datei nicht lesbar. Wähle eine .ics-Datei mit einem einzelnen Termin mit Beginn und Ende ohne Wiederholung.")
                 }

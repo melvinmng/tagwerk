@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Tagwerk recovery retention every hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+OnBootSec=2min
+Unit=tagwerk-checkpoint.service
+
+[Install]
+WantedBy=timers.target

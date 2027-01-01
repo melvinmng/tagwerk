@@ -25,6 +25,7 @@ public final class TelemetryLane {
     private let transport: (any TelemetryTransport)?
     private let storage: Outbox?
     private let clock: TelemetryClock
+    private let pilot: Bool
     private let automatic: Bool
     private let delay: Duration
     @ObservationIgnored private var queue: [Envelope] = []
@@ -35,16 +36,19 @@ public final class TelemetryLane {
     @ObservationIgnored private var generation = 0
 
     init(_ channel: TelemetryChannel, release: TelemetryRelease?, transport: (any TelemetryTransport)?,
-         directory: URL?, clock: TelemetryClock, automatic: Bool, delay: Duration) {
+         directory: URL?, clock: TelemetryClock, automatic: Bool, delay: Duration, pilot: Bool, restore: Bool) {
         self.channel = channel
         self.release = release
         self.transport = transport
         self.clock = clock
+        self.pilot = pilot
         self.automatic = automatic
         self.delay = delay
         let box = directory.map { Outbox(root: $0, channel: channel) }
         storage = box
-        let restored = box?.load()
+        // Invalidate both old receipts before a new policy can acquire an answered marker.
+        if !restore { box?.erase() }
+        let restored = restore ? box?.load() : nil
         isEnabled = release != nil && transport != nil && restored != nil
         if isEnabled {
             queue = Array((restored ?? []).suffix(120))
@@ -101,6 +105,7 @@ public final class TelemetryLane {
 
     func record(_ signal: Signal?, elapsed: Duration, permission ticket: Int?) {
         guard let signal, signal.channel == channel, let release, let ticket, ticket == permission else { return }
+        guard !pilot || signal.allowedInPilot else { return }
         let now = clock.now()
         let today = clock.minute() / 1440
         prune()
@@ -108,6 +113,7 @@ public final class TelemetryLane {
             session = Session(id: clock.newSession(), start: now, last: now)
         }
         guard var current = session else { return }
+        if signal.oncePerSession && !current.entries.insert(signal).inserted { return }
         let sample = current.record(signal, at: now, elapsed: elapsed)
         session = current
         // Never mutate a batch that might already have been delivered.
@@ -116,7 +122,7 @@ public final class TelemetryLane {
            last != sendingIndex {
             queue[last].batch.events.append(sample)
         } else {
-            let batch = Batch(schema: 1, channel: channel, version: release.version, build: release.build,
+            let batch = Batch(schema: channel.schema, channel: channel, version: release.version, build: release.build,
                               session: current.id, events: [sample])
             queue.append(Envelope(batch: batch, day: today))
         }
@@ -149,7 +155,10 @@ public final class TelemetryLane {
         guard !queue.isEmpty else { return }
         let before = queue.count
         let today = clock.minute() / 1440
-        queue.removeAll { !$0.valid(channel: channel, today: today) }
+        queue.removeAll { envelope in
+            !envelope.valid(channel: channel, today: today)
+                || (pilot && !envelope.batch.events.allSatisfy { $0.kind.allowedInPilot })
+        }
         trim()
         if before != queue.count { persist() }
     }
@@ -201,14 +210,12 @@ public final class TelemetryLane {
         case .rejected:
             queue.remove(at: index)
         case .retry:
-            let minutes = [1, 5, 15, 60, 240, 720, 1440]
-            let previous = queue[index].failures
-            if previous >= minutes.count {
-                queue.remove(at: index)
-            } else {
-                queue[index].failures += 1
-                queue[index].dueMinute = clock.minute() + minutes[previous]
-            }
+            // Keep the original creation day and payload. The retention window, not the attempt count,
+            // bounds the lifetime of an offline batch. Saturating also accepts queues from older builds.
+            let minutes = [1, 5, 15, 60, 240]
+            let step = min(queue[index].failures, minutes.count - 1)
+            queue[index].failures = min(step + 1, minutes.count - 1)
+            queue[index].dueMinute = clock.minute() + minutes[step]
         }
         persist()
     }
@@ -226,11 +233,14 @@ public final class TelemetryClient {
     }
 
     init(release: TelemetryRelease?, transport: (any TelemetryTransport)?, directory: URL?,
-         clock: TelemetryClock, automatic: Bool, delay: Duration = .seconds(30)) {
+         clock: TelemetryClock, automatic: Bool, delay: Duration = .seconds(30),
+         pilot: Bool = false, restore: Bool = true, restoreDiagnostics: Bool? = nil) {
         self.clock = clock
         available = release != nil && transport != nil
-        usage = TelemetryLane(.usage, release: release, transport: transport, directory: directory, clock: clock, automatic: automatic, delay: delay)
-        diagnostics = TelemetryLane(.diagnostics, release: release, transport: transport, directory: directory, clock: clock, automatic: automatic, delay: delay)
+        usage = TelemetryLane(.usage, release: release, transport: transport, directory: directory,
+                              clock: clock, automatic: automatic, delay: delay, pilot: pilot, restore: restore)
+        diagnostics = TelemetryLane(.diagnostics, release: release, transport: transport, directory: directory,
+                                    clock: clock, automatic: automatic, delay: delay, pilot: pilot, restore: restoreDiagnostics ?? restore)
     }
 
     public func setEnabled(_ channel: TelemetryChannel, _ enabled: Bool) {

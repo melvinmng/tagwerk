@@ -94,6 +94,7 @@ struct FinanceRecurringSheet: View {
                         }
                     }
                     Toggle("Kündigungsfrist", isOn: $hasCancellation)
+                        .accessibilityIdentifier("financeRecurring.cancellationToggle")
                     if hasCancellation {
                         DatePicker("Kündbar bis", selection: $cancellation, displayedComponents: .date)
                     }

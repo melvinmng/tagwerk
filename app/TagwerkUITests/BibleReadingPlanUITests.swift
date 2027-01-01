@@ -19,22 +19,22 @@ class BibleReadingPlanUITestCase: BibleStudyUITestCase {
     /// Aufgaben › Notizen › Bible Study › "Leseplan anlegen".
     func openCreateSheet(file: StaticString = #filePath, line: UInt = #line) {
         openBibleStudyFolder(file: file, line: line)
-        XCTAssertTrue(planRow.waitForExistence(timeout: Self.timeout), "The row \"Leseplan anlegen\" is missing", file: file, line: line)
+        XCTAssertTrue(planRow.fastWaitForExistence(timeout: Self.timeout), "The row \"Leseplan anlegen\" is missing", file: file, line: line)
         XCTAssertEqual(planRow.label, "Leseplan anlegen", file: file, line: line)
         planRow.tap()
-        XCTAssertTrue(app.buttons["readingPlan.setup.save"].waitForExistence(timeout: Self.timeout), "The sheet \"Leseplan\" did not open",
+        XCTAssertTrue(app.buttons["readingPlan.setup.save"].fastWaitForExistence(timeout: Self.timeout), "The sheet \"Leseplan\" did not open",
                       file: file, line: line)
     }
 
     /// Aufgaben › Notizen › Bible Study › "Leseplan": the overview of the demo plan.
     func openOverview(file: StaticString = #filePath, line: UInt = #line) {
         openBibleStudyFolder(file: file, line: line)
-        XCTAssertTrue(planRow.waitForExistence(timeout: Self.timeout), "The row \"Leseplan\" is missing", file: file, line: line)
+        XCTAssertTrue(planRow.fastWaitForExistence(timeout: Self.timeout), "The row \"Leseplan\" is missing", file: file, line: line)
         XCTAssertEqual(planRow.label, "Leseplan", file: file, line: line)
         planRow.tap()
         // The button below the progress can lie below the fold (a lazy list creates no row there at the largest text size), so the title
         // of the page tells that it is open.
-        XCTAssertTrue(app.navigationBars["Leseplan"].waitForExistence(timeout: Self.timeout), "The overview of the plan did not open",
+        XCTAssertTrue(app.navigationBars["Leseplan"].fastWaitForExistence(timeout: Self.timeout), "The overview of the plan did not open",
                       file: file, line: line)
     }
 
@@ -69,7 +69,7 @@ class BibleReadingPlanUITestCase: BibleStudyUITestCase {
 
     func openStartSheetFromFolder(file: StaticString = #filePath, line: UInt = #line) {
         openStartSheet(file: file, line: line)
-        XCTAssertTrue(app.buttons["bibleStudy.start"].waitForExistence(timeout: Self.timeout), "The start button is missing", file: file, line: line)
+        XCTAssertTrue(app.buttons["bibleStudy.start"].fastWaitForExistence(timeout: Self.timeout), "The start button is missing", file: file, line: line)
     }
 }
 
@@ -80,21 +80,21 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
     /// 16 sections that end on a day the clock decides, so only the start of the line is checked; after "Anlegen" the overview is open.
     func testCreatePlanShowsSummaryAndAddsPlanRow() {
         openCreateSheet()
-        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout), "The result line is missing")
+        XCTAssertTrue(summary.fastWaitForExistence(timeout: Self.timeout), "The result line is missing")
         XCTAssertTrue(summary.label.hasPrefix("16 Abschnitte · bis"), "The result line does not name 16 sections and an end: \(summary.label)")
         tapButton("readingPlan.setup.save")
         waitUntilGone(app.buttons["readingPlan.setup.save"])
-        XCTAssertTrue(app.navigationBars["Leseplan"].waitForExistence(timeout: Self.timeout), "The overview did not open after creating the plan")
-        XCTAssertTrue(app.buttons["readingPlan.startSession"].waitForExistence(timeout: Self.timeout), "The overview has no button to start the section")
+        XCTAssertTrue(app.navigationBars["Leseplan"].fastWaitForExistence(timeout: Self.timeout), "The overview did not open after creating the plan")
+        XCTAssertTrue(app.buttons["readingPlan.startSession"].fastWaitForExistence(timeout: Self.timeout), "The overview has no button to start the section")
         leaveNote()
-        XCTAssertTrue(planRow.waitForExistence(timeout: Self.timeout), "The row of the plan is missing in the folder")
+        XCTAssertTrue(planRow.fastWaitForExistence(timeout: Self.timeout), "The row of the plan is missing in the folder")
         XCTAssertTrue(planRowValue.hasPrefix("Römer · Abschnitt 1 von 16"), "The row does not name the first section: \(planRowValue)")
     }
 
     func testCreatePlanByVersesChangesSectionCount() {
         openCreateSheet()
         let verses = app.segmentedControls["readingPlan.setup.unit"].buttons["Verse"]
-        XCTAssertTrue(verses.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(verses.fastWaitForExistence(timeout: Self.timeout))
         verses.tap()
         eventually("Verse should be selected") { verses.isSelected }
         eventually("The result line does not name 29 sections: \(summary.label)") { summary.label.hasPrefix("29 Abschnitte") }
@@ -137,14 +137,14 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
             scrollTo(button)
             button.tap()
         }
-        XCTAssertTrue(app.staticTexts["readingPlan.setup.noWeekday"].waitForExistence(timeout: Self.timeout), "The hint about the reading days is missing")
+        XCTAssertTrue(app.staticTexts["readingPlan.setup.noWeekday"].fastWaitForExistence(timeout: Self.timeout), "The hint about the reading days is missing")
         XCTAssertFalse(app.buttons["readingPlan.setup.save"].isEnabled, "A plan without a reading day can be saved")
         XCTAssertFalse(summary.label.contains(" bis "), "The result line still names an end day: \(summary.label)")
     }
 
     func testCreatePlanAudit() throws {
         openCreateSheet()
-        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout), "The result line is missing")
+        XCTAssertTrue(summary.fastWaitForExistence(timeout: Self.timeout), "The result line is missing")
         // The compact control exposes a separate title, a DatePicker container and
         // a native date button. Verify the actual controls together in the same row.
         let row = app.cells.containing(.datePicker, identifier: "readingPlan.setup.start").firstMatch
@@ -176,7 +176,7 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
 
     func testStartSheetOffersPlanSection() {
         openStartSheetFromFolder()
-        XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "The card of the plan is missing")
+        XCTAssertTrue(card.fastWaitForExistence(timeout: Self.timeout), "The card of the plan is missing")
         XCTAssertTrue(card.isSelected, "The section of the plan is not chosen at the start")
         XCTAssertEqual(app.buttons["bibleStudy.start"].label, "Sitzung starten · Römer 4,1–25")
     }
@@ -187,11 +187,11 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         tapButton("Eigene Stelle")
         tapButton("Anderes …")
         let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "The search field is missing")
+        XCTAssertTrue(search.fastWaitForExistence(timeout: Self.timeout), "The search field is missing")
         search.tap()
         search.typeText("Offb")
         let book = app.buttons["Offenbarung"].firstMatch
-        XCTAssertTrue(book.waitForExistence(timeout: Self.timeout), "The search did not find Offenbarung")
+        XCTAssertTrue(book.fastWaitForExistence(timeout: Self.timeout), "The search did not find Offenbarung")
         book.tap()
         let start = app.buttons["bibleStudy.start"]
         eventually("The start button does not name the other book: \(start.label)") { start.label == "Sitzung starten · Offenbarung 1,1" }
@@ -207,18 +207,18 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         startSuggestedSession()
         tapButton("bibleSession.complete")
         let confirm = app.buttons["bibleSession.confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The question \"Bis wohin gelesen?\" did not open")
+        XCTAssertTrue(confirm.fastWaitForExistence(timeout: Self.timeout), "The question \"Bis wohin gelesen?\" did not open")
         XCTAssertEqual(confirm.label, "Abschließen · 4,1–25")
         confirm.tap()
         waitUntilGone(app.buttons["bibleSession.complete"])
         leaveNote()
-        XCTAssertTrue(planRow.waitForExistence(timeout: Self.timeout), "The row of the plan is missing")
+        XCTAssertTrue(planRow.fastWaitForExistence(timeout: Self.timeout), "The row of the plan is missing")
         eventually("The row does not name section 5: \(planRowValue)") { planRowValue.hasPrefix("Römer · Abschnitt 5 von 16") }
     }
 
     func testStartSheetWithPlanAudit() throws {
         openStartSheetFromFolder()
-        XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "The card of the plan is missing")
+        XCTAssertTrue(card.fastWaitForExistence(timeout: Self.timeout), "The card of the plan is missing")
         expandStartSheet()
         try AuditAllowlist.audit(app, screen: "Bible Study starten (Leseplan)", for: .all)
     }
@@ -229,7 +229,7 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         openOverview()
         XCTAssertEqual(progressValue(), "3 von 16 Abschnitten gelesen")
         let backlog = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 Lesetag im Rückstand")).firstMatch
-        XCTAssertTrue(backlog.waitForExistence(timeout: Self.timeout), "The note about the backlog is missing")
+        XCTAssertTrue(backlog.fastWaitForExistence(timeout: Self.timeout), "The note about the backlog is missing")
         let next = app.buttons["readingPlan.section.4"].firstMatch
         dragUntilExistsAndHittable(next, what: "The row of section 4")
         XCTAssertTrue(next.isSelected, "The next section is not marked")
@@ -250,13 +250,13 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         let before = progressValue()
         let backlog = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 Lesetag im Rückstand")).firstMatch
         let redistribute = app.buttons["readingPlan.redistribute"].firstMatch
-        XCTAssertTrue(redistribute.waitForExistence(timeout: Self.timeout), "\"Ab heute neu verteilen\" is missing")
+        XCTAssertTrue(redistribute.fastWaitForExistence(timeout: Self.timeout), "\"Ab heute neu verteilen\" is missing")
         redistribute.tap()
         waitUntilGone(backlog)
         waitUntilGone(redistribute)
         tapButton("Rückgängig")
-        XCTAssertTrue(backlog.waitForExistence(timeout: Self.timeout), "Undo did not restore the backlog")
-        XCTAssertTrue(redistribute.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(backlog.fastWaitForExistence(timeout: Self.timeout), "Undo did not restore the backlog")
+        XCTAssertTrue(redistribute.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(progressValue(), before)
     }
 
@@ -267,7 +267,7 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         tapButton("readingPlan.menu")
         tapButton("Pensum ändern")
         let stepper = app.descendants(matching: .any)["readingPlan.setup.amount"].firstMatch
-        XCTAssertTrue(stepper.waitForExistence(timeout: Self.timeout), "The stepper of the pace is missing")
+        XCTAssertTrue(stepper.fastWaitForExistence(timeout: Self.timeout), "The stepper of the pace is missing")
         stepper.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -22, dy: 0)).tap()
         tapButton("readingPlan.setup.save")
         waitUntilGone(app.buttons["readingPlan.setup.save"])
@@ -281,7 +281,7 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         tapButton("readingPlan.menu")
         tapButton("Plan beenden")
         let confirmEnd = app.buttons["Plan beenden"].firstMatch
-        XCTAssertTrue(confirmEnd.waitForExistence(timeout: Self.timeout), "The confirmation to end the plan is missing")
+        XCTAssertTrue(confirmEnd.fastWaitForExistence(timeout: Self.timeout), "The confirmation to end the plan is missing")
         confirmEnd.tap()
     }
 
@@ -291,7 +291,7 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         tapButton("readingPlan.resume")
 
         let next = app.buttons["readingPlan.startSession"].firstMatch
-        XCTAssertTrue(next.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(next.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(next.label, "Sitzung starten · Römer 4,1–25")
         XCTAssertEqual(progressValue(), "3 von 16 Abschnitten gelesen")
         XCTAssertFalse(app.buttons["readingPlan.redistribute"].exists)
@@ -300,27 +300,27 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
     func testEndAndDeletePlan() throws {
         openOverview()
         endPlan()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Beendet am")).firstMatch.waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Beendet am")).firstMatch.fastWaitForExistence(timeout: Self.timeout),
                       "The overview does not say the plan has ended")
-        XCTAssertTrue(app.buttons["Neuen Leseplan anlegen"].firstMatch.waitForExistence(timeout: Self.timeout), "\"Neuen Leseplan anlegen\" is missing")
+        XCTAssertTrue(app.buttons["Neuen Leseplan anlegen"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "\"Neuen Leseplan anlegen\" is missing")
         tapButton("readingPlan.menu")
         tapButton("Plan löschen")
         let confirmDelete = app.buttons["Plan löschen"].firstMatch
-        XCTAssertTrue(confirmDelete.waitForExistence(timeout: Self.timeout), "The confirmation to delete the plan is missing")
+        XCTAssertTrue(confirmDelete.fastWaitForExistence(timeout: Self.timeout), "The confirmation to delete the plan is missing")
         confirmDelete.tap()
-        XCTAssertTrue(planRow.waitForExistence(timeout: Self.timeout), "The folder did not come back after deleting the plan")
+        XCTAssertTrue(planRow.fastWaitForExistence(timeout: Self.timeout), "The folder did not come back after deleting the plan")
         eventually("The row does not offer to create a plan again: \(planRow.label)") { planRow.label == "Leseplan anlegen" }
         let undo = app.buttons["Rückgängig"].firstMatch
         eventually("Undo is missing from the Bible Study folder") { undo.isHittable }
         try Self.exportLayout(app, screen: "Bible Study › Leseplan gelöscht")
         undo.tap()
         eventually("The closed plan was not restored") { planRow.label == "Leseplan" }
-        XCTAssertTrue(undo.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.fastWaitForNonExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         XCTAssertTrue(planRow.isHittable)
         planRow.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
-        XCTAssertTrue(app.navigationBars["Leseplan"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Neuen Leseplan anlegen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Leseplan"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Neuen Leseplan anlegen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testOverviewAudit() throws {
@@ -355,13 +355,13 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
     func testCreatePlanAuditLargestTextAndDark() throws {
         openCreateSheet()
         let range = app.buttons["Kapitel von–bis"].firstMatch
-        guard range.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing chapter range") }
+        guard range.fastWaitForExistence(timeout: Self.timeout) else { return XCTFail("Missing chapter range") }
         let whole = app.buttons["Ganzes Buch"].firstMatch
         XCTAssertTrue(whole.isSelected)
         XCTAssertGreaterThanOrEqual(range.frame.height, Self.minimumTapTarget)
         XCTAssertFalse(range.frame.intersects(whole.frame))
         selectSegment("Kapitel von–bis")
-        XCTAssertTrue(app.buttons["readingPlan.setup.fromChapter"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["readingPlan.setup.fromChapter"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         try Self.exportLayout(app, screen: "AX5/dark Bible Study › Kapitelbereich")
         selectSegment("Ganzes Buch")
@@ -375,7 +375,7 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
 
     func testStartSheetWithPlanAuditLargestTextAndDark() throws {
         openStartSheetFromFolder()
-        XCTAssertTrue(app.buttons["readingPlan.start.card"].firstMatch.waitForExistence(timeout: Self.timeout), "The card of the plan is missing")
+        XCTAssertTrue(app.buttons["readingPlan.start.card"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The card of the plan is missing")
         expandStartSheet()
         let plan = app.buttons["Leseplan"].firstMatch
         let custom = app.buttons["Eigene Stelle"].firstMatch
@@ -394,7 +394,7 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
         _ = progressValue()
         let redistribute = app.buttons["readingPlan.redistribute"].firstMatch
         let start = app.buttons["readingPlan.startSession"].firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(start.fastWaitForExistence(timeout: Self.timeout))
         _ = reveal(redistribute) { (app.navigationBars["Leseplan"].frame.maxY, start.frame.minY) }
         XCTAssertFalse(redistribute.frame.intersects(start.frame))
         try audit("Bible Study › Leseplan")

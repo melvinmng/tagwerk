@@ -42,7 +42,7 @@ fi
 if [[ $mode == --auto || $mode == --dry-run ]]; then
   previous=$(<"$root/last-uploaded")
   git merge-base --is-ancestor "$previous" "$commit" || fail "Review the release baseline and main history."
-  if git diff --quiet "$previous" "$commit" -- app/Tagwerk app/Design/Colors.xcassets app/TagwerkWidget app/TagwerkShare app/TagwerkFocusMonitor app/project.yml \
+  if git diff --quiet "$previous" "$commit" -- app/Tagwerk app/telemetry_config.py app/TelemetryTest/PrivacyInfo.xcprivacy app/Design/Colors.xcassets app/TagwerkWidget app/TagwerkShare app/TagwerkFocusMonitor app/project.yml \
       ':(glob)app/Packages/*/Sources/**' ':(glob)app/Packages/*/Package.*' ':(exclude,glob)**/*.md'; then
     [[ $mode == --auto ]] || print "No app changes at $commit."
     exit 0
@@ -68,6 +68,10 @@ if [[ $internalOnly == true ]]; then
   fi
   check_jira
 fi
+# Re-read the pinned configuration verifier even when resuming an existing signed archive.
+temp=$(mktemp -d "$root/work.XXXXXXXX")
+trap 'rm -rf -- "$temp"' EXIT
+git archive "$commit" app | tar -xf - -C "$temp"
 if [[ $mode == --auto && -f $run/commit && $(<"$run/commit") == "$commit" ]]; then
   [[ -f $run/ready ]] || fail "Previous archive failed. Check $run before a manual retry."
   number=$last
@@ -76,9 +80,6 @@ if [[ $mode == --auto && -f $run/commit && $(<"$run/commit") == "$commit" ]]; th
   archive="$run/Tagwerk.xcarchive"
 else
   print "origin/main $commit | $TAGWERK_BUNDLE_ID | team $DEVELOPMENT_TEAM | build $number"
-  temp=$(mktemp -d "$root/work.XXXXXXXX")
-  trap 'rm -rf -- "$temp"' EXIT
-  git archive "$commit" app | tar -xf - -C "$temp"
   cd "$temp/app"
   require_console
   xcodegen generate
@@ -93,6 +94,7 @@ else
     plutil -insert ITSAppUsesNonExemptEncryption -bool NO Tagwerk/Info.plist
   fi
   version=$(plutil -extract CFBundleShortVersionString raw Tagwerk/Info.plist)
+  /usr/bin/python3 -I telemetry_config.py prepare "$commit" "$version" "$number" "$internalOnly"
   print "Version $version prepared."
   [[ $mode != --check ]] || { print "Check complete. No archive or upload."; exit 0; }
   if [[ $mode == --upload || $internalOnly == true ]]; then
@@ -146,6 +148,7 @@ if sys.argv[2] == "app":
 ' "$TAGWERK_BUNDLE_ID" "$suffix" "$bundle/Info.plist" "$internalOnly" || fail "Invalid archive configuration: $bundle"
   fi
 done
+/usr/bin/python3 -I "$temp/app/telemetry_config.py" verify "$commit" "$version" "$number" "$internalOnly" "$app"
 if [[ $internalOnly == true ]]; then
   [[ $(plutil -extract JiraOAuthOrigin raw "$app/Info.plist") == "$JIRA_ORIGIN" ]] || fail "The signed app has the wrong Jira origin."
   check_jira

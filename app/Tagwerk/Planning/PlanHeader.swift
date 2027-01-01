@@ -190,7 +190,13 @@ struct PlanTitleButton: View {
         .popover(isPresented: $picking) {
             DateJumpPopover(selected: model.anchor, today: model.today, calendar: model.calendar, todayTitle: "Heute",
                             secondaryTitle: model.scope == .month ? nil : "Monatsansicht ›",
-                            onSecondary: { picking = false; model.scope = .month }) { day in
+                            onSecondary: { picking = false; model.scope = .month },
+                            onToday: {
+                                AppTelemetry.client.record(.viewDate)
+                                model.showToday()
+                                picking = false
+                            }) { day in
+                AppTelemetry.client.record(.viewDate)
                 model.jump(to: day)
                 picking = false
             }
@@ -202,6 +208,19 @@ struct PlanTitleButton: View {
 struct PlanControlRow: View {
     @Bindable var model: PlanningModel
     let width: CGFloat
+
+    private var scopeSelection: Binding<PlanScope> {
+        Binding(get: { model.scope }, set: { scope in
+            guard model.scope != scope else { return }
+            switch scope {
+            case .day: AppTelemetry.client.record(.viewDay)
+            case .week: AppTelemetry.client.record(.viewWeek)
+            case .month: AppTelemetry.client.record(.viewMonth)
+            }
+            model.scope = scope
+        })
+    }
+
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -215,7 +234,7 @@ struct PlanControlRow: View {
         let iconOnly = !separate && (typeSize > .large || width < (isDay ? 390 : 346))
         let layout = separate ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: spacing))
         layout {
-            AdaptiveSegments(title: "Ansicht", selection: $model.scope, options: PlanScope.allCases, pinned: true, compact: tight) {
+            AdaptiveSegments(title: "Ansicht", selection: scopeSelection, options: PlanScope.allCases, pinned: true, compact: tight) {
                 Text($0.title)
             }
             HStack(spacing: spacing) {

@@ -35,6 +35,15 @@ struct BackupSettingsView: View {
             actionsSection(service)
             contentSection(service)
             if let cloud = environment.cloud { CloudSection(cloud: cloud) }
+            if environment.modules.isEnabled(.books) || !environment.books.books.isEmpty {
+                Section {
+                    Text("Bücher und Lesepläne folgen dem iCloud-Abgleich. Dateisicherungen enthalten sie nicht. Du kannst PDF und Plan unter Bücher einzeln exportieren.")
+                    if let message = environment.books.syncError { Text(message) }
+                    NavigationLink("Bücher verwalten") { BooksPage() }
+                } header: {
+                    Text("Bücher").foregroundStyle(.secondaryText)
+                }
+            }
             automaticSection(service)
             safetyCopySection(service)
         }
@@ -227,6 +236,7 @@ struct BackupSettingsView: View {
     // MARK: Actions
 
     private func makeBackup(_ service: BackupService) {
+        AppTelemetry.client.record(.backupExport)
         do {
             let file = try service.makeBackupFile()
             document = BackupDocument(data: file.data, encrypted: BackupCrypto.isEncrypted(file.data))
@@ -287,6 +297,7 @@ struct BackupSettingsView: View {
     /// A copy of the current state goes into the app documents first, then the data is replaced.
     private func restore(_ service: BackupService) {
         guard let inspection = pendingRestore else { return }
+        AppTelemetry.client.record(.backupRestore)
         pendingRestore = nil
         let safetyCopy: Data
         do {

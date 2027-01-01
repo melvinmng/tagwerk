@@ -79,7 +79,7 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         search.typeText("wohnung\n")
         waitUntilGone(app.keyboards.firstMatch)
         let saved = app.buttons.containing(.staticText, identifier: "Wohnung").firstMatch
-        XCTAssertTrue(saved.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(saved.fastWaitForExistence(timeout: Self.timeout))
         waitUntilGone(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch)
         scrollTo(saved)
         saved.tap()
@@ -88,22 +88,22 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         let clear = app.buttons["financeCalculator.clearSearch"]
         scrollTo(clear, maxSwipes: 16)
         clear.tap()
-        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch.fastWaitForExistence(timeout: Self.timeout))
         search.tap()
         search.typeText("Darlehen\n")
         waitUntilGone(app.keyboards.firstMatch)
-        XCTAssertTrue(saved.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(saved.fastWaitForExistence(timeout: Self.timeout))
         waitUntilGone(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch)
         clear.tap()
         search.tap()
         search.typeText("keintreffer\n")
         waitUntilGone(app.keyboards.firstMatch)
-        XCTAssertTrue(app.staticTexts["Keine passenden Rechnungen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Keine passenden Rechnungen"].fastWaitForExistence(timeout: Self.timeout))
         let newCalculator = app.buttons["financeCalculator.open.savingsPlan"]
         dragUntilClearOfBars(newCalculator, towardsTopWhileAbsent: true, what: "Savings plan calculator")
         XCTAssertTrue(newCalculator.exists)
         newCalculator.tap()
-        XCTAssertTrue(app.textFields["financeCalculator.field.monthlyRate"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.textFields["financeCalculator.field.monthlyRate"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testPurchasingPowerReferenceCase() {
@@ -118,7 +118,7 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
     func testSavingsGoalCalculator() throws {
         openCalculator("savingsGoal")
         let goal = app.textFields["financeCalculator.field.target"].firstMatch
-        XCTAssertTrue(goal.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(goal.fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Finanzen › Sparzielrechner", for: [.textClipped])
         let target = app.buttons["Gesucht"].firstMatch
         waitUntilScreenIsStable()
@@ -127,7 +127,7 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         target.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
         tapButton("Laufzeit")
         eventually("The calculator still shows the monthly payment as its target") { target.value as? String == "Laufzeit" }
-        XCTAssertTrue(app.textFields["financeCalculator.field.monthlyRate"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.textFields["financeCalculator.field.monthlyRate"].fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testAnnualPaymentsShowAllYearsOnRequest() throws {
@@ -180,7 +180,7 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         app.buttons["financeCalculator.save"].tap()
 
         let alert = app.alerts["Rechnung sichern"]
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "The save dialog is missing")
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout), "The save dialog is missing")
         let title = alert.textFields.firstMatch
         title.tap()
         title.typeText("Vergleich")
@@ -205,24 +205,24 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         initial.tap()
 
         let years = app.textFields["financeCalculator.field.years"]
-        XCTAssertTrue(years.waitForExistence(timeout: Self.timeout), "The years field is missing")
+        XCTAssertTrue(years.fastWaitForExistence(timeout: Self.timeout), "The years field is missing")
         eventually("The saved calculation did not load its inputs") { years.value as? String == "20" }
         replaceValue("10", field: "years")
 
         app.buttons["financeCalculator.save"].tap()
         let alert = app.alerts["Rechnung sichern"]
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "The save dialog is missing")
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout), "The save dialog is missing")
         let titleField = alert.textFields.firstMatch
-        XCTAssertTrue(titleField.waitForExistence(timeout: Self.timeout), "The title field is missing")
+        XCTAssertTrue(titleField.fastWaitForExistence(timeout: Self.timeout), "The title field is missing")
         XCTAssertEqual(titleField.value as? String, "ETF 200 €")
         replaceText(of: titleField, with: "ETF 10 Jahre")
         let updateButton = alert.buttons["Änderungen sichern"].firstMatch
-        XCTAssertTrue(updateButton.waitForExistence(timeout: Self.timeout), "The update action is missing")
+        XCTAssertTrue(updateButton.fastWaitForExistence(timeout: Self.timeout), "The update action is missing")
         updateButton.tap()
         waitUntilGone(alert)
 
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Rechner"].waitForExistence(timeout: Self.timeout), "The calculators list did not reappear")
+        XCTAssertTrue(app.navigationBars["Rechner"].fastWaitForExistence(timeout: Self.timeout), "The calculators list did not reappear")
 
         let updatedRows = app.buttons.containing(.staticText, identifier: "ETF 10 Jahre")
         scrollTo(updatedRows.firstMatch, maxSwipes: 16)
@@ -230,22 +230,22 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         XCTAssertFalse(app.buttons.containing(.staticText, identifier: "ETF 200 €").firstMatch.exists)
 
         updatedRows.firstMatch.tap()
-        XCTAssertTrue(years.waitForExistence(timeout: Self.timeout), "The years field is missing on reopen")
+        XCTAssertTrue(years.fastWaitForExistence(timeout: Self.timeout), "The years field is missing on reopen")
         eventually("The updated calculation did not keep its inputs") { years.value as? String == "10" }
         replaceValue("15", field: "years")
 
         app.buttons["financeCalculator.save"].tap()
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "The save dialog is missing for copy")
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout), "The save dialog is missing for copy")
         let copyTitleField = alert.textFields.firstMatch
-        XCTAssertTrue(copyTitleField.waitForExistence(timeout: Self.timeout), "The title field is missing for copy")
+        XCTAssertTrue(copyTitleField.fastWaitForExistence(timeout: Self.timeout), "The title field is missing for copy")
         replaceText(of: copyTitleField, with: "ETF 15 Jahre")
         let copyButton = alert.buttons["Als Kopie sichern"].firstMatch
-        XCTAssertTrue(copyButton.waitForExistence(timeout: Self.timeout), "The copy action is missing")
+        XCTAssertTrue(copyButton.fastWaitForExistence(timeout: Self.timeout), "The copy action is missing")
         copyButton.tap()
         waitUntilGone(alert)
 
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Rechner"].waitForExistence(timeout: Self.timeout), "The calculators list did not reappear after copy")
+        XCTAssertTrue(app.navigationBars["Rechner"].fastWaitForExistence(timeout: Self.timeout), "The calculators list did not reappear after copy")
 
         let copyRows = app.buttons.containing(.staticText, identifier: "ETF 15 Jahre")
         scrollTo(copyRows.firstMatch, maxSwipes: 16)
@@ -254,7 +254,7 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         amount("deposits", beginsWith: "36.000,00")
 
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Rechner"].waitForExistence(timeout: Self.timeout), "The calculators list did not reappear before opening original")
+        XCTAssertTrue(app.navigationBars["Rechner"].fastWaitForExistence(timeout: Self.timeout), "The calculators list did not reappear before opening original")
         scrollTo(updatedRows.firstMatch, maxSwipes: 16)
         XCTAssertEqual(updatedRows.count, 1)
         updatedRows.firstMatch.tap()

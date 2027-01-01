@@ -15,7 +15,7 @@ struct ReminderDefaultsView: View {
                         NavigationLink {
                             if kind == .timeBlock {
                                 ReminderSelectionPage(model: model.list(.init(kind: kind, isAllDay: false)), subject: kind.subject,
-                                                      title: "Zeitblöcke", defaultSwitchTitle: nil, calendar: .tagwerk,
+                                                      measuresUsage: true, title: "Zeitblöcke", defaultSwitchTitle: nil, calendar: .tagwerk,
                                                       footer: String(localized: "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert."))
                                     .persistsReminderDefaults(model)
                             } else {
@@ -108,7 +108,7 @@ struct ReminderDefaultsKindPage: View {
                 ForEach([false, true], id: \.self) { isAllDay in
                     let slot = ReminderDefaultsModel.Slot(kind: kind, isAllDay: isAllDay)
                     NavigationLink {
-                        ReminderSelectionPage(model: model.list(slot), subject: kind.subject, defaultSwitchTitle: nil, calendar: .tagwerk)
+                        ReminderSelectionPage(model: model.list(slot), subject: kind.subject, measuresUsage: true, defaultSwitchTitle: nil, calendar: .tagwerk)
                             .persistsReminderDefaults(model)
                     } label: {
                         LabeledContent(ReminderDefaultsModel.slotTitle(slot)) {

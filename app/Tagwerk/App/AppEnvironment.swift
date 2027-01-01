@@ -14,6 +14,7 @@ import TagwerkCore
 final class AppEnvironment {
     let modelContainer: ModelContainer
     let gateway: EventKitGateway
+    private(set) var deviceSources: DeviceSources
     /// Reminders for tasks, planning, the weekly review and the shopping list; the gateway unless a test passes a fake.
     let reminderStore: any ReminderStore
     let settings: AppSettings
@@ -83,7 +84,7 @@ final class AppEnvironment {
     /// Address completion for the home address in the settings; the simulator can answer with fixed suggestions.
     let addressSuggester: any AddressSuggesting
     let jira: JiraConnection
-    let gitHubTokens: TokenManager
+    let gitHubSession: GitHubSession
     let gitHubLoginClient: DeviceFlowClient
     let gitHub: GitHubTaskProvider
     /// ChatGPT session, client and model choice. Creating it sends nothing (§8.4).
@@ -154,6 +155,9 @@ final class AppEnvironment {
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
         isEnabled: { [settings] in settings.friendEveningQuestionEnabled })
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
+    let books = UITestMode.isActive
+        ? BookLibrary(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+        : BookLibrary()
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.
     let advice: AdviceModel
@@ -219,7 +223,14 @@ final class AppEnvironment {
         }
     }
     /// Pages on top of the settings (`SettingsDestination`); set by the UI test mode to open a settings page at launch.
-    var settingsPath: [SettingsDestination] = []
+    var settingsPath: [SettingsDestination] = [] {
+        didSet {
+            // Back navigation and manual pushes bypass openSettings.
+            guard oldValue.last == .modules, settingsPath.last != .modules else { return }
+            modules.disabledRouteNotice = nil
+            modules.focusedModule = nil
+        }
+    }
     /// UI test mode only: the sheet to show over the tabs (`-TagwerkUITestScreen`); always `nil` otherwise.
     var uiTestSheet: UITestScreen?
     /// The row of the settings list to scroll to once the list is shown; the list resets it after scrolling.
@@ -228,17 +239,18 @@ final class AppEnvironment {
     private let gitHubCatalogStore: SwiftDataGitHubCatalogStore
     /// Shows a page or a row of the settings: used by the search. The caller closes what lies above the tabs.
     func openSettings(_ target: SettingsTarget) {
+        // A search can replace a link without changing the navigation path.
+        modules.disabledRouteNotice = nil
         modules.focusedModule = target.focusedModule
         settingsPath = target.path
         settingsScrollTarget = target.anchor
         requestedTab = 2
     }
 
-    /// Navigates to "Module verwalten" with an explanation banner when a link or shortcut targets a disabled module.
+    /// Navigates to "Module verwalten" with an explanation at the target row when a link or shortcut targets a disabled module.
     func openDisabledModule(_ module: AppModule) {
-        modules.disabledRouteNotice = module
-        modules.focusedModule = module
         openSettings(SettingsTarget(path: SettingsDestination.modules.path, anchor: nil, focusedModule: module))
+        modules.disabledRouteNotice = module
     }
 
     /// Age after which the repository/project catalog is fetched again.
@@ -283,6 +295,13 @@ final class AppEnvironment {
 
     private static func makeFoodStore(container: ModelContainer) -> FoodStore {
         #if DEBUG && targetEnvironment(simulator)
+        if UITestMode.isActive, DemoProductTransport.usesLongNames, DemoProductTransport.isRequested {
+            let store = FoodStore(container: container)
+            let prefix = DemoProductTransport.longNamePrefix
+            store.save(FoodValue(name: prefix + " Natur", reference: .per100g, kcal: 62, protein: 11))
+            store.save(FoodValue(name: prefix + " Vanille", reference: .per100g, kcal: 87, protein: 9))
+            return store
+        }
         if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFailFirstFoodSave") {
             var shouldFail = true
             return FoodStore(container: container, saveContext: { context in
@@ -325,6 +344,7 @@ final class AppEnvironment {
         self.settings = settings
         self.gateway = gateway
         self.reminderStore = reminderStore
+        self.deviceSources = DeviceSources(store: reminderStore)
         let searcher: any EventSearching = eventSearcher ?? EventSearchReader()
         self.eventSearcher = searcher
         self.remindersProvider = reminders
@@ -360,6 +380,14 @@ final class AppEnvironment {
         #endif
         self.jira = jira
         var taskProviders: [any TaskProvider] = [reminders, LocalTaskProvider(context: context)]
+        #if DEBUG && targetEnvironment(simulator)
+        let personalDemo = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPersonalInbox")
+            ? DemoPersonalInbox.provider(cache: SwiftDataGitHubCache(context: context),
+                                         plans: SwiftDataPersonalIssuePlans(container: context.container)) : nil
+        if let personalDemo { taskProviders.append(personalDemo) }
+        #else
+        let personalDemo: GitHubTaskProvider? = nil
+        #endif
         if !UITestMode.isActive, let source = jira.restore() { taskProviders.append(source) }
         #if DEBUG && targetEnvironment(simulator)
         if UITestMode.isJiraTasksRequested {
@@ -389,14 +417,23 @@ final class AppEnvironment {
         configuration.timeoutIntervalForRequest = 15
         let transport = URLSessionTransport(session: URLSession(configuration: configuration))
         let loginClient = DeviceFlowClient(clientID: clientID, transport: transport)
-        let tokens = TokenManager(store: KeychainCredentialStore(), client: loginClient)
+        let sessionStore: GitHubSessionStore
+        if UITestMode.isActive {
+            let failOnce = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestFailGitHubDeletion")
+            sessionStore = GitHubSessionStore(backing: DemoGitHubCredentials(failOnce: failOnce),
+                                              pendingKey: "github.uiTestDeletion.\(UUID())")
+        } else {
+            sessionStore = GitHubSessionStore(backing: KeychainCredentialStore())
+        }
+        let session = GitHubSession(store: sessionStore, client: loginClient)
+        let tokens = session.tokens
         self.gitHubLoginClient = loginClient
-        self.gitHubTokens = tokens
+        self.gitHubSession = session
         let cache = SwiftDataGitHubCache(context: context)
         let catalogStore = SwiftDataGitHubCatalogStore(context: context)
         self.gitHubCache = cache
         self.gitHubCatalogStore = catalogStore
-        self.gitHub = GitHubTaskProvider(
+        self.gitHub = personalDemo ?? GitHubTaskProvider(
             api: GitHubAPI(transport: transport, tokens: tokens),
             tokens: tokens,
             cache: cache,
@@ -733,6 +770,7 @@ final class AppEnvironment {
                 self.writeSnapshot()
             }
         )
+        self.modules.hasBooks = { [weak self] in self?.books.books.isEmpty == false }
         self.modules.classifyInitialInstall(freshInstall: freshInstall, isUITest: UITestMode.isActive,
                                             uiTestArguments: ProcessInfo.processInfo.arguments)
         taskList.onCompletionChanged = { id, isCompleted in
@@ -939,7 +977,7 @@ final class AppEnvironment {
         }
         guard taskList.provider(for: .github) == nil else { return false }
         let registration = Task { @MainActor [weak self] in
-            guard let self, await gitHubTokens.isSignedIn, modules.isEnabled(.remote), taskList.provider(for: .github) == nil else { return }
+            guard let self, await gitHubSession.tokens.isSignedIn, modules.isEnabled(.remote), taskList.provider(for: .github) == nil else { return }
             await taskList.register(gitHub, reloadOnlySource: reloadOnlySource)
         }
         gitHubRegistration = registration
@@ -992,7 +1030,7 @@ final class AppEnvironment {
     func makeGitHubLoginModel() -> GitHubLoginModel {
         GitHubLoginModel(
             login: gitHubLoginClient,
-            tokens: gitHubTokens,
+            session: gitHubSession,
             onSignedIn: { [weak self] in
                 await self?.activateGitHubIfSignedIn()
                 return self?.gitHub.login
@@ -1022,7 +1060,33 @@ final class AppEnvironment {
     func requestAccess(for source: TaskSource) async {
         guard source == .reminders else { return }
         _ = try? await reminderStore.requestAccess()
+        await refreshDeviceSources(forceReload: true)
+    }
+
+    /// Startup and setup completion also need the local and connected task providers.
+    func loadInitialSources() async {
+        deviceSources = DeviceSources(store: reminderStore)
         await taskList.reload()
+        await planning.reload(remindersChanged: true)
+        await shopping.reload()
+    }
+
+    /// The system can change authorization without sending an EventKit change notification.
+    /// Publish metadata before suspending and invalidate any reminder read already in flight.
+    func refreshDeviceSources(forceReload: Bool = false) async {
+        let current = DeviceSources(store: reminderStore)
+        let changed = current != deviceSources
+        if changed { deviceSources = current }
+        guard changed || forceReload else { return }
+        await taskList.reload(only: [.reminders])
+        await planning.reload(remindersChanged: true)
+        activeSearch?.eventStoreChanged()
+        await shopping.reload()
+    }
+
+    func requestCalendarAccess() async {
+        _ = try? await reminderStore.requestCalendarAccess()
+        await refreshDeviceSources(forceReload: true)
     }
 
     // MARK: Shopping list (phase 5)
@@ -1059,6 +1123,8 @@ final class AppEnvironment {
     /// Shows the task list with the section "Warte auf" opened (the day page's line "n wartende Aufgaben ruhen"). Replaces whatever was
     /// pushed on the tab "Aufgaben".
     func showWaiting() {
+        // The day hint counts all sources, including rows hidden by a previous task filter.
+        taskList.filter = .all
         settings.waitingSectionExpanded = true
         tasksPath = []
         requestedTab = 1
@@ -1175,6 +1241,7 @@ final class AppEnvironment {
             self.notes.ensureDefaultFolders()
             await self.reloadAfterRestore()
         })
+        books.connect(PrivateCloudDatabase(identifier: identifier, headName: "reading-books-v1"), cloud: service)
         service.observe(context)
         cloud = service
     }
@@ -1272,13 +1339,7 @@ final class AppEnvironment {
         changeObservation = Task { [weak self] in
             for await _ in changes {
                 self?.isHandlingStoreChange = true
-                // EventKit changes concern Reminders only; GitHub and local tasks stay as they are.
-                await self?.taskList.reload(only: [.reminders])
-                await self?.planning.reload(remindersChanged: true)
-                // The open search fetches its events again.
-                self?.activeSearch?.eventStoreChanged()
-                // The shopping list follows here, because the stream has room for one consumer only.
-                await self?.shopping.reload()
+                await self?.refreshDeviceSources(forceReload: true)
                 // Deadline calendar events may have changed; this is the only consumer of `changes`.
                 self?.notifications.scheduleSoon()
                 // New events get the default alarms; the writes of this very pass echo back and find nothing left to do.

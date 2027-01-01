@@ -96,6 +96,12 @@ struct TasksEntrySection: View {
                             } label: { entryLabel(symbol: "book.closed", title: "Journal", tint: .probeText) }
                         }
                         if environment.modules.isEnabled(.bibleStudy) { bibleStudyRow }
+                        if environment.modules.isEnabled(.books) {
+                            Button { environment.pluginPath.append(.books) } label: {
+                                entryLabel(symbol: "books.vertical", title: "Bücher")
+                            }
+                            .accessibilityIdentifier("plugins.books")
+                        }
                     }
                 } header: {
                     Text("Persönlich").foregroundStyle(.secondaryText)
@@ -104,23 +110,67 @@ struct TasksEntrySection: View {
         } else {
             Section {
                 projectProgressRow
-                let remote = environment.modules.isEnabled(.remote)
-                let inboxes = TasksDestination.inboxes(github: remote && environment.isGitHubActive,
-                                                       jira: remote && environment.activeJiraInboxSource != nil)
-                if inboxes.contains(.gitHubInbox) {
-                    let loaded = environment.taskList.sourceStates[.github] == .loaded && !environment.taskList.loadingSources.contains(.github)
-                    inboxRow("GitHub-Posteingang", destination: .gitHubInbox, identifier: "github.inbox",
-                             count: loaded ? environment.taskList.unassignedIssues.count : nil)
-                    let outside = environment.gitHub.outsideProjects
-                    if !outside.isEmpty {
-                        inboxRow("GitHub · Ohne Projekt", destination: .gitHubPersonalInbox, identifier: "github.personalInbox",
-                                 count: loaded ? outside.count : nil)
+                inboxEntries
+            }
+        }
+    }
+
+    @ViewBuilder private var inboxEntries: some View {
+        let snapshot = TaskInboxSnapshot(environment: environment)
+        let list = environment.taskList
+        let sources = snapshot.sources
+        let outside = snapshot.outside
+        let rows = snapshot.undated(lists: snapshot.reminderLists, outside: outside)
+        let inboxes = TasksDestination.inboxes(github: sources.contains(.github) && environment.isGitHubActive,
+                                               jira: sources.contains(.jira) && environment.activeJiraInboxSource != nil)
+        if inboxes.contains(.gitHubInbox) {
+            let live = snapshot.live(.github)
+            let accessible = list.sourceStates[.github] != .noAccess && list.sourceStates[.github] != .signedOut
+            if case .populated(let count) = InboxEntry(count: list.unassignedIssues.count, confirmed: live, accessible: accessible) {
+                inboxRow("GitHub-Posteingang", destination: .gitHubInbox, identifier: "github.inbox", count: count)
+            }
+            if case .populated(let count) = InboxEntry(count: outside.count, confirmed: live, accessible: accessible) {
+                inboxRow("GitHub · Ohne Projekt", destination: .gitHubPersonalInbox, identifier: "github.personalInbox", count: count)
+            }
+        }
+        if case .populated(let count) = InboxEntry(count: rows.count, confirmed: sources.allSatisfy({ snapshot.live($0) })) {
+            inboxRow("Ohne Fälligkeitsdatum", destination: .undatedInbox, identifier: "tasks.undated", count: count)
+        }
+        if inboxes.contains(.jiraInbox), let source = environment.activeJiraInboxSource,
+           source.selection?.isEmpty != true, list.sourceStates[.jira] != .noAccess {
+            let entry = source.inbox.entry(at: Date(), lastSync: list.lastLoaded[.jira], live: snapshot.live(.jira))
+            switch entry {
+            case .hidden: EmptyView()
+            case .populated(let count):
+                inboxRow("Jira-Posteingang", destination: .jiraInbox, identifier: "jira.inbox", count: count)
+            case .check:
+                if !list.loadingSources.contains(.jira) && !source.inbox.isLoading {
+                    Button {
+                        environment.tasksPath.append(.jiraInbox)
+                    } label: {
+                        Label("Unzugewiesene Jira-Vorgänge prüfen", systemImage: "arrow.clockwise")
+                            .frame(minHeight: 44, alignment: .leading)
                     }
+                    .accessibilityIdentifier("jira.inbox.check")
                 }
-                if inboxes.contains(.jiraInbox), let source = environment.activeJiraInboxSource {
-                    let count = source.offlineSince == nil ? source.inbox.count(at: Date()) : nil
-                    inboxRow("Jira-Posteingang", destination: .jiraInbox, identifier: "jira.inbox", count: count)
-                }
+            }
+            if let error = source.inbox.failure {
+                Text(verbatim: error.message).foregroundStyle(.secondaryText)
+            }
+        }
+        if snapshot.loading || (sources.contains(.jira) && environment.activeJiraInboxSource?.inbox.isLoading == true) {
+            ProgressView("Posteingänge werden aktualisiert …").accessibilityIdentifier("tasks.inboxes.loading")
+        }
+        ForEach(sources, id: \.self) { source in
+            // The main list already explains denied access and load errors of the visible sources.
+            if let warning = snapshot.warning(source),
+               !list.shownSources.contains(source) || source == .github && list.sourceStates[source] == .loaded
+                    || source == .reminders && list.sourceStates[source] == .loaded {
+                Label {
+                    Text(verbatim: snapshot.title(source) + " · " + warning)
+                } icon: { Image(systemName: "exclamationmark.triangle") }
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("tasks.inboxes.warning.\(source.rawValue)")
             }
         }
     }
@@ -133,6 +183,7 @@ struct TasksEntrySection: View {
 
     private var hasPersonalTiles: Bool {
         environment.modules.isEnabled(.friends)
+            || environment.modules.isEnabled(.books)
             || environment.modules.isEnabled(.journal)
             || (environment.modules.isEnabled(.bibleStudy) && environment.settings.bibleStudyOffer != .never)
     }

@@ -13,7 +13,7 @@ final class TrendDayCountsUITests: UITestCase {
         tab("Erfassen")
         captureButton("330 Milliliter Wasser erfassen").tap()
         captureButton("Verlauf und Ziele").tap()
-        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].fastWaitForExistence(timeout: Self.timeout))
         checkRow("Keine Kalorieneinträge", "0 Tage mit Eintrag")
         checkRow("Eiweiß", "0 Tage mit Eintrag")
         checkRow("Ballaststoffe", "0 Tage mit Eintrag")
@@ -23,7 +23,7 @@ final class TrendDayCountsUITests: UITestCase {
     func testEnglishCountsAtLargeText() {
         tab("Log")
         captureButton("Trends and goals").tap()
-        XCTAssertTrue(app.navigationBars["Trends and goals"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Trends and goals"].fastWaitForExistence(timeout: Self.timeout))
         checkRow("Daily mean", "4 days with an entry")
         checkRow("Protein", "4 days with an entry")
         checkRow("Fiber", "0 days with an entry")

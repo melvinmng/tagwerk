@@ -163,7 +163,6 @@ struct MealSheet: View {
                         WrappingFieldPrompt(prompt, isEmpty: text.isEmpty) {
                             TextField("", text: $text, axis: .vertical)
                                 .focused($textFocused)
-                                .keyboardDoneButton(focus: $textFocused)
                                 .lineLimit(1...4)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .disabled(phase == .estimating)
@@ -250,6 +249,21 @@ struct MealSheet: View {
 
             listSections
                 .disabled(phase == .estimating || saving)
+        }
+        // The system keyboard toolbar can be absent on the sheet's first automatic focus.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if textFocused {
+                HStack {
+                    Spacer()
+                    Button { textFocused = false } label: {
+                        Image(systemName: "keyboard.chevron.compact.down").minimumTapTarget()
+                    }
+                    .accessibilityLabel("Tastatur ausblenden")
+                    .accessibilityIdentifier(AccessibilityID.Common.hideKeyboard)
+                }
+                .padding(.horizontal)
+                .background(.bar)
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear {

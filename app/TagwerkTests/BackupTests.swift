@@ -2463,8 +2463,64 @@ struct BackupTests {
         sourceSettings.backupIncludesPrivateNotes = false
         let inspection = try backup.inspectFile(try backup.safetyCopyData(copies[0]))
         #expect(inspection.header.includesPrivateNotes)
-        backup.deleteSafetyCopy(copies[0])
+        try backup.deleteSafetyCopy(copies[0])
         #expect(backup.safetyCopies().isEmpty)
+    }
+
+    @Test func safetyCopy_deleteRetriesAfterReconnectionWithoutAdoptingOrPruning() throws {
+        let folder = try makeFolder()
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: sourceSafetyDirectory)
+        }
+        try backup.chooseFolder(folder)
+        _ = try backup.saveSafetyCopy()
+        let selected = try #require(backup.safetyCopies().first)
+        backup.clearFolder()
+        for _ in 1...4 { _ = try backup.saveSafetyCopy() }
+        let offline = backup.safetyCopies()
+        #expect(throws: (any Error).self) { try backup.deleteSafetyCopy(selected) }
+        #expect(backup.safetyCopies() == offline)
+
+        try backup.chooseFolder(folder)
+        try backup.deleteSafetyCopy(selected)
+        let hidden = folder.appendingPathComponent(SafetyCopyStore.hiddenFolderName)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: hidden.path).isEmpty)
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: sourceSafetyDirectory.path)
+        #expect(remaining.sorted() == offline.map(\.id).sorted())
+    }
+
+    @Test func safetyCopy_twoRestoresInOneMinute_surviveFolderReconnection() throws {
+        let folder = try makeFolder()
+        let directory = try makeFolder()
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: directory)
+            try? FileManager.default.removeItem(at: sourceDirectory)
+        }
+        let target = try makeTarget(directory: directory)
+        let service = target.service
+        target.settings.goalKilocalories = 1800
+        try service.chooseFolder(folder)
+        let incoming = try service.inspect(backup.makeBackupData(includePrivate: true))
+        let first = try service.saveSafetyCopy()
+        try service.restore(incoming, recoveringFrom: first)
+        #expect(target.settings.goalKilocalories == 2100)
+
+        service.clearFolder()
+        let previous = try service.inspectFile(first)
+        let second = try service.saveSafetyCopy()
+        try service.restore(previous, recoveringFrom: second)
+        #expect(target.settings.goalKilocalories == 1800)
+
+        try service.chooseFolder(folder)
+        let copies = service.safetyCopies()
+        try #require(copies.count == 2)
+        #expect(try service.safetyCopyData(copies[0]) == second)
+        #expect(try service.safetyCopyData(copies[1]) == first)
+        try service.deleteSafetyCopy(copies[0])
+        #expect(service.safetyCopies() == [copies[1]])
+        #expect(try service.inspectFile(service.safetyCopyData(copies[1])).entities.settings?.goalKilocalories == 1800)
     }
 
     @Test func safetyCopy_withoutAFolder_staysOnThisPhone() throws {

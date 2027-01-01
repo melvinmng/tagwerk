@@ -16,10 +16,14 @@ struct WaitingNavigationTests {
     @Test func showWaiting_expandsAndSwitchesTab() throws {
         let environment = try makeEnvironment()
         environment.settings.waitingSectionExpanded = false
+        environment.taskList.filter = .remote
+        environment.taskList.remoteFilter = .jira
         environment.tasksPath = [.projectProgressOverview]
         #expect(environment.waitingRevealRequests == 0)
         environment.showWaiting()
         #expect(environment.settings.waitingSectionExpanded)
+        #expect(environment.taskList.filter == .all)
+        #expect(environment.taskList.remoteFilter == .jira)
         #expect(environment.tasksPath.isEmpty)
         #expect(environment.requestedTab == 1)
         #expect(environment.waitingRevealRequests == 1)

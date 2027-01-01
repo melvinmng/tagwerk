@@ -6,6 +6,7 @@ protocol CloudDatabase {
     func account() async throws -> String
     func load() async throws -> CloudSnapshot?
     func download(_ id: UUID, to destination: URL) async throws
+    func removeAsset(_ id: UUID, account: String) async throws
     func publish(_ snapshot: CloudSnapshot, uploads: [UUID: URL], replacing previous: CloudSnapshot?,
                  account: String) async throws
 }
@@ -16,12 +17,13 @@ protocol CloudDatabase {
 final class PrivateCloudDatabase: CloudDatabase {
     private let container: CKContainer
     private var database: CKDatabase { container.privateCloudDatabase }
-    private let head = CKRecord.ID(recordName: "tagwerk")
+    private let head: CKRecord.ID
     private var current: CKRecord?
     private var cached: CloudSnapshot?
     private var owner: String?
 
-    init(identifier: String) {
+    init(identifier: String, headName: String = "tagwerk") {
+        head = CKRecord.ID(recordName: headName)
         container = CKContainer(identifier: identifier)
     }
 
@@ -56,6 +58,12 @@ final class PrivateCloudDatabase: CloudDatabase {
     }
 
     private func fileID(_ id: UUID) -> CKRecord.ID { CKRecord.ID(recordName: "file-" + id.uuidString) }
+
+    func removeAsset(_ id: UUID, account expected: String) async throws {
+        guard try await account() == expected else { throw CloudFailure.accountChanged }
+        do { _ = try await database.deleteRecord(withID: fileID(id)) }
+        catch let error as CKError where error.code == .unknownItem { return }
+    }
 
     func download(_ id: UUID, to destination: URL) async throws {
         let record = try await database.record(for: fileID(id))

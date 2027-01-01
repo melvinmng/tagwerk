@@ -31,6 +31,8 @@ AccessibilityAuditUITests 765
 # AdviceLawUITests took 60.9 seconds in run 49939377741.
 AdviceLawUITests 61
 AdviceUITests 280
+# Initial estimate for two override flows using the mean of 13 DayPlanner cases.
+DayOverrideUITests 100
 DayPlannerUITests 650
 DayWaitingPreviewUITests 45
 AssistantBatchLayoutUITests 70
@@ -44,6 +46,8 @@ BibleReadingPlanProgressUITests 590
 BibleReadingPlanUITests 250
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
+# BooksUITests measured 54.7 seconds in run 52940221195.
+BooksUITests 55
 CaptureUITests 1295
 # Estimated from AssistantCardUITests for two chat launches and the discard dialog.
 ChatDismissalUITests 75
@@ -57,6 +61,8 @@ EventWebLinkUITests 195
 # Estimate for the four report launches and two accessibility checks.
 ExperimentResultsUITests 145
 FoodLookupUITests 410
+# Estimate for three food selection flows, including two large-text audits.
+FoodResultLayoutUITests 240
 GitHubProjectPickerUITests 55
 GitHubRepositoryPickerUITests 70
 GitHubSearchUITests 300
@@ -68,6 +74,8 @@ JiraRemoteUITests 790
 GoalPlanningUITests 95
 HabitUITests 205
 KeyboardDismissalUITests 75
+# One case measured in run 52883967819.
+LabelUsageUITests 57
 # Initial estimate for two find flows based on the editor and lock tests.
 NoteEditorFindUITests 140
 NoteEditorUITests 395
@@ -93,6 +101,9 @@ ProjectBoardUITests 450
 ProjectProgressPageUITests 530
 ProjectProgressUITests 400
 ReminderDefaultsUITests 215
+# Nine cases measured in run 52875205165.
+# Estimate for 18 cases at the previous nine-case average, pending the first combined run.
+RemoteInboxUITests 844
 # Three cases measured in run 52624586662.
 RemoteSelectionUITests 196
 RoutineUITests 435
@@ -104,6 +115,8 @@ TaskFlowUITests 560
 # Initial estimate for two remote task title copy and paste flows.
 TaskTitleCopyUITests 100
 TaskLoadUITests 375
+# Initial estimate for three launch flows based on the three existing telemetry tests.
+TelemetryLaunchUITests 250
 # Three consent, withdrawal and setup tests measured in run 52144652306.
 TelemetryUITests 250
 # Initial estimate for two trends flows using the mean time per CaptureUITests case.

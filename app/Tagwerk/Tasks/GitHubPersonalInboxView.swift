@@ -2,11 +2,27 @@ import GitHubKit
 import SwiftUI
 import TagwerkCore
 
+enum GitHubPersonalInboxPlaceholder: Equatable {
+    case none, initialLoading, empty
+
+    init(state: SourceState?, loading: Bool, refreshing: Bool, hasMatches: Bool, hasWarning: Bool) {
+        guard !hasMatches, !hasWarning else { self = .none; return }
+        // Reload keeps the previous snapshot, including a confirmed empty result.
+        switch state {
+        case .loaded: self = .empty
+        case nil where loading && !refreshing: self = .initialLoading
+        default: self = .none
+        }
+    }
+}
+
 struct GitHubPersonalInboxView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var planning: GitHubInboxIssue?
-    @State private var editing: TaskItem?
+    @State private var editing: InboxEdit?
     @State private var justClosed: TaskItem?
+    @State private var assignmentWarning: String?
+    @State private var refreshing = false
     @State private var plannedOnly = false
     @State private var query = ""
 
@@ -16,16 +32,23 @@ struct GitHubPersonalInboxView: View {
 
     var body: some View {
         let search = GitHubInboxSearch(query)
-        let issues = source.outsideProjects.filter { (!plannedOnly || $0.personalPlan != nil) && search.matches($0.item) }
+        let snapshot = TaskInboxSnapshot(environment: environment)
+        let issues = snapshot.outside.filter { (!plannedOnly || $0.personalPlan != nil) && search.matches($0.item) }
         let groups = Dictionary(grouping: issues, by: { $0.item.container.id })
+        let warning = snapshot.warning(.github)
+        let placeholder = GitHubPersonalInboxPlaceholder(
+            state: list.sourceStates[.github], loading: list.loadingSources.contains(.github),
+            refreshing: refreshing, hasMatches: !issues.isEmpty, hasWarning: warning != nil
+        )
         List {
-            if offline { Label("Nur lesbar, GitHub offline", systemImage: "icloud.slash") }
-            if list.loadingSources.contains(.github) { ProgressView() }
+            if let warning {
+                Label(warning, systemImage: "exclamationmark.triangle")
+            }
             Toggle("Nur persönlich geplant", isOn: $plannedOnly)
             if let justClosed {
-                Button("Geschlossenes Issue öffnen") { editing = justClosed }
+                Button("Geschlossenes Issue öffnen") { editing = InboxEdit(item: justClosed) }
             }
-            if issues.isEmpty {
+            if placeholder == .empty {
                 ContentUnavailableView {
                     Label("Keine passenden Issues", systemImage: search.isEmpty ? "tray" : "magnifyingglass")
                 } actions: {
@@ -47,24 +70,48 @@ struct GitHubPersonalInboxView: View {
         .navigationTitle("GitHub · Ohne Projekt")
         .navigationBarTitleDisplayMode(.inline)
         .adaptiveListSearch(text: $query, prompt: Text("Titel, Repository oder #Nummer"))
-        .refreshable { await list.reload(only: [.github]) }
+        .overlay {
+            if placeholder == .initialLoading {
+                ProgressView("Wird geladen …")
+                    .controlSize(.small)
+                    .allowsHitTesting(false)
+            }
+        }
+        .refreshable {
+            refreshing = true
+            defer { refreshing = false }
+            await list.reload(only: [.github])
+        }
+        .alert("Zuweisung fehlgeschlagen", isPresented: Binding(get: { assignmentWarning != nil },
+               set: { if !$0 { assignmentWarning = nil } })) {
+            Button("OK") {}
+        } message: { Text(verbatim: assignmentWarning ?? "") }
         .sheet(item: $planning) { issue in
             PersonalDatesSheet(issue: issue, session: source.account)
         }
-        .sheet(item: $editing) { item in
+        .onChange(of: source.account) { _, _ in editing = nil; justClosed = nil; planning = nil }
+        .sheet(item: $editing) { request in
+            let item = request.item
             TaskEditorView(item: item, provider: source, calendar: list.calendar, containers: [],
-                           addComment: AppTaskEditorSheet.commentAction(for: source), isReadOnly: offline) { saved, requested in
+                           addComment: AppTaskEditorSheet.commentAction(for: source), isReadOnly: offline,
+                           inboxIntent: request.intent) { saved, requested in
                 if list.items.contains(where: { $0.id == saved.id }) || (item.isCompleted && source.cachedTasks.contains(where: { $0.id == saved.id })) {
                     list.didSave(saved, requestedAssignees: requested, wasCompleted: item.isCompleted)
+                } else {
+                    let missing = AssigneeRules.missing(requested: requested, actual: saved.assignees)
+                    if !missing.isEmpty {
+                        assignmentWarning = TaskListModel.unassignedMessage(number: saved.issueNumber, created: false, missing: missing)
+                    }
                 }
                 justClosed = saved.isCompleted ? saved : nil
             }
+            .measureTaskUsage(true)
         }
     }
 
     private func row(_ issue: GitHubInboxIssue) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button { editing = issue.item } label: {
+            Button { editing = InboxEdit(item: issue.item) } label: {
                 Text(verbatim: issue.item.title).font(.headline).multilineTextAlignment(.leading)
             }
             .accessibilityIdentifier("github.personalInbox.edit")
@@ -100,6 +147,11 @@ struct GitHubPersonalInboxView: View {
         }
         .buttonStyle(.borderless)
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .contextMenu {
+            GitHubInboxMenu(issue: issue.item, readOnly: offline || list.loadingSources.contains(.github),
+                            edit: { editing = $0 }, plan: issue.needsProject || issue.personalPlan != nil ? { planning = issue } : nil)
+        }
     }
 }
 
@@ -236,6 +288,7 @@ struct PersonalDatesSheet: View {
     }
 
     private func save(_ plan: PersonalIssuePlan?, unassignDay: Bool = false) {
+        AppTelemetry.client.record(.remotePersonal)
         do {
             try environment.taskList.setPersonalPlan(plan, issue: issue, session: session)
             let planning = environment.planning

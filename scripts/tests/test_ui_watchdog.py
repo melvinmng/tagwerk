@@ -59,6 +59,21 @@ class WatchdogTests(unittest.TestCase):
         self.assertEqual(sorted(self.log.read_text().split()), ["to-stderr", "to-stdout"])
         self.assertFalse(self.diag.exists())
 
+    def test_silentExitWakesTheWatchdogBeforeTheNextPoll(self):
+        # A long poll interval makes a missed wakeup fail without a tight timing assertion on a busy host.
+        result = self.run_watchdog(["/bin/sh", "-c", "sleep 0.2; exit 7"], "--poll", "30", timeout=10)
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertEqual(self.log.read_bytes(), b"")
+        self.assertFalse(self.diag.exists())
+
+    def test_signalExitDrainsFinalProgressWithoutANewlineExactlyOnce(self):
+        script = """sleep 0.2; printf "Test Case 'Stub.last' passed" >&2; kill -TERM $$"""
+        result = self.run_watchdog(["/bin/sh", "-c", script], "--poll", "30", timeout=10)
+        self.assertEqual(result.returncode, 128 + signal.SIGTERM, result.stderr)
+        self.assertEqual(self.log.read_text(), "Test Case 'Stub.last' passed")
+        self.assertEqual(result.stdout.count("passed  Stub.last"), 1)
+        self.assertFalse(self.diag.exists())
+
     def test_testProgressLinesAreShown(self):
         script = ("echo \"Test Case '-[UI.A testOne]' started.\"; echo \"noise\"; "
                   "echo \"Test Case '-[UI.A testOne]' passed (1.0 seconds).\"; "

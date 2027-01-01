@@ -33,7 +33,7 @@ enum DemoJira {
         private var revision = 1
         private let allowsDueDateOnCreate: Bool
 
-        init(due: PlanDay? = nil, blocked: Bool = false, allowsDueDateOnCreate: Bool = true) {
+        init(due: PlanDay? = nil, blocked: Bool = false, allowsDueDateOnCreate: Bool = true, inbox: Bool = false) {
             self.allowsDueDateOnCreate = allowsDueDateOnCreate
             var changes = due.map { ["duedate": JiraJSON.string(TaskActivityRules.dayText($0))] } ?? [:]
             if blocked {
@@ -42,6 +42,9 @@ enum DemoJira {
                 changes["issuelinks"] = .array([.object(["type": .object(["name": .string("Blocks")]), "inwardIssue": blocker])])
             }
             issues = ["42": Self.issue(changes: changes)]
+            if inbox {
+                issues["81"] = Self.issue(id: "81", changes: ["assignee": .null, "summary": .string("Testvorgang")])
+            }
         }
 
         static let project = JiraJSON.object(["id": .string("10"), "key": .string("APP"), "name": .string("Entwicklung")])
@@ -128,7 +131,19 @@ enum DemoJira {
                                           "estimation": .object(["type": .string("field"), "field": measure])]))
             }
             if path.hasSuffix("/search/jql") || path.hasSuffix("/board/10/issue") {
-                return try reply(.object(["issues": .array(Array(issues.values)), "isLast": .bool(true)]))
+                let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems
+                let jql = payload["jql"].text ?? query?.first { $0.name == "jql" }?.value ?? ""
+                // A scoped preflight requests one specific issue before applying maxResults.
+                let matches = issues.values.filter { issue in
+                    let fields = issue["fields"]
+                    if jql.contains("assignee IS EMPTY"), fields["assignee"] != .null { return false }
+                    if jql.contains("statusCategory != Done"), fields["status"]["id"].text == "2" { return false }
+                    if jql.hasPrefix("(id = "), let id = issue["id"].text {
+                        return jql.hasPrefix("(id = \(id) ") || jql.hasPrefix("(id = \(id))")
+                    }
+                    return true
+                }
+                return try reply(.object(["issues": .array(matches), "isLast": .bool(true)]))
             }
             if path.hasSuffix("/api/3/issue"), method == "POST" {
                 let id = String(42 + issues.count)

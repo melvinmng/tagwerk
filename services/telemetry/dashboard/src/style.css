@@ -169,3 +169,16 @@ footer { margin-block: 35px; font-size: 13px; color: var(--muted) }
   .months .tableWrap td { grid-column: 1 / -1 }
   .tableWrap tr:last-child { padding-bottom: 0 }
 }
+
+.catalogSearch { display: grid; gap: 6px; margin-block: 18px }
+.catalogSearch input { min-width: 0; width: 100%; padding: 10px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px }
+.breakdown > div { min-width: 0; display: grid; align-content: start; gap: 20px }
+.feature summary { grid-template-columns: 12px minmax(0, 1.6fr) minmax(0, 1fr) minmax(42px, auto) }
+.feature strong, .feature dd { max-width: 84px; text-align: right }
+.feature dt, .feature summary span { overflow-wrap: anywhere }
+.feature dt small { display: block }
+.sectionHeading label, .sectionHeading select { min-width: 0; max-width: 100% }
+@media (max-width: 600px) {
+  .sectionHeading label { display: grid; gap: 5px }
+  .sectionHeading { grid-template-columns: minmax(0, 1fr) }
+}

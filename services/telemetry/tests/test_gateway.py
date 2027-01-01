@@ -7,19 +7,24 @@ import shutil
 import socket
 import ssl
 import subprocess
+import tempfile
 import time
 from contextlib import contextmanager
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from conftest import PASSWORD, ROOT, WIRE, headers
+from conftest import PASSWORD, RELEASES, ROOT, WIRE, headers, sample
+from fastapi.testclient import TestClient
 from http_server import serve
 
+from telemetry.database import Store
+from telemetry.ingestion import Tickets, create_ingest
 from telemetry.reporting import create_report
 
 
 @contextmanager
-def gateway(root, ingest, report):
+def gateway(root, ingest, report, pilot_socket=None):
     shutil.copy(ROOT / "init-test-secrets.sh", root)
     subprocess.run(["sh", root / "init-test-secrets.sh"], cwd=root, check=True, capture_output=True)
     config = (
@@ -28,6 +33,13 @@ def gateway(root, ingest, report):
         .replace("/tmp/", f"{root}/")
         .replace("/run/secrets/", f"{root}/secrets/")
     )
+    include = "include /etc/nginx/tagwerk-*.conf;"
+    snippet = ""
+    if pilot_socket:
+        snippet = (
+            (ROOT / "pilot-nginx.conf").read_text().replace("/run/pilot/ingest.sock", str(pilot_socket))
+        )
+    config = config.replace(include, snippet)
     config = config.replace("ingest:8000", ingest.removeprefix("http://")).replace(
         "report:8000", report.removeprefix("http://")
     )
@@ -38,7 +50,8 @@ def gateway(root, ingest, report):
         config = config.replace("listen 8443 ", f"listen 127.0.0.1:{intake} ").replace(
             "listen 9443 ", f"listen 127.0.0.1:{dashboard} "
         )
-        assert config.count("listen 127.0.0.1:") == config.count("listen ") == 2
+        assert config.count("listen 127.0.0.1:") == 2
+        assert config.count("listen ") == 2 + int(pilot_socket is not None)
         (root / "nginx.conf").write_text(config)
     context = ssl.create_default_context(cafile=root / "secrets/tls_cert")
 
@@ -109,3 +122,116 @@ def test_gateway_boundaries_and_signed_delivery(database, ingest, maintenance, r
         code, result = send(second, "/api/report", fields=authorization)
         assert code == 200 and b"11111111-2222" not in result and b"sensitive" not in result
         assert json.loads(result)["windows"]["7"]["summary"]["actions"] == 20
+
+
+def pilot_request(path, body, fields, target="/v1/events"):
+    connection = http.client.HTTPConnection("localhost", timeout=4)
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.settimeout(4)
+        sock.connect(str(path))
+        connection.sock = sock
+        connection.request("POST", target, body, headers={"Content-Type": "application/json", **fields})
+        response = connection.getresponse()
+        return response.status, response.read(), response.getheader("X-Tagwerk-Ticket")
+
+
+def ticket(path):
+    code, body, permit = pilot_request(path, b"{}", {"X-Tagwerk-Ticket": "request"})
+    assert code == 200 and not body and permit
+    return {"X-Tagwerk-Ticket": permit}
+
+
+def test_permits_are_bounded_single_use_and_expire():
+    tickets = Tickets()
+    first = tickets.issue(10)
+    assert tickets.consume(first, 11)
+    assert not tickets.consume(first, 12)
+    expired = tickets.issue(12)
+    assert not tickets.consume(expired, 72)
+    assert all(tickets.issue(75) for _ in range(60))
+    assert tickets.issue(76) is None
+    assert tickets.issue(135)
+
+
+@pytest.mark.skipif(not shutil.which("nginx"), reason="Requires Nginx with TLS and OpenSSL")
+def test_public_pilot_gateway_to_dashboard(database, maintenance, reporting, tmp_path):
+    store = Store(lambda: database("tw_ingest"))
+    pilot = create_ingest(store, RELEASES, None, pilot=True)
+    dashboard = create_report(
+        reporting, PASSWORD, ROOT / "dashboard/dist", tmp_path, enabled=True, synthetic=False
+    )
+    auth = {"Authorization": "Basic " + base64.b64encode(("review:" + PASSWORD).encode()).decode()}
+    with (
+        tempfile.TemporaryDirectory(dir="/tmp") as directory,
+        serve(pilot) as intake,
+        serve(dashboard) as report,
+        gateway(tmp_path, intake, report, Path(directory) / "pilot.sock") as ports,
+    ):
+        send, internal, private = ports
+        path = Path(directory) / "pilot.sock"
+        assert pilot_request(path, WIRE, {})[0] == 403
+        assert pilot_request(path, WIRE, {"X-Tagwerk-Pilot": "events-v1"})[0] == 403
+        assert pilot_request(path, WIRE, {"Tailscale-App-Capabilities": "{}"})[0] == 403
+        for target in ["/api/report", "/ready", "/", "/status", "/v1/events/"]:
+            assert pilot_request(path, WIRE, {}, target)[0] == 404
+        assert pilot_request(path, WIRE, {}, "/v1/events?extra=x")[0] == 400
+        assert send(internal, "/v1/events", "POST", WIRE, headers(WIRE))[0] == 403
+        assert send(private, "/api/report")[0] == 401
+        assert pilot_request(path, sample("calendar_saved"), ticket(path))[0] == 400
+        assert pilot_request(path, sample("calendar_write", channel="diagnostics"), ticket(path))[0] == 400
+        assert pilot_request(path, b'{"note":"synthetic"}', ticket(path))[0] == 400
+        # Stay under the real global two-request-per-second budget.
+        for index in range(10):
+            body = (
+                WIRE
+                if not index
+                else json.dumps({**json.loads(WIRE), "session": str(uuid4()).upper()}).encode()
+            )
+            time.sleep(1)
+            grant = ticket(path)
+            assert pilot_request(path, body, grant) == (204, b"", None)
+        assert pilot_request(path, body, grant)[0] == 409
+        assert pilot_request(path, WIRE, ticket(path))[0] == 204
+        assert 429 in [pilot_request(path, b"{}", {"X-Tagwerk-Ticket": "request"})[0] for _ in range(15)]
+        with database() as db:
+            assert db.execute("SELECT COUNT(*) FROM metrics.samples").fetchone()[0] == 20
+            db.execute("UPDATE metrics.samples SET received = CURRENT_DATE - 1")
+        maintenance.maintain()
+        code, result = send(private, "/api/report", fields=auth)
+        assert code == 200 and b'"session"' not in result and b"11111111-2222" not in result
+        data = json.loads(result)
+        assert data["synthetic"] is False
+        assert data["windows"]["7"]["summary"]["outcomes"] == {"day_generated": 10, "proposal_accepted": 10}
+
+
+def test_pilot_cannot_fall_back_to_shared_test_key(database, ingest):
+    store = Store(lambda: database("tw_ingest"))
+    for key, pilot in ((None, False), (b"x" * 32, True)):
+        with pytest.raises(ValueError):
+            create_ingest(store, RELEASES, key, pilot=pilot)
+    with TestClient(create_ingest(store, RELEASES, None, pilot=True)) as client:
+        for attempt in (
+            headers(WIRE),
+            {"Content-Type": "application/json"},
+            {**headers(WIRE), "X-Tagwerk-Pilot": "events-v1"},
+        ):
+            assert client.post("/v1/events", content=WIRE, headers=attempt).status_code == 403
+        grant = {"X-Tagwerk-Pilot": "events-v1", "Content-Type": "application/json"}
+        assert ingest.post("/v1/events", content=WIRE, headers=grant).status_code == 401
+
+        def permit():
+            result = client.post(
+                "/v1/events", content=b"{}", headers={**grant, "X-Tagwerk-Ticket": "request"}
+            )
+            assert result.status_code == 200
+            return {**grant, "X-Tagwerk-Ticket": result.headers["X-Tagwerk-Ticket"]}
+
+        assert client.post("/v1/events", content=WIRE, headers=grant).status_code == 403
+        for invalid in (sample(build=44), sample("calendar_failed", None), b'{"note":"synthetic"}'):
+            assert client.post("/v1/events", content=invalid, headers=permit()).status_code == 400
+        assert (
+            client.post(
+                "/v1/events", content=sample("sync_offline", channel="diagnostics"), headers=permit()
+            ).status_code
+            == 204
+        )

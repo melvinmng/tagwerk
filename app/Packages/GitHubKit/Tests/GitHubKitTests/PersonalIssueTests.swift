@@ -6,9 +6,14 @@ import TagwerkCore
 @MainActor
 private final class PersonalStore: PersonalIssuePlanStore {
     var values: [String: [String: PersonalIssuePlan]] = [:]
-    func plans(viewerID: String) throws -> [String: PersonalIssuePlan] { values[viewerID] ?? [:] }
+    var unavailable = false
+    var ignoresWrites = false
+    func plans(viewerID: String) throws -> [String: PersonalIssuePlan] {
+        if unavailable { throw TaskWriteError.accessDenied }
+        return values[viewerID] ?? [:]
+    }
     func set(_ plan: PersonalIssuePlan?, viewerID: String, issueID: String) throws {
-        values[viewerID, default: [:]][issueID] = plan
+        if !ignoresWrites { values[viewerID, default: [:]][issueID] = plan }
     }
 }
 
@@ -51,6 +56,33 @@ extension GitHubTaskProviderReadTests {
         #expect(source.outsideProjects.filter(\.needsProject).map(\.id) == ["I_7"])
         #expect(source.outsideProjects.flatMap(\.projects).map(\.id) == ["PVT_1"])
         #expect(transport.requests.count == 3)
+    }
+
+    @Test func personalDateMustBeConfirmedAndAnUnreadablePlanIsNotUndated() async throws {
+        let store = PersonalStore()
+        let source = makeProvider(personalStore: store)
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        let issue = try #require(source.outsideProjects.first)
+        let due = PlanDay(year: 2027, month: 1, day: 1)
+        let plan = try #require(PersonalIssuePlan(start: nil, due: due))
+        store.ignoresWrites = true
+        #expect(throws: TaskWriteError.unconfirmedDate) {
+            try source.setPersonalPlan(plan, issue: issue, session: source.account)
+        }
+        #expect(source.outsideProjects.first?.item.due == nil)
+        store.ignoresWrites = false
+        _ = try source.setPersonalPlan(plan, issue: issue, session: source.account)
+        store.unavailable = true
+        enqueuePersonal([node(), node(8, items: [placement])])
+        let tasks = try await source.openTasks()
+        #expect(source.personalPlansUnavailable && source.outsideProjects.isEmpty)
+        #expect(tasks.map(\.id.rawValue) == ["I_8"])
+        store.unavailable = false
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        #expect(!source.personalPlansUnavailable)
+        #expect(source.outsideProjects.first?.item.due.map(PlanDay.init) == due)
     }
 
     @Test func personalWindowIsLocalReversibleAndScopedToVerifiedIdentity() async throws {
@@ -157,6 +189,88 @@ extension GitHubTaskProviderReadTests {
         #expect(!open.isCompleted)
         #expect(open.due == DueDate(year: 2026, month: 11, day: 30))
         #expect(transport.requests(to: path).map(\.httpMethod) == ["PATCH", "PATCH"])
+    }
+
+    @Test(arguments: [GitHubCloseReason.completed, .notPlanned])
+    func closeReasonMustRoundTripThroughGitHub(reason: GitHubCloseReason) async throws {
+        let source = makeProvider()
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        let issue = try #require(source.outsideProjects.first?.item)
+        var draft = issue
+        draft.isCompleted = true
+        draft.gitHubCloseReason = reason
+        let edit = TaskEdit.diff(from: issue, to: draft)
+        let path = "/repos/octo/r/issues/7"
+        let closed = node(state: "CLOSED").replacingOccurrences(of: #""state":"CLOSED""#,
+            with: #""state":"CLOSED","stateReason":"\#(reason.rawValue)""#)
+        detail(node())
+        transport.enqueueJSON(path, "{}")
+        detail(closed)
+        let result = try await source.apply(edit, to: issue.id, expectedVersion: issue.version)
+        #expect(result.gitHubCloseReason == reason && result.isCompleted)
+        #expect(result.version != issue.version)
+        #expect(source.outsideProjects.isEmpty)
+        let body = try #require(transport.requests(to: path).first?.httpBody)
+        let patch = try JSONDecoder().decode([String: String].self, from: body)
+        #expect(patch == ["state": "closed", "state_reason": reason.rawValue.lowercased()])
+        detail(closed)
+        transport.enqueueJSON(path, "{}")
+        detail(node())
+        let restored = try await source.apply(TaskEdit.diff(from: result, to: issue), to: issue.id, expectedVersion: result.version)
+        #expect(restored == issue)
+        #expect(source.outsideProjects.first?.item == issue)
+        let reopen = try #require(transport.requests(to: path).last?.httpBody)
+        #expect(try JSONDecoder().decode([String: String].self, from: reopen) == ["state": "open"])
+    }
+
+    @Test func revokedPermissionOfflineAndStaleStatePreventWrites() async throws {
+        let source = makeProvider()
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        let issue = try #require(source.outsideProjects.first?.item)
+        var edit = TaskEdit()
+        edit.isCompleted = .set(true)
+        edit.gitHubCloseReason = .notPlanned
+        detail(node().replacingOccurrences(of: #""viewerCanClose":true"#, with: #""viewerCanClose":false"#))
+        await #expect(throws: TaskWriteError.accessDenied) {
+            try await source.apply(edit, to: issue.id, expectedVersion: issue.version)
+        }
+        detail(node(state: "CLOSED"))
+        await #expect(throws: TaskWriteError.self) {
+            try await source.apply(edit, to: issue.id, expectedVersion: issue.version)
+        }
+        transport.enqueue("/graphql", .failure(.notConnectedToInternet))
+        _ = try await source.openTasks()
+        let calls = transport.requests.count
+        await #expect(throws: TaskWriteError.offline) {
+            try await source.apply(edit, to: issue.id, expectedVersion: issue.version)
+        }
+        #expect(transport.requests.count == calls)
+        #expect(transport.requests.allSatisfy { $0.url?.path == "/graphql" })
+    }
+
+    @Test func concurrentCloseIsRejectedAndWrongReasonIsNotConfirmed() async throws {
+        let source = makeProvider()
+        enqueuePersonal([node()])
+        _ = try await source.openTasks()
+        let issue = try #require(source.outsideProjects.first?.item)
+        var edit = TaskEdit()
+        edit.isCompleted = .set(true)
+        edit.gitHubCloseReason = .notPlanned
+        let gate = AsyncGate()
+        let path = "/repos/octo/r/issues/7"
+        detail(node())
+        transport.enqueue(path, .gatedJSON(gate, "{}"))
+        detail(node(state: "CLOSED").replacingOccurrences(of: #""state":"CLOSED""#, with: #""state":"CLOSED","stateReason":"COMPLETED""#))
+        let first = Task { try await source.apply(edit, to: issue.id, expectedVersion: issue.version) }
+        await gate.waitUntilEntered()
+        await #expect(throws: TaskWriteError.self) {
+            try await source.apply(edit, to: issue.id, expectedVersion: issue.version)
+        }
+        await gate.release()
+        await #expect(throws: TaskWriteError.self) { try await first.value }
+        #expect(transport.requests(to: path).count == 1)
     }
 
     @Test func handoverConfirmsServerAssignmentAndRemovesPersonalTask() async throws {

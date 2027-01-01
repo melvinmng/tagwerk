@@ -2,6 +2,12 @@ import SwiftUI
 import TagwerkCore
 
 struct RootView: View {
+    private let initialPrivacyChoice: ((Bool, Bool) -> Void)?
+
+    init(initialPrivacyChoice: ((Bool, Bool) -> Void)? = nil) {
+        self.initialPrivacyChoice = initialPrivacyChoice
+    }
+
     @Environment(AppEnvironment.self) private var environment
     @State private var calendarImport: CalendarImport?
     @State private var selectedTab = 0
@@ -17,7 +23,20 @@ struct RootView: View {
 
     /// K1 (the separate place of the tab bar) did not hold on iOS 27: the search tab sits inside the bar.
     /// The fallback K2 puts the button top right in every tab (`AssistantButton`).
-    private var tabSelection: Binding<Int> { $selectedTab }
+    private var tabSelection: Binding<Int> {
+        Binding(get: { selectedTab }, set: { tab in
+            guard tab != selectedTab else { return }
+            // Only explicit tab selections. Never record the health log or programmatic routes.
+            switch tab {
+            case 0: AppTelemetry.client.record(.tabsPlan)
+            case 1: AppTelemetry.client.record(.tabsTasks)
+            case 2: AppTelemetry.client.record(.tabsSettings)
+            case 4: AppTelemetry.client.record(.tabsPlugins)
+            default: break
+            }
+            selectedTab = tab
+        })
+    }
 
     private var assistantPresented: Binding<Bool> {
         Binding(get: { environment.assistant.isPresented }, set: { environment.assistant.isPresented = $0 })
@@ -93,7 +112,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: showsSetup) {
             SetupView(model: environment.makeSetupModel(), loginModel: environment.makeGitHubLoginModel(),
                       chatGPTSignIn: ChatGPTSignInModel(ai: environment.ai)) {
-                await environment.taskList.reload()
+                await environment.loadInitialSources()
             }
         }
     }
@@ -153,6 +172,15 @@ struct RootView: View {
         // The one confirmation capsule over the tab bar; a sheet that stays open after "Erledigt" shows it itself.
         .undoCapsuleHost(.tabLevel(accessoryVisible: UndoCapsuleMetrics.isAccessoryVisible(
             focusRunning: environment.focus.isRunning, bibleSessionOpen: sessionCapsule != nil)))
+        // Keep the tabs mounted for deep links, focus restoration, import sheets and the separate alarm window.
+        .allowsHitTesting(initialPrivacyChoice == nil)
+        .accessibilityHidden(initialPrivacyChoice != nil)
+        .overlay {
+            if let initialPrivacyChoice {
+                TelemetryStartView(finish: initialPrivacyChoice)
+                    .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+            }
+        }
         .sheet(item: $endingBibleSession) { model in
             BibleSessionEndSheet(model: model) {}
         }
@@ -236,11 +264,7 @@ struct RootView: View {
             // The focus timer is a sheet over the tabs like the chat; other sheets close first.
             if presented { editingTask = nil; openEvent = nil; recurringEdit = nil; environment.routines.sheet = nil; environment.closeSearch(); environment.assistant.isPresented = false }
         }
-        .onChange(of: planIsVisible) { _, visible in
-            // Returning to the plan after a longer absence aligns the day view to "now" again (PL4b).
-            let planning = environment.planning
-            if visible { planning.planBecameVisible(at: planning.now()) } else { planning.planBecameHidden(at: planning.now()) }
-        }
+        .modifier(PlanRefresh(planning: environment.planning, selected: selectedTab == 0))
         .onChange(of: environment.notificationNavigator.receivedCount) { _, _ in openNotificationTarget() }
         .onChange(of: environment.router.receivedCount) { _, _ in openRouterTarget() }
         .onChange(of: environment.settings.setupCompleted) { _, _ in openRouterTarget() }
@@ -402,13 +426,13 @@ struct RootView: View {
             return
         }
         switch request.route {
-        case .planToday: showDay(environment.planning.today)
+        case .planToday: showToday()
         case .planUnplanned:
             environment.planning.showUnplanned()
             selectedTab = 0
         case .adviceToday:
             if environment.advice.isEnabled, environment.advice.currentCard != nil {
-                showDay(environment.planning.today)
+                showToday()
                 presentRoutine(afterSheetClosed: hadOpenSheet) { environment.advice.open() }
             } else {
                 // Switched off: the link leads to the place where that can be changed (it never changes anything itself).
@@ -417,13 +441,13 @@ struct RootView: View {
         case .capture, .captureMeal, .captureWorkout, .review: selectedTab = 3
         case .shopping: environment.openShopping()
         case .routineStart:
-            showDay(environment.planning.today)
+            showToday()
             presentRoutine(afterSheetClosed: hadOpenSheet) { environment.routines.openStart() }
         case .routineEvening:
-            showDay(environment.planning.today)
+            showToday()
             presentRoutine(afterSheetClosed: hadOpenSheet) { environment.routines.openEvening() }
         case .routineWeek:
-            showDay(environment.planning.today)
+            showToday()
             presentRoutine(afterSheetClosed: hadOpenSheet) { environment.routines.openWeek() }
         case .notesDictate: environment.openDictatedNote()
         case .bibleStudyStart: environment.openBibleStudyStart()
@@ -489,8 +513,11 @@ struct RootView: View {
         return environment.financeTasks.queuedBalanceEntry
     }
 
-    /// The plan tab is selected and the app is in the foreground.
-    private var planIsVisible: Bool { selectedTab == 0 && scenePhase == .active }
+    private func showToday() {
+        environment.planning.scope = .day
+        environment.planning.showToday()
+        selectedTab = 0
+    }
 
     private func showDay(_ day: PlanDay) {
         environment.planning.scope = .day
@@ -499,6 +526,41 @@ struct RootView: View {
     }
 
     private var showsSetup: Binding<Bool> {
-        Binding(get: { !environment.settings.setupCompleted }, set: { _ in })
+        Binding(get: { initialPrivacyChoice == nil && !environment.settings.setupCompleted }, set: { _ in })
+    }
+}
+
+/// Keep the reload owner mounted when another tab is selected. The app also
+/// needs fresh planning data on activation while the plan itself is hidden.
+private struct PlanRefresh: ViewModifier {
+    let planning: PlanningModel
+    let selected: Bool
+    @Environment(\.scenePhase) private var scenePhase
+
+    private struct Visibility: Equatable {
+        let active: Bool
+        let selected: Bool
+        var visible: Bool { active && selected }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: Visibility(active: scenePhase == .active, selected: selected)) { old, new in
+                if old.visible && !new.visible { planning.planBecameHidden(at: planning.now()) }
+                if new.visible && !old.visible {
+                    planning.planBecameVisible(at: planning.now(), timeZone: .current, becameActive: !old.active)
+                } else if new.active && !old.active {
+                    planning.refreshLocalDay(at: planning.now(), timeZone: .current, becameActive: true)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+                guard scenePhase == .active else { return }
+                planning.refreshLocalDay(at: planning.now(), timeZone: .current)
+            }
+            .task(id: planning.pageRequest) {
+                guard scenePhase == .active else { return }
+                planning.runsBackgroundLoads = true
+                await planning.reload()
+            }
     }
 }

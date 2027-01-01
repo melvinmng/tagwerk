@@ -464,7 +464,7 @@ struct NotesListView: View {
         let preview = isConcealed ? Self.lockedPreview()
             : isJournalEntry ? JournalTemplate.contentLines(note.text).prefix(2).joined(separator: "\n")
             : isRoutineEntry ? Self.routinePreview(note, gratitude: gratitude(of: note))
-            : Self.notePreview(note.text, isRecipeFolder: folderRole == .recipes)
+            : textPreview(note, query: searchText)
         return Button {
             // In selection mode the list itself toggles the row; a tap must not also open the note.
             guard !editMode.isEditing, !isTrash else { return }
@@ -740,6 +740,18 @@ extension NotesListView {
             return String(localized: "Notizen in diesem privaten Ordner werden nicht an ChatGPT gesendet.")
         }
         return String(localized: "Nur mit „Notizen mit ChatGPT“ kann der Assistent auf Notizen zugreifen. Du kannst einzelne Inhalte auch für Vorschläge, Rezepte oder Übersetzungen freigeben. Private Ordner bleiben ausgeschlossen.")
+    }
+
+    /// Only visible, ordinary notes get a search excerpt. In "All Notes" the folder belongs to the row.
+    func textPreview(_ note: NoteRecord, query: String) -> String {
+        let role = folderRole
+        guard !query.isEmpty, !isTrash, note.kind == .free, role == nil else {
+            return Self.notePreview(note.text, isRecipeFolder: role == .recipes)
+        }
+        if scope == .all, let id = note.folderID, store.folder(id: id)?.role != nil {
+            return NoteText.preview(note.text)
+        }
+        return NoteText.preview(note.text, matching: query)
     }
 
     /// Structured recipes would otherwise show the heading "Ingredients" in place of a preview.

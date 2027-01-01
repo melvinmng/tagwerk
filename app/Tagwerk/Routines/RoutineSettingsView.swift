@@ -18,6 +18,13 @@ struct RoutineSettingsView: View {
             morningEnabled: settings.morningReminderEnabled, morningMinutes: settings.morningReminderMinutes,
             weekEnabled: settings.weekPlanningReminderEnabled, weekMinutes: settings.weekPlanningReminderMinutes)
         Form {
+            if environment.modules.isEnabled(.books) {
+                Section {
+                    Toggle("Im Tagesabschluss zeigen", isOn: $settings.booksInEvening)
+                } header: {
+                    Text("Bücher").foregroundStyle(.secondaryText)
+                }
+            }
             Section {
                 DatePicker("Zielschlafzeit", selection: $settings.bedtimeMinutes.asTime(), displayedComponents: .hourAndMinute)
                 Toggle("Erinnerungen am Abend", isOn: $settings.eveningRemindersEnabled)
@@ -54,11 +61,7 @@ struct RoutineSettingsView: View {
                     .tint(.primary)
                 }
                 .onDelete { offsets in
-                    let removed = offsets.map { items[$0] }
-                    for item in removed { store.deleteItem(item.id) }
-                    environment.undo.showDeletion(removed.map(\.title).joined(separator: ", ")) {
-                        for item in removed { store.saveItem(item) }
-                    }
+                    store.deleteItems(offsets.map { items[$0] }, undo: environment.undo)
                 }
                 .onMove { source, destination in
                     var ids = items.map(\.id)
@@ -207,6 +210,23 @@ struct RoutineSettingsView: View {
     /// Routine reminders are exempt from the quiet hours; the hint says so where one of them falls into the window.
     private static var quietHoursNote: String {
         String(localized: "Eine dieser Erinnerungen liegt in den Ruhezeiten. Routine-Erinnerungen kommen trotzdem.")
+    }
+}
+
+extension RoutineStore {
+    func deleteItems(_ items: [ChecklistItem], undo: UndoCenter) {
+        guard !items.isEmpty else { return }
+        for item in items { deleteItem(item.id) }
+        undo.showDeletion(items.map(\.title).joined(separator: ", ")) { [self, weak undo] in
+            let withoutReminder = restoreItems(items)
+            guard !withoutReminder.isEmpty else { return }
+            var notice = UndoCenter.Notice(title: withoutReminder.map(\.title).joined(separator: ", "), action: {})
+            notice.caption = "Ohne Erinnerung wiederhergestellt – alle vier Plätze sind belegt"
+            notice.symbol = "bell.slash.fill"
+            notice.titleLineLimit = nil
+            notice.showsAction = false
+            undo?.show(notice)
+        }
     }
 }
 

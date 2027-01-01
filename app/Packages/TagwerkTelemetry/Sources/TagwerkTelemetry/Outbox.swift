@@ -8,7 +8,7 @@ struct Envelope: Codable, Sendable {
     var dueMinute = 0
 
     func valid(channel: TelemetryChannel, today: Int) -> Bool {
-        guard day > today - 7, day <= today, (0..<8).contains(failures), batch.schema == 1,
+        guard day > today - 7, day <= today, (0..<8).contains(failures), batch.schema == channel.schema,
               batch.channel == channel, (1...20).contains(batch.events.count),
               TelemetryRelease(version: batch.version, build: String(batch.build)) != nil,
               batch.session.uuidString.wholeMatch(of: /[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}/) != nil
@@ -35,8 +35,10 @@ final class Outbox: Sendable {
 
     init(root: URL, channel: TelemetryChannel) {
         directory = root.appending(path: channel.rawValue, directoryHint: .isDirectory)
-        file = directory.appending(path: "consent-v1.json")
-        deniedKey = "telemetry.withdrawn." + channel.rawValue
+        file = directory.appending(path: "consent-v\(channel.schema).json")
+        // A withdrawal applies only to its own sandbox and purpose. Keep the legacy test key.
+        let scope = root.lastPathComponent == "Telemetry" ? "" : root.lastPathComponent + "."
+        deniedKey = "telemetry.withdrawn." + scope + channel.rawValue
     }
 
     func load() -> [Envelope]? {

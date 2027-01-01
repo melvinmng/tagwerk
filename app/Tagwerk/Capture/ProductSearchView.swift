@@ -87,6 +87,7 @@ struct ProductSearchView: View {
             }
         }
         .presentationDetents([.large])
+        .modifier(UITestAppearance())
     }
 
     private func searchSection(_ model: ProductSearchModel) -> some View {
@@ -188,11 +189,10 @@ struct ProductRow: View {
     let candidate: ProductCandidate
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(candidate.name).lineLimit(2)
+        FoodResultLabel(name: candidate.name) {
             let detail = [candidate.brand, candidate.quantity].compactMap { $0 }.joined(separator: " · ")
-            if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondaryText) }
-            Text(valuesLine).font(.caption).foregroundStyle(candidate.isIncomplete ? .orangeText : .secondaryText)
+            if !detail.isEmpty { Text(detail).foregroundStyle(.secondaryText) }
+            Text(valuesLine).foregroundStyle(candidate.isIncomplete ? .orangeText : .secondaryText)
         }
     }
 

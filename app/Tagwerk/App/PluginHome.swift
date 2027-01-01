@@ -53,7 +53,22 @@ struct DestinationPage: View {
     @Environment(AppEnvironment.self) private var environment
     let destination: TasksDestination
     var body: some View {
+        page.onAppear {
+            switch destination {
+            case .projectProgressOverview: AppTelemetry.client.record(.projectsOverview)
+            case .projectProgress: AppTelemetry.client.record(.projectsDetail)
+            case .projectBoard: AppTelemetry.client.record(.projectsBoard)
+            case .gitHubInbox where environment.isGitHubActive: AppTelemetry.client.record(.inboxGithub)
+            case .gitHubPersonalInbox where environment.isGitHubActive: AppTelemetry.client.record(.inboxPersonal)
+            case .jiraInbox where environment.activeJiraInboxSource != nil: AppTelemetry.client.record(.inboxJira)
+            default: break
+            }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
         switch destination {
+        case .books: BooksPage()
         case .shopping: ShoppingListView(model: environment.shopping)
         case .shoppingSettings: ShoppingSettingsView()
         case .shoppingCategories:
@@ -63,6 +78,7 @@ struct DestinationPage: View {
         case .note(let id): NoteEditorView(noteID: id, store: environment.notes)
         case .morningDay(let day): MorningDayView(day: day)
         case .projectProgressOverview: ProjectProgressOverviewView()
+        case .undatedInbox: UndatedInboxView()
         case .gitHubInbox:
             if environment.isGitHubActive { GitHubInboxView().id(environment.gitHub.account) }
         case .gitHubPersonalInbox:

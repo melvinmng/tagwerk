@@ -6,7 +6,10 @@ import TagwerkTelemetry
 /// Creates a task in the selected source.
 struct NewTaskSheet: View {
     let model: TaskListModel
-    private let fromTaskList: Bool
+    // Measurement requires an explicit general-purpose entry point. Shared and private flows keep the default.
+    enum UsageSource { case excluded, taskList, projectOrSearch }
+    private let usageSource: UsageSource
+    private var fromTaskList: Bool { usageSource == .taskList }
     @State private var creation: TelemetryMeasurement?
     /// Called after the task was created (the thoughts note counts it as derived).
     let onCreated: (() -> Void)?
@@ -28,12 +31,12 @@ struct NewTaskSheet: View {
 
     /// `prefilledTitle` only fills the title; source and the other fields stay as in any new task. Shared content and mails
     /// also fill the notes (the link goes on its own last line) and the due date; a date without a time sets no time.
-    init(model: TaskListModel, fromTaskList: Bool = false, prefilledTitle: String? = nil, onCreated: (() -> Void)? = nil,
+    init(model: TaskListModel, usageSource: UsageSource = .excluded, prefilledTitle: String? = nil, onCreated: (() -> Void)? = nil,
          prefilledNotes: String? = nil, prefilledURL: URL? = nil, prefilledDue: DueDate? = nil, onDiscard: (() -> Void)? = nil,
          destination: NewTaskDestination? = nil, jiraReviewSource: JiraTaskProvider? = nil,
          validateCreation: (@MainActor (String) -> String?)? = nil) {
         self.model = model
-        self.fromTaskList = fromTaskList
+        self.usageSource = usageSource
         self.onCreated = onCreated
         self.validateCreation = validateCreation
         self.onDiscard = onDiscard
@@ -283,7 +286,8 @@ struct NewTaskSheet: View {
                 if target == .github, let gitHub, let repository, !editingAssignment {
                     Section {
                         GitHubLabelPicker(source: gitHub, repository: repository, selection: selectedLabels,
-                                          creating: true, readOnly: false, toggle: { label, selected, session in
+                                          creating: true, readOnly: false, measuresUsage: usageSource != .excluded,
+                                          toggle: { label, selected, session in
                             guard session == gitHub.account, self.repository == repository else { throw CancellationError() }
                             selectedLabels.removeAll { $0 == label.name }
                             if selected { selectedLabels.append(label.name) }
@@ -476,6 +480,7 @@ struct NewTaskSheet: View {
         )
         if target == .github { draft.labels = selectedLabels }
         if target == .jira { jiraForm.configure(&draft) }
+        if usageSource == .projectOrSearch { AppTelemetry.client.record(.remoteCreate) }
         let destination = target
         let attempt = fromTaskList ? AppTelemetry.client.begin() : nil
         creation = nil
@@ -529,7 +534,10 @@ struct NewTaskSheet: View {
     /// "Erinnerungen" in the section of the due date, shown once a due date is set: "Standard" until the user picks an own list.
     private func remindersRow(_ reminders: NewTaskReminders) -> some View {
         NavigationLink {
-            ReminderSelectionPage(model: reminders.list, subject: .task, calendar: model.calendar,
+            // The same form also opens from notes, journal entries and shared content.
+            ReminderSelectionPage(model: reminders.list, subject: .task,
+                                  measuresUsage: usageSource != .excluded,
+                                  calendar: model.calendar,
                                   footer: target == .reminders
                                       ? String(localized: "Eigene Erinnerungen werden in der Erinnerungen-App gespeichert. Ruhezeiten gelten dafür nicht.") : nil,
                                   quietContext: quietContext(reminders))

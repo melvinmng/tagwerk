@@ -120,6 +120,40 @@ struct FocusCollectionTests {
         #expect(FocusCollection.totalMinutes(matches) == 7)
     }
 
+    @Test func searchPeriod_usesEndWeekAcrossNewYearAndSumsOnlyMatches() throws {
+        let january = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 1)))
+        let monday = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 28)))
+        let sunday = monday.addingTimeInterval(-60)
+        let weeks = FocusCollection.weeks(sessionDetails: [
+            (nil, sunday, "Notes Sunday", .completed(.one), 480),
+            (sunday, monday, "Notes Monday", .endedEarly(.one), 60),
+            (nil, january, "Notes January", .completed(.one), 120),
+            (nil, january, "Other", .completed(.two), 600)
+        ], calendar: calendar)
+
+        func matches(_ period: FocusCollection.SearchPeriod) throws -> [FocusBrick] {
+            let selected = period.weeks(in: weeks, now: january, calendar: calendar)
+            return try #require(FocusCollection.search(in: selected, query: "notes", title: \.title))
+        }
+
+        let current = try matches(.thisWeek)
+        #expect(current.map(\.title) == ["Notes January", "Notes Monday"])
+        #expect(FocusCollection.totalMinutes(current) == 3)
+        let previous = try matches(.lastWeek)
+        #expect(previous.map(\.title) == ["Notes Sunday"])
+        #expect(FocusCollection.totalMinutes(previous) == 8)
+        let all = try matches(.all)
+        #expect(all == current + previous)
+        #expect(FocusCollection.totalMinutes(all) == 11)
+    }
+
+    @Test func searchPeriod_doesNotSubstituteTheLastPopulatedWeek() {
+        let weeks = FocusCollection.weeks(sessions: [session(2, .completed(.one), minutes: 5)], calendar: calendar)
+        for period in [FocusCollection.SearchPeriod.thisWeek, .lastWeek] {
+            #expect(period.weeks(in: weeks, now: date(16), calendar: calendar).isEmpty)
+        }
+    }
+
     @Test func search_distinguishesNoMatchesFromClearingTheQuery() throws {
         let weeks = FocusCollection.weeks(sessionDetails: [
             (nil, date(16), "Notes", .completed(.one), 100),

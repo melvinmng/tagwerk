@@ -4,27 +4,36 @@ import TagwerkCore
 /// A manual workout with editable start and end times and optional calories.
 struct WorkoutSheet: View {
     let model: CaptureModel
-    let existing: WorkoutValue?
+    @State private var existing: WorkoutValue?
     @Environment(\.dismiss) private var dismiss
     @State private var draft: WorkoutDraft
+    @State private var original: WorkoutDraft
+    @State private var showsDiscardConfirmation = false
     @ScaledMetric(relativeTo: .body) private var energyWidth: CGFloat = 88
     @State private var saving = false
+    @State private var showsConflict = false
 
     /// Siri can prefill the activity and duration. The user still confirms the workout.
     init(model: CaptureModel, existing: WorkoutValue?, initialActivity: WorkoutActivity? = nil, initialMinutes: Int? = nil, locale: Locale = .current) {
-        self.model = model
-        self.existing = existing
-        _draft = State(initialValue: WorkoutDraft(model: model, existing: existing,
-                                                 initialActivity: initialActivity, initialMinutes: initialMinutes, locale: locale))
+        let draft = WorkoutDraft(model: model, existing: existing, initialActivity: initialActivity,
+                                 initialMinutes: initialMinutes, locale: locale)
+        self.init(model: model, existing: existing, draft: draft)
     }
 
     init(model: CaptureModel, newDraft: WorkoutDraft) {
+        self.init(model: model, existing: nil, draft: newDraft)
+    }
+
+    private init(model: CaptureModel, existing: WorkoutValue?, draft: WorkoutDraft) {
         self.model = model
-        existing = nil
-        _draft = State(initialValue: newDraft)
+        _existing = State(initialValue: existing)
+        // Preserve the opening values when SwiftUI rebuilds the sheet with a later clock reading.
+        _original = State(initialValue: draft)
+        _draft = State(initialValue: draft)
     }
 
     var body: some View {
+        let hasChanges = draft.hasChanges(from: original)
         let energyError = draft.energy.error
         let now = model.currentDate
         let startError = draft.startError(at: now)
@@ -106,18 +115,42 @@ struct WorkoutSheet: View {
             .navigationTitle("Training")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) {
+                        if hasChanges {
+                            showsDiscardConfirmation = true
+                        } else {
+                            dismiss()
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     SheetToolbarButton(.save) {
                         guard !saving, isValid else { return }
                         saving = true
                         let workout = draft.value
-                        let isNew = existing == nil
-                        Task { await model.saveWorkout(workout, isNew: isNew) }
-                        dismiss()
+                        Task {
+                            if await model.saveWorkout(workout, original: existing) {
+                                dismiss()
+                            } else {
+                                saving = false
+                                showsConflict = true
+                            }
+                        }
                     }
                     .disabled(saving || !isValid)
                 }
+            }
+            .disabled(saving)
+            .interactiveDismissDisabled(hasChanges || saving)
+            .alert("Training nicht gesichert", isPresented: $showsConflict) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Das Training wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne das Training erneut, falls es noch vorhanden ist.")
+            }
+            .alert("Ungesicherte Änderungen verwerfen?", isPresented: $showsDiscardConfirmation) {
+                Button("Verwerfen", role: .destructive) { dismiss() }
+                Button("Weiterbearbeiten", role: .cancel) {}
             }
             .onChange(of: startError ?? energyError) { _, error in
                 if let error { AccessibilityNotification.Announcement(error).post() }
@@ -171,6 +204,13 @@ struct WorkoutDraft {
         activity = template.activity
         minutes = template.minutes
         kilocaloriesText = ""
+    }
+
+    func hasChanges(from original: WorkoutDraft) -> Bool {
+        // The pickers expose minutes. Start and duration determine the end, regardless of the anchor.
+        activity != original.activity || minutes != original.minutes ||
+            !Calendar.current.isDate(start, equalTo: original.start, toGranularity: .minute) ||
+            kilocaloriesText != original.kilocaloriesText
     }
 
     var keepsProposedEnd: Bool {

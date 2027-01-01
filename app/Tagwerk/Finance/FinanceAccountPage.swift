@@ -101,7 +101,7 @@ struct FinanceAccountPage: View {
             .accessibilityIdentifier(AccessibilityID.Finance.historyDeleteConfirm)
             Button("Abbrechen", role: .cancel) {}
         } message: {
-            Text("Das Konto und alle seine Stände werden gelöscht.")
+            Text(FinanceText.accountDeletionMessage(linkedGoalCount: model.store.goals(linkedTo: accountID).count))
         }
     }
 

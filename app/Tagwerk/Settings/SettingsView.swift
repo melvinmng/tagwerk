@@ -6,12 +6,10 @@ import TagwerkCore
 /// The "Einstellungen" tab (mockup 5).
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
-    @State private var calendars: [ListInfo] = []
-    @State private var reminderLists: [ListInfo] = []
-    @State private var accessRevision = 0
+    private var calendars: [ListInfo] { environment.deviceSources.calendars }
+    private var reminderLists: [ListInfo] { environment.deviceSources.reminderLists }
     @State private var healthAccess: HealthAccess = .notDetermined
     @State private var stepsAccess: StepsAccess = .asked
     @State private var searchText = ""
@@ -24,6 +22,7 @@ struct SettingsView: View {
                     if isShowingSearchResults {
                         // The list is not part of the screen while hits are shown: only the hits are read, audited and focused.
                         SettingsSearchResults(query: searchText) { hit in
+                            AppTelemetry.client.record(.searchSettings)
                             searchText = ""
                             environment.openSettings(hit.target)
                         }
@@ -55,27 +54,23 @@ struct SettingsView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(for: SettingsDestination.self) { destination in
                     destinationView(destination)
+                        .onAppear { recordEntry(destination) }
                         .navigationBarTitleDisplayMode(.inline)
                         .opaqueNavigationBar()
-                        .onChange(of: scenePhase, initial: true) { _, phase in
-                            // Also reload after granting access in the system settings.
-                            guard phase == .active else { return }
-                            switch destination {
-                            case .deadlineCalendars, .calendars, .reminderLists: loadSources()
-                            default: break
-                            }
-                        }
                 }
                 .assistantToolbarButton { .settings }
                 .task {
-                    loadSources()
+                    await environment.refreshDeviceSources()
                     await environment.ai.refreshAccount()
                     await environment.notifications.refreshAuthorization()
                     healthAccess = await environment.health.access()
                     stepsAccess = await environment.health.stepsAccess()
                 }
                 .onChange(of: settings.selectedReminderListIDs) { _, _ in
-                    Task { await environment.taskList.reload() }
+                    Task { await environment.refreshDeviceSources(forceReload: true) }
+                }
+                .onChange(of: settings.selectedCalendarIDs) { _, _ in
+                    Task { await environment.planning.reload() }
                 }
             }
         }
@@ -157,7 +152,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var planningRows: some View {
         @Bindable var settings = environment.settings
-        PlanningSettingsSection(calendars: $calendars)
+        PlanningSettingsSection()
             .id(SettingsAnchor.planning)
 
         Section {
@@ -218,12 +213,14 @@ struct SettingsView: View {
         }
 
         Section {
-            accessRow("Erinnerungen", state: environment.gateway.accessState) {
-                _ = try? await environment.gateway.requestAccess()
+            accessRow("Erinnerungen", state: environment.deviceSources.reminderAccess,
+                      identifier: AccessibilityID.SettingsAccess.reminders) {
+                await environment.requestAccess(for: .reminders)
             }
             .id(SettingsAnchor.access)
-            accessRow("Kalender", state: environment.gateway.calendarAccessState) {
-                _ = try? await environment.gateway.requestCalendarAccess()
+            accessRow("Kalender", state: environment.deviceSources.calendarAccess,
+                      identifier: AccessibilityID.SettingsAccess.calendars) {
+                await environment.requestCalendarAccess()
             }
             accessRow("Benachrichtigungen", state: notificationAccess,
                       settingsURL: UIApplication.openNotificationSettingsURLString) {
@@ -238,7 +235,6 @@ struct SettingsView: View {
             Text(healthFooter)
                 .foregroundStyle(.secondaryText)
         }
-        .id(accessRevision)
     }
 
     @ViewBuilder private var modulesRows: some View {
@@ -357,6 +353,20 @@ struct SettingsView: View {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private func recordEntry(_ destination: SettingsDestination) {
+        switch destination {
+        case .modules: AppTelemetry.client.record(.settingsModules)
+        case .languages: AppTelemetry.client.record(.settingsLanguage)
+        case .workSchedule: AppTelemetry.client.record(.settingsSchedule)
+        case .reminderDefaults: AppTelemetry.client.record(.settingsReminders)
+        case .quietHours: AppTelemetry.client.record(.settingsQuiet)
+        case .dayPlanner: AppTelemetry.client.record(.settingsPlanner)
+        case .siri: AppTelemetry.client.record(.settingsShortcuts)
+        case .backup: AppTelemetry.client.record(.settingsBackup)
+        default: break
+        }
+    }
+
     @ViewBuilder
     private func destinationView(_ destination: SettingsDestination) -> some View {
         switch destination {
@@ -371,12 +381,12 @@ struct SettingsView: View {
         case .shopping: ShoppingSettingsView()
         case .siri: SiriShortcutsSettingsView()
         case .workSchedule: WorkScheduleSettingsView()
-        case .deadlineCalendars: DeviceSourcesView(kind: .deadlineCalendars, items: $calendars)
+        case .deadlineCalendars: DeviceSourcesView(kind: .deadlineCalendars)
         case .travel: TravelSettingsView()
         case .mergeRules: MergeRulesView(model: environment.planning)
         case .calendarDiagnostics: CalendarDiagnosticsView(model: environment.planning)
-        case .calendars: DeviceSourcesView(kind: .calendars, items: $calendars)
-        case .reminderLists: DeviceSourcesView(kind: .reminders, items: $reminderLists)
+        case .calendars: DeviceSourcesView(kind: .calendars)
+        case .reminderLists: DeviceSourcesView(kind: .reminders)
         case .githubProjects: GitHubProjectsPage()
         case .routines: RoutineSettingsView()
         case .bibleStudy: BibleStudySettingsView()
@@ -480,11 +490,6 @@ struct SettingsView: View {
         if let url = URL(string: "x-apple-health://") { openURL(url) }
     }
 
-    private func loadSources() {
-        calendars = environment.gateway.calendarAccessState == .fullAccess ? environment.gateway.calendars() : []
-        reminderLists = environment.reminderStore.accessState == .fullAccess ? environment.reminderStore.lists() : []
-    }
-
     /// Title of the reminder list that serves as the shopping list, or "Keine".
     private var shoppingListSummary: String {
         guard let id = environment.settings.shoppingListID,
@@ -493,24 +498,30 @@ struct SettingsView: View {
     }
 
     @ViewBuilder
-    private func accessRow(_ title: LocalizedStringKey, state: AccessState, settingsURL: String = UIApplication.openSettingsURLString,
+    private func accessRow(_ title: LocalizedStringKey, state: AccessState, identifier: String? = nil,
+                           settingsURL: String = UIApplication.openSettingsURLString,
                            request: @escaping () async -> Void) -> some View {
         AdaptiveValueRow {
             Text(title)
         } value: {
             switch state {
             case .fullAccess:
-                Text("erlaubt").foregroundStyle(.secondaryText)
+                if let identifier {
+                    Text("erlaubt").foregroundStyle(.secondaryText).accessibilityIdentifier(identifier)
+                } else {
+                    Text("erlaubt").foregroundStyle(.secondaryText)
+                }
             case .notDetermined:
                 Button("Erlauben") {
-                    Task {
-                        await request()
-                        accessRevision += 1
-                        loadSources()
-                        await environment.taskList.reload()
-                    }
+                    Task { await request() }
                 }
-            default:
+            case .restricted:
+                Text("Eingeschränkt").foregroundStyle(.secondaryText)
+            case .writeOnly:
+                Button("Nur Schreibzugriff · Einstellungen öffnen") {
+                    if let url = URL(string: settingsURL) { openURL(url) }
+                }
+            case .denied:
                 Button("Einstellungen öffnen") {
                     if let url = URL(string: settingsURL) { openURL(url) }
                 }

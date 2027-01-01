@@ -5,6 +5,7 @@ import SwiftUI
 /// The button undoes the action by default; a notice may give it another title, symbol and hint (e.g. "Auf GitHub öffnen").
 struct UndoCapsuleContent: View {
     let title: String
+    var titleLineLimit: Int? = 2
     var caption: LocalizedStringResource = "Erledigt"
     var symbol = "checkmark.circle.fill"
     var actionTitle: LocalizedStringResource = "Rückgängig"
@@ -77,7 +78,7 @@ struct UndoCapsuleContent: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(caption).font(.caption).foregroundStyle(.secondaryText)
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(titleLineLimit)
             }
         }
         .accessibilityElement(children: .combine)
@@ -126,8 +127,9 @@ struct UndoCapsuleButtonStyle: ButtonStyle {
 
 /// Where the confirmation capsules that float over a tab (not those inside a safe area inset) sit (FO5b).
 enum UndoCapsuleMetrics {
-    /// Distance of a capsule from the bottom edge without an accessory above the tab bar.
-    static let baseInset: CGFloat = 60
+    /// Distance from the safe-area bottom. The floating iOS tab bar has a touch region above its visible frame.
+    /// Leave an additional 44-point target clear so a capsule's action cannot switch tabs instead of undoing.
+    static let baseInset: CGFloat = 104
     /// Height the accessory above the tab bar takes: the bar of a running focus session or of a running Bible study session.
     static let accessoryHeight: CGFloat = 52
 
@@ -201,7 +203,8 @@ private struct UndoCapsuleHost: ViewModifier {
         let undo = environment.undo
         ZStack {
             if let notice = visibleNotice {
-                UndoCapsuleContent(title: notice.title, caption: notice.caption, symbol: notice.symbol,
+                UndoCapsuleContent(title: notice.title, titleLineLimit: notice.titleLineLimit,
+                                   caption: notice.caption, symbol: notice.symbol,
                                    actionTitle: notice.actionTitle, actionSymbol: notice.actionSymbol, actionHint: notice.actionHint,
                                    showsAction: notice.showsAction,
                                    duration: notice.duration, expiresAt: notice.expiresAt,
@@ -210,7 +213,9 @@ private struct UndoCapsuleHost: ViewModifier {
                                        undo.perform()
                                    })
                     .id(notice.id)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    // Keep the action in its final hit area throughout presentation. A moving
+                    // capsule can pass over a native tab bar or a task row during a tap.
+                    .transition(.opacity)
             }
         }
         .animation(.spring(duration: 0.35), value: visibleNotice?.id)

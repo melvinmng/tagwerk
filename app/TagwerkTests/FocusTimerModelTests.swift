@@ -114,6 +114,47 @@ struct FocusTimerModelTests {
         #expect(notifications.pending?.taskKey == "local:Aufgabe")
     }
 
+    @Test func accessoryActions_pauseResumeAndReachCompletion() async throws {
+        let model = makeModel()
+        await model.start(task: makeTask("Bericht", source: .local), block: nil, choice: .minutes(25))
+        model.isPresented = false
+
+        @MainActor func accessory() throws -> FocusTimerPresentation {
+            let session = try #require(model.session)
+            let snapshot = try #require(model.snapshot(at: clock.now))
+            return FocusTimerPresentation(title: session.title, snapshot: snapshot)
+        }
+
+        clock.advance(minutes: 6 + 18.0 / 60)
+        let running = try accessory()
+        #expect(running.title == "Bericht")
+        #expect(running.accessibilityValue == "Fokus, noch 18 Minuten und 42 Sekunden")
+        let pause = try #require(running.barAction)
+        #expect(pause.title == "Pausieren")
+        await pause.perform(on: model)
+
+        clock.advance(minutes: 30)
+        let paused = try accessory()
+        #expect(paused.accessibilityValue == "Fokus, Pausiert, noch 18 Minuten und 42 Sekunden")
+        let resume = try #require(paused.barAction)
+        #expect(resume.title == "Fortsetzen")
+        await resume.perform(on: model)
+        let resumed = try accessory()
+        #expect(resumed.accessibilityValue == running.accessibilityValue)
+        #expect(resumed.barAction == .pause)
+
+        clock.advance(minutes: 19)
+        let finished = try accessory()
+        #expect(finished.accessibilityValue == "Geschafft")
+        #expect(finished.barAction == nil)
+        #expect(finished.barHint == "Öffnet die Abschlussauswahl")
+        #expect(!model.isPresented)
+        FocusAccessoryBar.openTimer(model)
+        #expect(model.isPresented)
+        #expect(model.snapshot(at: clock.now)?.phase == .finished)
+        #expect(model.session?.taskKey == "local:Bericht")
+    }
+
     @Test func pause_removesThePendingNotification() async {
         let model = makeModel()
         await model.start(task: nil, block: nil)

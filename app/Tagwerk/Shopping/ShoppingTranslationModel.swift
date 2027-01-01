@@ -208,16 +208,21 @@ final class ShoppingTranslationModel {
 
     // MARK: Undo
 
-    /// "Rückgängig": the old titles come back where the item is unchanged; the language returns to what it was.
-    func undoLast() async {
+    /// Consume only the tapped notice. A newer translation can arrive while the list reloads.
+    func undoLast(_ id: UUID) async -> String? {
+        guard id == undoNoticeID else { return nil }
         let renamed = undo
-        undo = []
-        undoNoticeID = nil
-        guard !renamed.isEmpty else { return }
-        await shopping.undoRename(renamed)
-        settings.shoppingItemsLanguage = languageBeforeApply
-        languageBeforeApply = nil
-        refreshOffer()
+        let previousLanguage = languageBeforeApply
+        let settledLanguage = settings.shoppingItemsLanguage
+        capsuleExpired(id)
+        let report = await shopping.undoRename(renamed)
+        if report.restored > 0, undoNoticeID == nil, settings.shoppingListID == renamed.first?.listID,
+           settings.shoppingItemsLanguage == settledLanguage {
+            settings.shoppingItemsLanguage = previousLanguage
+            refreshOffer()
+        }
+        guard report.skipped > 0 || report.failed > 0 else { return nil }
+        return String(localized: "\(report.restored) zurückgesetzt, \(report.skipped) übersprungen, \(report.failed) fehlgeschlagen.")
     }
 
     /// The capsule ran out or a newer notice replaced it: the rename stays. A notice that a newer rename replaced does not clear the
@@ -226,5 +231,6 @@ final class ShoppingTranslationModel {
         guard id == nil || id == undoNoticeID else { return }
         undo = []
         undoNoticeID = nil
+        languageBeforeApply = nil
     }
 }

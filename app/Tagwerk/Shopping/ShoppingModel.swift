@@ -224,12 +224,26 @@ final class ShoppingModel {
         case raiseOrAppend(locale: Locale)
     }
 
+    // A yield between writes must not let another add start with a stale list snapshot.
+    @ObservationIgnored private var adding = false
+    @ObservationIgnored private var waitingAdds: [CheckedContinuation<Void, Never>] = []
+
     /// Adds items without creating duplicates: an open item of the same name stays (with `existing` deciding what happens to
     /// its quantity), a recently completed one is reopened, anything else becomes a new plain reminder.
     /// A caller that loaded the list just before passes `reloadFirst: false` to save the second read.
-    func add(_ items: [ParsedItem], reloadFirst: Bool = true, existing policy: ExistingItemPolicy = .replaceQuantity) async -> AddReport {
+    func add(_ items: [ParsedItem], reloadFirst: Bool = true, existing policy: ExistingItemPolicy = .replaceQuantity,
+             progress: ((Int) -> Void)? = nil) async -> AddReport {
         let requestedListID = settings.shoppingListID
-        if reloadFirst { await reload() }
+        let queued = adding
+        if queued {
+            await withCheckedContinuation { waitingAdds.append($0) }
+        }
+        adding = true
+        defer {
+            if waitingAdds.isEmpty { adding = false }
+            else { waitingAdds.removeFirst().resume() }
+        }
+        if reloadFirst || queued { await reload() }
         var report = AddReport()
         guard state == .ready, let listID = settings.shoppingListID else {
             report.failed = items.map(\.name)
@@ -250,8 +264,24 @@ final class ShoppingModel {
         var open = Dictionary(openRecords.map { (ShoppingName.key($0.title), $0) }, uniquingKeysWith: { first, _ in first })
         var completed = Dictionary(completedRecords.map { (ShoppingName.key($0.title), $0) }, uniquingKeysWith: { first, _ in first })
         for (index, item) in items.enumerated() {
+            if index > 0, index.isMultiple(of: 12) {
+                progress?(index)
+                await Task.yield()
+            }
+            guard !Task.isCancelled, settings.shoppingListID == listID, loadedListID == listID, store.accessState == .fullAccess else {
+                report.failed += items[index...].map(\.name)
+                report.failedIndices += index..<items.count
+                report.errorMessage = Task.isCancelled ? String(localized: "Abgebrochen.")
+                    : store.accessState != .fullAccess ? TaskListModel.message(for: TaskWriteError.accessDenied)
+                    : String(localized: "Die Einkaufsliste wurde geändert.")
+                break
+            }
             let key = ShoppingName.key(item.name)
-            guard !key.isEmpty else { continue }
+            guard !key.isEmpty else {
+                report.failed.append(item.name)
+                report.failedIndices.append(index)
+                continue
+            }
             do {
                 if let existing = open[key] {
                     switch policy {
@@ -315,11 +345,15 @@ final class ShoppingModel {
     /// Marks the item completed; it is never deleted by this. An item that was open is offered for "Rückgängig" (`onUndoOffered`).
     func checkOff(id: String) async throws {
         var record = try shoppingRecord(id)
-        let wasOpen = !record.isCompleted
+        // The search or list can still show an open row after a write from another surface.
+        guard !record.isCompleted else {
+            await reload()
+            return
+        }
         record.isCompleted = true
         let saved = try store.save(record, recurrence: .unchanged)
         // The write has succeeded, so the offer is made before the list is read again: the capsule does not wait for the reload.
-        if wasOpen { offerUndo(of: saved) }
+        offerUndo(of: saved)
         await reload()
     }
 
@@ -430,6 +464,7 @@ final class ShoppingModel {
     /// One item that was renamed.
     struct Renamed: Equatable {
         var id: String
+        var listID: String
         var oldName: String
         var newName: String
     }
@@ -479,15 +514,16 @@ final class ShoppingModel {
                     continue
                 }
                 let section = categoryToKeep(oldKey: oldKey, newKey: newKey, assignments: assignments, categories: allCategories)
+                let originalTitle = record.title
                 record.title = String(change.newName.trimmingCharacters(in: .whitespacesAndNewlines)
                     .prefix(ShoppingInputParser.maxNameLength))
-                _ = try store.save(record, recurrence: .unchanged)
+                let saved = try store.save(record, recurrence: .unchanged)
                 keyByID[change.itemID] = newKey
                 if let section {
                     pendingAssignments.append((nameKey: newKey, categoryID: section.id, manual: section.isManual))
                     assignments[newKey] = ShoppingAssignmentInfo(categoryID: section.id, isManual: section.isManual)
                 }
-                report.renamed.append(Renamed(id: change.itemID, oldName: change.oldName, newName: record.title))
+                report.renamed.append(Renamed(id: saved.id, listID: saved.listID, oldName: originalTitle, newName: saved.title))
             } catch TaskWriteError.notFound {
                 report.skipped += 1
             } catch {
@@ -511,20 +547,33 @@ final class ShoppingModel {
         return (oldCategory, assignments[oldKey]?.isManual == true)
     }
 
-    /// Puts the old titles back where the item still carries the translated one: it must be open and its title key must be that
-    /// of `newName`. Anything changed again since is left alone. Category assignments made by the rename stay (they do no
-    /// harm). Returns the number of items restored.
-    @discardableResult
-    func undoRename(_ renamed: [Renamed]) async -> Int {
+    struct UndoRenameReport: Equatable {
         var restored = 0
+        var skipped = 0
+        var failed = 0
+    }
+
+    /// Compare the saved title directly. The duplicate key would hide changes to case, accents and spacing.
+    func undoRename(_ renamed: [Renamed]) async -> UndoRenameReport {
+        var report = UndoRenameReport()
         for entry in renamed {
-            guard var record = try? shoppingRecord(entry.id), !record.isCompleted,
-                  ShoppingName.key(record.title) == ShoppingName.key(entry.newName) else { continue }
-            record.title = entry.oldName
-            if (try? store.save(record, recurrence: .unchanged)) != nil { restored += 1 }
+            do {
+                var record = try shoppingRecord(entry.id)
+                guard record.listID == entry.listID, !record.isCompleted, record.title == entry.newName else {
+                    report.skipped += 1
+                    continue
+                }
+                record.title = entry.oldName
+                _ = try store.save(record, recurrence: .unchanged)
+                report.restored += 1
+            } catch TaskWriteError.notFound {
+                report.skipped += 1
+            } catch {
+                report.failed += 1
+            }
         }
         if !renamed.isEmpty { await reload() }
-        return restored
+        return report
     }
 
     func delete(id: String, undo: UndoCenter? = nil) async throws {

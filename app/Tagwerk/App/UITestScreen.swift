@@ -13,11 +13,12 @@ enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
     case layout(UITestLayoutPage)
     case githubRepositoryPicker
     case githubProjectPicker
+    case githubLabelPicker
 
     static var allCases: [UITestScreen] {
         SettingsDestination.allCases.map(Self.settings) + ShareTarget.allCases.map(Self.share)
             + WakeChallenge.allCases.map(Self.challenge) + UITestLayoutPage.allCases.map(Self.layout)
-            + [.githubRepositoryPicker, .githubProjectPicker]
+            + [.githubRepositoryPicker, .githubProjectPicker, .githubLabelPicker]
     }
 
     var rawValue: String {
@@ -28,6 +29,7 @@ enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
         case .layout(let page): "layout.\(page.rawValue)"
         case .githubRepositoryPicker: "github.repositoryPicker"
         case .githubProjectPicker: "github.projectPicker"
+        case .githubLabelPicker: "github.labelPicker"
         }
     }
 
@@ -47,14 +49,14 @@ enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
     var settingsPath: [SettingsDestination] {
         switch self {
         case .settings(let destination): destination.path
-        case .share, .challenge, .layout, .githubRepositoryPicker, .githubProjectPicker: []
+        case .share, .challenge, .layout, .githubRepositoryPicker, .githubProjectPicker, .githubLabelPicker: []
         }
     }
 
     /// The import previews and GitHub pickers use invented content without touching the live inbox or a remote account.
     var isSheet: Bool {
         switch self {
-        case .share, .challenge, .layout, .githubRepositoryPicker, .githubProjectPicker: true
+        case .share, .challenge, .layout, .githubRepositoryPicker, .githubProjectPicker, .githubLabelPicker: true
         case .settings: false
         }
     }
@@ -118,6 +120,39 @@ private struct ChallengeEditorFixture: View {
     }
 }
 
+/// Exercise the real picker and its consent boundary without tokens, a cache or a network client.
+private struct LabelPickerFixture: View {
+    @MainActor private final class Source: LabelPickerSource {
+        let account = UUID()
+        let offlineSince: Date? = nil
+        let login: String? = "example"
+
+        func repositoryLabels(_ repository: String, session: UUID, refresh: Bool) async throws -> [RepositoryLabel] {
+            let fixture = #"{"id":42,"name":"ExampleMarker","color":"2096fa"}"#
+            return [try JSONDecoder().decode(RepositoryLabel.self, from: Data(fixture.utf8))]
+        }
+
+        func changeRepositoryLabel(_ change: RepositoryLabelChange, repository: String, session: UUID) async throws -> [RepositoryLabel] {
+            throw CancellationError()
+        }
+    }
+
+    @State private var source = Source()
+    @State private var selection: [String] = []
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                GitHubLabelPicker(source: source, repository: "example/project", selection: selection,
+                                  creating: true, readOnly: false, measuresUsage: true,
+                                  toggle: { label, selected, _ in selection = selected ? [label.name] : [] },
+                                  deleted: { _ in })
+                NavigationLink("Tagwerk verbessern") { TelemetrySettingsView() }
+            }
+        }
+    }
+}
+
 /// UI test mode only: sheets with invented data, opened over the tabs by `-TagwerkUITestScreen`.
 struct UITestSheets: ViewModifier {
     @Environment(AppEnvironment.self) private var environment
@@ -125,6 +160,8 @@ struct UITestSheets: ViewModifier {
     func body(content: Content) -> some View {
         content.sheet(item: Bindable(environment).uiTestSheet) { screen in
             switch screen {
+            case .githubLabelPicker:
+                LabelPickerFixture()
             case .githubProjectPicker:
                 ProjectPickerSheet(projects: Self.projects, linkedProjectIDs: ["PVT_1"], linkedRepository: "beispiel/app",
                                    initialSelection: ["PVT_1"]) { _ in }
@@ -145,6 +182,11 @@ struct UITestSheets: ViewModifier {
 
     private static func sharedItem(_ target: ShareTarget) -> ShareInboxItem {
         let title = "Planning the spring picnic with the whole team"
+        let args = ProcessInfo.processInfo.arguments
+        if target == .shopping, let index = args.firstIndex(of: "-TagwerkUITestShoppingText"), index + 1 < args.count,
+           let data = Data(base64Encoded: args[index + 1]), let text = String(data: data, encoding: .utf8) {
+            return ShareInboxItem(createdAt: .now, target: target, title: title, text: text)
+        }
         let text = "2 apples\n1 l milk\n2 bananas"
         let mail = MailMessage(subject: title, senderName: "Robin", bodyText: "Please bring the supplies on Friday.")
         return ShareInboxItem(createdAt: .now, target: target, title: title, text: text,

@@ -71,6 +71,16 @@
         }
       }
     },
+    "Erinnerungen konnten nicht geladen werden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load reminders."
+          }
+        }
+      }
+    },
     "Geplant mit Tagwerk" : {
       "localizations" : {
         "en" : {

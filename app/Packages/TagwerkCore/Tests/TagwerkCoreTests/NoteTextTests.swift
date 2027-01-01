@@ -16,6 +16,41 @@ struct NoteTextTests {
         #expect(NoteText.preview("") == "")
     }
 
+    @Test func searchPreviewShowsLatePlainTextInItsOriginalSpelling() {
+        let padding = String(repeating: "Ein weiterer Absatz.\n", count: 40)
+        let text = "# Reise\n" + padding + "Treffpunkt **Hauptstraße** am Café\n" + padding
+        let preview = NoteText.preview(text, matching: "REISE strasse")
+        #expect(preview.contains("Treffpunkt Hauptstraße am Café"))
+        #expect(preview.hasPrefix("…") && preview.hasSuffix("…"))
+        #expect(preview.count <= 80)
+        #expect(!preview.contains("\n"))
+    }
+
+    @Test func searchPreviewFindsTextBeyondTheDisplayedTitleEvenWithoutABody() {
+        let text = String(repeating: "Wegbeschreibung ", count: 20) + "Ausgang West"
+        #expect(NoteText.preview(text).isEmpty)
+        #expect(NoteText.preview(text, matching: "west").hasSuffix("Ausgang West"))
+
+        let crossing = String(repeating: "a", count: NoteText.maxTitleLength - 4) + " Briefkasten"
+        #expect(NoteText.preview(crossing, matching: "briefkasten").contains("Briefkasten"))
+    }
+
+    @Test func searchPreviewUsesFolderTermsIncludingSingleCharactersAndLiteralNumbers() {
+        let text = "Plan\n" + String(repeating: "Details ", count: 40) + "Raum #42 Ω"
+        for query in ["ω", "#42"] {
+            #expect(NoteText.matches(text, query: query))
+            let preview = NoteText.preview(text, matching: query)
+            #expect(preview.hasPrefix("…") && preview.hasSuffix("Raum #42 Ω"))
+        }
+    }
+
+    @Test func clearedAndTitleOnlySearchesKeepTheRegularMultilinePreview() {
+        let text = "# Reise\n\n- **Abfahrt**\n[Plan](https://example.com)\n![Bild](attachment:3F2504E0-4F89-41D3-9A0C-0305E82C3301)"
+        for query in ["", "  \n", "reise", "example", "3F2504E0"] {
+            #expect(NoteText.preview(text, matching: query) == "Abfahrt\nPlan")
+        }
+    }
+
     @Test func dayKey_roundTrips_andRejectsGarbage() {
         #expect(NoteDayKey.string(PlanDay(year: 2026, month: 11, day: 8)) == "2026-11-08")
         #expect(NoteDayKey.day("2026-11-18") == PlanDay(year: 2026, month: 11, day: 18))

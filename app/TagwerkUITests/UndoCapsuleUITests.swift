@@ -33,7 +33,7 @@ final class UndoCapsuleUITests: UITestCase {
         // Allow a restored row to reappear, then scroll until its title can actually be pressed.
         for _ in 0..<8 {
             if hittableRow(title) != nil { return }
-            if row.waitForExistence(timeout: 1), hittableRow(title) != nil { return }
+            if row.fastWaitForExistence(timeout: 1), hittableRow(title) != nil { return }
             let towardsTop = row.exists && row.frame.midY < app.frame.midY
             dragPage(towardsTop: towardsTop)
         }
@@ -80,12 +80,12 @@ final class UndoCapsuleUITests: UITestCase {
             drags += 1
         }
         XCTAssertLessThan(drags, 6, "The entry \"Erledigt\" of the row menu could not be scrolled into reach")
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after ticking off in the plan")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after ticking off in the plan")
         eventually("The ticked task is still in the day list") { self.hittableRow("UI-Test Plan Erledigt") == nil }
 
         undoButtons.firstMatch.tap()
         scrollToRow("UI-Test Plan Erledigt", message: "The task did not come back to the day it was planned for")
-        XCTAssertTrue(undoButtons.firstMatch.waitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
     }
 
     /// The owner's second case: a repeating reminder moves on to its next date when it is ticked off; "Rückgängig" puts the earlier
@@ -100,7 +100,7 @@ final class UndoCapsuleUITests: UITestCase {
 
         row.swipeRight()
         tapButton("Erledigt")
-        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after ticking off")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule after ticking off")
 
         // One capsule on the topmost surface, whichever tab is shown.
         tab("Planen")
@@ -119,16 +119,16 @@ final class UndoCapsuleUITests: UITestCase {
         createLocalTask("UI-Test Suche Erledigt")
         openSearch(typing: "Suche Erledigt")
         let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Suche Erledigt")].firstMatch
-        XCTAssertTrue(hit.waitForExistence(timeout: 20), "The task is not among the hits")
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: 20), "The task is not among the hits")
         hit.press(forDuration: 1.0)
         onScreen(label: "Erledigt").tap()
 
         let undo = undoButtons.firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "No capsule inside the search sheet")
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout), "No capsule inside the search sheet")
         XCTAssertTrue(undo.isHittable, "The capsule is hidden behind the search sheet")
         try Self.exportLayout(app, screen: "Suche › Rückgängig")
         undo.tap()
-        XCTAssertTrue(undoButtons.firstMatch.waitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
+        XCTAssertTrue(undoButtons.firstMatch.fastWaitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
 
         // The task is open again: its menu offers "Erledigt" once more.
         hit.press(forDuration: 1.0)
@@ -142,14 +142,14 @@ final class UndoCapsuleUITests: UITestCase {
         waitFor("Sprechstunde")
         tab("Aufgaben")
         let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")]
-        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout), "The task row is missing")
+        XCTAssertTrue(task.fastWaitForExistence(timeout: Self.timeout), "The task row is missing")
         dragPage(towardsTop: false)
         let save = app.buttons["Sichern"].firstMatch
         var attempts = 0
         while !save.exists && attempts < 3 {
             if !task.isHittable { dragPage(towardsTop: false) }
             if task.isHittable { task.tap() }
-            _ = save.waitForExistence(timeout: Self.timeout / 2)
+            _ = save.fastWaitForExistence(timeout: Self.timeout / 2)
             attempts += 1
         }
         XCTAssertTrue(save.exists, "The task editor did not open")
@@ -160,17 +160,17 @@ final class UndoCapsuleUITests: UITestCase {
         tab("Planen")
 
         let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The time block is not in the day")
+        XCTAssertTrue(block.fastWaitForExistence(timeout: Self.timeout), "The time block is not in the day")
         block.tap()
         let done = app.buttons["Erledigt"].firstMatch
         scrollTo(done)
         done.tap()
 
         let undo = undoButtons.firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "No capsule inside the sheet of the time block")
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout), "No capsule inside the sheet of the time block")
         XCTAssertTrue(undo.isHittable, "The capsule is hidden behind the sheet")
         undo.tap()
-        XCTAssertTrue(app.buttons["Aufgabe zeigen"].firstMatch.waitForExistence(timeout: Self.timeout),
+        XCTAssertTrue(app.buttons["Aufgabe zeigen"].firstMatch.fastWaitForExistence(timeout: Self.timeout),
                       "The task did not come back into the sheet of the block")
     }
 }

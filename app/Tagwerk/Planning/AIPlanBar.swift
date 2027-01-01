@@ -432,15 +432,23 @@ enum SuggestionText {
 
     private static func times(_ suggestion: PlanSuggestion, calendar: Calendar, locale: Locale = .current) -> (from: String, to: String)? {
         guard let start = suggestion.startMinutes else { return nil }
-        let end = suggestion.kind == .dayChange ? suggestion.endMinutes : suggestion.minutes.map { start + $0 }
-        guard let end else { return nil }
-        return (DateText.time(minutes: start, calendar: calendar, locale: locale),
-                DateText.time(minutes: end == 24 * 60 ? 0 : end, calendar: calendar, locale: locale))
+        if suggestion.kind == .dayChange {
+            guard let end = suggestion.endMinutes else { return nil }
+            return (DateText.time(minutes: start, calendar: calendar, locale: locale),
+                    DateText.time(minutes: end == 24 * 60 ? 0 : end, calendar: calendar, locale: locale))
+        }
+        // Match block creation: the start is a local clock reading, the duration is elapsed time.
+        guard let minutes = suggestion.minutes else { return nil }
+        let from = suggestion.day.date(wallMinutes: start, calendar: calendar)
+        let to = from.addingTimeInterval(TimeInterval(minutes) * 60)
+        return (DateText.time(from, calendar: calendar, locale: locale),
+                DateText.time(to, calendar: calendar, locale: locale))
     }
 
     /// Head line of the sheet: "Vorschlag · Mi 18. Nov. · 18:00 bis 18:45", "von Mi 18. nach Fr 20.".
     static func sheetWhen(_ suggestion: PlanSuggestion, calendar: Calendar) -> String {
-        let date = suggestion.day.startDate(in: calendar).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated)
+        let date = suggestion.day.startDate(in: calendar).formatted(style)
         switch suggestion.kind {
         case .move:
             let to = SuggestionFacts.weekdayDay(suggestion.day, calendar: calendar)

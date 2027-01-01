@@ -34,8 +34,11 @@ struct NewEventSheet: View {
         } else if !usingTagwerkEditor, environment.gateway.calendarAccessState == .fullAccess, !model.writableCalendars.isEmpty {
             ProgressView().onAppear {
                 guard request == nil else { return }
+                guard let pair = environment.gateway.eventForSystemEditor(id: nil, draft: draft) else {
+                    dismiss()
+                    return
+                }
                 creation = AppTelemetry.client.begin()
-                let pair = environment.gateway.eventForSystemEditor(id: nil, draft: draft)
                 request = SystemEditorRequest(store: pair.store, event: pair.event)
             }
         } else {
@@ -169,7 +172,7 @@ struct EventEditSheet: View {
                     WrappingTextLabel(text: String(localized: "Notiz"), style: .headline).accessibilityAddTraits(.isHeader)
                 }
                 Section {
-                    ReminderSelectionRows(model: reminderList, subject: .event, defaultSwitchTitle: nil, customTitle: "Hinweis hinzufügen",
+                    ReminderSelectionRows(model: reminderList, subject: .event, measuresUsage: true, defaultSwitchTitle: nil, customTitle: "Hinweis hinzufügen",
                                           calendar: model.calendar, calendarAlarmStart: draft.start)
                 } header: {
                     WrappingTextLabel(text: String(localized: "Hinweise im Kalender"), style: .headline).accessibilityAddTraits(.isHeader)
@@ -422,7 +425,10 @@ struct EventEditSheet: View {
     private func openSystemEditor() {
         guard hasValidRange else { return }
         draft.alarms = alarmsToWrite()
-        let pair = environment.gateway.eventForSystemEditor(id: existing?.id, draft: draft)
+        guard let pair = environment.gateway.eventForSystemEditor(id: existing?.id, draft: draft) else {
+            saveError = TaskListModel.message(for: TaskWriteError.notFound)
+            return
+        }
         systemEditor = SystemEditorRequest(store: pair.store, event: pair.event)
     }
 }

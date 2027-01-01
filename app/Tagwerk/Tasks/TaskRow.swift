@@ -107,7 +107,7 @@ struct TaskRow: View {
 
     private var completionActionName: Text {
         if isReadOnly { return item.id.source == .jira ? Text("Nur lesbar, Jira offline") : Text("Nur lesbar, GitHub offline") }
-        if !item.canToggleCompletion { return Text("Jira-Workflow anzeigen") }
+        if !item.canToggleCompletion { return item.id.source == .github ? Text("Issue öffnen") : Text("Jira-Workflow anzeigen") }
         return Text("Erledigt")
     }
 

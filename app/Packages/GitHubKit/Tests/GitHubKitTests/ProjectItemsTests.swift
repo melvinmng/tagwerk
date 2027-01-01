@@ -285,16 +285,21 @@ struct ProjectItemsTests {
         #expect(item.itemID == nil && item.fieldValues.isEmpty && item.priority == nil)
     }
 
-    /// The task list reads issues with these selections; a richer selection would make every refresh more expensive.
-    @Test func assignedIssuesQuery_isUnchanged() {
+    /// Inbox actions need issue capabilities but must not pull the board view or its expanded fields into every refresh.
+    @Test func taskQueriesReadIssueCapabilitiesWithoutBoardMetadata() {
         for selection in [ProjectsQuery.fieldValuesSelection, ProjectsQuery.fieldsSelection] {
             for fragment in ["optionId", "views", "iterationId", "color", "ProjectV2ItemFieldTextValue"] {
                 #expect(!selection.contains(fragment), "the task list must not ask for \(fragment)")
             }
         }
-        for query in [ProjectsQuery.assignedIssues, ProjectsQuery.issueNode, ProjectsQuery.viewerProjects] {
+        let issues = [ProjectsQuery.assignedIssues, ProjectsQuery.issueNode, ProjectsQuery.issueNodes]
+        for query in issues + [ProjectsQuery.viewerProjects] {
             #expect(!query.contains("boardFieldValues") && !query.contains("fieldValues(first: 50)"))
-            #expect(!query.contains("viewerCanClose") && !query.contains("optionId"))
+            #expect(!query.contains("optionId") && !query.contains("closedByPullRequestsReferences"))
+        }
+        for field in ["viewerCanClose", "viewerCanReopen", "viewerCanAssign", "stateReason"] {
+            #expect(!ProjectsQuery.viewerProjects.contains(field))
+            for query in issues { #expect(query.components(separatedBy: field).count == 2) }
         }
     }
 

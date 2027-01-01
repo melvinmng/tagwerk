@@ -26,7 +26,7 @@
 - Schreibende Assistenten-Funktionen laufen erst nach „Bestätigen“ (`AppTools.readTools` enthält nur `list_shopping`).
 - Kurzbefehl im Hintergrund braucht nur Gateway, Einstellungen, Kategorien und R3/R4: kein KI-Aufruf, kein Netz, keine geladene Aufgabenliste.
 - Kein neuer Tab, kein neuer Knopf oben rechts in „Planen“ und „Aufgaben“, kein Widget, keine neuen Mitteilungen.
-- Grenzen aus der Spec: 20 Artikel je Eingabe, Name höchstens 80 Zeichen, „Erledigt“ = 7 × 24 h ab jetzt, höchstens 30 Kategorien, Kategoriename 1–30 Zeichen, ChatGPT-Sortierung höchstens 60 Artikel und 3 neue Kategorien, Zeitgrenze 30 s, `list_shopping` höchstens 100 offene, `update_shopping` je höchstens 30, Notiztitel höchstens 60 Zeichen, automatisches Speichern entprellt 0,5 s.
+- Grenzen aus der Spec: Name höchstens 80 Zeichen, „Erledigt“ = 7 × 24 h ab jetzt, höchstens 30 Kategorien, Kategoriename 1–30 Zeichen, ChatGPT-Sortierung höchstens 60 Artikel und 3 neue Kategorien, Zeitgrenze 30 s, `list_shopping` höchstens 100 offene, `update_shopping` höchstens 30 beim Abhaken, Notiztitel höchstens 60 Zeichen, automatisches Speichern entprellt 0,5 s.
 - Code-Bezeichner, Kommentare, Log- und Testmeldungen englisch. Nutzertexte deutsch im Quelltext, englisch im Katalog (Tabelle Spec §5.10); Pakettexte mit `bundle: .module`.
 - Tests laufen deutsch (`-testLanguage de -testRegion DE`); Gesamtlauf `app/test-all.sh` (schließt `check-strings.py --require-english` und `sync-strings.sh --check` ein).
 - Commits: englisch, konventionell (`feat: …`, `fix: …`, `test: …`, `docs: …`), kein Hinweis auf KI-Werkzeuge, kein `Co-Authored-By`.
@@ -71,7 +71,7 @@ Eingaben und Zustände, die die Spec nahelegt, aber keine ihrer Testzeilen (§8)
 | A2 | §5.1: `ShoppingModel` lädt „bei Meldungen aus `EventKitGateway.changes`“; §5.4 ebenso für die Seite | `changes` verträgt nur einen Verbraucher | `ShoppingModel` liest den Strom nicht selbst. `AppEnvironment.startObservingChanges()` ruft zusätzlich `shopping.reload()`; die Seite beobachtet das Modell. Entprellung entfällt, weil der Strom schon auf den neuesten Wert puffert |
 | A3 | §8 verlangt Tests für `ShoppingModel`, `IntentServices.addToShopping`, Wochenrückblick | `AppEnvironment` erzeugt `EventKitGateway()` fest; im Simulator ohne Zugriff | `AppEnvironment.init` bekommt `reminderStore: (any ReminderStore)? = nil` (Standard: das Gateway); neuer App-Fake `InMemoryReminderStore` (Task 4) |
 | A4 | R6 Nr. 1: gelernte Zuordnung gilt, „wenn ihre Kategorie noch existiert“; §5.4: von Hand lässt sich auch „Sonstiges“ wählen | `ShoppingAssignment.categoryID` ist optional; „Sonstiges“ ist keine Kategorie (R7) | Eine Zuordnung mit `categoryID == nil` bedeutet „von Hand nach Sonstiges“ und schlägt das Wörterbuch. Sonst würde die Handwahl „Sonstiges“ nie halten |
-| A5 | R3 Nr. 4: `parse(_:) -> [ParsedItem]`, „die Oberfläche meldet“ das Abschneiden | Aus der Rückgabe allein ist das Abschneiden nicht erkennbar | `parse(_:)` bleibt wie in der Spec; zusätzlich `parseAll(_:) -> ParseResult` mit `droppedCount` |
+| A5 | R3 Nr. 4 | Alle Artikel verarbeiten | `entries` erhält die Eingabe für erneute Versuche |
 | A6 | R1: „Mitteilungen neu planen“ beim Wechsel der Liste | Mitteilungen und Snapshot folgen `taskList.items` schon über `Observations` (`AppEnvironment.swift:316–333, 401–433`) | `setShoppingList(_:)` ruft `scheduleSoon()` und `scheduleSnapshot()` trotzdem ausdrücklich; doppelte Auslösung ist durch die vorhandene Entprellung unschädlich |
 
 Keine Entscheidung der Spec wird damit geändert.
@@ -384,11 +384,8 @@ public enum ShoppingName {
 }
 public struct ParsedItem: Sendable, Hashable { public var name: String; public var quantity: String? }
 public enum ShoppingInputParser {
-    public static let maxItems = 20
     public static let maxNameLength = 80
-    public struct ParseResult: Sendable, Equatable { public var items: [ParsedItem]; public var droppedCount: Int }
-    public static func parseAll(_ text: String) -> ParseResult
-    public static func parse(_ text: String) -> [ParsedItem]          // parseAll(text).items
+    public static func parse(_ text: String) -> [ParsedItem]
 }
 public struct ShoppingItem: Sendable, Hashable, Identifiable {
     public var id: String, name: String, quantity: String?, isCompleted: Bool
@@ -434,9 +431,9 @@ public struct ShoppingItem: Sendable, Hashable, Identifiable {
     #expect(ShoppingInputParser.parse("2") == [ParsedItem(name: "2", quantity: nil)])
     #expect(ShoppingInputParser.parse("500 g") == [ParsedItem(name: "500 g", quantity: nil)])
 }
-@Test func parseAll_keepsTwentyAndCountsTheRest() {
-    let result = ShoppingInputParser.parseAll((1...23).map { "Artikel\($0)" }.joined(separator: ","))
-    #expect(result.items.count == 20 && result.droppedCount == 3)
+@Test func parse_keepsAllItems() {
+    let result = ShoppingInputParser.parse((1...23).map { "Artikel\($0)" }.joined(separator: ","))
+    #expect(result.count == 23)
 }
 @Test func quantityFromNotes_firstLineAndLongFlag() {
     #expect(ShoppingItem.quantity(fromNotes: nil) == (nil, false))
@@ -759,8 +756,8 @@ enum ShoppingInput {
     /// Chips are shown for more than one parsed item or dictated text; a single typed item is added directly.
     static func needsPreview(items: [ParsedItem], wasDictated: Bool) -> Bool
     /// "3 hinzugefügt" · "Eier steht schon drauf" · "Kaffee wieder geöffnet"; several parts joined with " · ";
-    /// a failure appends `errorMessage`; `droppedCount > 0` appends "Höchstens 20 Artikel auf einmal".
-    static func feedback(_ report: ShoppingModel.AddReport, droppedCount: Int) -> String
+    /// a failure appends `errorMessage`; `remainingCount > 0` appends "3 im Entwurf".
+    static func feedback(_ report: ShoppingModel.AddReport, remainingCount: Int) -> String
     static func chipTitle(_ item: ParsedItem) -> String              // "＋ 2 Zwiebeln", "＋ Kaffee"
 }
 ```
@@ -775,11 +772,11 @@ enum ShoppingInput {
     #expect(ShoppingInput.needsPreview(items: one + one, wasDictated: false))
 }
 @Test func feedback_texts() {
-    #expect(ShoppingInput.feedback(.init(added: ["Kaffee", "Reis", "Zwiebeln"]), droppedCount: 0) == "3 hinzugefügt")
-    #expect(ShoppingInput.feedback(.init(alreadyOnList: ["Eier"]), droppedCount: 0) == "Eier steht schon drauf")
-    #expect(ShoppingInput.feedback(.init(reopened: ["Kaffee"]), droppedCount: 0) == "Kaffee wieder geöffnet")
-    #expect(ShoppingInput.feedback(.init(added: ["Reis"], alreadyOnList: ["Eier"]), droppedCount: 3)
-            == "1 hinzugefügt · Eier steht schon drauf · Höchstens 20 Artikel auf einmal")
+    #expect(ShoppingInput.feedback(.init(added: ["Kaffee", "Reis", "Zwiebeln"]), remainingCount: 0) == "3 hinzugefügt")
+    #expect(ShoppingInput.feedback(.init(alreadyOnList: ["Eier"]), remainingCount: 0) == "Eier steht schon drauf")
+    #expect(ShoppingInput.feedback(.init(reopened: ["Kaffee"]), remainingCount: 0) == "Kaffee wieder geöffnet")
+    #expect(ShoppingInput.feedback(.init(added: ["Reis"], alreadyOnList: ["Eier"]), remainingCount: 3)
+            == "1 hinzugefügt · Eier steht schon drauf · 3 im Entwurf")
 }
 @Test func chipTitle_showsQuantityBeforeName() {
     #expect(ShoppingInput.chipTitle(ParsedItem(name: "Zwiebeln", quantity: "2")) == "＋ 2 Zwiebeln")
@@ -1176,7 +1173,7 @@ extension NotesListView {
 - Test: `Packages/TagwerkCore/Tests/TagwerkCoreTests/AppRouteTests.swift`, `TagwerkTests/AppRouterTests.swift`, `TagwerkTests/IntentServicesTests.swift` (ergänzen)
 
 **Interfaces:**
-- Consumes: `ShoppingModel.add`, `ShoppingInputParser.parseAll` (Tasks 5, 8); `TasksDestination`, `tasksPath` (Task 11); `AppEnvironment.init(…reminderStore:)` (Task 4).
+- Consumes: `ShoppingModel.add`, `ShoppingInputParser.parse` (Tasks 5, 8); `TasksDestination`, `tasksPath` (Task 11); `AppEnvironment.init(…reminderStore:)` (Task 4).
 - Produces:
   - `AppRoute.shopping = "shopping"`
   - `AppEnvironment.openShopping()`: `tasksPath = [settings.shoppingListID == nil ? .shoppingSettings : .shopping]`, `requestedTab = 1`
@@ -1218,7 +1215,7 @@ extension NotesListView {
 ```
 
 - [x] **Schritt 2:** Die drei Suiten ausführen. Erwartet: Übersetzungsfehler.
-- [x] **Schritt 3: Umsetzen.** `AppRouter.open`: `.shopping` ohne Prefill. `RootView.openRouterTarget()`: `case .shopping: environment.openShopping()`. `addToShopping`: `await environment.shopping.reload()`, Zustände `.accessDenied`/`.noList`/`.listMissing` → Texte oben (`.listMissing` wie `.noList`), sonst `parseAll` → `add` → Antwort; „wieder geöffnet“ zählt in der Antwort als hinzugefügt; bei `failed` der Satz „Das hat nicht geklappt: %@“ mit `errorMessage`. Kein Aufruf von `taskList`, `planning`, `ai`. Fällt Spike S4 durch: `supportedModes = .foreground(.immediate)`. Zwei `AppShortcut`-Einträge in `TagwerkShortcuts`; zwei Zeilen in `CaptureSettingsView` (`phrase("Auf die Einkaufsliste in Tagwerk", "Fügt Artikel hinzu, ohne Tagwerk zu öffnen")`, `phrase("Einkaufsliste in Tagwerk zeigen", "Öffnet die Einkaufsliste")`).
+- [x] **Schritt 3: Umsetzen.** `AppRouter.open`: `.shopping` ohne Prefill. `RootView.openRouterTarget()`: `case .shopping: environment.openShopping()`. `addToShopping`: `await environment.shopping.reload()`, Zustände `.accessDenied`/`.noList`/`.listMissing` → Texte oben (`.listMissing` wie `.noList`), sonst `parse` → `add` → Antwort; „wieder geöffnet“ zählt in der Antwort als hinzugefügt; bei `failed` der Satz „Das hat nicht geklappt: %@“ mit `errorMessage`. Kein Aufruf von `taskList`, `planning`, `ai`. Fällt Spike S4 durch: `supportedModes = .foreground(.immediate)`. Zwei `AppShortcut`-Einträge in `TagwerkShortcuts`; zwei Zeilen in `CaptureSettingsView` (`phrase("Auf die Einkaufsliste in Tagwerk", "Fügt Artikel hinzu, ohne Tagwerk zu öffnen")`, `phrase("Einkaufsliste in Tagwerk zeigen", "Öffnet die Einkaufsliste")`).
 - [x] **Schritt 4:** `AppRouteTests`, `AppRouterTests`, `IntentServicesTests` und `app/test-all.sh`. Erwartet: grün (auch `AppShortcuts.xcstrings` mit englischen Sätzen).
 - [x] **Schritt 5:** Commit: `git add app && git commit -m "feat: add shopping list shortcuts and deep link"`
 

@@ -2,6 +2,30 @@ import RemindersKit
 import SwiftUI
 import TagwerkCore
 
+/// One submission per sheet. Claim the tap synchronously and stay locked through dismissal.
+@MainActor @Observable
+final class BlockDuplication {
+    private(set) var isSubmitting = false
+    private(set) var errorMessage: String?
+
+    @discardableResult
+    func submit(_ block: CalendarEvent, target: Range<Int>, model: PlanningModel,
+                onSuccess: @escaping () -> Void) -> Task<Void, Never>? {
+        guard !isSubmitting else { return nil }
+        isSubmitting = true
+        errorMessage = nil
+        return Task {
+            do {
+                try await model.duplicateBlock(block, target: target)
+                onSuccess()
+            } catch {
+                errorMessage = TaskListModel.message(for: error)
+                isSubmitting = false
+            }
+        }
+    }
+}
+
 /// One sheet for events, Tagwerk blocks and the lunch break (design §13.15 U1): head, start and end,
 /// "Zählt als", task and actions in the same order; locked rows stay visible and say why.
 struct EntrySheet: View {
@@ -25,6 +49,7 @@ struct EntrySheet: View {
     @State private var showingStaleEventLink = false
     @State private var editing = false
     @State private var usingTemplate = false
+    @State private var duplication = BlockDuplication()
     @State private var movingDay = false
     @State private var askingDelete = false
     @State private var pendingSeriesChange: SeriesChange?
@@ -71,10 +96,11 @@ struct EntrySheet: View {
                 }
             }
         }
+        .disabled(duplication.isSubmitting)
         // "Erledigt" for the linked task leaves the sheet open: the capsule with "Rückgängig" belongs inside it.
         .undoCapsuleHost(.sheet)
         // Unsaved changes of the page "Erinnerungen" would be lost or written without the question for a series.
-        .interactiveDismissDisabled(eventReminders?.hasChanges == true || timeDraft != nil)
+        .interactiveDismissDisabled(duplication.isSubmitting || eventReminders?.hasChanges == true || timeDraft != nil)
         .formSheetPresentation()
     }
 
@@ -200,7 +226,10 @@ struct EntrySheet: View {
                     dismiss()
                     onShowTask(task.id)
                 }
-                Button("Erledigt") { Task { await model.taskList.complete(task.id); await model.reload() } }
+                Button("Erledigt") {
+                    AppTelemetry.client.record(.tasksComplete)
+                    Task { await model.taskList.complete(task.id); await model.reload() }
+                }
                 if model.linkOrigin(eventID: event.id) == .manual {
                     Button("Verknüpfung lösen", role: .destructive) { Task { await model.unlink(eventID: event.id) } }
                 }
@@ -239,6 +268,10 @@ struct EntrySheet: View {
                 if isBlock { FocusStartButton(block: event) } else { FocusStartButton(task: linked) }
             }
             if isBlock && model.linkedTask(eventID: event.id) != nil { duplicateRow(event) }
+            // Keep the failure visible even if the reload removed the task link and its button.
+            if let message = duplication.errorMessage {
+                Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
+            }
             if isBlock { Button("Auf anderen Tag …") { movingDay = true } }
             if event.isEditable && !event.isInvitation {
                 Button("Bearbeiten …") { editing = true }
@@ -387,6 +420,7 @@ struct EntrySheet: View {
     /// Writes the alarms with the current state of the event, so a version changed in the meantime causes no conflict.
     private func saveReminders(span: EventSpan) {
         guard !savingReminders, let reminders = eventReminders else { return }
+        AppTelemetry.client.record(.eventsRemind)
         savingReminders = true
         let notificationsChanged = reminders.notificationsChanged
         let addsNotifications = reminders.addsNotifications
@@ -443,6 +477,7 @@ struct EntrySheet: View {
     }
 
     private func setMarked(_ event: CalendarEvent, _ mark: Bool) {
+        AppTelemetry.client.record(.eventsDeadline)
         if mark {
             if event.isRecurring { askingMarkSeries = true } else { Task { await model.markDeadline(event, series: false) } }
         } else if model.needsUnmarkConfirmation(event) {
@@ -485,6 +520,7 @@ struct EntrySheet: View {
 
     private func writeTime(_ draft: EventDraft, event: CalendarEvent, span: EventSpan) {
         guard !savingTime, draft.end > draft.start else { return }
+        AppTelemetry.client.record(.eventsTime)
         savingTime = true
         Task {
             defer { savingTime = false }
@@ -525,6 +561,7 @@ struct EntrySheet: View {
     }
 
     private func delete(_ event: CalendarEvent, _ span: EventSpan) {
+        AppTelemetry.client.record(.eventsDelete)
         Task {
             await model.deleteEvent(event, span: span)
             dismiss()
@@ -704,7 +741,7 @@ struct EntrySheet: View {
         if let target = model.duplicateTarget(for: event) {
             let start = Self.duplicateStartText(blockStart: event.start, target: target, calendar: model.calendar)
             Button {
-                Task { await model.duplicateBlock(event); dismiss() }
+                duplication.submit(event, target: target, model: model) { dismiss() }
             } label: {
                 LabeledContent("Duplizieren") {
                     Text(verbatim: "\(start) · \(CapacityText.duration(target.count))")
@@ -743,7 +780,9 @@ struct TaskLinkPicker: View {
                     await model.link(eventID: eventID, to: task.id)
                     onDone()
                 }
-            } label: { TaskChoiceLabel(task: task, symbol: "link") }
+            } label: {
+                TaskChoiceLabel(task: task, symbol: "link", titleOverride: BlockPlanner.blockTitle(for: task))
+            }
             .foregroundStyle(.primary)
         }
         .overlay {
@@ -753,7 +792,7 @@ struct TaskLinkPicker: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .adaptiveListSearch(text: $search, prompt: Text("Titel, Liste, Unterprojekt"))
+        .adaptiveListSearch(text: $search, prompt: Text("Titel, Liste, #42 oder ABC-7"))
         .navigationTitle("Aufgabe wählen")
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()

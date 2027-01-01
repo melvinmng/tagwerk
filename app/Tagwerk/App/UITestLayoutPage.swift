@@ -16,7 +16,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case experimentResults, experimentMarkedResults
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
-    case shoppingChanges, table, collection, focusWeek, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
+    case shoppingChanges, table, collection, focusWeek, focusSearchWeeks, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
     case financeIntro, noteLock, noteConsent, assistantNotes, sortConsent, translateConsent, mailConsent, parked, parkedRetention
 }
 
@@ -98,8 +98,10 @@ struct UITestLayoutSheet: View {
             payload: books ? .bibleStudy([]) : .journal(NotionJournalPlan(entries: [], skipped: [])),
             counts: NotionImportPreview(newCount: 2, conflictCount: 1, alreadyImportedCount: 1), foundCount: 5,
             firstDay: books ? nil : day.adding(days: -5, calendar: planning.calendar), lastDay: books ? nil : day,
-            leftOutTitles: ["An entry without a date or book association"], conflicts: books ? [] : [conflict])
-        let summary = NotionImportModel.Summary(created: 2, appended: 1, skipped: 2, leftOutTitles: review.leftOutTitles)
+            leftOutTitles: ["An entry without a date or book association"], conflicts: books ? [] : [conflict],
+            fileIssues: .init(tooLarge: 1, unreadable: 2, invalidEncoding: 3))
+        let summary = NotionImportModel.Summary(created: 2, appended: 1, skipped: 2, leftOutTitles: review.leftOutTitles,
+                                                fileIssues: review.fileIssues)
         return NotionImportModel(store: environment.notes, calendar: planning.calendar, target: books ? .bibleStudy : .journal,
                                  layoutPhase: page == .importSummary ? .done(summary) : .preview(review))
     }
@@ -179,8 +181,7 @@ struct UITestLayoutSheet: View {
                                                 category: "Produce", alreadyOnList: false)
             RecipeRowEditor(row: RecipeRow(candidate: item), categories: ["Produce", "Dairy", "Frozen foods"]) { _ in }
         case .workingHours:
-            DayOverrideSheet(day: planning.today, calendar: planning.calendar,
-                             current: planning.workHours(on: planning.today)) { _ in }
+            DayOverrideSheet(day: planning.today, model: planning) { _ in }
         case .moveBlock:
             BlockDaySheet(block: event, model: planning)
         case .prepare:
@@ -323,7 +324,20 @@ struct UITestLayoutSheet: View {
                  "Complete the quarterly progress report for the entire project", .completed(.four), 50 * 60),
                 (monday.addingTimeInterval(83 * 3600 - 5400), monday.addingTimeInterval(83 * 3600), "Reading", .completed(.five), 5400)
             ]
-            NavigationStack { FocusCollectionList(weeks: FocusCollection.weeks(sessionDetails: sessions, calendar: calendar)) }
+            NavigationStack {
+                FocusCollectionList(weeks: FocusCollection.weeks(sessionDetails: sessions, calendar: calendar), now: planning.now)
+            }
+        case .focusSearchWeeks:
+            let calendar = Calendar.tagwerk
+            let reference = calendar.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 12))!
+            let sessions: [FocusCollection.Session] = [
+                (nil, reference, "Notes January", .completed(.two), 15 * 60),
+                (nil, calendar.date(byAdding: .day, value: -5, to: reference)!, "Notes December", .completed(.one), 8 * 60),
+                (nil, calendar.date(byAdding: .day, value: -12, to: reference)!, "Notes archive", .completed(.one), 4 * 60)
+            ]
+            NavigationStack {
+                FocusCollectionList(weeks: FocusCollection.weeks(sessionDetails: sessions, calendar: calendar), now: { reference })
+            }
         case .filters:
             NavigationStack { FocusFilterGuideView() }
         case .calculator:

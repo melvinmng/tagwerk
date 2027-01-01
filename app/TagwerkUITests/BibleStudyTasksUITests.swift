@@ -11,10 +11,10 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
     private func startSessionWithCheckbox(file: StaticString = #filePath, line: UInt = #line) {
         startSuggestedSession(file: file, line: line)
         let editor = app.textViews.firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout), "The note of the session has no text view", file: file, line: line)
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout), "The note of the session has no text view", file: file, line: line)
         editor.tap()
         // Typing before the text view has the focus loses keystrokes, and "Fertig" then closes an editor without the checkbox line.
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout), "The text view did not take the focus", file: file, line: line)
+        XCTAssertTrue(app.keyboards.firstMatch.fastWaitForExistence(timeout: Self.timeout), "The text view did not take the focus", file: file, line: line)
         // The tap puts the cursor where it lands, so the checkbox starts on a line of its own whatever came before.
         editor.typeText("\n- [ ] nochmal lesen")
         eventually("The checkbox line did not reach the text view", file: file, line: line) {
@@ -36,19 +36,19 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
     /// A long press on the box of the first checkbox offers "Als Aufgabe anlegen"; the hint comes before the sheet.
     private func askForTaskOnFirstCheckbox(file: StaticString = #filePath, line: UInt = #line) {
         let box = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d", XCUIElement.ElementType.switch.rawValue)).firstMatch
-        XCTAssertTrue(box.waitForExistence(timeout: Self.pageTimeout), "The checkbox is missing", file: file, line: line)
+        XCTAssertTrue(box.fastWaitForExistence(timeout: Self.pageTimeout), "The checkbox is missing", file: file, line: line)
         box.press(forDuration: 1.0)
         let action = app.buttons["Als Aufgabe anlegen"].firstMatch
         // The first press can land right after the page was painted. On a loaded runner it then only focused the checkbox and no
         // menu opened (run 48415225224, load above 100: the switch was "Focused", the menu never came); a second press on the same,
         // now settled page opens it. A press that did open the menu is not repeated.
-        if !action.waitForExistence(timeout: Self.timeout) {
+        if !action.fastWaitForExistence(timeout: Self.timeout) {
             box.press(forDuration: 1.0)
         }
-        XCTAssertTrue(action.waitForExistence(timeout: Self.timeout), "The long press did not open the menu of the checkbox", file: file, line: line)
+        XCTAssertTrue(action.fastWaitForExistence(timeout: Self.timeout), "The long press did not open the menu of the checkbox", file: file, line: line)
         action.tap()
         XCTAssertTrue(app.staticTexts["Der Titel wird eine normale Aufgabe und ist dann nicht mehr privat (Erinnerungen, Assistent)."]
-            .waitForExistence(timeout: Self.timeout), "The hint about the private title is missing", file: file, line: line)
+            .fastWaitForExistence(timeout: Self.timeout), "The hint about the private title is missing", file: file, line: line)
         tapButton("Weiter", file: file, line: line)
     }
 
@@ -59,7 +59,7 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
         askForTaskOnFirstCheckbox()
         try Self.exportLayout(app, screen: "Bible Study › Aufgabe aus der Checkliste")
         tapButton("Hinzufügen")
-        XCTAssertTrue(pageText("→ Aufgabe").waitForExistence(timeout: Self.pageTimeout), "The line was not marked")
+        XCTAssertTrue(pageText("→ Aufgabe").fastWaitForExistence(timeout: Self.pageTimeout), "The line was not marked")
         try Self.exportLayout(app, screen: "Bible Study › Verknüpfte Aufgabe")
     }
 
@@ -68,7 +68,7 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
         startSessionWithCheckbox()
         askForTaskOnFirstCheckbox()
         tapButton("Abbrechen")
-        XCTAssertTrue(pageText("nochmal lesen").waitForExistence(timeout: Self.pageTimeout), "The page did not come back after cancelling")
+        XCTAssertTrue(pageText("nochmal lesen").fastWaitForExistence(timeout: Self.pageTimeout), "The page did not come back after cancelling")
         XCTAssertFalse(pageText("→ Aufgabe").exists, "The line was marked although no task was created")
     }
 
@@ -76,17 +76,17 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
     func testBarButtonCreatesTaskFromCheckboxLineAtCursor() {
         startSuggestedSession()
         let editor = app.textViews.firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout), "The note of the session has no text view")
+        XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout), "The note of the session has no text view")
         editor.tap()
         editor.typeText("\nnur Text")
         let button = app.buttons[AccessibilityID.NoteEditor.checkboxTaskButton]
-        XCTAssertTrue(button.waitForExistence(timeout: Self.timeout), "The bar has no \"Als Aufgabe\"")
+        XCTAssertTrue(button.fastWaitForExistence(timeout: Self.timeout), "The bar has no \"Als Aufgabe\"")
         XCTAssertFalse(button.isEnabled, "\"Als Aufgabe\" must be disabled in a line without a checkbox")
         editor.typeText("\n- [ ] nochmal lesen")
         eventually("\"Als Aufgabe\" did not get enabled in the checkbox line") { button.isEnabled }
         button.tap()
         XCTAssertTrue(app.staticTexts["Der Titel wird eine normale Aufgabe und ist dann nicht mehr privat (Erinnerungen, Assistent)."]
-            .waitForExistence(timeout: Self.timeout), "The hint about the private title is missing")
+            .fastWaitForExistence(timeout: Self.timeout), "The hint about the private title is missing")
         tapButton("Weiter")
         tapButton("Hinzufügen")
         eventually("The line was not marked") { (app.textViews.firstMatch.value as? String)?.contains("nochmal lesen → Aufgabe") == true }
@@ -102,9 +102,9 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
         startSuggestedSession()
         XCTAssertFalse(capsule.exists, "The note shows the bar of the session itself; the capsule must not repeat it")
         tab("Planen")
-        XCTAssertTrue(capsule.waitForExistence(timeout: Self.timeout), "The capsule of the running session is missing in another tab")
+        XCTAssertTrue(capsule.fastWaitForExistence(timeout: Self.timeout), "The capsule of the running session is missing in another tab")
         capsule.tap()
-        XCTAssertTrue(app.buttons["bibleSession.complete"].waitForExistence(timeout: Self.timeout), "The capsule did not lead back into the note")
+        XCTAssertTrue(app.buttons["bibleSession.complete"].fastWaitForExistence(timeout: Self.timeout), "The capsule did not lead back into the note")
         waitUntilGone(capsule)
     }
 
@@ -118,9 +118,9 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
     func testTasksRowOpensTheStartSheet() {
         tab("Plugins")
         let row = app.buttons["tasks.bibleStudy"]
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The row \"Bible Study\" is missing in Aufgaben")
+        XCTAssertTrue(row.fastWaitForExistence(timeout: Self.timeout), "The row \"Bible Study\" is missing in Aufgaben")
         row.tap()
-        XCTAssertTrue(app.navigationBars["Bible Study starten"].waitForExistence(timeout: Self.timeout), "The start sheet did not open")
+        XCTAssertTrue(app.navigationBars["Bible Study starten"].fastWaitForExistence(timeout: Self.timeout), "The start sheet did not open")
     }
 
     /// 1B: with a session running the row leads into its note.
@@ -129,6 +129,6 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
         // Back to the root of "Aufgaben": note, folder, notes overview.
         for _ in 0..<3 { leaveNote() }
         tapButton("tasks.bibleStudy")
-        XCTAssertTrue(app.buttons["bibleSession.complete"].waitForExistence(timeout: Self.timeout), "The row did not lead into the note")
+        XCTAssertTrue(app.buttons["bibleSession.complete"].fastWaitForExistence(timeout: Self.timeout), "The row did not lead into the note")
     }
 }

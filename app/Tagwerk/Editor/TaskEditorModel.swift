@@ -29,6 +29,7 @@ final class TaskEditorModel {
     private(set) var commentSent = false
 
     private let provider: any TaskProvider
+    private let gitHubSession: UUID?
     /// Fresh state after the user's own comment; handed to the list when the sheet closes.
     private(set) var refreshed: TaskItem?
     private(set) var isPostingComment = false
@@ -45,13 +46,33 @@ final class TaskEditorModel {
     /// after the task itself, so an Apple reminder has its due date when the alarms are added.
     var reminders: TaskReminderModel?
 
-    init(item: TaskItem, provider: any TaskProvider, addComment: CommentAction? = nil, viewerLogin: String? = nil) {
+    private var pendingIntent: InboxEdit.Intent?
+
+    init(item: TaskItem, provider: any TaskProvider, addComment: CommentAction? = nil, viewerLogin: String? = nil,
+         inboxIntent: InboxEdit.Intent = .details) {
         self.draft = item
         self.original = item
         self.provider = provider
+        self.gitHubSession = (provider as? GitHubTaskProvider)?.account
         self.addComment = addComment
         self.viewerLogin = viewerLogin
         self.targetProjects = Set(item.subContainers.map(\.id))
+        if item.id.source == .jira {
+            pendingIntent = inboxIntent
+            return
+        }
+        if case .dueDate = inboxIntent, isVisible(.due) {
+            setHasDue(true, today: PlanDay(date: .now, calendar: .tagwerk))
+        }
+        guard item.id.source == .github else { return }
+        switch inboxIntent {
+        case .close(let reason) where item.canToggleCompletion && !item.isCompleted:
+            draft.isCompleted = true
+            draft.gitHubCloseReason = reason
+        case .done(let project, let option):
+            setStatus(option, in: project)
+        default: break
+        }
     }
 
     var canComment: Bool {
@@ -72,9 +93,28 @@ final class TaskEditorModel {
         do {
             guard let current = try await jira.task(id: original.id), !hasChanges, !isSaving,
                   !isPostingComment, conflict == nil, !Task.isCancelled else { return }
+            defer { pendingIntent = nil }
+            switch pendingIntent {
+            case .dueDate, .jiraTransition:
+                guard current.version == original.version, current.assignees == original.assignees,
+                      !current.isCompleted else { throw TaskWriteError.conflict(current: current) }
+            default: break
+            }
             original = current
             draft = current
             targetProjects = Set(current.subContainers.map(\.id))
+            switch pendingIntent {
+            case .dueDate:
+                guard isVisible(.due) else { throw TaskWriteError.accessDenied }
+                setHasDue(true, today: PlanDay(date: .now, calendar: .tagwerk))
+            case .jiraTransition(let id):
+                guard let record = jira.record(for: current.id), record.permissions?.contains("TRANSITION_ISSUES") == true,
+                      let action = record.transitions.first(where: { $0.id == id && $0.supportsEditor }) else {
+                    throw TaskWriteError.accessDenied
+                }
+                chooseJiraAction(action)
+            default: break
+            }
         } catch {
             if !Task.isCancelled { errorMessage = TaskListModel.message(for: error, from: original.id.source) }
         }
@@ -307,8 +347,9 @@ final class TaskEditorModel {
 
     /// "Trotzdem sichern": writes only the user's own changes, ignoring the newer version.
     func saveAnyway(discardingComment: Bool = false) async -> Bool {
-        await write(expectedVersion: original.id.source == .jira ? conflict?.version ?? original.version : nil,
-                    discardingComment: discardingComment)
+        let guarded = original.id.source == .jira || (original.id.source == .github && original.isCompleted != draft.isCompleted)
+        return await write(expectedVersion: guarded ? conflict?.version ?? original.version : nil,
+                           discardingComment: discardingComment)
     }
 
     /// "Neu laden": discards the user's changes and shows the current state of the source.
@@ -359,6 +400,10 @@ final class TaskEditorModel {
     }
 
     private func writeTask(expectedVersion: String?) async -> Bool {
+        if let github = provider as? GitHubTaskProvider, github.account != gitHubSession || github.offlineSince != nil {
+            errorMessage = TaskListModel.message(for: github.account != gitHubSession ? TaskWriteError.signedOut : TaskWriteError.offline)
+            return false
+        }
         var edit = TaskEdit.diff(from: original, to: draft)
         if let action = jiraAction, let row = original.statuses.first {
             edit.statusChanges[row.subContainerID] = action.label

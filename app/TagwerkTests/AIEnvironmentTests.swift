@@ -16,14 +16,15 @@ struct AIEnvironmentTests {
     }
     static let modelsBody = #"{"models":[{"slug":"gpt-a","display_name":"GPT-A","visibility":"list","default_reasoning_level":"low","supported_reasoning_levels":[{"effort":"low"},{"effort":"high"}]},{"slug":"gpt-b","display_name":"GPT-B","visibility":"list","supported_reasoning_levels":[{"effort":"medium"}]}]}"#
 
-    func make(signedIn: Bool = true, slug: String? = nil, clock: @escaping @Sendable () -> Date) throws
+    func make(signedIn: Bool = true, slug: String? = nil, sharingDefaults: UserDefaults = .standard,
+              clock: @escaping @Sendable () -> Date) throws
         -> (AIEnvironment, AppSettings, InMemoryChatGPTCredentialStore) {
         let settings = try AppSettings.current(in: container.mainContext)
         settings.aiModelSlug = slug
         let store = InMemoryChatGPTCredentialStore(tokens: signedIn ? .valid(now: now) : nil, clientID: "oaiapp_test")
         let session = ChatGPTSessionStore(store: store, transport: transport, now: clock)
         let environment = AIEnvironment(session: session, client: ChatGPTClient(session: session, transport: transport),
-                                        settings: settings, now: clock)
+                                        settings: settings, sharingDefaults: sharingDefaults, now: clock)
         return (environment, settings, store)
     }
 
@@ -124,6 +125,44 @@ struct AIEnvironmentTests {
         #expect(settings.aiReasoningEffort == nil)
     }
 
+    @Test func signOut_failedDeletionResetsLocalStateAndOffersRetry() async throws {
+        transport.enqueue("/v1/models", Self.modelsBody)
+        let suite = "test.chatgpt.sharing.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(["tasks"], forKey: "chat.allowedAreas.v1")
+        let now = self.now
+        let (environment, settings, store) = try make(slug: "gpt-b", sharingDefaults: defaults, clock: { now })
+        await environment.refreshAccount()
+        #expect(environment.sharing.allowed.contains(.tasks))
+        environment.sharing.begin("Test")
+        environment.selectedReasoning = "medium"
+        _ = try await environment.selectedModel()
+        store.failNextDeletion()
+        await environment.signOut()
+        await environment.refreshAccount()
+
+        let request = try #require(environment.pendingTokenDeletion)
+        #expect(!environment.isSignedIn)
+        #expect(environment.accountEmail == nil)
+        #expect(!environment.sharing.active)
+        #expect(environment.sharing.allowed.isEmpty)
+        #expect(ChatSharing(defaults: defaults).allowed.isEmpty)
+        #expect(settings.aiModelSlug == nil)
+        #expect(settings.aiReasoningEffort == nil)
+        #expect(environment.client.options.reasoningEffort == nil)
+        #expect(environment.models.isEmpty)
+        #expect(environment.modelsFetchedAt == nil)
+        #expect(settings.aiModelsData == nil)
+        #expect(settings.aiModelsFetchedAt == nil)
+        #expect(store.tokens != nil)
+        await environment.retryTokenDeletion(request)
+        #expect(environment.pendingTokenDeletion == nil)
+        #expect(store.tokens == nil)
+        #expect(!environment.isSignedIn)
+        #expect(transport.requests.count == 1)
+    }
+
     @Test func signOut_clearsTokensAndModel() async throws {
         transport.enqueue("/v1/models", Self.modelsBody)
         let (environment, settings, store) = try make(slug: "gpt-b")
@@ -155,6 +194,23 @@ final class MutableClock: @unchecked Sendable {
 }
 
 struct AIStatusMessageTests {
+    @Test func missingPlanPermissionIsDistinctFromOtherFailures() {
+        let permission = AIStatusMessage.signInFailure(ChatGPTAuthError.planPermissionMissing)
+        #expect(permission.isWarning)
+        #expect(permission.text.contains("Plus") && permission.text.contains("Pro"))
+        #expect(permission.text.contains("erlaube"))
+        let failures: [ChatGPTAuthError] = [
+            .network, .authorizationFailed("access_denied"),
+            .tokenExchangeFailed(status: 401, code: nil), .tokenExchangeFailed(status: 403, code: "denied")
+        ]
+        for failure in failures {
+            let message = AIStatusMessage.signInFailure(failure)
+            #expect(message.isWarning)
+            #expect(!message.text.contains("Plus") && !message.text.contains("Free"))
+        }
+        #expect(AIStatusMessage.signInFailure(ChatGPTAuthError.network).text.contains("Internetverbindung"))
+    }
+
     @Test func cancelled_isGreyNotWarning() {
         #expect(AIStatusMessage.signInFailure(ChatGPTAuthError.cancelled) == AIStatusMessage(text: "Anmeldung abgebrochen.", isWarning: false))
     }

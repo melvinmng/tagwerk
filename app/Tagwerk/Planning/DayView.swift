@@ -65,7 +65,7 @@ struct DayView: View {
         .unmarkConfirmation(event: $unmarking, model: model, undo: environment.undo)
         .sheet(isPresented: $editingHours) {
             if let plan = model.days.first {
-                DayOverrideSheet(day: plan.day, calendar: model.calendar, current: model.workHours(on: plan.day)) { value in
+                DayOverrideSheet(day: plan.day, model: model) { value in
                     model.setDayOverride(value, on: plan.day)
                     Task { await model.reload() }
                 }
@@ -75,7 +75,8 @@ struct DayView: View {
             if let plan = model.days.first {
                 BlockSheet(task: task, day: plan.day, hours: model.workHours(on: plan.day), now: model.now(),
                            minutes: model.suggestedBlockMinutes(for: task, using: .loaded), model: model) { start, minutes in
-                    Task { await model.createBlock(for: task, start: start, minutes: minutes) }
+                    AppTelemetry.client.record(.planningBlock)
+                    return await model.createBlock(for: task, start: start, minutes: minutes)
                 }
             }
         }
@@ -282,6 +283,7 @@ struct DayView: View {
         return GapLine(text: title, reserved: reserved)
             .dropDestination(for: String.self) { keys, _ in
                 guard let key = keys.first else { return false }
+                AppTelemetry.client.record(.planningBlock)
                 Task { await model.dropTask(key: key, atMinutes: range.lowerBound, on: day) }
                 return true
             }
@@ -497,6 +499,7 @@ struct TaskSections: View {
                     if !stacked { Spacer(minLength: 0) }
                     Button(DayPanelText.moveAllTitle(day: plan.day, today: today, calendar: model.calendar)) {
                         let day = plan.day
+                        AppTelemetry.client.record(.planningAssign)
                         Task { await model.moveTasks(leftovers.map(\.id), to: day) }
                     }
                     .textCase(nil)

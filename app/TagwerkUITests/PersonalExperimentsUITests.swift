@@ -11,12 +11,12 @@ final class PersonalExperimentsUITests: UITestCase {
         if !reviewBar.exists {
             tab("Erfassen")
             onScreen(label: "Wochenrückblick").tap()
-            XCTAssertTrue(reviewBar.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(reviewBar.fastWaitForExistence(timeout: Self.timeout))
         }
         let create = app.buttons["experiment.create"].firstMatch
         dragUntilClearOfBars(create, towardsTopWhileAbsent: false, what: "Create experiment")
         create.tap()
-        XCTAssertTrue(setupBar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(setupBar.fastWaitForExistence(timeout: Self.timeout))
     }
 
     private func tapRow(_ identifier: String) {
@@ -50,7 +50,7 @@ final class PersonalExperimentsUITests: UITestCase {
         guard revealInDayView(evening) else { return }
         try Self.exportLayout(app, screen: "Experiment › Tag")
         evening.tap()
-        XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Tagesabschluss"].fastWaitForExistence(timeout: Self.timeout))
         let plannedMatches = app.descendants(matching: .any).matching(identifier: "experiment.planned")
         let planned = plannedMatches.firstMatch
         scrollTo(planned)
@@ -76,13 +76,13 @@ final class PersonalExperimentsUITests: UITestCase {
         waitUntilGone(app.navigationBars["Tagesabschluss"])
 
         tab("Erfassen")
-        if !app.navigationBars["Wochenrückblick"].waitForExistence(timeout: 2) {
+        if !app.navigationBars["Wochenrückblick"].fastWaitForExistence(timeout: 2) {
             onScreen(label: "Wochenrückblick").tap()
         }
         let report = app.buttons["experiment.open"].firstMatch
         dragUntilClearOfBars(report, towardsTopWhileAbsent: false, what: "Open experiment")
         report.tap()
-        XCTAssertTrue(app.navigationBars["Experiment"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Experiment"].fastWaitForExistence(timeout: Self.timeout))
         let coverage = app.staticTexts["experiment.coverage"].firstMatch
         scrollTo(coverage)
         XCTAssertEqual(coverage.label, "1 von 12 Tagen bewertet")
@@ -93,7 +93,7 @@ final class PersonalExperimentsUITests: UITestCase {
         tapRow("experiment.delete")
         tapButton("Endgültig löschen")
         waitUntilGone(app.navigationBars["Experiment"])
-        XCTAssertTrue(app.buttons["experiment.create"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["experiment.create"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testTemplatesAreSelectableAndAnEmptyCustomQuestionCannotStart() {
