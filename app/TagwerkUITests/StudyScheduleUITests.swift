@@ -36,9 +36,16 @@ final class StudyScheduleUITests: DayPlannerUITestCase {
         XCTAssertEqual(select.value as? String, "Atlas, Island")
         let warning = element("study.excluded")
         scrollTo(warning)
+        waitUntilScreenIsStable()
+        // The list exposes a hittable first line while the rest still lies behind the tab bar.
+        let navigation = app.navigationBars.firstMatch
+        let tabs = app.tabBars.firstMatch
+        guard reveal(warning, bounds: { (navigation.frame.maxY, tabs.frame.minY) }) else { return }
         XCTAssertTrue(warning.label.contains(action))
         XCTAssertEqual(warning.value as? String, "Archive")
         waitUntilScreenIsStable()
+        XCTAssertGreaterThanOrEqual(warning.frame.minY, navigation.frame.maxY)
+        XCTAssertLessThanOrEqual(warning.frame.maxY, tabs.frame.minY)
         try AuditAllowlist.audit(app, screen: "Study deadline AX5", for: [.textClipped, .contrast])
     }
 
