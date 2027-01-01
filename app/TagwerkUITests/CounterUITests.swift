@@ -47,7 +47,17 @@ final class CounterUITests: UITestCase {
         count("0")
         tapButton("counter.history")
         tapButton("Jahresübersicht")
-        XCTAssertTrue(app.buttons["CSV exportieren"].waitForExistence(timeout: Self.timeout))
+        tapButton("counter.export")
+        tapButton("Abbrechen")
+        tapButton("counter.done")
+        count("0")
+        tapButton("counter.choose")
+        tapButton("counter.done")
+        count("0")
+        app.navigationBars["Zähler"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: Self.timeout))
+        tapButton("plugins.counter")
+        count("0")
     }
 
     func testEnglishLargeText() throws {

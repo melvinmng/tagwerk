@@ -16,12 +16,14 @@ struct CounterPage: View {
     @State private var year = Calendar(identifier: .gregorian).component(.year, from: .now)
     @State private var export: CounterCSV?
     @State private var exporting = false
+    @State private var confirmExport = false
 
     enum Panel: String, Identifiable {
         case list, history, year
         var id: String { rawValue }
     }
 
+    private var store: CounterStore { CounterStore(context: context) }
     private var counters: [CounterRecord] { records.filter { $0.kind == "counter" } }
     private var current: CounterRecord? { counters.first { $0.id.uuidString == selection } ?? counters.first }
     private func events(_ owner: UUID) -> [CounterRow] {
@@ -53,12 +55,12 @@ struct CounterPage: View {
                 }
             }
         }
-        .sheet(item: $panel) { _ in
+        .sheet(isPresented: Binding(get: { panel != nil }, set: { if !$0 { panel = nil } })) {
             NavigationStack {
                 panelContent
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Fertig") { panel = nil }
+                            Button("Fertig") { panel = nil }.accessibilityIdentifier("counter.done")
                         }
                     }
             }
@@ -124,8 +126,7 @@ struct CounterPage: View {
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
                 .background {
                     Button {
-                        let event = CounterRow(.tap, owner: counter.id, amount: counter.amount)
-                        if save({ context.insert(event.makeRecord()) }) {
+                        if perform({ try store.tap(counter) }) {
                             if haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                             UIAccessibility.post(notification: .announcement, argument: CounterNumber.add(total, counter.amount))
                         }
@@ -148,7 +149,7 @@ struct CounterPage: View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: size.isAccessibilitySize ? 1 : 4)
         return LazyVGrid(columns: columns, spacing: 4) {
             Button {
-                if let last { remove(last.id) }
+                _ = perform { try store.undo(counter) }
             } label: { tool("Rückgängig", "arrow.uturn.backward") }
             .disabled(last == nil).accessibilityIdentifier("counter.undo")
             Button {
@@ -161,7 +162,7 @@ struct CounterPage: View {
                 .accessibilityIdentifier("counter.reset")
                 .alert("Auf null setzen?", isPresented: $reset) {
                     Button("Zurücksetzen", role: .destructive) {
-                        _ = save { context.insert(CounterRow(.reset, owner: counter.id, amount: "0").makeRecord()) }
+                        _ = perform { try store.reset(counter) }
                     }
                     Button("Abbrechen", role: .cancel) {}
                 } message: { Text("Verlauf und Zwischenstände bleiben erhalten.") }
@@ -200,8 +201,7 @@ struct CounterPage: View {
                         Button("Zähler löschen", role: .destructive) { deleting = true }
                             .alert("Zähler löschen?", isPresented: $deleting) {
                                 Button("Löschen", role: .destructive) {
-                                    let owned = records.filter { $0.owner == counter.id }
-                                    if save({ for row in owned { context.delete(row) } }) { panel = nil }
+                                    if perform({ try store.delete(counter) }) { panel = nil }
                                 }
                                 Button("Abbrechen", role: .cancel) {}
                             } message: { Text("Alle Einträge und Zwischenstände gehen verloren.") }
@@ -234,16 +234,14 @@ struct CounterPage: View {
     }
 
     private func annual(_ counter: CounterRecord) -> some View {
-        let steps = events(counter.id).filter { $0.kind == .tap && $0.day.hasPrefix(String(year) + "-") }
-        let months = (1...12).map { month in
-            CounterRow.sum(steps.filter { Int($0.day.dropFirst(5).prefix(2)) == month })
-        }
+        let report = CounterYear(events: events(counter.id), year: year)
+        let months = report.months
         let peak = months.max { ($0.count, $0) < ($1.count, $1) } ?? "0"
         return List {
             Button("Verlauf") { panel = .history }
             Text(verbatim: counter.label).font(.headline)
             Stepper(String(year), value: $year, in: 1...9999)
-            LabeledContent("Jahressumme", value: CounterNumber.grouped(CounterRow.sum(steps)))
+            LabeledContent("Jahressumme", value: CounterNumber.grouped(report.total))
             ForEach(months.indices, id: \.self) { i in
                 VStack(alignment: .leading) {
                     LabeledContent(DateFormatter().monthSymbols[i], value: CounterNumber.grouped(months[i]))
@@ -251,12 +249,24 @@ struct CounterPage: View {
                 }
             }
             Text("Auch Schritte vor einem Reset zählen. Zwischenstände sind ausgenommen.").font(.footnote)
-            Button("CSV exportieren", systemImage: "square.and.arrow.up") {
-                export = CounterCSV(text: CounterRow.csv(name: counter.label, steps: steps))
-                exporting = true
-            }.disabled(steps.isEmpty)
         }
         .navigationTitle("Jahresübersicht")
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("CSV exportieren", systemImage: "square.and.arrow.up") { confirmExport = true }
+                    .disabled(report.steps.isEmpty)
+                    .accessibilityIdentifier("counter.export")
+            }
+        }
+        .alert("CSV exportieren?", isPresented: $confirmExport) {
+            Button("CSV exportieren") {
+                export = CounterCSV(text: report.csv(name: counter.label))
+                exporting = true
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text(verbatim: counter.label + " · " + String(year))
+        }
         .fileExporter(isPresented: $exporting, document: export, contentType: .commaSeparatedText,
                       defaultFilename: "Tagwerk-\(year).csv") { result in
             export = nil
@@ -278,12 +288,12 @@ struct CounterPage: View {
     }
 
     private func save(_ changes: () -> Void) -> Bool {
-        do {
-            if context.hasChanges { try context.save() }
-        } catch { failed = true; return false }
-        changes()
-        do { try context.save(); return true }
-        catch { context.rollback(); failed = true; return false }
+        perform { try store.persist(changes) }
+    }
+
+    private func perform(_ operation: () throws -> Void) -> Bool {
+        do { try operation(); return true }
+        catch { failed = true; return false }
     }
 
     private func form(_ draft: Editor) -> some View {

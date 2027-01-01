@@ -3542,3 +3542,28 @@ extension BackupTests {
         #expect(try local.templates() == before)
     }
 }
+
+extension BackupTests {
+    @Test func encryptedCounterRestoreRetainsEventsAndPlainArchivesLeaveThemAlone() throws {
+        let local = try makeTarget()
+        let root = CounterRow(.counter, label: "Example", amount: "3")
+        var tap = CounterRow(.tap, owner: root.id, amount: "7")
+        tap.corrected = true
+        let rows = [root, tap, CounterRow(.snapshot, owner: root.id, label: "Example", amount: "7"),
+                    CounterRow(.reset, owner: root.id, amount: "0"), CounterRow(.tap, owner: root.id, amount: "3")]
+        for row in rows { local.container.mainContext.insert(row.makeRecord()) }
+        try local.container.mainContext.save()
+        let plain = try local.service.makeBackupFile().data
+        #expect(try local.service.inspectFile(plain).entities.counters == nil)
+        try local.service.enableEncryption(with: cheapMaterial())
+        let file = try local.service.makeBackupFile().data
+        let target = try makeTarget()
+        let incoming = try target.service.inspectFile(file, password: "tagwerk password")
+        try target.service.restore(incoming)
+        try target.service.restore(incoming)
+        try target.service.restore(target.service.inspectFile(plain))
+        let restored = try target.container.mainContext.fetch(FetchDescriptor<CounterRecord>()).map(CounterRow.init)
+        #expect(restored.count == rows.count)
+        for row in rows { #expect(restored.contains(row)) }
+    }
+}
