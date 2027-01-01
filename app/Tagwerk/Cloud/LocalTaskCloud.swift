@@ -42,7 +42,10 @@ enum LocalTaskCloud {
             // Batch undo also removes the rating and creation entry. Keep them with the
             // surviving task when that side wins, even if they still match the baseline.
             guard !taskKeys.isEmpty else { return }
-            for taskKey in taskKeys { conflicts.insert(TaskLoadBackup.modelName + "/" + taskKey) }
+            for taskKey in taskKeys {
+                let key = TaskLoadBackup.modelName + "/" + taskKey
+                if surviving[key] != other[key] { conflicts.insert(key) }
+            }
             let activityPrefix = TaskActivityBackup.modelName + "/"
             for (key, data) in surviving where key.hasPrefix(activityPrefix) && other[key] == nil {
                 let activity = try decoder.decode(TaskActivityBackup.self, from: data)
