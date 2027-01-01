@@ -159,7 +159,9 @@ struct JiraInboxView: View {
             defer { claiming = false }
             do {
                 try await source.assignFromInbox(row, to: source.account.accountID)
-                await refreshSources()
+                // A read started before the claim cannot confirm the write.
+                await environment.taskList.reload(only: [.jira])
+                await reload()
             } catch {
                 claimFailure = (error as? JiraFailure)?.message ?? TaskListModel.message(for: error, from: .jira)
                 await reload()
