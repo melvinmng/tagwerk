@@ -6,6 +6,109 @@ import Testing
 
 @MainActor
 struct FocusProfileCloudTests {
+    /// Reopen the device files while retaining the same SwiftData store and checkpoint.
+    private func launch(_ device: CloudSyncTests.Device, _ database: CloudSyncTests.Database,
+                        freshInstall: Bool = false) throws -> (profiles: FocusProfileStore, sync: CloudSync) {
+        let profiles = FocusProfileStore.deviceStore(in: device.directory)
+        let store = CloudLocalStore(context: device.context, settings: device.settings, attachments: device.files,
+                                    focusProfiles: profiles, canProtect: { true })
+        let defaults = try #require(UserDefaults(suiteName: device.suite))
+        let sync = CloudSync(local: store, database: database, defaults: defaults,
+                             checkpointURL: device.directory.appending(path: "checkpoint"), freshInstall: freshInstall)
+        return (profiles, sync)
+    }
+
+    @Test(arguments: [false, true])
+    func missingIndexRecoversProfilesButAnExplicitDeletionSurvivesRelaunch(legacy: Bool) async throws {
+        let database = CloudSyncTests.Database()
+        let device = try CloudSyncTests.Device(database)
+        defer { device.cleanUp() }
+        let profile = FocusProfile(name: "Read")
+        let selection = UUID()
+        if legacy {
+            struct LegacyIndex: Encodable {
+                let catalog: FocusProfileCatalog
+                let selections: [UUID: UUID]
+            }
+            let old = LegacyIndex(catalog: .init(profiles: [profile]), selections: [profile.id: selection])
+            try FileManager.default.createDirectory(at: device.directory, withIntermediateDirectories: true)
+            try JSONEncoder().encode(old).write(to: device.directory.appending(path: "FocusProfiles.json"))
+        }
+        let original = try launch(device, database, freshInstall: true)
+        if !legacy { try original.profiles.save(profile, selectionID: selection) }
+        #expect(original.profiles.selectionID(for: profile) == selection)
+        try original.profiles.select(.focusFilter(profile.id))
+        await original.sync.sync()
+        let snapshot = try #require(database.snapshot)
+        #expect(try FocusProfileCloud.catalog(in: snapshot.rows).profiles == [profile])
+        let writes = database.writes
+        try FileManager.default.removeItem(at: device.directory.appending(path: "FocusProfiles/index.json"))
+
+        let restored = try launch(device, database)
+        #expect(restored.sync.lastSync != nil)
+        #expect(try restored.profiles.portableCatalog() == nil)
+        await restored.sync.sync()
+        #expect(restored.sync.failure == nil && database.writes == writes && database.snapshot == snapshot)
+        #expect(restored.profiles.catalog.profiles == [profile])
+        #expect(restored.profiles.selectionID(for: profile) == nil)
+        #expect(restored.profiles.preferred == nil && !restored.profiles.usesFocusFilter)
+
+        let reopened = try launch(device, database)
+        try #require(reopened.profiles.catalog.profiles == [profile])
+        try FocusShieldController().deleteProfile(profile, from: reopened.profiles)
+        let deleted = try launch(device, database)
+        #expect(try deleted.profiles.portableCatalog() == FocusProfileCatalog())
+        await deleted.sync.sync()
+        let empty = try #require(database.snapshot)
+        #expect(deleted.sync.failure == nil && database.writes == writes + 1)
+        #expect(try FocusProfileCloud.catalog(in: empty.rows).profiles.isEmpty)
+    }
+
+    @Test func newIndexBeforeReconnectPreservesCloudProfilesAndUnrelatedDeletions() async throws {
+        let database = CloudSyncTests.Database()
+        let device = try CloudSyncTests.Device(database)
+        defer { device.cleanUp() }
+        let original = try launch(device, database, freshInstall: true)
+        let task = LocalTask(title: "Remove")
+        device.context.insert(task)
+        let remote = try original.profiles.save(FocusProfile(name: "Read"), selectionID: UUID())
+        await original.sync.sync()
+        let snapshot = try #require(database.snapshot)
+        let taskKey = "LocalTask/" + task.id.uuidString
+        try #require(snapshot.rows[taskKey] != nil)
+        try FileManager.default.removeItem(at: device.directory.appending(path: "FocusProfiles/index.json"))
+        device.context.delete(task)
+        try device.context.save()
+        let offline = FocusProfileStore.deviceStore(in: device.directory)
+        let selection = UUID()
+        let local = try offline.save(FocusProfile(name: "Study"), selectionID: selection)
+        try offline.select(.manual(local.id))
+
+        let restarted = try launch(device, database)
+        await restarted.sync.sync()
+        let merged = try #require(database.snapshot)
+        #expect(restarted.sync.failure == nil && merged.rows[taskKey] == nil)
+        #expect(restarted.profiles.catalog.profiles == [local, remote])
+        #expect(try FocusProfileCloud.catalog(in: merged.rows, keepingOrderOf: restarted.profiles.catalog) == restarted.profiles.catalog)
+        #expect(restarted.profiles.preferred == local && restarted.profiles.selectionID(for: local) == selection)
+        #expect(restarted.profiles.selectionID(for: remote) == nil)
+    }
+
+    @Test func unrelatedFirstImportDoesNotCreateAnEmptyProfileIndex() async throws {
+        let database = CloudSyncTests.Database()
+        let source = try CloudSyncTests.Device(database)
+        let target = try CloudSyncTests.Device(database)
+        defer { source.cleanUp(); target.cleanUp() }
+        source.context.insert(LocalTask(title: "Read"))
+        await source.sync.sync()
+        let fresh = try launch(target, database, freshInstall: true)
+        await fresh.sync.sync()
+        #expect(fresh.sync.failure == nil)
+        #expect(try target.context.fetchCount(FetchDescriptor<LocalTask>()) == 1)
+        #expect(try fresh.profiles.portableCatalog() == nil)
+        #expect(!FileManager.default.fileExists(atPath: target.directory.appending(path: "FocusProfiles/index.json").path))
+    }
+
     @Test func profileOnlyChangesSyncAcrossDevicesWithoutSelectionsOrActiveSessions() async throws {
         let database = CloudSyncTests.Database()
         let first = try CloudSyncTests.Device(database)

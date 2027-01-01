@@ -32,6 +32,9 @@ final class FocusProfileStore {
     }
 
     private struct Index: Codable {
+        // A replacement index must not inherit the previous file's deletion history.
+        // Legacy indexes and their checkpoints both lack this identifier.
+        var generation: UUID? = UUID()
         var catalog = FocusProfileCatalog()
         var selections: [UUID: UUID] = [:]
         var preference = Preference()
@@ -40,6 +43,7 @@ final class FocusProfileStore {
 
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
+            generation = try values.decodeIfPresent(UUID.self, forKey: .generation)
             catalog = try values.decode(FocusProfileCatalog.self, forKey: .catalog).validated()
             // Damaged device references do not prevent a timer from using the portable settings.
             let local = (try? values.decode([UUID: UUID].self, forKey: .selections)) ?? [:]
@@ -54,16 +58,18 @@ final class FocusProfileStore {
     @ObservationIgnored private var reloader: ControlReloading?
     @ObservationIgnored var catalogDidChange: (@MainActor () -> Void)?
     private let file: URL?
-    private var index = Index()
+    private var index: Index?
     private(set) var unreadable = false
-    var catalog: FocusProfileCatalog { index.catalog }
+    var generation: UUID? { index?.generation }
+    var catalog: FocusProfileCatalog { index?.catalog ?? .init() }
+    private var preference: Preference { index?.preference ?? .init() }
 
-    var usesFocusFilter: Bool { index.preference.filterID != nil && !index.preference.overridden }
-    var preferred: FocusProfile? { catalog.profiles.first { $0.id == index.preference.selectedID } }
+    var usesFocusFilter: Bool { preference.filterID != nil && !preference.overridden }
+    var preferred: FocusProfile? { catalog.profiles.first { $0.id == preference.selectedID } }
 
     var controlProfiles: ControlFocusProfiles {
         ControlFocusProfiles(profiles: catalog.profiles.map { .init(id: $0.id, name: $0.name) },
-                             selectedID: index.preference.selectedID)
+                             selectedID: preference.selectedID)
     }
 
     func connectControls(state: ControlState?, reloader: ControlReloading?) {
@@ -80,7 +86,7 @@ final class FocusProfileStore {
 
     /// Validate against the private catalog, never the extension's cache. Selection does not touch a running timer.
     func select(_ selection: Selection) throws {
-        var next = index
+        guard var next = index else { return }
         switch selection {
         case .control(let id, let enabled):
             guard catalog.profiles.contains(where: { $0.id == id }),
@@ -95,7 +101,7 @@ final class FocusProfileStore {
             next.preference.filterID = id
             next.preference.overridden = false
         }
-        guard next.preference != index.preference else { return }
+        guard next.preference != preference else { return }
         try commit(next)
     }
 
@@ -135,15 +141,20 @@ final class FocusProfileStore {
         }
     }
 
-    /// An unreadable index is not evidence that the user deleted every profile.
-    func portableCatalog() throws -> FocusProfileCatalog {
+    /// Omit a missing catalog from backups. Only a stored empty catalog can clear profiles.
+    func portableCatalog() throws -> FocusProfileCatalog? {
         guard !unreadable else { throw CocoaError(.fileReadCorruptFile) }
-        return catalog
+        return index?.catalog
+    }
+
+    func matchesCheckpoint(generation: UUID?) -> Bool {
+        guard let index else { return false }
+        return index.generation == generation
     }
 
     func selectionID(for profile: FocusProfile) -> UUID? {
         guard catalog.profiles.contains(profile) else { return nil }
-        return index.selections[profile.id]
+        return index?.selections[profile.id]
     }
 
     /// Keep a device choice only for an unchanged profile. The undo stays in memory because
@@ -153,11 +164,11 @@ final class FocusProfileStore {
         try incoming.validateImport()
         let previous = index
         guard try portableCatalog() != incoming else { return nil }
-        let original = Dictionary(uniqueKeysWithValues: previous.catalog.profiles.map { ($0.id, $0) })
+        let original = Dictionary(uniqueKeysWithValues: catalog.profiles.map { ($0.id, $0) })
         let unchanged = Set(incoming.profiles.filter { original[$0.id] == $0 }.map(\.id))
-        var next = index
+        var next = previous ?? Index()
         next.catalog = incoming
-        next.selections = index.selections.filter { unchanged.contains($0.key) }
+        next.selections = next.selections.filter { unchanged.contains($0.key) }
         next.preference.retain(Set(incoming.profiles.map(\.id)))
         try commit(next)
         return { try self.commit(previous) }
@@ -166,7 +177,7 @@ final class FocusProfileStore {
     @discardableResult
     func save(_ draft: FocusProfile, selectionID: UUID?) throws -> FocusProfile {
         let profile = try draft.normalized()
-        var next = index
+        var next = index ?? Index()
         if let position = next.catalog.profiles.firstIndex(where: { $0.id == profile.id }) {
             next.catalog.profiles[position] = profile
         } else {
@@ -177,13 +188,16 @@ final class FocusProfileStore {
         return profile
     }
 
-    private func commit(_ next: Index) throws {
+    private func commit(_ next: Index?) throws {
         guard !unreadable else { throw CocoaError(.fileReadCorruptFile) }
-        if let file {
+        if let file, let next {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(next).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        } else if let file {
+            // Undoing a first import must restore absence, including across relaunches.
+            try FileManager.default.removeItem(at: file)
         }
-        let changed = index.catalog != next.catalog
+        let changed = index?.catalog != next?.catalog
         index = next
         publishControls()
         if changed { catalogDidChange?() }

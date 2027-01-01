@@ -15,7 +15,7 @@ final class CloudLocalStore {
     private let settings: AppSettings
     private let attachments: NoteAttachmentStore
     let focusProfiles: FocusProfileStore
-    private var lastProfiles = FocusProfileCatalog()
+    private var lastProfiles: FocusProfileCatalog?
     private let preferences = CloudPreferences()
     private let canProtect: () -> Bool
     private let decisionsChanged: () -> Void
@@ -59,7 +59,7 @@ final class CloudLocalStore {
 
     var hasPendingLocalChanges: Bool {
         !tracksChanges || dirtyAll || dirtyPreferences || dirtyFiles || !dirtyTables.isEmpty || context.hasChanges
-            || focusProfiles.unreadable || focusProfiles.catalog != lastProfiles
+            || focusProfiles.unreadable || (try? focusProfiles.portableCatalog()) != lastProfiles
     }
 
     func enableChangeTracking() {
@@ -107,7 +107,9 @@ final class CloudLocalStore {
 
     func read(forceFullRefresh: Bool = false) throws -> CloudRows {
         do { try requireSleepHistory() } catch { throw CloudFailure.invalidData }
-        guard let profiles = try? focusProfiles.portableCatalog() else { throw CloudFailure.invalidData }
+        let profiles: FocusProfileCatalog?
+        do { profiles = try focusProfiles.portableCatalog() }
+        catch { throw CloudFailure.invalidData }
         if context.hasChanges {
             let pending = pendingEntityNames()
             if pending.isEmpty {
@@ -147,7 +149,9 @@ final class CloudLocalStore {
             combined.merge(tableRows) { _, value in value }
         }
         combined.merge(cachedFileRows) { _, value in value }
-        combined.merge(try FocusProfileCloud.rows(for: profiles)) { _, value in value }
+        if let profiles {
+            combined.merge(try FocusProfileCloud.rows(for: profiles)) { _, value in value }
+        }
         lastProfiles = profiles
         rows = combined
         return combined
@@ -494,7 +498,8 @@ final class CloudLocalStore {
     func apply(_ merged: CloudRows, downloads: [String: URL]) throws {
         guard rows != merged else { return }
         guard try focusProfiles.portableCatalog() == lastProfiles else { throw CloudFailure.changed }
-        let profiles = try FocusProfileCloud.catalog(in: merged, keepingOrderOf: lastProfiles)
+        let previousProfiles = lastProfiles ?? FocusProfileCatalog()
+        let profiles = try FocusProfileCloud.catalog(in: merged, keepingOrderOf: previousProfiles)
         try checkFocusHistory(in: merged)
         _ = try RecallCloud.library(in: merged)
         let protectDecisions = try requiresDecisionProtection(for: merged)
@@ -549,7 +554,9 @@ final class CloudLocalStore {
                 obsolete.remove(destination)
                 context.insert(record)
             }
-            undoProfiles = try focusProfiles.replaceCatalog(profiles)
+            if profiles != previousProfiles {
+                undoProfiles = try focusProfiles.replaceCatalog(profiles)
+            }
             try context.save()
         } catch {
             context.rollback()
