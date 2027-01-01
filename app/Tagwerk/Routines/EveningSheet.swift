@@ -250,7 +250,7 @@ struct EveningSheet: View {
                         Button("Rückgängig") { undoLeftover(report) }.buttonStyle(.borderless)
                     }
                 }
-                ForEach(report.unplacedTasks) { task in unplacedRow(task) }
+                ForEach(report.unplacedTasks) { task in unplacedRow(task).groupedListRow() }
             }
         }
     }

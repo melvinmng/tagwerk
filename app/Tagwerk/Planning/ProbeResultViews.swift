@@ -101,6 +101,7 @@ struct ProbeFreeTimeSection: View {
         Section {
             ForEach(days, id: \.day) { day in
                 FreeTimeRow(day: day, calendar: calendar, showsDay: days.count > 1)
+                    .groupedListRow()
             }
         } header: {
             Text("Freie Zeit").foregroundStyle(Color.primary)
@@ -156,6 +157,7 @@ struct ProbeDeadlinesSection: View {
             Section {
                 ForEach(impact.deadlineRisks, id: \.deadline.id) { risk in
                     RiskRow(risk: risk, calendar: calendar)
+                        .groupedListRow()
                 }
                 WrappingTextLabel(text: EventProbeText.deadlineHelp, style: .footnote, color: UIColor(Color.secondaryText))
             } header: {

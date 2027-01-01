@@ -28,6 +28,7 @@ struct SafetyCopiesView: View {
                 }
                 ForEach(copies) { copy in
                     row(copy, service: service)
+                        .groupedListRow()
                 }
             } footer: {
                 WrappingTextLabel(text: locationText, style: .footnote, color: UIColor(Color.secondaryText))

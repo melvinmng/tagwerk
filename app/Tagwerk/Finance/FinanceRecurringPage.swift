@@ -83,6 +83,7 @@ struct FinanceRecurringPage: View {
                 Section {
                     ForEach(results.deadlines) { deadline in
                         cancellationDeadlineRow(deadline, calendar: model.calendar)
+                            .groupedListRow()
                     }
                 } header: {
                     Text("Kündigungsfristen in den nächsten 30 Tagen")
@@ -99,6 +100,7 @@ struct FinanceRecurringPage: View {
                     }
                     ForEach(group.records, id: \.id) { record in
                         itemRow(record, model: model, today: today).id(record.id)
+                            .groupedListRow()
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 4) {

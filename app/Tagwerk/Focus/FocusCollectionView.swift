@@ -98,6 +98,7 @@ struct FocusCollectionList: View {
         ForEach(matches.indices, id: \.self) { index in
             sessionRow(matches[index], showDate: true)
                 .accessibilityIdentifier("focus.collection.search.session.\(index)")
+                .groupedListRow()
         }
     }
 
@@ -118,6 +119,7 @@ struct FocusCollectionList: View {
                 ForEach(Array(bricks.enumerated()), id: \.offset) { index, brick in
                     sessionRow(brick)
                         .accessibilityIdentifier("focus.collection.session.\(index)")
+                        .groupedListRow()
                 }
             }
         } header: {

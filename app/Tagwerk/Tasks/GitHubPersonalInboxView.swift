@@ -61,6 +61,7 @@ struct GitHubPersonalInboxView: View {
                 Section {
                     ForEach(groups[repository] ?? []) { issue in
                         row(issue)
+                            .groupedListRow()
                     }
                 } header: {
                     Text(verbatim: repository).textCase(nil)

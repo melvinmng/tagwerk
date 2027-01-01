@@ -32,7 +32,7 @@ struct CalendarDiagnosticsView: View {
                         }
                         WrappingTextLabel(text: details(row), style: .footnote, color: UIColor(Color.secondaryText))
                     }
-                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                    .groupedListRow()
                     .accessibilityElement(children: .combine)
                 }
             } footer: {
@@ -79,7 +79,7 @@ struct CalendarDiagnosticsView: View {
                             identifier("externalID", value: event.externalID ?? "–")
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                        .groupedListRow()
                     }
                 } header: {
                     WrappingTextLabel(text: sample.calendarTitle, style: .subheadline, color: UIColor(Color.secondaryText), bold: true)

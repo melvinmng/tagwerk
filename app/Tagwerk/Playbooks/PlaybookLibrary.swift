@@ -53,6 +53,7 @@ private struct PlaybookLibrary: View {
                         Label("Bisherige Ausführungen", systemImage: "clock.arrow.circlepath")
                     }
                     .accessibilityIdentifier("playbooks.history")
+                    .groupedListRow()
                     ForEach(templates) { template in
                         NavigationLink {
                             PlaybookEditor(store: store, original: template)
@@ -64,6 +65,7 @@ private struct PlaybookLibrary: View {
                             .fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityIdentifier("playbooks.template")
+                        .groupedListRow()
                     }
                 }
             }

@@ -47,6 +47,7 @@ struct StudyScheduleSection: View {
             Section {
                 ForEach(schedule.sessions) { session in
                     sessionRow(session)
+                        .groupedListRow()
                 }
             } header: {
                 Text("Heute lernen")

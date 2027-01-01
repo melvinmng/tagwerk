@@ -55,6 +55,7 @@ struct FinanceAccountPage: View {
                 }
                 ForEach(history, id: \.balance.id) { line in
                     historyRow(line, model: model, isLatest: line.balance.id == history.first?.balance.id)
+                        .groupedListRow()
                 }
             } header: {
                 Text("Verlauf").foregroundStyle(.secondaryText)

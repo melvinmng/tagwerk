@@ -23,6 +23,7 @@ struct FinanceGoalsPage: View {
                     Button { sheet = Sheet(recordID: goal.id) } label: { row(goal, model: model) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("financeGoals.goal.\(goal.title)")
+                        .groupedListRow()
                         .swipeActions {
                             Button {
                                 guard let deletion = model.store.goalDeletion(goal.id) else {

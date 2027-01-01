@@ -123,16 +123,6 @@ private struct TimelineColumns: Layout {
     }
 }
 
-extension View {
-    /// Align native separators to the card insets, even for rows whose first text follows a clock or icon.
-    func planningListRow() -> some View {
-        frame(maxWidth: .infinity, alignment: .leading)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-            .alignmentGuide(.listRowSeparatorTrailing) { $0.width }
-            .listRowInsets(.horizontal, 16)
-    }
-}
-
 extension CalendarEvent {
     func timelineEnd(calendar: Calendar) -> String? {
         guard !isAllDay, end > start else { return nil }

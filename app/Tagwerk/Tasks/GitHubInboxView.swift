@@ -185,6 +185,7 @@ struct GitHubInboxView: View {
                                 edit: { editing = $0 }, claim: { claim(issue) }, assign: { selected = issue }
                             )
                         )
+                        .groupedListRow()
                     }
                 } header: {
                     Text(verbatim: group.id).textCase(nil).foregroundStyle(.secondaryText)

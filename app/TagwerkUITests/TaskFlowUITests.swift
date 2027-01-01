@@ -4,6 +4,7 @@ final class TaskFlowUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] {
+        if name.contains("GroupedTaskRowsDark") { return Self.morningClockArguments + ["-TagwerkUITestDark"] }
         if name.contains("DueShortcutKeepsTime") { return ["-TagwerkUITestNow", "2026-12-28T09:30"] }
         let largeText = name.contains("DueShortcutsAtLargestText") ? ["-TagwerkUITestTextSize", "accessibility5"] : []
         // The probe seeds tomorrow's block with the committed reminder ID before the first task reload.
@@ -30,6 +31,20 @@ final class TaskFlowUITests: UITestCase {
         showDayListFromControls()
         waitForDayCaption("Heute")
         revealPlannedTitle(title)
+    }
+
+    func testGroupedTaskRowsDark() throws {
+        tab("Aufgaben")
+        let rows = app.descendants(matching: .any)
+        let first = rows[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
+        let second = rows[AccessibilityID.Tasks.row("Bericht überarbeiten")].firstMatch
+        scrollTo(first)
+        waitUntilScreenIsStable()
+        XCTAssertTrue(first.isHittable)
+        try Self.exportLayout(app, screen: "task-groups-dark")
+        scrollTo(second)
+        XCTAssertTrue(second.isHittable)
+        try Self.exportLayout(app, screen: "task-groups-dark-scrolled")
     }
 
     func testCompletionInSelectionModeKeepsOtherSelectionAndOffersUndo() throws {

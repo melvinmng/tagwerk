@@ -19,7 +19,7 @@ struct WeekCapacitySections: View {
         }
         if !overview.earlier.isEmpty {
             Section {
-                ForEach(overview.earlier) { row in taskRow(row) }
+                ForEach(overview.earlier) { row in taskRow(row).groupedListRow() }
             } header: {
                 Text("Vor dieser Woche fällig").foregroundStyle(.secondaryText)
             }
@@ -27,9 +27,11 @@ struct WeekCapacitySections: View {
         ForEach(overview.days) { day in
             Section {
                 daySummary(day)
-                ForEach(day.rows) { row in taskRow(row) }
+                    .groupedListRow()
+                ForEach(day.rows) { row in taskRow(row).groupedListRow() }
                 ForEach(day.additionalOccurrences) { item in
                     occurrenceRow(title: item.title, minutes: item.minutes)
+                        .groupedListRow()
                 }
                 ForEach(day.events) { event in
                     Label {
@@ -43,6 +45,7 @@ struct WeekCapacitySections: View {
                             }
                         }
                     } icon: { Image(systemName: "flag.fill") }
+                    .groupedListRow()
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityElement(children: .combine)
                 }

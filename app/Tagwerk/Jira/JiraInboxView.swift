@@ -88,6 +88,7 @@ struct JiraInboxView: View {
                                 .accessibilityElement(children: .combine)
                             }
                             .buttonStyle(.plain)
+                            .groupedListRow()
                             .contextMenu {
                                 if source.account.site.canWrite && !offline && !claiming && inbox.contains(row) {
                                     Button("Mir zuweisen", systemImage: "person.badge.plus") { claim(row) }
