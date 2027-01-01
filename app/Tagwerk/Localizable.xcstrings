@@ -19446,16 +19446,6 @@
         }
       }
     },
-    "Die Nutzungsstatistik umfasst jetzt mehr Funktionen. Bitte entscheide neu. Deine Wahl zur Fehlerdiagnose bleibt unverändert.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage statistics now cover more features. Please choose again. Your diagnostics choice stays the same."
-          }
-        }
-      }
-    },
     "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben und Filtern, Kalender, Erinnerungen, Suche, GitHub einschließlich Labels, Jira, Projekten, Fokus und Timer-Einstellungen, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Inhalte, Suchbegriffe, Labeldaten, Filterwerte, Sperrlisten, Timerwerte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.": {
       "localizations": {
         "en": {
@@ -21622,6 +21612,16 @@
         }
       }
     },
+    "Du entscheidest getrennt über Nutzung und Diagnose. Melvin Manning wertet deine freiwillig gesendeten Daten zusammengefasst nach Funktion, Fehlergruppe und App-Build aus, um Tagwerk zu verbessern. Dafür ist deine neue Zustimmung nötig. Frühere Meldungen bleiben ausgeschlossen. Keine Identifizierung, Nutzerprofile oder Werbung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You choose separately for usage and diagnostics. Melvin Manning analyses the data you voluntarily send in aggregate by feature, error group and app build to improve Tagwerk. This requires fresh consent. Earlier reports are excluded. No identification, user profiles or advertising."
+          }
+        }
+      }
+    },
     "Du erhältst einen Code, den du auf github.com bestätigst. Danach kannst du deine Projekte auswählen.": {
       "localizations": {
         "en": {
@@ -22275,12 +22275,12 @@
         }
       }
     },
-    "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen. In kleinen Testgruppen können einzelne Handlungen erkennbar sein. Deshalb bleiben Auswertungen dort gesperrt.": {
+    "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdrawal clears pending data and stops further uploads. We cannot reliably identify your past submissions. Individual actions may be recognisable in small test groups, so reports stay disabled for those groups."
+            "value": "Withdrawal clears pending data and stops further uploads. We cannot reliably identify your past submissions."
           }
         }
       }
@@ -40448,12 +40448,12 @@
         }
       }
     },
-    "Melvin Mannings eigener Tagwerk-Dienst erhält auch Version, Build, kurzlebige Sitzungskennung, Reihenfolge und grobe Zeitabstände. Tailscale verarbeitet Verbindungsdaten. In kleinen Gruppen können Handlungen erkennbar sein.": {
+    "Melvin Mannings eigener Tagwerk-Dienst erhält auch Version, Build, kurzlebige Sitzungskennung, Reihenfolge und grobe Zeitabstände. Tailscale verarbeitet Verbindungsdaten. Seltene Handlungen können erkennbar sein.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Melvin Manning’s own Tagwerk service also receives the version, build, short-lived session ID, sequence and approximate intervals. Tailscale processes connection metadata. Actions may be recognisable in small groups."
+            "value": "Melvin Manning’s own Tagwerk service also receives the version, build, short-lived session ID, sequence and approximate intervals. Tailscale processes connection metadata. Rare actions may be recognisable."
           }
         }
       }
@@ -45345,26 +45345,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use “Tomorrow” below or “Schedule” in a task’s menu."
-          }
-        }
-      }
-    },
-    "Nutzung ablehnen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Decline usage statistics"
-          }
-        }
-      }
-    },
-    "Nutzung erlauben": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow usage statistics"
           }
         }
       }

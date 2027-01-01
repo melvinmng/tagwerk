@@ -25,7 +25,13 @@ class NotReady(Exception):
 
 
 class Store:
-    def __init__(self, connect: Callable[[], psycopg.Connection]):
+    def __init__(
+        self,
+        connect: Callable[[], psycopg.Connection],
+        *,
+        report_scope: frozenset[tuple[str, int]] | None = frozenset(),
+    ):
+        self.report_scope = report_scope
         self.connect = connect
 
     @contextmanager
@@ -87,10 +93,20 @@ class Store:
             )
             status = cursor.fetchone()
             daily, monthly = [], []
-            if enabled and status["healthy"]:
+            if enabled and status["healthy"] and self.report_scope != frozenset():
+                # Match exact pairs before grouping. Two independent lists would allow cross-pair leakage.
+                scope = ""
+                params = None
+                if self.report_scope:
+                    versions, builds = zip(*self.report_scope, strict=True)
+                    scope = "AND (version, build) IN (SELECT * FROM unnest(%s::text[], %s::integer[])) "
+                    params = (list(versions), list(builds))
                 cursor.execute(
                     "SELECT period, version, build, channel, kind, n, histogram FROM metrics.daily "
-                    "WHERE period > CURRENT_DATE - 89 AND period < CURRENT_DATE ORDER BY period, build, kind"
+                    "WHERE period > CURRENT_DATE - 89 AND period < CURRENT_DATE "
+                    + scope
+                    + "ORDER BY period, build, kind",
+                    params,
                 )
                 daily = cursor.fetchall()
                 # The month view only shows usage totals and rates. Do not copy every historical build,
@@ -100,7 +116,9 @@ class Store:
                     "FROM metrics.monthly WHERE channel = 'usage' "
                     "AND period >= date_trunc('month', CURRENT_DATE) - interval '22 months' "
                     "AND period < date_trunc('month', CURRENT_DATE) "
-                    "GROUP BY period, channel, kind ORDER BY period, kind"
+                    + scope
+                    + "GROUP BY period, channel, kind ORDER BY period, kind",
+                    params,
                 )
                 monthly = cursor.fetchall()
             return Snapshot(status["today"], status["healthy"], daily, monthly)

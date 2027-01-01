@@ -162,7 +162,8 @@ final class TelemetryLaunchUITests: UITestCase {
         launchApp(extraArguments: fresh + ["-TagwerkUITestTextSize", "accessibility5",
                                            "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"])
         for (id, phrase) in [("privacy", "credentials"), ("purposes", "diagnostics"),
-                             ("recipient", "short-lived session ID"), ("withdrawal", "No advertising")] {
+                             ("recipient", "short-lived session ID"), ("aggregation", "in aggregate by feature, error group and app build"),
+                             ("withdrawal", "No advertising")] {
             let paragraph = app.staticTexts["telemetry.start." + id].firstMatch
             scrollTo(paragraph, maxSwipes: 20)
             XCTAssertTrue(paragraph.label.contains(phrase))
@@ -195,9 +196,20 @@ final class TelemetryLaunchUITests: UITestCase {
         scrollTo(coverage)
         XCTAssertTrue(coverage.label.contains("GitHub"))
         XCTAssertTrue(coverage.label.contains("Wecker"))
-        let decline = app.buttons["Nutzung ablehnen"].firstMatch
-        scrollTo(decline, maxSwipes: 15)
-        XCTAssertFalse(app.buttons["Beide erlauben"].exists)
+        let scope = app.staticTexts["telemetry.start.aggregation"].firstMatch
+        scrollTo(scope)
+        XCTAssertTrue(scope.label.contains("zusammengefasst nach Funktion, Fehlergruppe und App-Build"))
+        XCTAssertTrue(scope.label.contains("Frühere Meldungen bleiben ausgeschlossen"))
+        let customize = app.buttons["Auswahl anpassen"].firstMatch
+        scrollTo(customize, maxSwipes: 15)
+        customize.tap()
+        for id in ["usage", "diagnostics"] {
+            let choice = app.switches["telemetry.start." + id].firstMatch
+            scrollTo(choice)
+            XCTAssertEqual(choice.value as? String, "0")
+        }
+        let decline = app.buttons["Nicht erlauben"].firstMatch
+        scrollTo(decline)
         decline.tap()
         waitUntilGone(decline)
         launchApp(extraArguments: ["-TagwerkUITestTelemetryLaunch"])

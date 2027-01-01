@@ -234,13 +234,13 @@ public final class TelemetryClient {
 
     init(release: TelemetryRelease?, transport: (any TelemetryTransport)?, directory: URL?,
          clock: TelemetryClock, automatic: Bool, delay: Duration = .seconds(30),
-         pilot: Bool = false, restore: Bool = true, restoreDiagnostics: Bool? = nil) {
+         pilot: Bool = false, restore: Bool = true) {
         self.clock = clock
         available = release != nil && transport != nil
         usage = TelemetryLane(.usage, release: release, transport: transport, directory: directory,
                               clock: clock, automatic: automatic, delay: delay, pilot: pilot, restore: restore)
         diagnostics = TelemetryLane(.diagnostics, release: release, transport: transport, directory: directory,
-                                    clock: clock, automatic: automatic, delay: delay, pilot: pilot, restore: restoreDiagnostics ?? restore)
+                                    clock: clock, automatic: automatic, delay: delay, pilot: pilot, restore: restore)
     }
 
     public func setEnabled(_ channel: TelemetryChannel, _ enabled: Bool) {

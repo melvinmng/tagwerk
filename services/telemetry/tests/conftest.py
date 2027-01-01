@@ -118,9 +118,9 @@ def ingest(database):
 
 @pytest.fixture
 def maintenance(database):
-    return Store(lambda: database("tw_maintenance"))
+    return Store(lambda: database("tw_maintenance"), report_scope=None)
 
 
 @pytest.fixture
 def reporting(database):
-    return Store(lambda: database("tw_report"))
+    return Store(lambda: database("tw_report"), report_scope=None)

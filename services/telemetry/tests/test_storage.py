@@ -213,7 +213,10 @@ def test_retention_utc_boundaries_and_monthly_histogram(database, ingest, mainte
             ).fetchall()
     assert min(row["period"] for row in snapshot.daily) == snapshot.today - timedelta(days=88)
     assert all("build" not in row and row["histogram"] is None for row in snapshot.monthly)
-    assert report(snapshot, True)["months"][-1]["actions"] == 80
+    # The ten build 42 samples aged by 21 days also qualify when they fall in the last closed month.
+    includes_previous_batch = (snapshot.today - timedelta(days=21)).month != snapshot.today.month
+    expected_actions = 80 + (10 if includes_previous_batch else 0)
+    assert report(snapshot, True)["months"][-1]["actions"] == expected_actions
 
 
 def test_bounded_watchdog_and_recovery(tmp_path):
