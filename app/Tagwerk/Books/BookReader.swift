@@ -179,9 +179,9 @@ struct BookReader: View {
             }
             .padding(.horizontal)
         }
-        .onReceive(pdf.displayedPage.compactMap { $0 }.receive(on: RunLoop.main)) { current in
+        .onReceive(pdf.displayedPage.receive(on: RunLoop.main)) { current in
             // An explicit chapter jump can match the counter before PDFKit displays the page.
-            guard current == pdf.pageNumber, current != page || current == pendingChapter else { return }
+            guard let current, current == pdf.pageNumber, current != page || current == pendingChapter else { return }
             pendingChapter = nil
             if current != page {
                 page = current
