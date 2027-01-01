@@ -1,3 +1,4 @@
+import AIKit
 import Foundation
 import RemindersKit
 import TagwerkCore
@@ -65,6 +66,32 @@ struct ReadingIntegrationTests {
         await model.settle()
         #expect(hits().isEmpty)
         #expect(try library.snapshot() == before)
+    }
+
+    @Test func toolSearchExcludesLocalBookAndChapterHitsEvenWithNoteConsent() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let environment = try makeEnvironment()
+        let book = try install("Nordlicht", in: environment.books, on: environment.habits.today)
+        environment.settings.noteAssistantConsent = true
+        environment.openSearch()
+        defer { environment.closeSearch() }
+        let model = try #require(environment.activeSearch)
+        for query in ["Nordlicht", "Küste"] {
+            model.text = query
+            await model.settle()
+            let hits = model.results.sections.flatMap(\.rows).compactMap { row -> BookSearchItem? in
+                guard case .book(let item, _) = row else { return nil }
+                return item
+            }
+            try #require(hits.contains { $0.bookID == book.id && $0.title == query })
+            let arguments = #"{"query":"\#(query)","kind":"all","include_completed":true,"from":null,"to":null,"github_online":false}"#
+            let call = ToolCall(id: "search", name: "search", arguments: Data(arguments.utf8))
+            let output = await environment.assistant.tools.run(call)
+            let result = try #require(try JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any])
+            #expect(result["taskCount"] != nil && result["eventCount"] != nil)
+            #expect(result["books"] == nil && result["bookCount"] == nil)
+            #expect(!output.contains(book.id) && !output.contains(book.title) && !output.contains("Küste"))
+        }
     }
 
     @Test func automaticReadingFollowsArchivedAndParallelSessionsAndUndo() async throws {
