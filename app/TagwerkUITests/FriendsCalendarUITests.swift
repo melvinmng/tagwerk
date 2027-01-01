@@ -41,6 +41,7 @@ final class FriendsCalendarUITests: FriendsCalendarUITestCase {
         openSuggestion()
         accept.tap()
         eventually("The suggestion did not disappear") { !self.question.exists }
+        dragUntilClearOfBars(row("Tim"), towardsTopWhileAbsent: false, what: "Tim after meeting acceptance")
         openFriend("Tim")
         let history = app.descendants(matching: .any).matching(identifier: AccessibilityID.Friends.historyRow)
         scrollTo(history.firstMatch)

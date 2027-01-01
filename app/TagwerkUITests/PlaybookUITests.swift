@@ -115,7 +115,9 @@ final class PlaybookUITests: UITestCase {
         let warning = app.descendants(matching: .any)["playbooks.duplicate"].firstMatch
         dragUntilClearOfBars(warning, towardsTopWhileAbsent: true, what: "Duplicate warning")
         tap("playbooks.run")
-        tap("playbooks.undo")
+        let undo = app.buttons["playbooks.undo"].firstMatch
+        dragUntilClearOfBars(undo, towardsTopWhileAbsent: false, what: "Review local undo")
+        undo.tap()
         let removal = app.buttons["playbooks.undo.confirm"].firstMatch
         scrollTo(removal)
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(

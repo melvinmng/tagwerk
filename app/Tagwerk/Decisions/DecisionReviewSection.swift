@@ -31,9 +31,7 @@ struct DecisionReviewSection: View {
             case .protected:
                 Section {
                     Button { destination = .history } label: {
-                        Label("Entscheidungen öffnen", systemImage: "lock.fill")
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: 44)
+                        FormActionLabel("Entscheidungen öffnen", systemImage: "lock.fill")
                     }
                     .accessibilityIdentifier("decision.protectedEntry")
                 }

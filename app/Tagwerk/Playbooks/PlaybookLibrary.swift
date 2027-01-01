@@ -110,7 +110,7 @@ private struct PlaybookEditor: View {
                 NavigationLink {
                     PlaybookPreview(template: draft, planning: environment.planning)
                 } label: {
-                    Label("Vorschau", systemImage: "calendar")
+                    FormActionLabel("Vorschau", systemImage: "calendar")
                 }
                 .disabled(!draft.isValid)
                 .accessibilityIdentifier("playbooks.preview")
@@ -119,7 +119,7 @@ private struct PlaybookEditor: View {
             }
             Section("Schritte") {
                 Button { editing = PlaybookStep() } label: {
-                    Label("Schritt hinzufügen", systemImage: "plus")
+                    FormActionLabel("Schritt hinzufügen", systemImage: "plus")
                 }
                 .accessibilityIdentifier("playbooks.add")
                 ForEach(draft.steps) { step in

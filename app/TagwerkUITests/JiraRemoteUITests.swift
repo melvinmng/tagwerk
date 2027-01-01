@@ -292,11 +292,17 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         XCTAssertFalse(githubRow.exists)
     }
 
+    private func verifyMixedRows() {
+        // The list creates further issues lazily below the project and inbox links.
+        dragUntilClearOfBars(jiraRow, towardsTopWhileAbsent: false, what: "Jira issue")
+        dragUntilClearOfBars(githubRow, towardsTopWhileAbsent: false, what: "GitHub issue")
+        dragUntilClearOfBars(service, towardsTopWhileAbsent: true, what: "Service filter")
+    }
+
     func testMixedSourcesCanBeFilteredSeparately() throws {
         openRemote()
         XCTAssertTrue(service.fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
+        verifyMixedRows()
         try Self.exportLayout(app, screen: "Remote › Beide Dienste")
         service.tap()
         tapButton("Jira")
@@ -306,17 +312,16 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         service.tap()
         tapButton("GitHub")
         waitUntilGone(jiraRow)
-        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(githubRow, towardsTopWhileAbsent: false, what: "Filtered GitHub issue")
+        dragUntilClearOfBars(service, towardsTopWhileAbsent: true, what: "Service filter")
         service.tap()
         tapButton("Beide Dienste")
-        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(githubRow.exists)
+        verifyMixedRows()
     }
 
     func testMixedBulkDueMenuShowsEligibleCountBeforeChoosingADate() {
         openRemote()
-        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
+        verifyMixedRows()
         tapButton("Auswählen")
         let summary = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
         scrollClearOfTabBar(jiraRow, above: summary).tap()

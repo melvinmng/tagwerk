@@ -24,8 +24,7 @@ struct DecisionHistory: View {
         List {
             Section {
                 Button(action: create) {
-                    Label("Neue Entscheidung", systemImage: "plus")
-                        .frame(minHeight: 44, alignment: .leading)
+                    FormActionLabel("Neue Entscheidung", systemImage: "plus")
                 }
                 .disabled(failed)
                 .accessibilityIdentifier("decision.create")

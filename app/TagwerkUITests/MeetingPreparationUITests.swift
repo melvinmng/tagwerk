@@ -21,7 +21,8 @@ final class MeetingPreparationUITests: DayPlannerUITestCase {
         openPlannerDay(english: english)
         let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Team-Jour-fixe")).firstMatch
         guard revealInDayView(event, english: english) else { return }
-        event.tap()
+        // The trailing focus action overlaps the midpoint at accessibility sizes.
+        event.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         let prepare = app.buttons[AccessibilityID.Meeting.prepare].firstMatch
         XCTAssertTrue(app.staticTexts["entry.title"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         scrollTo(prepare)
@@ -30,6 +31,7 @@ final class MeetingPreparationUITests: DayPlannerUITestCase {
         let note = app.buttons[AccessibilityID.Meeting.note].firstMatch
         XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.staticTexts["Team-Jour-fixe …"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        waitUntilGone(app.staticTexts["entry.title"].firstMatch)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "@example.invalid")).firstMatch.exists)
         scrollTo(note)
         XCTAssertEqual(note.label, english ? "Open meeting note" : "Meeting-Notiz öffnen")
