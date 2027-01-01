@@ -55,9 +55,9 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
     func testDeadlineCalendars() throws {
         try inspect(.deadlineCalendars)
         let calendar = app.buttons["Demo Uni"].firstMatch
-        guard calendar.exists else { return XCTFail("Missing deadline calendar after resizing") }
+        // The text-size audit can restore the list at a different scroll offset.
+        dragUntilClearOfBars(calendar, towardsTopWhileAbsent: true, what: "Deadline calendar after resizing")
         XCTAssertTrue(calendar.isSelected)
-        _ = scrollClearOfTabBar(calendar)
         calendar.tap()
         eventually("The calendar is still selected") { !calendar.isSelected }
         calendar.tap()

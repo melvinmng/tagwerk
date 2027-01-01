@@ -12,7 +12,8 @@ final class MeetingFollowUpUITests: DayPlannerUITestCase {
         openPlannerDay(english: english)
         let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Team-Jour-fixe")).firstMatch
         guard revealInDayView(event, english: english) else { return }
-        event.tap()
+        // At AX5 the event's trailing focus control can cover the midpoint.
+        event.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         XCTAssertTrue(app.staticTexts["entry.title"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         let followUp = element(AccessibilityID.Meeting.followUp)
         scrollTo(followUp)

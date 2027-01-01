@@ -187,7 +187,7 @@ struct RestoreComparisonSheet: View {
                         }
                     }
                     if inspection.entities.decisions == nil {
-                        Text("Entscheidungen und Moduleinstellung").fixedSize(horizontal: false, vertical: true)
+                        WrappingTextLabel(text: String(localized: "Entscheidungen und Moduleinstellung"))
                     }
                     WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT, GitHub und Jira."),
                                       style: .footnote, color: UIColor(Color.secondaryText))
