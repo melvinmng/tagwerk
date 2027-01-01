@@ -62,11 +62,14 @@ final class PatternLabUITests: UITestCase {
         for id in ["patterns.csv", "patterns.json"] {
             let export = reveal(id)
             export.tap()
-            // Files can render the cancel glyph outside the app's accessibility
-            // hierarchy. Dismiss the actual document sheet without saving.
+            // Files loads out of process. Its navigation bar can appear before
+            // the cancel button is exposed in the accessibility hierarchy.
             let picker = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].firstMatch
-            XCTAssertTrue(picker.fastWaitForExistence(timeout: 3 * Self.timeout))
-            picker.swipeDown()
+            let cancel = picker.buttons.matching(NSPredicate(format: "label IN %@", ["Abbrechen", "Cancel"])).firstMatch
+            eventually(timeout: 4 * Self.timeout, "Files did not offer cancellation for \(id)") {
+                picker.exists && cancel.exists && cancel.isHittable
+            }
+            cancel.tap()
             waitUntilGone(picker)
             eventually("The picker did not return to the comparison") { export.exists && export.isHittable }
             XCTAssertFalse(app.alerts["Export fehlgeschlagen"].exists)

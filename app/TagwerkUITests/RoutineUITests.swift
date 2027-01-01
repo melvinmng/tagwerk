@@ -46,6 +46,7 @@ final class RoutineUITests: UITestCase {
         XCTAssertTrue(task.isHittable)
         tapButton("Schließen")
         waitUntilGone(app.navigationBars["Lokale Vorschau"])
+        dragUntilClearOfBars(field, towardsTopWhileAbsent: true, what: "Original brain dump")
         XCTAssertEqual(field.value as? String, "Raum buchen")
     }
 
@@ -308,6 +309,10 @@ final class RoutineUITests: UITestCase {
             format: "identifier == %@ AND label CONTAINS %@", AccessibilityID.WeekPlanning.task, "Training"
         )).firstMatch
         revealPlanningRow(training, maxSwipes: 24)
+        if english {
+            // The first hittable point may leave the title behind the fixed action bar.
+            dragPage(toPlace: training, atTopBelowNavigationBar: 40)
+        }
         let label = training.label
         XCTAssertTrue(label.contains(english ? "Recurring · 45 min remaining" : "Wiederholung · 45 min offen"), label)
         XCTAssertTrue(label.contains(english ? "Planned for Fri 25/12" : "Geplant am Fr. 25.12."), label)
