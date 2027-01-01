@@ -1,4 +1,5 @@
 import Foundation
+import GitHubKit
 import TagwerkCore
 
 /// Only explicitly typed action fields can enter the task journal. There is deliberately
@@ -37,7 +38,16 @@ struct MeetingFollowUpPlan: Equatable {
         }
     }
 
-    func prepared(calendar: Calendar) throws -> TaskBatchRecord? {
+    /// The batch writer applies the same due date to every selected project.
+    static func supportsGitHubDueDate(projectIDs: [String], in catalog: GitHubCatalog?) -> Bool {
+        guard let catalog, !projectIDs.isEmpty else { return false }
+        return projectIDs.allSatisfy { id in
+            guard let project = catalog.projects.first(where: { $0.id == id }) else { return false }
+            return project.canWrite && project.field(named: GitHubMapping.dueField) != nil
+        }
+    }
+
+    func prepared(calendar: Calendar, gitHubCatalog: @autoclosure () -> GitHubCatalog? = nil) throws -> TaskBatchRecord? {
         let localIDs = Set(steps.filter { $0.target == .local }.map(\.id))
         guard hasContent, !containsAddress, Set(steps.map(\.id)).count == steps.count,
               Set(local.waiting.keys).isSubset(of: localIDs),
@@ -47,6 +57,10 @@ struct MeetingFollowUpPlan: Equatable {
         var outcomes: [UUID: TaskBatchRecord.Outcome] = [:]
         for step in steps {
             guard step.isValid(calendar: calendar) else { throw TaskBatchError.invalidStep(step.id) }
+            if case .github(_, _, let projects) = step.target, step.due != nil,
+               !Self.supportsGitHubDueDate(projectIDs: projects, in: gitHubCatalog()) {
+                throw TaskBatchError.invalidStep(step.id)
+            }
             switch step.target {
             case .reminders, .github:
                 guard step.sourceAccountID?.isEmpty == false else { throw TaskBatchError.invalidStep(step.id) }

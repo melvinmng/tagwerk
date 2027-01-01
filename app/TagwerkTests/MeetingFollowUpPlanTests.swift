@@ -1,4 +1,5 @@
 import Foundation
+import GitHubKit
 import TagwerkCore
 import Testing
 @testable import Tagwerk
@@ -46,6 +47,33 @@ struct MeetingFollowUpPlanTests {
         #expect(ambiguous.hasAmbiguity && ambiguous.choices.map(\.id) == [second.id])
         #expect(ambiguous.label(for: first.id) == nil)
         #expect(MeetingFollowUpContacts([first, first]).choices.isEmpty)
+    }
+
+    @Test func dueDateRequiresEverySelectedGitHubProjectToSupportIt() throws {
+        let due = ProjectField(id: "date", name: GitHubMapping.dueField, options: [:])
+        let catalog = GitHubCatalog(repositories: ["team/demo"], projects: [
+            ProjectInfo(id: "A", number: 1, title: "A", fields: [due]),
+            ProjectInfo(id: "B", number: 2, title: "B", fields: []),
+            ProjectInfo(id: "C", number: 3, title: "C", fields: [due], canWrite: false)
+        ], fetchedAt: .now)
+        for projects in [[], ["A"], ["B"], ["A", "B"], ["C"], ["missing"]] {
+            var step = ConfirmedTaskBatch.Step(id: UUID(), target: .github(login: "demo", repository: "team/demo", projectIDs: projects),
+                                               title: "Review", sourceAccountID: "node-1")
+            var plan = MeetingFollowUpPlan()
+            plan.steps = [step]
+            if projects == ["B"] {
+                #expect(try plan.prepared(calendar: calendar, gitHubCatalog: catalog)?.batch.steps == [step])
+            }
+            step.due = DueDate(year: 2027, month: 3, day: 1)
+            plan.steps = [step]
+            if projects == ["A"] {
+                #expect(try plan.prepared(calendar: calendar, gitHubCatalog: catalog)?.batch.steps == [step])
+            } else {
+                #expect(throws: TaskBatchError.invalidStep(step.id)) {
+                    try plan.prepared(calendar: calendar, gitHubCatalog: catalog)
+                }
+            }
+        }
     }
 
     @Test func pureDecisionsNeedNoJournalAndBlankFormsCannotCommit() throws {

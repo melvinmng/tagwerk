@@ -41,8 +41,9 @@ final class MeetingFollowUpModel {
         loaded = false
         matches = []
         checkedStep = nil
-        receipt = try store.receipt()
         record = nil
+        receipt = nil
+        receipt = try store.receipt()
         if let receipt {
             plan = MeetingFollowUpPlan()
             if receipt.hasBatch {
@@ -77,9 +78,24 @@ final class MeetingFollowUpModel {
         }
     }
 
+    /// Clearing a deleted contact only revises the pending input. Completion still
+    /// requires a separate approval of the remaining steps in the same run.
+    @discardableResult
+    func clearMissingContact(_ id: UUID) -> Task<Void, Never>? {
+        guard let progress, !progress.localSelection.isEmpty, let pending = receipt?.pending,
+              pending.friendID == id, store.isMissingContact(id) else { return nil }
+        return perform {
+            let runID = progress.record.batch.id
+            guard try self.environment.restoreTaskBatch(runID, journal: self.journal) == progress.record
+            else { throw TaskBatchError.unsafeRetry }
+            try self.store.clearMissingContact(runID: runID, details: pending)
+        }
+    }
+
     @discardableResult
     func retryLocal() -> Task<Void, Never>? {
         guard let record, progress?.localSelection.isEmpty == false else { return nil }
+        if let id = receipt?.pending?.friendID, store.contacts.label(for: id) == nil { return nil }
         return perform { try await self.finishLocal(record) }
     }
 

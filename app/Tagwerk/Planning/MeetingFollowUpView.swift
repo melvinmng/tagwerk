@@ -196,8 +196,14 @@ struct MeetingFollowUpView: View {
                         Text("Die gewählte Person ist nicht verfügbar.")
                     }
                     if !progress.localSelection.isEmpty {
-                        Button("Lokalen Abschluss erneut versuchen") { model.retryLocal() }
-                            .disabled(pending.friendID != nil && contact == nil)
+                        if let id = pending.friendID, contact == nil {
+                            if model.store.isMissingContact(id) {
+                                Button("Kontaktauswahl aufheben") { model.clearMissingContact(id) }
+                            }
+                            Button("Stand neu laden") { model.open() }
+                        } else {
+                            Button("Lokalen Abschluss erneut versuchen") { model.retryLocal() }
+                        }
                     } else { Text("Prüfe die lokalen Aufgaben. Der Abschluss ist ungeklärt.") }
                 }
             }

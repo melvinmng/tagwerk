@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import GitHubKit
 import HealthBridge
 import RemindersKit
 import SwiftData
@@ -11,6 +12,31 @@ private enum BeforeMeetingFollowUp: VersionedSchema {
     static let versionIdentifier = Schema.Version(1, 0, 0)
     static var models: [any PersistentModel.Type] {
         ModelContainerFactory.preSleepModelTypes + [SleepNightRecord.self, PlaybookRecord.self]
+    }
+}
+
+private enum BeforeSeriesAlias: VersionedSchema {
+    static let versionIdentifier = Schema.Version(1, 0, 0)
+    static var models: [any PersistentModel.Type] {
+        ModelContainerFactory.modelTypes.filter { $0 != Tagwerk.MeetingFollowUpRecord.self } + [MeetingFollowUpRecord.self]
+    }
+
+    @Model
+    final class MeetingFollowUpRecord {
+        @Attribute(.unique) var occurrence: String
+        var runID: UUID
+        var hasBatch: Bool
+        var pending: Data?
+        var completedAt: Date?
+        var noteID: UUID?
+        var localLinks: Data?
+
+        init(occurrence: String, runID: UUID, pending: Data) {
+            self.occurrence = occurrence
+            self.runID = runID
+            self.hasBatch = true
+            self.pending = pending
+        }
     }
 }
 
@@ -85,6 +111,26 @@ struct MeetingFollowUpTests {
             #expect(try context.fetch(FetchDescriptor<MeetingFollowUpRecord>()).map(\.runID) == [run])
             #expect(try context.fetch(FetchDescriptor<NoteRecord>()).map(\.isLocked) == [true])
         }
+    }
+
+    @Test func addingSeriesAliasPreservesPendingReceiptFromPreviousSchema() throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appending(path: "fixture.store")
+        let runID = UUID()
+        let pending = try JSONEncoder().encode(MeetingFollowUpPlan.LocalDetails(decisions: "Option B", friendID: UUID()))
+        try autoreleasepool {
+            let schema = Schema(versionedSchema: BeforeSeriesAlias.self)
+            let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+            let old = try ModelContainer(for: schema, configurations: config)
+            old.mainContext.insert(BeforeSeriesAlias.MeetingFollowUpRecord(occurrence: "test", runID: runID, pending: pending))
+            try old.mainContext.save()
+        }
+        let upgraded = try ModelContainerFactory.make(url: url)
+        let row = try #require(try upgraded.mainContext.fetch(FetchDescriptor<MeetingFollowUpRecord>()).first)
+        #expect(row.occurrence == "test" && row.seriesOccurrence == nil && row.runID == runID)
+        #expect(row.hasBatch && row.pending == pending && row.completedAt == nil)
     }
 
     @Test(arguments: [false, true])
@@ -166,7 +212,6 @@ struct MeetingFollowUpTests {
             let key = "6:office" + original.store.eventID
             row.occurrence = Data(SHA256.hash(data: Data(key.utf8))).base64EncodedString()
             try context.save()
-            #expect(open("series", start: originalStart).receipt?.runID == receipt.runID)
         }
         let moved = open("exception", start: testNow().addingTimeInterval(-3600))
         #expect(moved.loaded && moved.receipt?.runID == receipt.runID)
@@ -175,6 +220,123 @@ struct MeetingFollowUpTests {
         #expect(try reader.fetchCount(FetchDescriptor<MeetingFollowUpRecord>()) == 1)
         #expect(try reader.fetchCount(FetchDescriptor<NoteRecord>()) == 1)
         #expect(calendar.writes.isEmpty)
+    }
+
+    @Test(arguments: ["series", "series#office"])
+    func detachedOccurrenceMigratesHashOnlyReceiptUsingRegularSibling(base: String) async throws {
+        let initial = try await fixture()
+        let environment = initial.store.environment
+        let date = testNow().addingTimeInterval(-7200)
+        func event(_ identifier: String, date: Date, detached: Bool = false) -> CalendarEvent {
+            let id = CalendarBlockRules.occurrenceID(eventIdentifier: identifier, occurrence: date, isRecurring: true)
+            let start = detached ? date.addingTimeInterval(3600) : date
+            var event = CalendarEvent(id: id, externalID: "stable", calendarID: "office", title: "Test", start: start,
+                                      end: start.addingTimeInterval(600), isAllDay: false, url: nil, isBusy: true, version: "1")
+            event.isRecurring = !detached
+            event.isDetached = detached
+            return event
+        }
+        let context = ModelContext(environment.modelContainer)
+        let key = "6:office" + event(base, date: date).id
+        let digest = Data(SHA256.hash(data: Data(key.utf8))).base64EncodedString()
+        let runID = UUID()
+        let row = MeetingFollowUpRecord(occurrence: digest, runID: runID, hasBatch: false)
+        row.completedAt = testNow()
+        row.localLinks = try JSONEncoder().encode([UUID: TaskID]())
+        context.insert(row)
+        try context.save()
+
+        let moved = event("exception", date: date, detached: true)
+        let store = MeetingFollowUpStore(environment: environment, model: initial.store.model, event: moved)
+        let model = MeetingFollowUpModel(store: store, journal: journal)
+        let next = date.addingTimeInterval(7 * 86_400)
+        let sibling = event("series", date: next)
+        var copy = sibling
+        copy.calendarID = "elsewhere"
+        calendar.storedEvents = [moved, copy]
+        model.open()
+        #expect(!model.loaded && model.failed && model.receipt == nil && model.confirm() == nil)
+        calendar.storedEvents = [moved, event("series", date: date)]
+        model.open()
+        #expect(!model.loaded && model.receipt == nil && model.confirm() == nil)
+        calendar.storedEvents = [moved, sibling, event("different", date: next)]
+        model.open()
+        #expect(!model.loaded && model.receipt == nil && model.confirm() == nil)
+        calendar.storedEvents = [moved, sibling]
+        model.open()
+        #expect(model.loaded && model.receipt?.runID == runID && model.confirm() == nil)
+        calendar.storedEvents = [moved]
+        model.open()
+        #expect(model.loaded && model.receipt?.runID == runID)
+        #expect(try ModelContext(environment.modelContainer).fetchCount(FetchDescriptor<MeetingFollowUpRecord>()) == 1)
+        #expect(calendar.writes.isEmpty)
+
+        // A second receipt under the previous external key makes even a cached result unsafe.
+        let conflict = MeetingFollowUpRecord(occurrence: store.occurrence, runID: UUID(), hasBatch: false)
+        conflict.completedAt = testNow()
+        conflict.localLinks = row.localLinks
+        context.insert(conflict)
+        try context.save()
+        model.open()
+        #expect(model.failed && !model.loaded && model.receipt == nil && model.confirm() == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func lateSeriesIdentifierUpgradesLocalReceiptAndSurvivesAnotherMove(legacyLocal: Bool) async throws {
+        let initial = try await fixture()
+        let environment = initial.store.environment
+        func open(_ id: String, externalID: String?) -> MeetingFollowUpModel {
+            let start = testNow().addingTimeInterval(-3600)
+            let event = CalendarEvent(id: id, externalID: externalID, calendarID: "office", title: "Test",
+                                      start: start, end: testNow(), isAllDay: false, url: nil, isBusy: true, version: "1")
+            calendar.storedEvents = [event]
+            let store = MeetingFollowUpStore(environment: environment, model: initial.store.model, event: event)
+            let model = MeetingFollowUpModel(store: store, journal: journal)
+            model.open()
+            return model
+        }
+        let original = open("series|100", externalID: nil)
+        original.plan.local.decisions = "Option B"
+        await original.confirm()?.value
+        let receipt = try #require(original.receipt)
+        if legacyLocal {
+            let context = ModelContext(environment.modelContainer)
+            let row = try #require(try context.fetch(FetchDescriptor<MeetingFollowUpRecord>()).first)
+            row.seriesOccurrence = nil
+            try context.save()
+        }
+        let updated = open("series#office|100", externalID: "stable")
+        #expect(updated.loaded && updated.receipt?.runID == receipt.runID && updated.confirm() == nil)
+        let conflicting = open("series|100", externalID: "different")
+        #expect(!conflicting.loaded && conflicting.receipt == nil && conflicting.confirm() == nil)
+        let moved = open("exception|100", externalID: "stable")
+        #expect(moved.receipt?.noteID == receipt.noteID && moved.confirm() == nil)
+        let offline = open("exception|100", externalID: nil)
+        #expect(offline.receipt?.runID == receipt.runID && offline.confirm() == nil)
+        let context = ModelContext(environment.modelContainer)
+        #expect(try context.fetchCount(FetchDescriptor<MeetingFollowUpRecord>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<NoteRecord>()) == 1)
+    }
+
+    @Test func unsupportedGitHubDueDateDoesNotClaimTheMeeting() async throws {
+        let model = try await fixture()
+        let catalog = GitHubCatalog(repositories: ["team/demo"], projects: [
+            ProjectInfo(id: "board", number: 1, title: "Board", fields: [])
+        ], fetchedAt: .now)
+        SwiftDataGitHubCatalogStore(context: model.store.environment.modelContainer.mainContext).store(catalog)
+        #expect(model.store.environment.gitHub.storedCatalog == catalog)
+        let step = ConfirmedTaskBatch.Step(id: UUID(), target: .github(login: "demo", repository: "team/demo", projectIDs: ["board"]),
+                                           title: "Review", due: DueDate(year: 2027, month: 3, day: 1), sourceAccountID: "node-1")
+        model.plan.steps = [step]
+        model.plan.local.decisions = "Option B"
+        await model.confirm()?.value
+        #expect(model.failed && model.receipt == nil && journal.saves == 0)
+        let reader = ModelContext(model.store.environment.modelContainer)
+        #expect(try reader.fetchCount(FetchDescriptor<MeetingFollowUpRecord>()) == 0)
+        #expect(try reader.fetchCount(FetchDescriptor<NoteRecord>()) == 0)
+        model.plan.steps[0].due = nil
+        await model.confirm()?.value
+        #expect(model.receipt?.completedAt != nil && model.record?.pendingIDs == [step.id])
     }
 
     @Test func namesakesUseTheirCircleAndOnlyTheChosenIDReceivesTheMeeting() async throws {
@@ -272,6 +434,7 @@ struct MeetingFollowUpTests {
             #expect(try journal.load(runID)?.outcomes[local.id] == .unconfirmed)
         }
         #expect(model.send(external) == nil)
+        #expect(!model.store.isMissingContact(person.id) && model.clearMissingContact(person.id) == nil)
         person.isPaused = false
         try environment.modelContainer.mainContext.save()
         let retry = MeetingFollowUpModel(store: model.store, journal: journal)
@@ -289,6 +452,63 @@ struct MeetingFollowUpTests {
         #expect(try saved.fetchCount(FetchDescriptor<WaitingMark>()) == 1)
         #expect(try saved.fetchCount(FetchDescriptor<NoteRecord>()) == 1)
         #expect(try saved.fetchCount(FetchDescriptor<LocalTask>()) == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func deletedContactRequiresReviewBeforeRetry(interruptedWithReservation: Bool) async throws {
+        let model = try await fixture()
+        let environment = model.store.environment
+        let people = environment.friendsStore
+        let id = try #require(people.addFriend(givenName: "Jo", circle: .friends)?.id)
+        model.plan.steps = [local, external]
+        model.plan.local = .init(decisions: "Internal", friendID: id,
+                                 waiting: [local.id: .init(person: "Jo", day: model.store.day)])
+        let runID = model.plan.id
+        let approved = try #require(try model.store.confirm(model.plan, journal: journal))
+        if interruptedWithReservation {
+            var intent = approved
+            intent.reservations[local.id] = .init(id: UUID(), date: testNow())
+            intent.outcomes[local.id] = .unconfirmed
+            try journal.replace(intent, expecting: approved)
+        }
+        people.deleteFriend(id)
+        let replacement = try #require(people.addFriend(givenName: "Jo", circle: .friends))
+        let retry = MeetingFollowUpModel(store: model.store, journal: journal)
+        retry.open()
+        #expect(retry.receipt?.pending?.friendID == id)
+        #expect(retry.retryLocal() == nil && retry.send(external) == nil)
+        #expect(retry.receipt?.runID == runID && retry.confirm() == nil)
+        #expect(retry.clearMissingContact(replacement.id) == nil)
+        let stale = MeetingFollowUpModel(store: model.store, journal: journal)
+        stale.open()
+        let saves = journal.saves
+        let clear = try #require(retry.clearMissingContact(id))
+        #expect(retry.clearMissingContact(id) == nil && retry.retryLocal() == nil)
+        await clear.value
+        let pending = try #require(retry.receipt?.pending)
+        #expect(pending.friendID == nil && pending.decisions == "Internal" && pending.waiting == model.plan.local.waiting)
+        #expect(retry.receipt?.runID == runID && retry.send(external) == nil && journal.saves == saves)
+        let reader = ModelContext(environment.modelContainer)
+        #expect(try reader.fetchCount(FetchDescriptor<LocalTask>()) == 0)
+        let reopened = MeetingFollowUpModel(store: model.store, journal: journal)
+        reopened.open()
+        let finish = try #require(reopened.retryLocal())
+        #expect(reopened.retryLocal() == nil)
+        await finish.value
+        await stale.clearMissingContact(id)?.value
+        #expect(stale.failed && stale.receipt?.completedAt != nil)
+        #expect(reopened.receipt?.runID == runID && reopened.receipt?.links.count == 1)
+        #expect(reopened.confirm() == nil && reopened.retryLocal() == nil && reopened.clearMissingContact(id) == nil)
+        #expect(reopened.record?.pendingIDs == [external.id] && reminders.createCount == 0)
+        #expect(people.contacts(of: replacement.id).isEmpty)
+        let saved = ModelContext(environment.modelContainer)
+        #expect(try saved.fetchCount(FetchDescriptor<MeetingFollowUpRecord>()) == 1)
+        #expect(try saved.fetchCount(FetchDescriptor<LocalTask>()) == 1)
+        #expect(try saved.fetchCount(FetchDescriptor<NoteRecord>()) == 1)
+        #expect(try saved.fetchCount(FetchDescriptor<WaitingMark>()) == 1)
+        #expect(try saved.fetchCount(FetchDescriptor<FriendContactRecord>()) == 0)
+        await reopened.send(external)?.value
+        #expect(reminders.createCount == 1 && reopened.send(external) == nil && calendar.writes.isEmpty)
     }
 
     @Test func completedReceiptPreventsRecreationAfterLostCheckpointAndIndependentDeletion() async throws {
