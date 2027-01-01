@@ -62,6 +62,25 @@ public struct DeadlineDayInput: Sendable {
                   recurringMinutes: recurringMinutes)
     }
 
+    /// Minutes of a reserved event that are still usable for its purpose. The ordinary capacity
+    /// already excludes the reservation. Skip just its own interval, keeping simultaneous events
+    /// even when their times match exactly. No other event details are needed.
+    public func uncontestedMinutes(of event: CalendarEvent, asOf now: Date, calendar: Calendar) -> Int {
+        guard !event.isCancelled,
+              let interval = busyIntervals(events: [event], on: day, calendar: calendar, excluding: []).first,
+              let own = input.busyIntervals.firstIndex(of: interval) else { return 0 }
+        let end = min(event.end, day.adding(days: 1, calendar: calendar).startDate(in: calendar))
+        let remaining = max(0, Int(end.timeIntervalSince(max(event.start, now)) / 60))
+        var usable = IndexSet(integersIn: interval.suffix(remaining))
+        for (index, busy) in input.busyIntervals.enumerated() where index != own {
+            usable.remove(integersIn: busy.clamped(to: interval))
+        }
+        for block in input.blockIntervals {
+            usable.remove(integersIn: block.clamped(to: interval))
+        }
+        return usable.count
+    }
+
     /// A single day credits only its own blocks. Use DeadlineForecast for cross-day session windows.
     /// Use a single observation time across all snapshots, overriding any stale nowMinutes.
     public func netCapacity(asOf now: Date, calendar: Calendar) -> DeadlineCapacity {
