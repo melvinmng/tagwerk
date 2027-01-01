@@ -60,6 +60,29 @@ struct DeadlineCapacityServiceTests {
         #expect(restored.days.last?.capacity.recurringMinutes == 70)
     }
 
+    @Test func timedDailyOccurrenceCompetesWithOneOffWorkInTheCalendarReport() async throws {
+        let ten = due(18, hour: 10)
+        let day = PlanDay(ten)
+        let rule = Recurrence(rule: .daily(interval: 1), start: day, end: nil, count: nil)
+        let daily = ProbeHarness.task("Review", due: ten, priority: .p1, estimate: 60, recurrence: rule)
+        let once = ProbeHarness.task("Delivery", due: ten, estimate: 60)
+        let harness = try ProbeHarness(tasks: [daily, once], now: day.date(wallMinutes: 510, calendar: testCalendar()))
+        harness.planStore.setOverride(.hours(WorkHours(startMinutes: 540, endMinutes: 1020)), on: day)
+        let planning = await harness.makeModel()
+        planning.efforts.setForAll(60, task: daily.id, from: day)
+        let service = DeadlineCapacityService(planning: planning)
+        let report = try await service.report(for: .calendar(day...day), simulate: false)
+        let limit = try #require(report.peak)
+        #expect(report.limits.count == 1 && limit.id == ten)
+        #expect(limit.laterMilestones.map(\.id) == [daily.id])
+        #expect(limit.tasks.map(\.id) == [once.id])
+        #expect(limit.shortage == 60)
+        #expect(report.tightDays.map(\.id) == [day])
+        #expect(report.days.first?.capacity.freeMinutes == 360)
+        let snapshot = try await service.snapshot(in: day...day, forecastTasks: [once])
+        #expect(try snapshot.forecast(for: [once]).risks.first?.known.nominalShortfallMinutes == 60)
+    }
+
     @Test func recurringDeadlineRetainsItsTimeAssignmentAndBlocksInThePlanningStep() async throws {
         let rule = Recurrence(rule: .daily(interval: 1), start: PlanDay(due(19)), end: nil, count: 2)
         let task = ProbeHarness.task("Review", due: due(19, hour: 16), estimate: 240, recurrence: rule)

@@ -168,9 +168,7 @@ extension PlanningModel {
         }
     }
 
-    /// Minutes of the task's blocks that count as work on it for `day` (default: today): for recurring
-    /// reminders only the blocks of that day's occurrence (daily: that day, weekly: the six days before and
-    /// that day …), otherwise the last 60 days and the future.
+    /// Count work within the occurrence's session, or from 60 days before today for ordinary tasks.
     func blockedMinutes(of id: TaskID, on day: PlanDay? = nil) -> Int {
         let window = sessionWindow(of: id, on: day ?? today)
         return blockedMinutes(in: blocks.futureBlocks(for: id, after: window.lowerBound), window: window)
@@ -180,14 +178,19 @@ extension PlanningModel {
         events.filter { window.contains($0.start) }.reduce(0) { $0 + Int($1.end.timeIntervalSince($1.start) / 60) }
     }
 
-    /// The period whose blocks count for `day`: the occurrence of a recurring reminder (ending with `day`),
-    /// else from 60 days before today on without end.
+    /// A previous local occurrence closes its session even when completing it advanced the stored rule.
     func sessionWindow(of id: TaskID, on day: PlanDay) -> Range<Date> {
-        if let rule = recurrenceRules[id],
-           let start = TagwerkCore.sessionWindowStart(for: rule, today: day, calendar: calendar) {
-            return start.startDate(in: calendar)..<day.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        guard let rule = recurrenceRules[id],
+              var start = TagwerkCore.sessionWindowStart(for: rule, today: day, calendar: calendar) else {
+            return today.adding(days: -60, calendar: calendar).startDate(in: calendar)..<Date.distantFuture
         }
-        return today.adding(days: -60, calendar: calendar).startDate(in: calendar)..<Date.distantFuture
+        if let occurrenceStart = localSessionStarts[id]?[day] {
+            start = occurrenceStart
+        } else if let previous = previousLocalOccurrences[id], previous < day {
+            // Preparation on a day between occurrences also belongs to the new session.
+            start = max(start, previous.adding(days: 1, calendar: calendar))
+        }
+        return start.startDate(in: calendar)..<day.adding(days: 1, calendar: calendar).startDate(in: calendar)
     }
 
     /// The effort of a task on `day` (default: today): the day's recurring effort for recurring reminders

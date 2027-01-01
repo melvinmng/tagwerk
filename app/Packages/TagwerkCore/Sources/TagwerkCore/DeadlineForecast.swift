@@ -29,8 +29,10 @@ public struct DeadlineForecast: Sendable {
 
     public struct Risk: Sendable, Equatable {
         public let deadline: DueDate
-        /// IDs becoming due at this limit only. All minute totals and counts are cumulative.
+        /// One-off tasks entering cumulative demand at this limit.
         public let taskIDs: [TaskID]
+        /// Selected series reserving capacity at this limit, excluded from one-off demand.
+        public let occurrenceIDs: [TaskID]
         public let isOverdue: Bool
         /// Counts absent and nonpositive estimates even when the simulation is enabled.
         public let missingEstimateCount: Int
@@ -53,6 +55,8 @@ public struct DeadlineForecast: Sendable {
     ///   by DayPlan.recurring. Leave non-occurrence days out of the recurringMinutes dictionary.
     ///   The forecast assigns usable future blocks to the next supplied occurrence in its session window.
     ///   Do not also deduct those blocks in the calendar adapter.
+    /// - Supply recurringDueDates for series outside the task selection. Their clock times still
+    ///   constrain the calendar, while only selected series add their own timed checkpoints.
     /// - Supply EffortTracker.expectedMinutes(for:) keyed by TaskID.key. Empty history keeps the exact
     ///   estimate. workedMinutes covers work before now only. Do not pass blockedMinutesByTask, which
     ///   also contains future blocks. Each row credits only blocks usable by that point, including
@@ -65,7 +69,8 @@ public struct DeadlineForecast: Sendable {
     public init(days inputs: [DeadlineDayInput], asOf now: Date, calendar: Calendar, tasks: [TaskItem] = [],
                 anchors: [TaskID: DueDate] = [:], checkpoints: [DueDate] = [], recurringTaskIDs: Set<TaskID> = [],
                 expectedMinutes: [String: Int] = [:], workedMinutes: [TaskID: Int] = [:],
-                defaultTaskMinutes: Int? = nil, recurrenceRules: [TaskID: RecurrenceRule] = [:]) throws {
+                defaultTaskMinutes: Int? = nil, recurrenceRules: [TaskID: RecurrenceRule] = [:],
+                recurringDueDates: [TaskID: DueDate] = [:]) throws {
         let today = PlanDay(date: now, calendar: calendar)
         let snapshots = inputs.filter { $0.day >= today }.sorted { $0.day < $1.day }
         var expectedDay = today
@@ -82,28 +87,49 @@ public struct DeadlineForecast: Sendable {
         }
 
         var seen = Set<TaskID>()
-        var groups: [DueDate: [TaskItem]] = [:]
-        for due in checkpoints { groups[due] = [] }
-        for task in tasks where !task.isCompleted && task.recurrence == nil && !recurring.contains(task.id) {
+        var groups: [DueDate: DeadlineGroup] = [:]
+        for due in checkpoints { groups[due] = DeadlineGroup() }
+        var seriesDates = recurringDueDates
+        var selectedSeries = Set<TaskID>()
+        for task in tasks where !task.isCompleted {
+            if recurring.contains(task.id) {
+                selectedSeries.insert(task.id)
+                if seriesDates[task.id] == nil { seriesDates[task.id] = task.due }
+                continue
+            }
             let epic = task.epic?.isEpic == true ? task.epic?.due : nil
             let anchor = earlierLimit(anchors[task.id], epic)
             guard let due = earlierLimit(task.due, anchor), seen.insert(task.id).inserted else { continue }
-            groups[due, default: []].append(task)
+            groups[due, default: DeadlineGroup()].tasks.append(task)
         }
         guard groups.keys.allSatisfy({ PlanDay($0) < expectedDay }) else { throw CoverageError.missingDay(expectedDay) }
 
         let days = try Self.capacities(snapshots, rules: rules, now: now, calendar: calendar)
         self.days = days
         var timeline = Timeline(days: days)
+        // A series keeps its wall-clock time across occurrences, including daylight-saving changes.
+        // Use the occurrence's remaining effort, never the estimate of the series as a second task.
+        for capacity in days {
+            let day = capacity.day
+            for (id, effort) in capacity.recurringBeforeBlocks where effort > 0 {
+                guard let date = seriesDates[id], let hour = date.hour else { continue }
+                let wall = hour * 60 + (date.minute ?? 0)
+                timeline.recurringCutoffs[day, default: [:]][id] = day.elapsedMinutes(forWallMinutes: wall, calendar: calendar)
+                if selectedSeries.contains(id) {
+                    let due = DueDate(year: day.year, month: day.month, day: day.day, hour: hour, minute: date.minute)
+                    groups[due, default: DeadlineGroup()].occurrenceIDs.append(id)
+                }
+            }
+        }
         var totals = Totals(credited: workedMinutes.mapValues { max(0, $0) })
         var risks: [Risk] = []
         let fallback = defaultTaskMinutes.flatMap { $0 > 0 ? $0 : nil }
-        let ordered = groups.map { due, tasks in
+        let ordered = groups.map { due, group in
             let day = PlanDay(due)
             let cutoff = due.hour.map {
                 day.elapsedMinutes(forWallMinutes: $0 * 60 + (due.minute ?? 0), calendar: calendar)
             } ?? day.dayLengthMinutes(in: calendar)
-            return (due: due, day: day, cutoff: cutoff, tasks: tasks)
+            return (due: due, day: day, cutoff: cutoff, group: group)
         }.sorted { lhs, rhs in
             if lhs.day != rhs.day { return lhs.day < rhs.day }
             // Clock times in a spring gap can resolve to the same instant as a later wall time.
@@ -112,16 +138,22 @@ public struct DeadlineForecast: Sendable {
         }
         for (due, day, cutoff, group) in ordered {
             let available = try timeline.advance(to: day, cutoff: cutoff, calendar: calendar, totals: &totals)
-            for task in group {
+            for task in group.tasks {
                 try totals.add(task, expected: expectedMinutes[task.id.key], fallback: fallback)
             }
             let overdue = day < today || (due.hasTime && due.startDate(in: calendar) < now)
             let simulated = try fallback.map { _ in try totals.balance(free: available, extra: totals.simulatedMinutes) }
-            risks.append(Risk(deadline: due, taskIDs: group.map(\.id).sorted { $0.key < $1.key }, isOverdue: overdue,
+            risks.append(Risk(deadline: due, taskIDs: group.tasks.map(\.id).sorted { $0.key < $1.key },
+                              occurrenceIDs: group.occurrenceIDs.sorted { $0.key < $1.key }, isOverdue: overdue,
                               missingEstimateCount: totals.missingCount, known: try totals.balance(free: available),
                               simulated: simulated))
         }
         self.risks = risks
+    }
+
+    private struct DeadlineGroup {
+        var tasks: [TaskItem] = []
+        var occurrenceIDs: [TaskID] = []
     }
 
     /// Compute an arbitrary contiguous interval without a cumulative forecast. Include any earlier
@@ -173,6 +205,7 @@ public struct DeadlineForecast: Sendable {
     /// Advance once through the calendar. Inside a day only newly elapsed block minutes earn credit.
     private struct Timeline {
         let days: [DeadlineCapacity]
+        var recurringCutoffs: [PlanDay: [TaskID: Int]] = [:]
         var index = 0
         var minute = 0
         var freeBeforeDay = 0
@@ -189,7 +222,13 @@ public struct DeadlineForecast: Sendable {
             let day = days[index]
             try totals.credit(day, from: minute, until: cutoff)
             minute = cutoff
-            return try sum(freeBeforeDay, day.freeMinutes(before: cutoff))
+            var reserved = 0
+            for (id, due) in recurringCutoffs[limit] ?? [:] where due <= cutoff {
+                let effort = day.recurringBeforeBlocks[id] ?? 0
+                let covered = day.creditedMinutes(for: id, before: cutoff)
+                reserved = try sum(reserved, max(0, effort - covered))
+            }
+            return try sum(freeBeforeDay, day.freeMinutes(before: cutoff, recurringDueMinutes: reserved))
         }
     }
 
@@ -230,8 +269,11 @@ public struct DeadlineForecast: Sendable {
         }
 
         func balance(free: Int, extra: Int = 0) throws -> Balance {
-            Balance(freeMinutes: free, nominalOpenMinutes: try sum(nominal, extra),
-                    correctedOpenMinutes: try sum(corrected, extra))
+            // A timed occurrence may exceed the entire prefix. Show the excess as open work
+            // at this limit without carrying it into later limits as another task.
+            let additional = try sum(extra, max(0, -free))
+            return Balance(freeMinutes: max(0, free), nominalOpenMinutes: try sum(nominal, additional),
+                           correctedOpenMinutes: try sum(corrected, additional))
         }
     }
 }

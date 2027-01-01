@@ -97,7 +97,8 @@ public struct DeadlineDayInput: Sendable {
         }
         let recurring = remaining.values.reduce(Int128.zero) { $0 + Int128($1) }
         return DeadlineCapacity(day: day, calendarFreeMinutes: max(0, capacity(window).freeMinutes),
-                                recurringTotal: recurring, recurringByTask: remaining, window: window, credits: credits)
+                                recurringTotal: recurring, recurringByTask: remaining,
+                                recurringBeforeBlocks: recurringMinutes, window: window, credits: credits)
     }
 
     /// Only minutes that can actually serve a task count as planned work. Match the breakdown order
@@ -144,6 +145,8 @@ public struct DeadlineCapacity: Sendable {
     public var freeMinutes: Int { max(0, calendarFreeMinutes - recurringMinutes) }
     public var recurringOverflowMinutes: Int { max(0, recurringMinutes - calendarFreeMinutes) }
 
+    /// Preparation on earlier days is already credited. Same-day blocks earn credit as time advances.
+    let recurringBeforeBlocks: [TaskID: Int]
     fileprivate let window: CapacityInput
     let credits: [TaskID: IndexSet]
 
@@ -154,13 +157,18 @@ public struct DeadlineCapacity: Sendable {
         credits[task]?.count(in: 0..<max(0, cutoff)) ?? 0
     }
 
-    /// Untimed occurrences can use the end of the day. Only the part that cannot fit later
-    /// competes with a timed deadline. Keep the original meeting buffers across the cutoff.
-    func freeMinutes(before cutoff: Int) -> Int {
+    /// Timed occurrences compete for the prefix once due. Later and untimed work can still use
+    /// the rest of the day. The daily cap already reserves both, so take the tighter constraint.
+    func freeMinutes(before cutoff: Int, recurringDueMinutes: Int = 0) -> Int {
+        min(freeMinutes, calendarFreeMinutes(before: cutoff) - recurringDueMinutes)
+    }
+
+    /// Preserve the original meeting buffers even when the meeting starts after the cutoff.
+    private func calendarFreeMinutes(before cutoff: Int) -> Int {
         guard let hours = window.hours, hours.startMinutes < cutoff else { return 0 }
-        guard cutoff < hours.endMinutes else { return freeMinutes }
+        guard cutoff < hours.endMinutes else { return calendarFreeMinutes }
         var prefix = window
         prefix.hours = WorkHours(startMinutes: hours.startMinutes, endMinutes: cutoff)
-        return min(freeMinutes, capacity(prefix).freeMinutes)
+        return capacity(prefix).freeMinutes
     }
 }

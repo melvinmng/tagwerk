@@ -263,6 +263,9 @@ private struct ForecastLimitSection: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
             }
+            ForEach(limit.occurrences) { item in
+                Label(item.title, systemImage: "repeat")
+            }
             ForEach(limit.laterMilestones) { item in
                 Label((item.isEpic ? "Epic" : "P1") + " · " + item.title, systemImage: "flag")
             }

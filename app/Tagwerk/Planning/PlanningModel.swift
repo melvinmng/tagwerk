@@ -227,6 +227,10 @@ final class PlanningModel {
     var recurrenceRules: [TaskID: RecurrenceRule] = [:]
     /// Full recurrences of open repeating tasks, to compare a changed rule with the current one.
     var recurrences: [TaskID: Recurrence] = [:]
+    /// Completing a local occurrence advances the stored rule past its former due day.
+    private(set) var previousLocalOccurrences: [TaskID: PlanDay] = [:]
+    /// Start of each local occurrence on the loaded page and today.
+    private(set) var localSessionStarts: [TaskID: [PlanDay: PlanDay]] = [:]
     /// The block created by the last "Duplizieren", for "Widerrufen".
     var lastDuplicate: CalendarEvent?
     /// Open AI suggestion batches that touch the shown range.
@@ -495,6 +499,33 @@ final class PlanningModel {
         await task.value
     }
 
+    /// Expand each local series once for both the page and the effort calculation. A completed
+    /// occurrence may no longer be present in the rule, so include its persisted boundary.
+    private func loadOccurrences(for series: [RecurringSeries], in range: ClosedRange<PlanDay>) -> [TaskID: Set<PlanDay>] {
+        let previous = (try? efforts.previousOccurrences(for: series)) ?? [:]
+        var targets: Set<PlanDay> = [today]
+        var day = range.lowerBound
+        while day <= range.upperBound {
+            targets.insert(day)
+            day = day.adding(days: 1, calendar: calendar)
+        }
+        var starts: [TaskID: [PlanDay: PlanDay]] = [:]
+        var occurrences: [TaskID: Set<PlanDay>] = [:]
+        for item in series {
+            if item.id.source == .local {
+                let windows = deadlineSessionStarts(for: item.recurrence, days: targets, calendar: calendar,
+                                                    previousOccurrence: previous[item.id])
+                starts[item.id] = windows
+                occurrences[item.id] = Set(windows.keys.filter(range.contains))
+            } else {
+                occurrences[item.id] = Set(TagwerkCore.occurrences(of: item.recurrence, in: range, calendar: calendar))
+            }
+        }
+        previousLocalOccurrences = previous
+        localSessionStarts = starts
+        return occurrences
+    }
+
     private func applyReload(reminders: [ReminderRecord]) async -> PageRead {
         let range = self.range
         let open = taskList.items.filter { !$0.isCompleted }
@@ -532,6 +563,7 @@ final class PlanningModel {
         recurringTaskIDs = recurringIDs
         recurrenceRules = recurrenceRules(for: series)
         recurrences = Dictionary(series.map { ($0.id, $0.recurrence) }, uniquingKeysWith: { first, _ in first })
+        let occurrencesByTask = loadOccurrences(for: series, in: range)
         let effortSnapshot = efforts.snapshot()
         loadedEfforts = effortSnapshot
         let current = now()
@@ -549,8 +581,6 @@ final class PlanningModel {
         let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let lunches = marks.lunches(in: range)
         let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
-        let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
-                                           uniquingKeysWith: { first, _ in first })
 
         suggestionBatches = suggestionStore?.batches(in: range) ?? []
         // A move shows on the day the task leaves, where the user decides about it.

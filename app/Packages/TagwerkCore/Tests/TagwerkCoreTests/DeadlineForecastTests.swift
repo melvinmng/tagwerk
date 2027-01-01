@@ -276,6 +276,91 @@ struct DeadlineForecastTests {
         #expect(result.risks.map(\.known.nominalOpenMinutes) == [60])
     }
 
+    @Test func timedOccurrenceCompetesWithOneOffWorkAtTheSameDeadline() throws {
+        let ten = due(today, hour: 10)
+        var daily = task("daily", 60, due: ten)
+        daily.priority = .p1
+        daily.recurrence = Recurrence(rule: .daily(interval: 1), start: today, end: nil, count: nil)
+        let once = task("once", 60, due: ten)
+        let input = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard,
+                                     overrides: [today: .hours(WorkHours(startMinutes: 540, endMinutes: 1020))],
+                                     recurringMinutes: [daily.id: 60])
+        let forecast = try DeadlineForecast(days: [input], asOf: time(510), calendar: calendar,
+                                            tasks: [daily, once], checkpoints: [ten, due(today)],
+                                            expectedMinutes: [once.id.key: 75], defaultTaskMinutes: 30)
+        let risk = try #require(forecast.risks.first)
+        #expect(risk.taskIDs == [once.id])
+        #expect(risk.occurrenceIDs == [daily.id])
+        #expect(risk.known.freeMinutes == 0)
+        #expect(risk.known.nominalOpenMinutes == 60)
+        #expect(risk.known.nominalShortfallMinutes == 60)
+        #expect(risk.known.correctedShortfallMinutes == 75)
+        #expect(risk.simulated == risk.known)
+        #expect(forecast.days.map(\.freeMinutes) == [420])
+        #expect(forecast.risks.last?.known.freeMinutes == 420)
+    }
+
+    @Test func otherSeriesConstrainProjectDeadlinesWithoutAddingPrivateRows() throws {
+        let ten = due(today, hour: 10)
+        let early = id("early"), late = id("late")
+        let input = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard,
+                                     recurringMinutes: [early: 30, late: 60, id("untimed"): 240])
+        let forecast = try DeadlineForecast(days: [input], asOf: time(510), calendar: calendar,
+                                            tasks: [task("project", 60, due: ten)], checkpoints: [due(today, hour: 12)],
+                                            recurringDueDates: [early: ten, late: due(today, hour: 11)])
+        #expect(forecast.risks.map(\.deadline) == [ten, due(today, hour: 12)])
+        #expect(forecast.risks.allSatisfy { $0.occurrenceIDs.isEmpty })
+        #expect(forecast.risks.map(\.known.freeMinutes) == [30, 90])
+        #expect(forecast.risks.map(\.known.nominalShortfallMinutes) == [30, 0])
+    }
+
+    @Test func timedOccurrencesUseOnlyPreparationAndBlocksAvailableByEachLimit() throws {
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        let ten = due(tomorrow, hour: 10)
+        var series = task("weekly", 240, due: ten)
+        series.recurrence = Recurrence(rule: .weekly(interval: 1, weekdays: [5]), start: tomorrow, end: nil, count: nil)
+        let prep = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard,
+                                    events: [event("prep", 1050..<1080)], links: ["prep": series.id])
+        let day = DeadlineDayInput(day: tomorrow, calendar: calendar, schedule: .standard,
+                                   events: [event("work", 570..<630, on: tomorrow)], links: ["work": series.id],
+                                   recurringMinutes: [series.id: 90])
+        let result = try DeadlineForecast(days: [prep, day], asOf: time(1050), calendar: calendar,
+                                          tasks: [series], checkpoints: [due(tomorrow, hour: 11), due(tomorrow)])
+        // 30 minutes on the previous day and 30 before 10:00 leave 30 minutes to reserve by 10:00.
+        #expect(result.risks.map(\.deadline) == [ten, due(tomorrow, hour: 11), due(tomorrow)])
+        #expect(result.risks.map(\.known.freeMinutes) == [0, 60, 480])
+        #expect(result.days.last?.recurringMinutes == 0)
+    }
+
+    @Test func projectedClockTimeUsesEachDaysActualEffortAndSkipsClosedOccurrences() throws {
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        var series = task("daily", 60, due: due(today, hour: 10))
+        series.recurrence = Recurrence(rule: .daily(interval: 1), start: today, end: nil, count: nil)
+        let closed = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard,
+                                      recurringMinutes: [series.id: 0])
+        let next = DeadlineDayInput(day: tomorrow, calendar: calendar, schedule: .standard,
+                                    recurringMinutes: [series.id: 90])
+        let forecast = try DeadlineForecast(days: [closed, next], asOf: time(1080), calendar: calendar,
+                                            tasks: [series], checkpoints: [due(tomorrow, hour: 11)])
+        #expect(forecast.risks.map(\.deadline) == [due(tomorrow, hour: 10), due(tomorrow, hour: 11)])
+        #expect(forecast.risks.map(\.known.nominalShortfallMinutes) == [30, 0])
+        #expect(forecast.risks.map(\.known.freeMinutes) == [0, 30])
+    }
+
+    @Test func projectedOccurrenceUsesWallTimeAcrossBothClockChanges() throws {
+        for (day, expected) in [(PlanDay(year: 2026, month: 3, day: 29), 60), (PlanDay(year: 2026, month: 10, day: 25), 180)] {
+            let previous = day.adding(days: -1, calendar: calendar)
+            var daily = task("daily", 60, due: due(previous, hour: 4))
+            daily.recurrence = Recurrence(rule: .daily(interval: 1), start: previous, end: nil, count: nil)
+            let input = DeadlineDayInput(day: day, calendar: calendar, schedule: .standard,
+                                         overrides: [day: .hours(WorkHours(startMinutes: 60, endMinutes: 360))],
+                                         recurringMinutes: [daily.id: 60])
+            let forecast = try DeadlineForecast(days: [input], asOf: time(0, on: day), calendar: calendar, tasks: [daily])
+            #expect(forecast.risks.map(\.deadline) == [due(day, hour: 4)])
+            #expect(forecast.risks.map(\.known.freeMinutes) == [expected])
+        }
+    }
+
     @Test func timedLimitKeepsMeetingBufferAndOnlyReservesRecurringWorkThatCannotFitLater() throws {
         let input = DeadlineDayInput(day: today, calendar: calendar, schedule: .standard, bufferMinutes: 15,
                                      events: [event("meeting", 605..<645)], recurringMinutes: [id("daily"): 400])
