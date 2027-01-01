@@ -142,7 +142,7 @@ struct MeetingFollowUpActionSheet: View {
                         if source != .github || !projectIDs.isEmpty || hasDue {
                             Toggle("Fälligkeit", isOn: $hasDue)
                                 .disabled(!supportsDueDate && !hasDue)
-                            if !supportsDueDate { Text("Kein beschreibbares Fälligkeitsfeld").foregroundStyle(.secondary) }
+                            if !supportsDueDate { Text("Kein beschreibbares Fälligkeitsfeld").foregroundStyle(.secondaryText) }
                             if hasDue { dateField("Fällig am", selection: $due, identifier: "meeting.due") }
                         }
                         FormChoiceRow(title: "Anspruch (lokal)", selection: $load, options: TaskLoadText.choices,
