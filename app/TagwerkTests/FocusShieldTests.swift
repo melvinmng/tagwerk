@@ -484,6 +484,21 @@ struct FocusShieldTests {
         #expect(apps.value == nil)
     }
 
+    @Test func losingAccessDiscardsCachedAndDraftSelectionsButKeepsAnExplicitRemoval() {
+        let selection = FamilyActivitySelection(includeEntireCategory: false)
+        for initial in [FocusProfileAppSelection.unchanged(selection), .replace(selection), .unchanged(nil)] {
+            var apps = initial
+            apps.discardInaccessibleSelection()
+            #expect(apps.value == nil)
+            apps.reload(selection)
+            #expect(apps.value != nil)
+        }
+        var removed = FocusProfileAppSelection.remove
+        removed.discardInaccessibleSelection()
+        removed.reload(selection)
+        #expect(removed.value == nil)
+    }
+
     private func writeUnreadableSelection(_ id: UUID) throws -> URL {
         let folder = probe.directory.appending(path: "profiles")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

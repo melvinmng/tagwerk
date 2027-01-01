@@ -24,6 +24,12 @@ enum FocusProfileAppSelection {
         if case .unchanged = self { self = .unchanged(stored) }
     }
 
+    /// Drop cached tokens and uncommitted replacements without undoing an explicit removal.
+    mutating func discardInaccessibleSelection() {
+        if case .remove = self { return }
+        self = .unchanged(nil)
+    }
+
     mutating func pick(_ selection: FamilyActivitySelection) {
         if selection.applicationTokens.isEmpty && selection.categoryTokens.isEmpty && selection.webDomainTokens.isEmpty {
             if value != nil { self = .remove }

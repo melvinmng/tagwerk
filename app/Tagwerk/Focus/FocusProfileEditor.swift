@@ -43,8 +43,7 @@ struct FocusProfileEditor: View {
             apps.reload(shield.profileSelection(storedID))
         } else {
             showsPicker = false
-            if case .remove = apps { return }
-            apps = .unchanged(nil)
+            apps.discardInaccessibleSelection()
         }
     }
 
@@ -102,7 +101,7 @@ struct FocusProfileEditor: View {
             if phase == .active { reloadSelection() }
         }
         .onChange(of: shield.problem) { _, problem in
-            if problem == .access { selection = FamilyActivitySelection(includeEntireCategory: false) }
+            if problem == .access { reloadSelection() }
         }
         .navigationTitle("Fokusprofil")
         .navigationBarTitleDisplayMode(.inline)
