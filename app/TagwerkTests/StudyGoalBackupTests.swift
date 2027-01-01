@@ -36,6 +36,19 @@ struct StudyGoalBackupTests {
         #expect(throws: StudyGoalArchive.Failure.duplicateID) { try StudyGoalBackup.validate([value, value]) }
     }
 
+    @MainActor
+    @Test func cloudAdapterDistinguishesFutureArchivesFromDamagedRows() throws {
+        let value = try StudyGoalBackup(Self.sample())
+        let restored = try CloudLocalStore.studyGoals(from: [value.cloudKey: value.payload])
+        #expect(restored == [value])
+        #expect(throws: CloudFailure.newerVersion) {
+            try CloudLocalStore.studyGoals(from: [value.cloudKey: Data(#"{"version":2}"#.utf8)])
+        }
+        #expect(throws: CloudFailure.invalidData) {
+            try CloudLocalStore.studyGoals(from: [value.cloudKey: Data()])
+        }
+    }
+
     @Test func aLegacySnapshotDoesNotEraseLocalGoalsAndIndependentGoalsMerge() throws {
         let local = try StudyGoalBackup(Self.sample())
         let other = try StudyGoalBackup(Self.sample())

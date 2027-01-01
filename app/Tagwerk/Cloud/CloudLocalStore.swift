@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import TagwerkCore
 
 /// Builds a consistent view of the local store. A failed fetch must never look like a deletion.
 /// Incoming changes are applied in one save, leaving unrelated models and their identities alone.
