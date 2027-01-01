@@ -17401,6 +17401,16 @@
         }
       }
     },
+    "Die GitHub-Projekte sind noch nicht geladen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The GitHub projects haven’t been loaded yet."
+          }
+        }
+      }
+    },
     "Die Jira-Anmeldung ist abgelaufen.": {
       "localizations": {
         "en": {

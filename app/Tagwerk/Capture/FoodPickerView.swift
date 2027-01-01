@@ -116,6 +116,7 @@ struct FoodPickerSection: View {
     let coordinator: FoodPickerCoordinator
     var suggestedName = ""
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
@@ -145,9 +146,12 @@ struct FoodPickerSection: View {
                         FoodResultLabel(name: food.name) {
                             Text(food.summary()).foregroundStyle(.secondaryText)
                         }
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondaryText)
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondaryText)
+                        }
                     }
                 }
+                .listRowInsets(typeSize.isAccessibilitySize ? EdgeInsets(top: 12, leading: 8, bottom: 12, trailing: 8) : nil)
                 .tint(.primary)
                 .accessibilityIdentifier(AccessibilityID.Food.row)
                 .swipeActions {
@@ -183,7 +187,11 @@ extension FoodPickerSection {
             let tooShort = words.count < ProductSearchRules.minimumQueryLength
             VStack(alignment: .leading, spacing: 2) {
                 Button { coordinator.onlineSearch = OnlineSearchRequest(query: words) } label: {
-                    Label("Online suchen: „\(words)“", systemImage: "globe")
+                    if typeSize.isAccessibilitySize {
+                        FormActionLabel("Online suchen: „\(words)“", systemImage: "globe")
+                    } else {
+                        Label("Online suchen: „\(words)“", systemImage: "globe")
+                    }
                 }
                 .disabled(offline || tooShort)
                 .accessibilityIdentifier(AccessibilityID.FoodLookup.searchRow)

@@ -314,7 +314,11 @@ final class WaitingListUITests: WaitingUITestCase {
         waitUntilGone(row(title))
         let undo = undoButtons.firstMatch
         XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
+        eventually("The undo button is not reachable") { undo.isHittable }
+        waitUntilScreenIsStable()
         undo.tap()
+        waitUntilGone(undo)
+        XCTAssertFalse(app.textFields["tasks.editorTitle"].exists, "Undo opened a task editor instead")
 
         eventually("Undo did not restore the follow-up") {
             let task = self.row(title)

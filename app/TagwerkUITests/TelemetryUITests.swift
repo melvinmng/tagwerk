@@ -177,8 +177,10 @@ final class TelemetryLaunchUITests: UITestCase {
         XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(usage.value as? String, "0")
         XCTAssertEqual(diagnostics.value as? String, "0")
-        scrollTo(diagnostics)
-        tapSettingsSwitch(diagnostics)
+        waitUntilScreenIsStable()
+        let thumb = diagnostics.descendants(matching: .switch).firstMatch
+        dragUntilClearOfBars(thumb, towardsTopWhileAbsent: false, what: "Diagnostics switch")
+        enableSwitchByDragging(diagnostics)
         eventually("Diagnostic selection did not change") { diagnostics.value as? String == "1" }
         XCTAssertEqual(usage.value as? String, "0")
         let save = app.buttons["Save choices"].firstMatch

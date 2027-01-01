@@ -8,8 +8,7 @@ import Testing
 struct LunchClockTests {
     private let calendar = testCalendar()
 
-    private func planner(on day: PlanDay) throws -> PlanningModel {
-        let context = try ModelContainerFactory.make(inMemory: true).mainContext
+    private func planner(on day: PlanDay, context: ModelContext) throws -> PlanningModel {
         let settings = try AppSettings.current(in: context)
         settings.bufferMinutes = 0
         settings.lunchStartMinutes = 720
@@ -32,7 +31,10 @@ struct LunchClockTests {
         PlanDay(year: 2026, month: 11, day: 1),
     ])
     func berlinLunchKeepsItsClockTimeAfterDragAndConfirmation(day: PlanDay) async throws {
-        let model = try planner(on: day)
+        // Keep the in-memory SwiftData container alive for the entire test.
+        let container = try ModelContainerFactory.make(inMemory: true)
+        defer { withExtendedLifetime(container) {} }
+        let model = try planner(on: day, context: container.mainContext)
         let offset = day.month == 3 ? -60 : (day.month == 10 ? 60 : 0)
         #expect(day.dayLengthMinutes(in: calendar) == 1440 + offset)
 
@@ -86,7 +88,10 @@ struct LunchClockTests {
     @Test(arguments: [3, 10])
     func editorAndGridUseLocalMidnightAsTheEndOfDay(month: Int) throws {
         let day = PlanDay(year: 2026, month: month, day: month == 3 ? 29 : 25)
-        let model = try planner(on: day)
+        // Keep the in-memory SwiftData container alive for the entire test.
+        let container = try ModelContainerFactory.make(inMemory: true)
+        defer { withExtendedLifetime(container) {} }
+        let model = try planner(on: day, context: container.mainContext)
         let midnight = day.dayLengthMinutes(in: calendar)
         let edited = model.storeLunch(startMinutes: 1425, minutes: 30, on: day)
         #expect(edited.range == 1410..<1440)
@@ -97,7 +102,10 @@ struct LunchClockTests {
 
     @Test func fallBackDragCannotSilentlySwitchToTheFirstOccurrence() throws {
         let day = PlanDay(year: 2026, month: 10, day: 25)
-        let model = try planner(on: day)
+        // Keep the in-memory SwiftData container alive for the entire test.
+        let container = try ModelContainerFactory.make(inMemory: true)
+        defer { withExtendedLifetime(container) {} }
+        let model = try planner(on: day, context: container.mainContext)
         let original = try #require(model.elapsedLunch(on: day))
         #expect(model.storeGridLunch(195..<225, replacing: original, on: day) == nil)
         #expect(!model.hasOwnLunch(on: day))

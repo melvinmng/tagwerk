@@ -259,6 +259,21 @@ final class FoodResultLayoutUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Online suchen"].waitForExistence(timeout: Self.timeout))
     }
 
+    // A sliver behind the navigation bar can be reported as hittable after an audit.
+    // Position the whole fixture in the sheet before measuring it and before tapping it.
+    private func centerOwnFood(_ row: XCUIElement) {
+        let top = app.navigationBars["Essen"].firstMatch.frame.maxY
+        let bottom = app.frame.maxY - 50
+        for _ in 0..<6 {
+            let frame = row.frame
+            if frame.minY >= top && frame.maxY <= bottom { break }
+            dragPageSlowly(by: (top + bottom) / 2 - frame.midY)
+            waitUntilScreenIsStable()
+        }
+        XCTAssertGreaterThanOrEqual(row.frame.minY, top)
+        XCTAssertLessThanOrEqual(row.frame.maxY, bottom)
+    }
+
     private func checkPair(online: Bool, large: Bool) throws -> XCUIElement {
         let rows = online
             ? app.descendants(matching: .any).matching(identifier: AccessibilityID.FoodLookup.results)
@@ -272,11 +287,15 @@ final class FoodResultLayoutUITests: UITestCase {
         XCTAssertTrue(natural.label.contains("je 100 g"))
         XCTAssertTrue(natural.label.contains("62 kcal"))
         scrollTo(vanilla, maxSwipes: 16)
-        // The entire row can be taller than the viewport. Bring its suffix and details above the bottom bar.
         if large {
-            for _ in 0..<12 {
-                if vanilla.frame.maxY <= app.frame.maxY - 50 { break }
-                dragPage(towardsTop: false)
+            if online {
+                // Online results can be taller than the viewport. Keep their suffix and details visible.
+                for _ in 0..<12 {
+                    if vanilla.frame.maxY <= app.frame.maxY - 50 { break }
+                    dragPage(towardsTop: false)
+                }
+            } else {
+                centerOwnFood(vanilla)
             }
             XCTAssertLessThanOrEqual(vanilla.frame.maxY, app.frame.maxY - 50)
         }
@@ -299,6 +318,7 @@ final class FoodResultLayoutUITests: UITestCase {
                 waitUntilScreenIsStable()
                 scrollTo(auditedRow, maxSwipes: 16)
             }
+            if !online { centerOwnFood(auditedRow) }
             XCTAssertTrue(auditedRow.isHittable)
             return auditedRow
         } else {
