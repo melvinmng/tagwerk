@@ -101,6 +101,7 @@ final class FocusTimerModel {
 
     /// An open record can still be waiting for foreground restoration.
     var canStartReading: Bool { canStartLinkedSession }
+    var canStartStudy: Bool { canStartLinkedSession }
 
     private var hasSessionOrRequest: Bool {
         isRunning || isPresented || pendingStart != nil || submitted != nil
@@ -135,8 +136,8 @@ final class FocusTimerModel {
     // MARK: Start and control
 
     /// Reserve the same start sheet as a normal session. Never assign a unit to a timer already in flight.
-    func requestStudyFocus(goalID: UUID, unitID: UUID, original: StudyGoalArchive) async {
-        guard let target = StudyReviewTarget(goalID: goalID, unitID: unitID, original: original) else {
+    func requestStudyFocus(goalID: UUID, unitID: UUID, original: StudyGoalArchive, booking: StudyBlockFocus? = nil) async {
+        guard let target = StudyReviewTarget(goalID: goalID, unitID: unitID, original: original, booking: booking) else {
             studyStartFailed = true
             return
         }

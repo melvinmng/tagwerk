@@ -100,9 +100,13 @@ struct StudyGoalStore {
     }
 
     /// Check the exact snapshot and today's source permissions before a study start or answer.
-    func validateReview(_ target: StudyReviewTarget, books: BookLibrary? = nil,
+    func validateReview(_ target: StudyReviewTarget, books: BookLibrary? = nil, planning: PlanningModel? = nil,
                         taskAvailable: (TaskID) -> Bool = { _ in false }) throws {
         guard try load().contains(target.original) else { throw Failure.changed }
+        if let booking = target.booking {
+            guard let planning else { throw Failure.sourceUnavailable }
+            try booking.validate(in: planning, requiresPending: !target.isSessionReview)
+        }
         for source in target.unit.sources {
             try requireSource(source, books: books, taskAvailable: taskAvailable)
         }

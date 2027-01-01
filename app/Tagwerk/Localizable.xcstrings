@@ -42143,6 +42143,16 @@
         }
       }
     },
+    "Nach dem Fokus kannst du den Abruf für diese Lerneinheit bewerten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After focusing, you can rate your recall of this unit."
+          }
+        }
+      }
+    },
     "Nach dem Sprechen": {
       "localizations": {
         "en": {
@@ -48497,12 +48507,12 @@
     "Prüfe …": {
       "shouldTranslate": false
     },
-    "Prüfe, ob ein Fokus läuft und die Lerneinheit mit ihren Quellen noch verfügbar ist.": {
+    "Prüfe, ob ein Fokus läuft, der Lernplan aktuell ist und du Zugriff auf die Lerneinheit und ihre Quellen hast.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check whether a focus session is running and whether the study unit and its sources are still available."
+            "value": "Check whether a focus session is running, your study plan is up to date and you can access the unit and its sources."
           }
         }
       }

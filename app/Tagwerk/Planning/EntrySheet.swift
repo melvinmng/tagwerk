@@ -32,6 +32,7 @@ struct EntrySheet: View {
     let entry: DayEntry
     let model: PlanningModel
     let onShowTask: (TaskID) -> Void
+    var onStudyFocus: ((StudyBlockFocus) -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
@@ -169,6 +170,14 @@ struct EntrySheet: View {
             if let notes = event.notes, !notes.isEmpty, !CalendarBlockRules.isBlockNote(notes) {
                 WrappingTextLabel(text: notes, style: .subheadline, color: UIColor(Color.secondaryText))
             }
+        }
+
+        if let onStudyFocus, let opened = entry.calendarEvent, StudyBlock.sameOccurrence(opened, event) {
+            StudyBlockFocusSection(event: opened) { selection in
+                onStudyFocus(selection)
+                dismiss()
+            }
+            .disabled(timeDraft != nil || savingTime || savingReminders)
         }
 
         if !isBlock, MeetingPreparation(environment: environment, model: model).canPrepare(event) {

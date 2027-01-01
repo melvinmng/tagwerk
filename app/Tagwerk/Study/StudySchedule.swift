@@ -49,7 +49,7 @@ struct StudySchedule {
     /// Capture this value at focus start. Rating the session later must use its original archive.
     func session(for event: CalendarEvent) -> StudySession? {
         guard hasCalendarAccess, let key = StudyBlock.key(of: event), let match = focusSessions[key],
-              match.event.id == event.id, match.event.start == event.start, match.event.end == event.end else { return nil }
+              StudyBlock.sameOccurrence(event, match.event) else { return nil }
         return match.session
     }
 

@@ -32,7 +32,6 @@ struct StudyGoalsPage: View {
     }
 
     var body: some View {
-        @Bindable var focus = environment.focus
         List {
             if let values = try? StudyGoalBackup.validate(records.map(StudyGoalBackup.init)) {
                 Button { editor = StudyEditorTarget() } label: {
@@ -65,11 +64,6 @@ struct StudyGoalsPage: View {
         .navigationTitle("Lernziele")
         .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
-        .alert("Lernfokus nicht gestartet", isPresented: $focus.studyStartFailed) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Prüfe, ob ein Fokus läuft und die Lerneinheit mit ihren Quellen noch verfügbar ist.")
-        }
         .sheet(item: $editor) { StudyEditor(target: $0, store: store) }
         .sheet(item: $sources) { StudySourcePicker(target: $0) }
         .sheet(item: $review) { StudyReview(target: $0, store: store) }
