@@ -98,7 +98,7 @@ final class PlanUITests: UITestCase {
         waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "Deadline forecast at AX5", for: [.textClipped, .contrast])
         let history = app.switches[AccessibilityID.Forecast.history].firstMatch
-        scrollTo(history, maxSwipes: 18)
+        dragUntilClearOfBars(history, towardsTopWhileAbsent: false, what: "Effort history switch")
         setSwitchByDragging(history, to: false)
         eventually("Effort history should turn off") { history.value as? String == "0" }
         tapButton("Close")

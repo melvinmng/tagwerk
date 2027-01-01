@@ -36,7 +36,6 @@ struct EntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var updatedEvent: CalendarEvent?
     @State private var eventReminders: EventReminderModel?
     @State private var showingReminders = false
@@ -143,15 +142,19 @@ struct EntrySheet: View {
                     timeDraft = draft
                 })
                 Group {
-                    if typeSize.isAccessibilitySize, let title = model.calendarTitle(selection.wrappedValue) {
+                    // Keep the same wrapping control while Dynamic Type changes.
+                    if let title = model.calendarTitle(selection.wrappedValue) {
                         Menu {
                             Picker("Kalender", selection: selection) {
                                 ForEach(model.writableCalendars) { Text($0.title).tag($0.id) }
                             }
                         } label: {
-                            VStack(alignment: .leading, spacing: 5) {
+                            AdaptiveValueRow {
                                 Label("Kalender", systemImage: "chevron.up.chevron.down")
-                                WrappingTextLabel(text: title)
+                            } value: {
+                                Text(verbatim: title)
+                                    .lineLimit(nil)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         .accessibilityLabel("Kalender")

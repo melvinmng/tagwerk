@@ -81,8 +81,8 @@ final class MeetingFollowUpUITests: DayPlannerUITestCase {
         let field = element(AccessibilityID.Meeting.actionTitle)
         XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         let wait = app.switches[AccessibilityID.Meeting.waiting].firstMatch
-        scrollTo(wait)
-        tapSettingsSwitch(wait)
+        dragUntilClearOfBars(wait, towardsTopWhileAbsent: false, what: "Waiting switch")
+        enableSwitchByDragging(wait)
         let date = element(AccessibilityID.Meeting.followUpDate)
         scrollTo(date)
         XCTAssertTrue(date.label.contains("Nachfassen am"))

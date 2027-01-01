@@ -46,8 +46,13 @@ final class MeetingPreparationUITests: DayPlannerUITestCase {
         }
         // The pushed page can expose its controls while its sheet is still expanding.
         let bar = app.navigationBars[english ? "Prepare" : "Vorbereiten"].firstMatch
-        eventually("The briefing has not reached full width") {
-            bar.exists && abs(bar.frame.width - self.app.frame.width) < 2
+        // The medium sheet has side margins. Its navigation bar and list
+        // should be aligned with each other once the push has completed.
+        eventually("The briefing and note action have not settled inside the sheet") {
+            bar.exists && briefing.exists && note.isHittable &&
+                abs(bar.frame.midX - self.app.frame.midX) < 2 &&
+                abs(briefing.frame.midX - bar.frame.midX) < 2 &&
+                briefing.frame.contains(note.frame)
         }
         waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "Plan › Meeting preparation", for: [.textClipped, .sufficientElementDescription])
