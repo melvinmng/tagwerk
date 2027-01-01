@@ -1,4 +1,5 @@
 import Foundation
+import RemindersKit
 import SwiftData
 import TagwerkCore
 
@@ -7,6 +8,7 @@ import TagwerkCore
 struct LocalTaskBatchStorage: TaskBatchLocalStorage {
     let model: TaskListModel
     let container: ModelContainer
+    let calendarStore: any CalendarStore
 
     private struct Rows {
         let task: LocalTask
@@ -102,10 +104,29 @@ struct LocalTaskBatchStorage: TaskBatchLocalStorage {
         return Rows(task: task, load: loads.first, activity: log.first)
     }
 
+    /// A retained time block has only a URL once waiting releases the day assignment.
+    /// Search across calendars so switching the plan calendar cannot hide an existing block.
+    private func calendarKeys(in context: ModelContext) throws -> Set<String> {
+        guard calendarStore.calendarAccessState == .fullAccess else {
+            // A device without a configured plan calendar can use local tasks without calendar access.
+            guard try context.fetch(FetchDescriptor<AppSettings>()).allSatisfy({ $0.planCalendarID == nil }) else {
+                throw TaskBatchError.staleUndo
+            }
+            return []
+        }
+        let interval = DateInterval(start: model.now(), duration: BlockPlanner.lookahead)
+        let events = calendarStore.events(in: interval, calendarIDs: nil)
+        guard calendarStore.calendarAccessState == .fullAccess else { throw TaskBatchError.staleUndo }
+        return Set(events.compactMap { event in
+            guard !event.isCancelled, let id = event.url.flatMap(TaskLinkURL.parse), id.source == .local else { return nil }
+            return id.key
+        })
+    }
+
     /// Rebuild the set from committed payloads for both preview and removal. A disabled
     /// or locked module still owns its links. Never pass private data or decoding errors to the UI.
     private func referencedKeys(in context: ModelContext) throws -> Set<String> {
-        var keys = Set<String>()
+        var keys = try calendarKeys(in: context)
         let decoder = JSONDecoder()
         for row in try context.fetch(FetchDescriptor<AppliedDayPlanRecord>()) {
             let plan = try decoder.decode(AppliedDayPlan.self, from: row.payload)
@@ -127,12 +148,8 @@ struct LocalTaskBatchStorage: TaskBatchLocalStorage {
                 }
             }
             for row in try context.fetch(FetchDescriptor<StudyGoalRecord>()) {
-                let archive = try StudyGoalBackup(row).archive()
-                for unit in archive.goal.units {
-                    for case .task(let id) in unit.sources where id.source == .local {
-                        guard let uuid = UUID(uuidString: id.rawValue) else { throw TaskBatchError.staleUndo }
-                        keys.insert(TaskID(source: .local, rawValue: uuid.uuidString).key)
-                    }
+                for id in try StudyGoalBackup(row).linkedLocalTaskIDs() {
+                    keys.insert(TaskID(source: .local, rawValue: id.uuidString).key)
                 }
             }
         } catch {

@@ -211,7 +211,7 @@ struct TaskBatchAppWriterTests {
         _ = try await writer.model.applyReturning(edit, to: editedID)
 
         let restarted = await self.writer()
-        let storage = LocalTaskBatchStorage(model: restarted.model, container: container)
+        let storage = LocalTaskBatchStorage(model: restarted.model, container: container, calendarStore: FakeCalendarStore())
         var deleted = Set<TaskID>()
         restarted.model.onDeleted = { deleted.insert($0) }
         let service = restarted.model.confirmedBatches
@@ -240,7 +240,7 @@ struct TaskBatchAppWriterTests {
         let other = Step(id: UUID(), target: .local, title: "Other", load: .medium)
         let batch = ConfirmedTaskBatch(id: UUID(), steps: [local, other])
         let original = try await run(batch, using: writer)
-        let storage = LocalTaskBatchStorage(model: writer.model, container: container)
+        let storage = LocalTaskBatchStorage(model: writer.model, container: container, calendarStore: FakeCalendarStore())
         let service = writer.model.confirmedBatches
         let preview = try service.previewUndo(batch.id, journal: journal, local: storage)
         #expect(preview.steps.count == 2)
@@ -261,7 +261,7 @@ struct TaskBatchAppWriterTests {
         let other = Step(id: UUID(), target: .local, title: "Other", load: .medium)
         let batch = ConfirmedTaskBatch(id: UUID(), steps: [other, local])
         let original = try await run(batch, using: writer)
-        let storage = LocalTaskBatchStorage(model: writer.model, container: container)
+        let storage = LocalTaskBatchStorage(model: writer.model, container: container, calendarStore: FakeCalendarStore())
         let service = writer.model.confirmedBatches
         let preview = try service.previewUndo(batch.id, journal: journal, local: storage)
         #expect(preview.steps == [local, other])
@@ -312,7 +312,7 @@ struct TaskBatchAppWriterTests {
         let batch = ConfirmedTaskBatch(id: UUID(), steps: [local])
         let original = try await run(batch, using: writer)
         let service = writer.model.confirmedBatches
-        let storage = LocalTaskBatchStorage(model: writer.model, container: container)
+        let storage = LocalTaskBatchStorage(model: writer.model, container: container, calendarStore: FakeCalendarStore())
         let preview = try service.previewUndo(batch.id, journal: journal, local: storage)
         let context = container.mainContext
         switch reference {
