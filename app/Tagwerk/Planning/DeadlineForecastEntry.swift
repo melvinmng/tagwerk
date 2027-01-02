@@ -1,7 +1,7 @@
 import SwiftUI
 import TagwerkCore
 
-/// The entry and its sheet share one observation, including the simulation and day-level warnings.
+/// The entry always shows the baseline. Simulation belongs to one sheet presentation.
 struct DeadlineForecastEntry: View {
     let scope: DeadlineForecastScope
     @State private var model = DeadlineForecastModel()
@@ -35,9 +35,8 @@ struct DeadlineForecastEntry: View {
         .background {
             if !presented { ForecastRefresh(scope: scope, model: model) }
         }
-        .sheet(isPresented: $presented, onDismiss: { model.simulate = false }) {
-            DeadlineForecastSheet(model: model)
-                .background { ForecastRefresh(scope: scope, model: model) }
+        .sheet(isPresented: $presented) {
+            DeadlineForecastSheet(scope: scope)
                 .modifier(UITestAppearance())
         }
     }
@@ -126,7 +125,8 @@ enum ForecastText {
 }
 
 private struct DeadlineForecastSheet: View {
-    @Bindable var model: DeadlineForecastModel
+    let scope: DeadlineForecastScope
+    @State private var model = DeadlineForecastModel()
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
 
@@ -150,6 +150,7 @@ private struct DeadlineForecastSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { dismiss() } }
             }
         }
+        .background { ForecastRefresh(scope: scope, model: model) }
     }
 
     private var retry: some View {

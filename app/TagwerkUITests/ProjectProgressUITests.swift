@@ -78,6 +78,12 @@ final class ProjectProgressUITests: ProjectProgressUITestCase {
         eventually("Closing the sheet should reset the simulation") {
             entry.label.contains("6 h") && !entry.label.contains("Simulation mit Standarddauer")
         }
+
+        entry.tap()
+        XCTAssertTrue(summary.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(summary.label.contains("6 h") && !summary.label.contains("Simulation mit Standarddauer"), summary.label)
+        scrollTo(simulate, what: "Simulation after reopening the forecast")
+        XCTAssertEqual(simulate.value as? String, "0")
     }
 
     func testOverviewOpensFromTasksAndListsEverySource() {
