@@ -21,6 +21,9 @@ struct CloudSyncTests {
         var readerCeiling: Int? = nil
         var assetOperations = 0
         var publishAttempts = 0
+        var rejectStagedPublish = false
+        var losePublishResponse = false
+        var stagedURLs: [URL] = []
         var afterNextLoad: (() -> Void)?
         var afterNextDownload: (() -> Void)?
         var afterNextPublish: (() -> Void)?
@@ -65,9 +68,13 @@ struct CloudSyncTests {
                      account: String) async throws {
             publishAttempts += 1
             guard account == owner, previous == snapshot else { throw CloudFailure.changed }
-            for (id, file) in uploads { files[id] = try Data(contentsOf: file) }
+            stagedURLs = Array(uploads.values)
+            let staged = try uploads.mapValues { try Data(contentsOf: $0) }
+            guard !rejectStagedPublish else { throw CloudFailure.unavailable }
+            files.merge(staged) { _, uploaded in uploaded }
             snapshot = try CloudSnapshot.decode(PropertyListEncoder().encode(value))
             writes += 1
+            if losePublishResponse { throw CloudFailure.unavailable }
             let action = afterNextPublish
             afterNextPublish = nil
             action?()
@@ -87,8 +94,14 @@ struct CloudSyncTests {
         let suite = UUID().uuidString
         var context: ModelContext { container.mainContext }
 
-        init(_ database: Database, enabled: Bool? = nil, canProtect: Bool = true, freshInstall: Bool = true) throws {
-            container = try ModelContainerFactory.make(inMemory: true)
+        init(_ database: Database, enabled: Bool? = nil, canProtect: Bool = true,
+             freshInstall: Bool = true, onDisk: Bool = false) throws {
+            if onDisk {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                container = try ModelContainerFactory.make(url: directory.appending(path: "synthetic.store"))
+            } else {
+                container = try ModelContainerFactory.make(inMemory: true)
+            }
             let context = container.mainContext
             settings = try AppSettings.current(in: context)
             settings.migrateVoiceAnswerLanguageIfNeeded()
@@ -1845,5 +1858,166 @@ extension CloudSyncTests {
         let final = try b.context.fetch(FetchDescriptor<CounterRecord>()).map(CounterRow.init)
         #expect(final.contains { $0.kind == .reset })
         #expect(final.filter { $0.kind == .tap }.count == 2)
+    }
+}
+
+extension CloudSyncTests {
+    /// Insert the fixture in one transaction. Calling the editor once per card would reload the whole archive.
+    private func seedLearning(_ device: Device, count: Int) throws {
+        let deck = RecallDeckBackup(id: UUID(), position: 0, name: "Synthetic")
+        device.context.insert(deck.makeRecord())
+        let answer = String(repeating: "x", count: count == 1 ? 900_000 : 128)
+        for index in 0..<count {
+            let card = try RecallCardBackup(id: UUID(), position: index, deckID: deck.id, front: "Question \(index)",
+                                            back: answer, source: nil, reviews: [], learning: RecallLearning())
+            device.context.insert(card.makeRecord())
+        }
+        try device.context.save()
+    }
+
+    @Test func largeLearningLibraryConvergesAfterOfflineAnswersAndFailedPublication() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db, onDisk: true)
+        defer { first.cleanUp(); second.cleanUp() }
+        try seedLearning(first, count: 5_000)
+        await first.sync.sync()
+        let initial = try #require(db.snapshot)
+        let assets = try #require(initial.learningAssets?.assets)
+        #expect(initial.version == 7 && assets.count > 1)
+        #expect(!initial.rows.keys.contains { $0.hasPrefix(RecallCardBackup.modelName + "/") })
+        #expect(try PropertyListEncoder().encode(initial).count < 100_000)
+        await second.sync.sync()
+        let a = RecallStore(context: first.context)
+        let b = RecallStore(context: second.context)
+        let library = try a.library()
+        #expect(library.cards.count == 5_000)
+        #expect(try b.library() == library)
+        let card = try #require(library.cards.first)
+        let day = PlanDay(year: 2028, month: 2, day: 29)
+        let left = RecallReview(day: day, rating: .good, reviewedAtMilliseconds: 10)
+        let right = RecallReview(day: day, rating: .hard, reviewedAtMilliseconds: 20)
+        db.offline = true
+        try a.review(card, event: left)
+        try b.review(card, event: right)
+        await second.sync.sync()
+        #expect(second.sync.failure == .unavailable)
+        db.offline = false
+        await first.sync.sync()
+        let remote = try #require(db.snapshot)
+        let replacements = try #require(remote.learningAssets?.assets)
+        #expect(Set(assets.map(\.id)).subtracting(replacements.map(\.id)).count == 1)
+        let url = second.directory.appending(path: "checkpoint")
+        let before = try Data(contentsOf: url)
+        db.rejectStagedPublish = true
+        await second.sync.sync()
+        #expect(second.sync.failure == .unavailable && db.snapshot == remote)
+        #expect(db.stagedURLs.count == 1)
+        #expect(db.stagedURLs.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
+        #expect(try Data(contentsOf: url) == before)
+        #expect(try b.library().card(id: card.id)?.reviews == [right])
+        db.rejectStagedPublish = false
+        db.losePublishResponse = true
+        await second.sync.sync()
+        #expect(second.sync.failure == .unavailable && db.snapshot != remote)
+        #expect(try Data(contentsOf: url) == before)
+        db.losePublishResponse = false
+        let writes = db.writes
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(first.sync.failure == nil && second.sync.failure == nil && db.writes == writes)
+        let expected = try a.library()
+        #expect(expected.cards.count == 5_000 && expected.card(id: card.id)?.reviews == [left, right])
+        #expect(try b.library() == expected)
+
+        db.offline = true
+        let backup = BackupService(context: second.context, settings: second.settings, keyStore: .inMemory(),
+                                   safetyCopyDirectory: second.directory.appending(path: "safety"))
+        #expect(try backup.inspectFile(backup.makeBackupFile().data).entities.recall == nil)
+        try backup.enableEncryption(with: .init(key: Data(repeating: 3, count: 32),
+                                                salt: Data(repeating: 4, count: 16), iterations: 1_000))
+        let file = try backup.makeBackupFile().data
+        #expect(BackupCrypto.isEncrypted(file))
+        try b.deleteCard(try #require(expected.card(id: card.id)))
+        try backup.restore(backup.inspectFile(file))
+        #expect(try b.library() == expected)
+    }
+
+    @Test func learningAssetsRejectLegacyWritersDamageAndDowngradeAfterDeletion() async throws {
+        let db = Database()
+        let writer = try Device(db)
+        let reader = try Device(db)
+        defer { writer.cleanUp(); reader.cleanUp() }
+        reader.settings.bufferMinutes = 21
+        await reader.sync.sync()
+        await writer.sync.sync()
+        try seedLearning(writer, count: 1)
+        await writer.sync.sync()
+        let head = try #require(db.snapshot)
+        let asset = try #require(head.learningAssets?.assets.first)
+        let file = try #require(db.files[asset.id])
+        let attempts = db.publishAttempts
+        let operations = db.assetOperations
+        let checkpoint = reader.directory.appending(path: "checkpoint")
+        let before = try Data(contentsOf: checkpoint)
+        reader.settings.bufferMinutes = 24
+        for ceiling in [5, 6] {
+            db.readerCeiling = ceiling
+            await reader.sync.sync()
+            #expect(reader.sync.failure == .newerVersion && db.assetOperations == operations)
+        }
+        db.readerCeiling = nil
+        var stripped = head
+        stripped.learningVersion = nil
+        #expect(throws: CloudFailure.newerVersion) { try CloudSnapshot.decode(PropertyListEncoder().encode(stripped)) }
+        stripped = head
+        stripped.learningAssets = nil
+        #expect(throws: CloudFailure.newerVersion) { try CloudSnapshot.decode(PropertyListEncoder().encode(stripped)) }
+        var damaged = file
+        damaged[0] ^= 1
+        db.files[asset.id] = damaged
+        await reader.sync.sync()
+        #expect(reader.sync.failure == .invalidData && db.publishAttempts == attempts)
+        #expect(try Data(contentsOf: checkpoint) == before)
+        #expect(try reader.context.fetchCount(FetchDescriptor<RecallCardRecord>()) == 0)
+        db.files[asset.id] = file
+        await reader.sync.sync()
+        let store = RecallStore(context: reader.context)
+        let library = try store.library()
+        try store.deleteDeck(try #require(library.decks.first), cards: library.cards)
+        await reader.sync.sync()
+        await writer.sync.sync()
+        #expect(try RecallStore(context: writer.context).library() == RecallLibrary())
+        let empty = try #require(db.snapshot)
+        #expect(empty.version == 7 && empty.learningAssets?.assets.isEmpty == true)
+        db.snapshot = CloudSnapshot.forSync(rows: empty.rows, tracksPlaybooks: false, tracksProfiles: false,
+                                            tracksLearning: true)
+        await writer.sync.sync()
+        #expect(writer.sync.failure == .newerVersion)
+    }
+
+    @Test func corruptNoteAttachmentCannotBeRepublishedWithPendingLearningEdits() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        let note = NoteRecord(text: "Synthetic")
+        first.context.insert(note)
+        let bytes = Data([1, 2, 3])
+        let attachment = try first.files.addData(bytes, fileName: "sample.pdf", type: .pdf, role: .plain, to: note.id)
+        await first.sync.sync()
+        let head = try #require(db.snapshot)
+        let id = try #require(head.files[NoteAttachmentBackup.modelName + "/" + attachment.id.uuidString])
+        db.files[id] = Data([3, 2, 1])
+        try seedLearning(second, count: 1)
+        let attempts = db.publishAttempts
+        await second.sync.sync()
+        #expect(second.sync.failure == .invalidData && db.publishAttempts == attempts)
+        #expect(second.sync.lastSync == nil && db.snapshot == head)
+        #expect(second.files.records().isEmpty)
+        db.files[id] = bytes
+        await second.sync.sync()
+        #expect(second.sync.failure == nil && second.files.data(for: attachment.id) == bytes)
+        #expect(db.snapshot?.learningAssets != nil)
     }
 }
