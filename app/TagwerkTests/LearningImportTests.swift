@@ -448,3 +448,41 @@ extension LearningImportTests {
         #expect(injection.issueCounts[.unsupportedMask] == 1)
     }
 }
+
+extension LearningImportTests {
+    @Test func remNoteImageBlocksNeverBecomeUnmaskedCardsOrUnownedAttachments() throws {
+        let json = #"""
+        {"docs":[
+         {"_id":"a","key":[{"i":"i","url":"diagram.png","clozeOrder":["one"],
+            "blocks":[{"x":0.1,"y":0.2,"width":0.3,"height":0.4,"rotation":0,"cId":"one"}]}],"value":["answer"]},
+         {"_id":"b","key":[{"i":"i","blocks":[{}]}]},
+         {"_id":"c","key":[{"i":"i","url":"lost.png","clozeOrder":["two"]}]}
+        ],"cards":[
+         {"_id":"forward","remId":"a","cardType":"f"},
+         {"_id":"cloze","remId":"a","type":{"clozeId":"one"}}
+        ]}
+        """#
+        let preview = try RemNoteReader.read(entries: ["rem.json": Data(json.utf8),
+                                                      "diagram.png": try #require(Self.maskImage)])
+        #expect(preview.library.cards.isEmpty)
+        #expect(preview.media.isEmpty)
+        #expect(preview.issueCounts[.unsupportedMask] == 3)
+        #expect(preview.issueCounts[.missingMedia] == 2)
+    }
+
+    @Test func remNoteRejectsDuplicateDirectionAndKeepsOnlyExplicitOppositeHistory() throws {
+        let json = #"""
+        {"docs":[{"_id":"a","key":["A",{"i":"i","url":"diagram.png","blocks":[],"clozeOrder":[]}],"value":["B"]}],
+         "cards":[{"_id":"x","remId":"a","cardType":"f"},{"_id":"y","remId":"a","type":"forward"},
+                  {"_id":"z","remId":"a","type":"backward","history":[{"date":1700000000000,"score":1,"isCram":0}]}]}
+        """#
+        let preview = try RemNoteReader.read(entries: ["dir/rem.json": Data(json.utf8),
+                                                      "dir/diagram.png": try #require(Self.maskImage)])
+        #expect(preview.library.cards.map(\.front) == ["B"])
+        #expect(preview.library.cards.map(\.back) == ["A[Image]"])
+        #expect(preview.media.count == 1)
+        #expect(preview.issueCounts[.duplicateIdentity] == 2)
+        #expect(preview.issueCounts[.invalidHistory] == 1)
+        #expect(preview.cardsWithHistory == 0)
+    }
+}

@@ -343,7 +343,8 @@ struct LearningPreviewBuilder {
         }
     }
 
-    mutating func reference(_ raw: String, source: String, base: [String], files: [String: Data]) throws {
+    mutating func reference(_ raw: String, source: String, base: [String], files: [String: Data],
+                            record: Bool = true) throws {
         mediaBudget -= 1
         guard mediaBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
         guard raw.utf8.count <= 4096, let target = raw.removingPercentEncoding else {
@@ -374,6 +375,7 @@ struct LearningPreviewBuilder {
             issue(.missingMedia, source)
             return
         }
+        guard record else { return }
         media[name] = bytes
         references[source, default: []].insert(name)
     }

@@ -100,6 +100,10 @@ enum RemNoteReader {
         }
 
         let cardIDs = counts(cards)
+        var directions: [Direction: Int] = [:]
+        for row in cards {
+            if let direction = direction(row) { directions[direction, default: 0] += 1 }
+        }
         for (index, row) in cards.enumerated() {
             let id = identifier(row["_id"])
             let key = LearningImport.identity("remnote-card", [id ?? "invalid:\(index)"])
@@ -110,16 +114,9 @@ enum RemNoteReader {
                 result.issue(.missingParent, key)
                 continue
             }
-            let reversed: Bool
-            switch (row["cardType"] as? String, row["type"] as? String) {
-            case ("f", nil) where row["type"] == nil, (nil, "forward") where row["cardType"] == nil:
-                reversed = false
-            case ("b", nil) where row["type"] == nil, (nil, "backward") where row["cardType"] == nil:
-                reversed = true
-            default:
-                result.issue(.unsupportedRecord, key)
-                continue
-            }
+            guard let direction = direction(row) else { result.issue(.unsupportedRecord, key); continue }
+            guard directions[direction] == 1 else { result.issue(.duplicateIdentity, key); continue }
+            let reversed = direction.reversed
             guard let back = node.back else { result.issue(.invalidRecord, key); continue }
             let deck = try result.deck(key: documentKey(rootID), path: rootPath)
             var card = LearningPreviewBuilder.Card(key: key, deck: deck,
@@ -137,6 +134,22 @@ enum RemNoteReader {
         }
         result.reportUnused(Array(files.keys))
         return try result.finish()
+    }
+
+    private struct Direction: Hashable {
+        let rem: String
+        let reversed: Bool
+    }
+
+    private static func direction(_ row: Object) -> Direction? {
+        guard let rem = identifier(row["remId"]) else { return nil }
+        switch (row["cardType"] as? String, row["type"] as? String) {
+        case ("f", nil) where row["type"] == nil, (nil, "forward") where row["cardType"] == nil:
+            return Direction(rem: rem, reversed: false)
+        case ("b", nil) where row["type"] == nil, (nil, "backward") where row["cardType"] == nil:
+            return Direction(rem: rem, reversed: true)
+        default: return nil
+        }
     }
 
     private struct Node {
@@ -170,8 +183,11 @@ enum RemNoteReader {
         var seen: Set<Int> = []
         var events: [RecallReview] = []
         for row in rows {
-            guard row["isCram"] == nil || (row["isCram"] as? Bool) == false,
-                  let date = number(row["date"]), let ms = Int(exactly: date), seen.insert(ms).inserted,
+            if let value = row["isCram"] {
+                guard let flag = value as? NSNumber, CFGetTypeID(flag) == CFBooleanGetTypeID(),
+                      !flag.boolValue else { return nil }
+            }
+            guard let date = number(row["date"]), let ms = Int(exactly: date), seen.insert(ms).inserted,
                   let score = number(row["score"]), let grade = grades[score],
                   let event = LearningImport.review(key: key, milliseconds: ms, rating: grade, timeZone: timeZone)
             else { return nil }
@@ -194,12 +210,19 @@ enum RemNoteReader {
                 if item.count > 2 { result.issue(.unsupportedFormatting, key) }
                 text += plain
             case "i", "a":
-                guard let url = item["url"] as? String else { return nil }
-                try result.reference(url, source: key, base: base, files: files)
-                if item["blocks"] != nil || item["clozeOrder"] != nil {
-                    result.issue(.unsupportedMask, key)
+                // The SDK exposes block coordinates and cId but no coordinate units or export
+                // mapping for the reveal mode. Never turn these into ordinary forward cards.
+                let masked = ["blocks", "clozeOrder"].contains { field in
+                    guard let value = item[field] else { return false }
+                    return (value as? [Any])?.isEmpty != true
+                }
+                if masked { result.issue(.unsupportedMask, key) }
+                guard let url = item["url"] as? String, !url.isEmpty else {
+                    result.issue(.missingMedia, key)
                     return nil
                 }
+                try result.reference(url, source: key, base: base, files: files, record: !masked)
+                guard !masked else { return nil }
                 text += tag == "i" ? "[Image]" : "[Audio]"
             default: return nil
             }
