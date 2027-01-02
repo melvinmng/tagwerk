@@ -33,7 +33,7 @@ final class LearningUITests: UITestCase {
         row("learning.practice").tap()
         let front = app.staticTexts["recall.side"].firstMatch
         XCTAssertTrue(front.fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertEqual(front.label, "Planet")
+        XCTAssertEqual(front.value as? String, "Planet")
     }
 
     func testBothOffHidesLearningAndEnablingGoalsAloneDoesNotGrantWidgetAccess() {

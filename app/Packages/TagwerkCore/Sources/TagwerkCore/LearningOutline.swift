@@ -358,7 +358,34 @@ private struct OutlineScanner {
         return line
     }
 
+    private func linkEnd(in text: Substring) -> String.Index? {
+        var tail = text.dropFirst()
+        while let character = tail.first {
+            if character == "[" { return nil }
+            if character == "]" {
+                guard tail.hasPrefix("](") else { return nil }
+                tail = tail.dropFirst(2)
+                var depth = 1
+                while let next = tail.first {
+                    if next == "(" { depth += 1 }
+                    if next == ")" { depth -= 1 }
+                    tail = tail.dropFirst(next == "\\" ? 2 : 1)
+                    if depth == 0 { return tail.startIndex }
+                }
+                return nil
+            }
+            tail = tail.dropFirst(character == "\\" ? 2 : 1)
+        }
+        return nil
+    }
+
     private mutating func protectedSpan(in text: Substring) -> String.Index? {
+        if text.hasPrefix("https://") || text.hasPrefix("http://") {
+            return text.prefix { !$0.isWhitespace }.endIndex
+        }
+        if text.first == "[", let end = linkEnd(in: text) {
+            return end
+        }
         if text.first == "`" {
             let run = text.prefix { $0 == "`" }
             var tail = text[run.endIndex...]

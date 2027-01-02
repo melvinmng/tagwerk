@@ -7,6 +7,23 @@ struct LearningOutlineTests {
         LearningBlock(id: id, depth: depth, text: text)
     }
 
+    @Test func linksPreserveLabelsAndDoNotCreateAccidentalCards() throws {
+        let id = UUID()
+        let internalLink = LearningLink.document(id, label: "Document")
+        let reference = try #require(URL(string: "tagwerk-note:" + id.uuidString))
+        #expect(LearningLink.documentID(reference) == id)
+        #expect(LearningLink.documentID(reference.appending(path: "extra")) == nil)
+        let link = try #require(LearningLink.web("https://example.org/a(b)?token=abc==", label: "A == B [sample]"))
+        #expect(link.contains("a%28b%29"))
+        #expect(LearningOutline.parse([block(link), block("https://example.org/?test==x")]).isEmpty)
+        let prompt = try #require(LearningOutline.parse([block(link + " == " + internalLink)]).first)
+        #expect(prompt.front == link)
+        #expect(prompt.back == internalLink)
+        for value in ["javascript:alert(1)", "file:///tmp/x", "https://a@sample.org", "https://", "data:abc"] {
+            #expect(LearningLink.webURL(value) == nil)
+        }
+    }
+
     @Test func delimitersProduceDirectedSiblings() {
         for separator in ["==", ">>", ";;"] {
             let item = block("  Front \(separator) Back ")
