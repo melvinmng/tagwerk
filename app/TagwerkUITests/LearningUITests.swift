@@ -36,6 +36,23 @@ final class LearningUITests: UITestCase {
         XCTAssertEqual(front.value as? String, "Planet")
     }
 
+    func testCancelMarkdownPreviewLeavesDashboardUnchanged() {
+        openPlugins("notes,recall", extra: ["-TagwerkUITestLearningMarkdown"])
+        row("plugins.learning").tap()
+        row("learning.add").tap()
+        tapButton("Lerninhalte importieren")
+        row("learning.transfer.file").tap()
+        let preview = app.staticTexts["Planet → Mars"].firstMatch
+        dragUntilClearOfBars(preview, towardsTopWhileAbsent: false, what: "Markdown card preview")
+        XCTAssertTrue(preview.exists)
+        row("learning.transfer.cancel").tap()
+        waitUntilGone(preview)
+        tapButton("learning.transfer.close")
+        XCTAssertTrue(app.buttons["learning.add"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["learning.document"].exists)
+        XCTAssertFalse(app.buttons["learning.practice"].exists)
+    }
+
     func testCreateOcclusionFromDocumentAndReviewWithoutDrawing() {
         openPlugins("notes,recall", extra: ["-TagwerkUITestLearningImage"])
         row("plugins.learning").tap()

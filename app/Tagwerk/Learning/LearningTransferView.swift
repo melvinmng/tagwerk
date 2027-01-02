@@ -193,6 +193,7 @@ struct LearningTransferView: View {
             }
             Button("Abbrechen", role: .cancel) { selection = nil }
                 .frame(minHeight: 44)
+                .accessibilityIdentifier("learning.transfer.cancel")
         } footer: {
             if encrypted {
                 Text("Vor jeder Änderung wird eine verschlüsselte lokale Sicherheitskopie angelegt. Die Rücknahme benötigt den aktuellen Sicherungsschlüssel.")
@@ -286,6 +287,17 @@ struct LearningTransferView: View {
         action = value
         if value != .report { selection = nil; policy = .skip }
         if value != .export { exporting = nil }
+        #if DEBUG && targetEnvironment(simulator)
+        if value == .file, UITestMode.isActive,
+           ProcessInfo.processInfo.arguments.contains("-TagwerkUITestLearningMarkdown") {
+            do {
+                let url = URL.temporaryDirectory.appending(path: "Planets.md")
+                try Data("Planet == Mars".utf8).write(to: url, options: .atomic)
+                load(url, folder: false)
+            } catch { failure = describe(error) }
+            return
+        }
+        #endif
         picking = true
     }
 

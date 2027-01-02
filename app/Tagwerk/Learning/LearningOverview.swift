@@ -9,6 +9,7 @@ struct LearningOverview: View {
     enum Practice { case due, all, ordered }
     let start: (StudyGoalScope, Practice) -> Void
     @State private var exam: StudyEditorTarget?
+    @State private var importing = false
     private enum Editor: Identifiable {
         case outline(UUID), image(UUID), deck(UUID)
         var id: UUID {
@@ -55,17 +56,26 @@ struct LearningOverview: View {
                     Button("Dokument erstellen", systemImage: "doc.badge.plus") { newDocument(in: nil) }
                         .keyboardShortcut("n", modifiers: .option)
                     Button("Ordner erstellen", systemImage: "folder.badge.plus") { newFolder(in: nil) }
-                    NavigationLink {
-                        LearningTransferView()
-                    } label: { Label("Lerninhalte importieren", systemImage: "square.and.arrow.down") }
-                    NavigationLink(value: TasksDestination.learningFolders) {
-                        Label("Lernordner auswählen", systemImage: "folder.badge.gearshape")
+                    Button("Lerninhalte importieren", systemImage: "square.and.arrow.down") { importing = true }
+                    Button("Lernordner auswählen", systemImage: "folder.badge.gearshape") {
+                        environment.pluginPath.append(.learningFolders)
                     }
                 } label: { FormActionLabel("Lernstoff hinzufügen", systemImage: "plus") }
                 .accessibilityIdentifier("learning.add")
             }
         } header: {
             Text("Aktuell im Studium")
+        }
+        .sheet(isPresented: $importing) {
+            NavigationStack {
+                LearningTransferView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            SheetToolbarButton(.close) { importing = false }
+                                .accessibilityIdentifier("learning.transfer.close")
+                        }
+                    }
+            }
         }
         .sheet(item: $exam) { target in
             if environment.modules.isEnabled(.studyGoals) {
