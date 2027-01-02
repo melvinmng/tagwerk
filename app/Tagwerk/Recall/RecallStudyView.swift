@@ -74,6 +74,7 @@ private struct RecallStudyCard: View {
     @State private var started = ContinuousClock.Instant.now
     @State private var flipped = false
     @State private var opening = false
+    @State private var openingPDF = false
     @AccessibilityFocusState private var focused: Bool
 
     var body: some View {
@@ -131,6 +132,10 @@ private struct RecallStudyCard: View {
                     rating(.easy, "Leicht gewusst", symbol: "checkmark")
                 }
                 if let source = card.source {
+                    if source.kind == .note, let pdf = environment.recall.pdfSource(for: source.id) {
+                        Button("PDF-Seite öffnen") { openingPDF = true }
+                            .sheet(isPresented: $openingPDF) { RecallSourcePage(reference: pdf) }
+                    }
                     Button("Quelle öffnen") { opening = true }
                         .sheet(isPresented: $opening) { RecallSourcePage(reference: source) }
                 }

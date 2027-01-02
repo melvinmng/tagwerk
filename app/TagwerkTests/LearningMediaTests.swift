@@ -7,6 +7,24 @@ import UIKit
 
 @MainActor
 struct LearningMediaTests {
+    @Test func pdfCropUsesPixelsAndRetainsPageAnchorAcrossSerialization() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 50), format: format).image { canvas in
+            UIColor.blue.setFill()
+            canvas.fill(CGRect(x: 0, y: 0, width: 100, height: 50))
+        }
+        let area = RecallOcclusion.Mask(left: 2_500, top: 0, right: 7_500, bottom: 5_000)
+        let crop = try #require(LearningPDF.crop(image, area: area))
+        #expect(crop.cgImage?.width == 100)
+        #expect(crop.cgImage?.height == 50)
+        #expect(LearningPDF.crop(image, area: .init(left: -1, top: 0, right: 20, bottom: 50)) == nil)
+        let source = try RecallSource(kind: .book, id: UUID(), page: 47)
+        let document = LearningDocument(digest: Data(), deckID: UUID(), lines: [], folded: [], pdfSource: source)
+        let data = try JSONEncoder().encode(document)
+        #expect(try JSONDecoder().decode(LearningDocument.self, from: data).pdfSource == source)
+    }
+
     private struct Fixture {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let container: ModelContainer

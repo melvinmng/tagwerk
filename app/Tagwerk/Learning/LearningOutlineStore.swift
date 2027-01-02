@@ -14,6 +14,7 @@ struct LearningDocument: Codable {
     let deckID: UUID
     let lines: [Line]
     let folded: [UUID]
+    var pdfSource: RecallSource? = nil
 
     static func needsReview(_ metadata: Data?, text: String) -> Bool {
         guard let metadata else { return false }
@@ -199,9 +200,10 @@ extension RecallStore {
             try apply(prompt, id: id, suspended: false)
         }
         for item in resolved.suspended { try apply(item.prompt, id: item.cardID, suspended: true) }
+        let page = try draft.metadata.map { try JSONDecoder().decode(LearningDocument.self, from: $0) }?.pdfSource
         let document = LearningDocument(digest: CloudSnapshot.digest(Data(text.utf8)), deckID: draft.deckID,
             lines: lines.map { .init(id: $0.id, gaps: $0.gapIDsByUTF16Offset) },
-            folded: draft.folded.filter { positions[$0] != nil }.sorted { $0.uuidString < $1.uuidString })
+            folded: draft.folded.filter { positions[$0] != nil }.sorted { $0.uuidString < $1.uuidString }, pdfSource: page)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let data = try encoder.encode(document)

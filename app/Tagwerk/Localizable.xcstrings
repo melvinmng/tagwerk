@@ -12224,6 +12224,26 @@
         }
       }
     },
+    "Ausschnitt als Lerndokument sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save excerpt as study document"
+          }
+        }
+      }
+    },
+    "Auswahl als Lernkarte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make a card from selection"
+          }
+        }
+      }
+    },
     "Auswahl an ChatGPT senden?": {
       "localizations": {
         "en": {
@@ -17415,6 +17435,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The assistant needed too many steps and stopped. Phrase your request more precisely."
+          }
+        }
+      }
+    },
+    "Der Ausschnitt ist als Lerndokument gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The excerpt is saved as a study document."
           }
         }
       }
@@ -47979,6 +48009,26 @@
         }
       }
     },
+    "PDF-Ausschnitt erstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create PDF excerpt"
+          }
+        }
+      }
+    },
+    "PDF-Ausschnitt · Seite %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF excerpt · Page %lld"
+          }
+        }
+      }
+    },
     "PDF-Bücher in tägliche Leseabschnitte einteilen.": {
       "localizations": {
         "en": {
@@ -47995,6 +48045,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "PDF chapters"
+          }
+        }
+      }
+    },
+    "PDF-Seite öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open PDF page"
           }
         }
       }
@@ -64063,6 +64123,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drag a card onto the column or choose “Move to”."
+          }
+        }
+      }
+    },
+    "Ziehe einen Rahmen über die Seite oder passe die Ränder an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag a rectangle across the page or adjust the edges."
           }
         }
       }

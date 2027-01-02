@@ -185,11 +185,19 @@ private struct LearningMaskFields: View {
             .accessibilityIdentifier("learning.maskQuestion")
         TextField("Answer without the image", text: $item.back, axis: .vertical)
             .accessibilityIdentifier("learning.maskAnswer")
+        LearningEdges(rect: $item.rect)
+    }
+}
+
+struct LearningEdges: View {
+    @Binding var rect: RecallOcclusion.Mask
+
+    var body: some View {
         DisclosureGroup("Adjust edges") {
-            edge("Left edge", $item.rect.left, 0...(item.rect.right - 1))
-            edge("Right edge", $item.rect.right, (item.rect.left + 1)...RecallOcclusion.Mask.scale)
-            edge("Top edge", $item.rect.top, 0...(item.rect.bottom - 1))
-            edge("Bottom edge", $item.rect.bottom, (item.rect.top + 1)...RecallOcclusion.Mask.scale)
+            edge("Left edge", $rect.left, 0...(rect.right - 1))
+            edge("Right edge", $rect.right, (rect.left + 1)...RecallOcclusion.Mask.scale)
+            edge("Top edge", $rect.top, 0...(rect.bottom - 1))
+            edge("Bottom edge", $rect.bottom, (rect.top + 1)...RecallOcclusion.Mask.scale)
         }
     }
 

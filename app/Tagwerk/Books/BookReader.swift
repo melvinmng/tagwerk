@@ -23,12 +23,16 @@ struct BookReader: View {
         case note(UUID)
         case task(BookPassage, String)
         case summary(BookExcerpt)
+        case excerpt(Int)
+        case card(BookPassage, RecallSource)
 
         var id: String {
             switch self {
             case .note: "note"
             case .task: "task"
             case .summary: "summary"
+            case .excerpt: "excerpt"
+            case .card: "card"
             }
         }
     }
@@ -107,6 +111,12 @@ struct BookReader: View {
                              prefilledNotes: notes, validateCreation: { title in
                     guard available, library.stored(book.id) else { return BookPDF.Failure.unreadable.localizedDescription }
                     return FreeNoteCheckboxSource.titleError(title)
+                })
+            case .excerpt(let number):
+                if available, notesEnabled { LearningPDF(book: book, page: number) }
+            case .card(let passage, let source):
+                RecallCardEditor(source: source, proposedSides: { ("", passage.text) }, permitsProposal: {
+                    available && library.stored(book.id) && !ChatRegistry.containsCredential(passage.text)
                 })
             case .summary(let excerpt):
                 BookSummary(excerpt: excerpt)
@@ -214,6 +224,20 @@ struct BookReader: View {
                 else { failure = String(localized: "Kein auswählbarer Text auf dieser Seite.") }
             }
             .disabled(pdf.document?.page(at: page - 1)?.numberOfCharacters == 0)
+            if environment.modules.isEnabled(.recall) {
+                Button("Auswahl als Lernkarte") {
+                    guard available, let selection, selection.pages.contains(page),
+                          let source = try? book.recallSource(page: selection.pages.lowerBound),
+                          !ChatRegistry.containsCredential(selection.text) else { return }
+                    destination = .card(selection, source)
+                }
+                .disabled(selection == nil)
+                .accessibilityIdentifier("learning.pdf.card")
+                if notesEnabled {
+                    Button("PDF-Ausschnitt erstellen") { destination = .excerpt(page) }
+                        .accessibilityIdentifier("learning.pdf.crop")
+                }
+            }
             ForEach(BookSelectionAction.allCases, id: \.self) { action in
                 Button {
                     if let selection { perform(action, passage: selection) }

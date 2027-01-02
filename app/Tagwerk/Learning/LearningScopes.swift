@@ -94,10 +94,18 @@ extension RecallStore {
             let ids: Set<UUID>
             switch scope {
             case .book(let id, let chapterID):
-                guard let book = sources?.books.book(id), book.valid else { continue }
+                guard sources?.settings.booksModuleEnabled == true, let book = sources?.books.book(id), book.valid else { continue }
+                var anchors: [UUID: RecallSource] = [:]
+                for note in sources?.notes.notes() ?? [] {
+                    guard let data = note.learningData, let value = try? JSONDecoder().decode(LearningDocument.self, from: data),
+                          value.version == 1, let anchor = value.pdfSource, anchor.kind == .book,
+                          anchor.id == book.recallID, anchor.page != nil else { continue }
+                    anchors[note.id] = anchor
+                }
                 ids = Set(library.cards.compactMap { card in
-                    guard let source = card.source, source.kind == .book, source.id == book.recallID,
-                          tree.all.contains(card.id) else { return nil }
+                    guard let reference = card.source, tree.all.contains(card.id),
+                          let source = reference.kind == .book ? reference : anchors[reference.id],
+                          source.id == book.recallID else { return nil }
                     if let chapterID {
                         guard let page = source.page, page <= book.last,
                               book.chapters.last(where: { $0.start <= page })?.id == chapterID else { return nil }
