@@ -24,6 +24,8 @@ struct NotesFoldersView: View {
 
     var body: some View {
         let tree = store.folderTree()
+        let protectsPrivateFolders = NoteProtection.isProtectedFolder(isPrivateFolder: true, settings: environment.noteLock.protection)
+        let lockedFolderIDs = protectsPrivateFolders ? store.privateFolderIDs() : []
         List {
             if let matches = NoteFolderSearch(folderQuery).ownMatches(in: tree) {
                 let counts = store.folderCounts()
@@ -32,12 +34,12 @@ struct NotesFoldersView: View {
                         Text("Keine eigenen Ordner gefunden.").foregroundStyle(.secondaryText)
                     }
                     ForEach(matches) { match in
-                        folderRow(match.node, count: counts[match.id] ?? 0, path: match.path)
+                        folderRow(match.node, count: counts[match.id] ?? 0, isLocked: lockedFolderIDs.contains(match.id), path: match.path)
                             .groupedListRow()
                     }
                 }
             } else {
-                overview(tree)
+                overview(tree, lockedFolderIDs: lockedFolderIDs)
             }
         }
         .adaptiveListSearch(text: $folderQuery, prompt: Text("Ordner oder Pfad"))
@@ -97,19 +99,19 @@ struct NotesFoldersView: View {
     // MARK: Sections
 
     @ViewBuilder
-    private func overview(_ tree: [NoteFolderNode]) -> some View {
+    private func overview(_ tree: [NoteFolderNode], lockedFolderIDs: Set<UUID>) -> some View {
         let counts = displayedCounts()
         let sections = NoteFolderSections.sections(tree)
         Section {
             scopeRow(.all, symbol: "tray.full", title: "Alle Notizen", count: store.count)
             scopeRow(.standard, symbol: "note.text", title: "Notizen", count: store.notes(.own).count)
-            ForEach(NoteFolderSections.pinned(tree)) { folderRow($0, count: counts[$0.id] ?? 0).groupedListRow() }
+            ForEach(NoteFolderSections.pinned(tree)) { folderRow($0, count: counts[$0.id] ?? 0, isLocked: lockedFolderIDs.contains($0.id)).groupedListRow() }
         }
         ForEach(sections, id: \.kind) { section in
             switch section.kind {
-            case .own: ownSection(section.folders, counts: counts)
-            case .routines: routinesSection(section.folders, counts: counts)
-            case .personal: personalSection(section.folders, counts: counts)
+            case .own: ownSection(section.folders, counts: counts, lockedFolderIDs: lockedFolderIDs)
+            case .routines: routinesSection(section.folders, counts: counts, lockedFolderIDs: lockedFolderIDs)
+            case .personal: personalSection(section.folders, counts: counts, lockedFolderIDs: lockedFolderIDs)
             }
         }
         Section {
@@ -118,9 +120,9 @@ struct NotesFoldersView: View {
     }
 
     /// "Meine Ordner": the heading carries the plus button, so a new folder is one tap away even without a folder.
-    private func ownSection(_ folders: [NoteFolderNode], counts: [UUID: Int]) -> some View {
+    private func ownSection(_ folders: [NoteFolderNode], counts: [UUID: Int], lockedFolderIDs: Set<UUID>) -> some View {
         Section {
-            ForEach(folders) { folderRow($0, count: counts[$0.id] ?? 0).groupedListRow() }
+            ForEach(folders) { folderRow($0, count: counts[$0.id] ?? 0, isLocked: lockedFolderIDs.contains($0.id)).groupedListRow() }
         } header: {
             HStack {
                 Text("Meine Ordner").foregroundStyle(.secondaryText)
@@ -137,13 +139,13 @@ struct NotesFoldersView: View {
     }
 
     /// "Routinen": Brain Dump, Tagesstart, Tagesabschluss and Dream Log in the order of their roles.
-    private func routinesSection(_ folders: [NoteFolderNode], counts: [UUID: Int]) -> some View {
+    private func routinesSection(_ folders: [NoteFolderNode], counts: [UUID: Int], lockedFolderIDs: Set<UUID>) -> some View {
         Section {
             ForEach(folders) { node in
                 if node.folder.role == .brainDump, let record = store.folder(id: node.id) {
                     brainDumpRow(record, count: counts[node.id] ?? 0)
                 } else {
-                    folderRow(node, count: counts[node.id] ?? 0)
+                    folderRow(node, count: counts[node.id] ?? 0, isLocked: lockedFolderIDs.contains(node.id))
                 }
             }
         } header: {
@@ -152,9 +154,9 @@ struct NotesFoldersView: View {
     }
 
     /// "Persönlich": journal and Bible Study; a folder that does not exist yet is created when it is first opened.
-    private func personalSection(_ folders: [NoteFolderNode], counts: [UUID: Int]) -> some View {
+    private func personalSection(_ folders: [NoteFolderNode], counts: [UUID: Int], lockedFolderIDs: Set<UUID>) -> some View {
         Section {
-            ForEach(folders) { folderRow($0, count: counts[$0.id] ?? 0).groupedListRow() }
+            ForEach(folders) { folderRow($0, count: counts[$0.id] ?? 0, isLocked: lockedFolderIDs.contains($0.id)).groupedListRow() }
             if store.folder(role: .journal) == nil {
                 Button { openJournal() } label: {
                     rowLabel(symbol: Self.symbol(for: .journal), title: Text("Tagebuch mit Gott"), count: 0, depth: 1, role: .journal)
@@ -220,17 +222,17 @@ struct NotesFoldersView: View {
         }
     }
 
-    private func folderRow(_ node: NoteFolderNode, count: Int, path: String? = nil) -> some View {
+    private func folderRow(_ node: NoteFolderNode, count: Int, isLocked: Bool, path: String? = nil) -> some View {
         let folder = node.folder
         return Button {
             environment.pluginPath.append(.notesFolder(.folder(folder.id)))
         } label: {
-            rowLabel(symbol: folder.role == nil ? "folder" : Self.symbol(for: folder.role), title: Text(path ?? folder.name),
-                     count: count, depth: path == nil ? node.depth : 1, role: folder.role, isLocked: isProtected(folderID: folder.id))
+            rowLabel(symbol: folder.role == nil ? "folder" : Self.symbol(for: folder.role), title: Text(path ?? Self.deepFolderContext(node).map { "\($0) › \(folder.name)" } ?? folder.name),
+                     count: count, depth: path == nil ? node.depth : 1, role: folder.role, isLocked: isLocked)
         }
         .buttonStyle(.plain)
         .contextMenu {
-            if NoteFolderRules.canCreateFolder(under: folder.id, in: store.folders().map(\.info)) {
+            if folder.role == nil {
                 Button { startCreating(under: folder.id) } label: { Label("Neuer Unterordner", systemImage: "folder.badge.plus") }
             }
             Button { startRenaming(folder.id) } label: { Label("Umbenennen", systemImage: "pencil") }
@@ -248,12 +250,6 @@ struct NotesFoldersView: View {
             }
             Button { startRenaming(folder.id) } label: { Label("Umbenennen", systemImage: "pencil") }.tint(.indigo)
         }
-    }
-
-    /// A private folder behind the lock (the switch "Private Ordner sperren" is on): its row carries the lock.
-    private func isProtected(folderID: UUID) -> Bool {
-        NoteProtection.isProtectedFolder(isPrivateFolder: store.privateFolderIDs().contains(folderID),
-                                         settings: environment.noteLock.protection)
     }
 
     private func rowLabel(symbol: String, title: Text, count: Int, depth: Int, role: NoteFolderRole? = nil,
@@ -292,7 +288,12 @@ struct NotesFoldersView: View {
     }
 
     static func folderIndent(depth: Int, typeSize: DynamicTypeSize) -> CGFloat {
-        CGFloat(depth - 1) * (typeSize.isAccessibilitySize ? 8 : 12)
+        CGFloat(min(depth - 1, 4)) * (typeSize.isAccessibilitySize ? 8 : 12)
+    }
+
+    /// Keep a visible parent when deeper rows share the same indentation.
+    static func deepFolderContext(_ node: NoteFolderNode) -> String? {
+        node.depth > 5 ? node.parentName : nil
     }
 
     static func symbol(for role: NoteFolderRole?) -> String {
@@ -322,7 +323,6 @@ struct NotesFoldersView: View {
         case NoteFolderRules.NameError.empty: String(localized: "Gib einen Namen ein.")
         case NoteFolderRules.NameError.tooLong: String(localized: "Der Name darf höchstens \(NoteFolderRules.nameLimit) Zeichen haben.")
         case NoteFolderRules.NameError.duplicate: String(localized: "Diesen Ordner gibt es auf dieser Ebene schon.")
-        case NoteFolderRules.MoveError.tooDeep: String(localized: "Ordner lassen sich höchstens \(NoteFolderRules.maximumDepth) Ebenen tief verschachteln.")
         case NoteFolderRules.MoveError.cycle: String(localized: "Ein Ordner lässt sich nicht in sich selbst oder einen eigenen Unterordner bewegen.")
         case NoteFolderRules.MoveError.systemFolder: String(localized: "Systemordner lassen sich nicht löschen oder bewegen und können keine Unterordner aufnehmen.")
         case NoteFolderRules.MoveError.unknownFolder: String(localized: "Ordner nicht verfügbar")

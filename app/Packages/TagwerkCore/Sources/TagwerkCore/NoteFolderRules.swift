@@ -76,19 +76,75 @@ public struct NoteFolderInfo: Sendable, Hashable, Identifiable {
 
 /// One node of the folder tree; `depth` is 1 for a top-level folder.
 public struct NoteFolderNode: Sendable, Hashable, Identifiable {
+    // All nodes in a tree share a flat preorder array. Descendants occupy a contiguous range.
+    fileprivate struct Entry: Sendable {
+        let folder: NoteFolderInfo
+        let parentIndex: Int?
+        let depth: Int
+        var subtreeEnd: Int
+    }
+
+    private let entries: [Entry]
+    private let index: Int
+
+    fileprivate init(entries: [Entry], index: Int) {
+        self.entries = entries
+        self.index = index
+    }
+
     public var id: UUID { folder.id }
-    public let folder: NoteFolderInfo
-    public let depth: Int
-    public let children: [NoteFolderNode]
+    public var folder: NoteFolderInfo { entries[index].folder }
+    public var depth: Int { entries[index].depth }
+
+    fileprivate var endIndex: Int { entries[index].subtreeEnd }
+
+    public var children: [NoteFolderNode] {
+        var result: [NoteFolderNode] = []
+        var child = index + 1
+        while child < endIndex {
+            result.append(NoteFolderNode(entries: entries, index: child))
+            child = entries[child].subtreeEnd
+        }
+        return result
+    }
 
     /// This node followed by all its descendants, depth first.
-    public var flattened: [NoteFolderNode] { [self] + children.flatMap(\.flattened) }
+    public var flattened: [NoteFolderNode] {
+        (index..<endIndex).map { NoteFolderNode(entries: entries, index: $0) }
+    }
+
+    public var parentName: String? {
+        entries[index].parentIndex.map { entries[$0].folder.name }
+    }
+
+    var pathComponents: [String] {
+        var names: [String] = []
+        var current: Int? = index
+        while let position = current {
+            names.append(entries[position].folder.name)
+            current = entries[position].parentIndex
+        }
+        names.reverse()
+        return names
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.entries[lhs.index..<lhs.endIndex].elementsEqual(rhs.entries[rhs.index..<rhs.endIndex]) {
+            $0.folder == $1.folder && $0.depth == $1.depth
+        }
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(endIndex - index)
+        for entry in entries[index..<endIndex] {
+            hasher.combine(entry.folder)
+            hasher.combine(entry.depth)
+        }
+    }
 }
 
 /// Pure rules of the note folders: tree, depth, names, counts and the retention of deleted notes.
 public enum NoteFolderRules {
-    /// Folders nest at most this deep (a top-level folder has depth 1).
-    public static let maximumDepth = 5
     public static let nameLimit = HabitRules.nameLimit
     /// Deleted notes are removed for good after this many days.
     public static let retentionDays = 30
@@ -98,66 +154,105 @@ public enum NoteFolderRules {
     }
 
     public enum MoveError: Error, Sendable, Equatable {
-        case systemFolder, tooDeep, cycle, unknownFolder
+        case systemFolder, cycle, unknownFolder
     }
 
     // MARK: Tree
 
-    /// Top-level folders and their children, each level by `order`, then by name. A folder whose parent is missing
-    /// counts as a top-level folder, so no folder is lost to a broken reference. A reference cycle is cut at the
-    /// first repeated folder.
+    /// Top-level folders and their children, sorted by order, name and ID. Missing parents are treated as roots.
+    /// Disconnected cycles and their descendants have no root and are left out of the display tree.
     public static func tree(_ folders: [NoteFolderInfo]) -> [NoteFolderNode] {
-        let ids = Set(folders.map(\.id))
-        func children(of parent: UUID?, depth: Int, visited: Set<UUID>) -> [NoteFolderNode] {
-            let level = folders.filter { folder in
-                if let parent { return folder.parentID == parent }
-                return folder.parentID == nil || !ids.contains(folder.parentID!)
-            }
-            return level.sorted(by: precedes).compactMap { folder in
-                guard !visited.contains(folder.id) else { return nil }
-                return NoteFolderNode(folder: folder, depth: depth,
-                                      children: children(of: folder.id, depth: depth + 1, visited: visited.union([folder.id])))
+        var entries = displayEntries(folders, ordered: true)
+        for index in entries.indices.reversed() {
+            if let parent = entries[index].parentIndex {
+                let end = entries[index].subtreeEnd
+                entries[parent].subtreeEnd = max(entries[parent].subtreeEnd, end)
             }
         }
-        return children(of: nil, depth: 1, visited: [])
+
+        var roots: [NoteFolderNode] = []
+        var index = 0
+        while index < entries.count {
+            roots.append(NoteFolderNode(entries: entries, index: index))
+            index = entries[index].subtreeEnd
+        }
+        return roots
+    }
+
+    private static func displayEntries(_ folders: [NoteFolderInfo], ordered: Bool) -> [NoteFolderNode.Entry] {
+        let index = foldersByID(folders)
+        let levels = Dictionary(grouping: index.values) { folder in
+            folder.parentID.flatMap { index[$0]?.id }
+        }
+        func level(_ parent: UUID?) -> [NoteFolderInfo] {
+            let folders = levels[parent] ?? []
+            return ordered ? folders.sorted(by: precedes) : folders
+        }
+        var pending: [(folder: NoteFolderInfo, parent: Int?)] = level(nil).reversed().map { ($0, nil) }
+        var entries: [NoteFolderNode.Entry] = []
+        while let (folder, parent) = pending.popLast() {
+            let position = entries.count
+            let depth = parent.map { entries[$0].depth + 1 } ?? 1
+            entries.append(NoteFolderNode.Entry(folder: folder, parentIndex: parent, depth: depth, subtreeEnd: position + 1))
+            for child in level(folder.id).reversed() { pending.append((child, position)) }
+        }
+        return entries
     }
 
     private static func precedes(_ first: NoteFolderInfo, _ second: NoteFolderInfo) -> Bool {
         if first.order != second.order { return first.order < second.order }
-        return first.name.localizedStandardCompare(second.name) == .orderedAscending
+        let nameOrder = first.name.localizedStandardCompare(second.name)
+        if nameOrder != .orderedSame { return nameOrder == .orderedAscending }
+        return first.id.uuidString < second.id.uuidString
     }
 
-    /// Depth of a folder (top level is 1); `nil` for an unknown folder.
+    private static func foldersByID(_ folders: [NoteFolderInfo]) -> [UUID: NoteFolderInfo] {
+        Dictionary(folders.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Depth of a folder (top level is 1); `nil` for an unknown folder or a disconnected cycle.
     public static func depth(of id: UUID, in folders: [NoteFolderInfo]) -> Int? {
-        tree(folders).flatMap(\.flattened).first { $0.id == id }?.depth
+        let index = foldersByID(folders)
+        guard index[id] != nil else { return nil }
+        return ancestry(of: id, in: index).depth
     }
 
-    /// The folder and everything below it.
-    public static func subtreeIDs(of id: UUID, in folders: [NoteFolderInfo]) -> Set<UUID> {
-        guard let node = tree(folders).flatMap(\.flattened).first(where: { $0.id == id }) else { return [] }
-        return Set(node.flattened.map(\.id))
-    }
-
-    /// Folders whose notes are never shared with ChatGPT: every folder with a private role and all folders below one.
-    /// Folders of a reference cycle that holds a private folder count as private as well; the walk terminates (like `tree`).
-    public static func privateFolderIDs(in folders: [NoteFolderInfo]) -> Set<UUID> {
-        var result = Set<UUID>()
-        for folder in folders where folder.role?.isPrivate == true {
-            result.insert(folder.id)
-            result.formUnion(subtreeIDs(of: folder.id, in: folders))
+    private static func ancestry(of id: UUID, in folders: [UUID: NoteFolderInfo],
+                                 excluding excludedID: UUID? = nil) -> (depth: Int?, isPrivate: Bool) {
+        var seen = Set<UUID>()
+        if let excludedID { seen.insert(excludedID) }
+        var isPrivate = false
+        var current: UUID? = id
+        while let id = current, let folder = folders[id] {
+            guard seen.insert(id).inserted else { return (nil, isPrivate) }
+            isPrivate = isPrivate || folder.role?.isPrivate == true
+            current = folder.parentID
         }
-        // Absorbs folders whose chain of parents reaches a private folder even when `tree` cut the chain (cycles).
-        var changed = true
-        while changed {
-            changed = false
-            for folder in folders where !result.contains(folder.id) {
-                if let parentID = folder.parentID, result.contains(parentID) {
-                    result.insert(folder.id)
-                    changed = true
-                }
-            }
+        return (seen.count - (excludedID == nil ? 0 : 1), isPrivate)
+    }
+
+    /// The folder and everything below it, including any reachable cycle.
+    public static func subtreeIDs(of id: UUID, in folders: [NoteFolderInfo]) -> Set<UUID> {
+        subtreeIDs(of: [id], in: folders)
+    }
+
+    /// The union of several subtrees, walking each reachable folder once.
+    public static func subtreeIDs(of roots: [UUID], in folders: [NoteFolderInfo]) -> Set<UUID> {
+        guard !roots.isEmpty else { return [] }
+        let ids = Set(folders.map(\.id))
+        let children = Dictionary(grouping: folders, by: \.parentID)
+        var pending = roots.filter(ids.contains)
+        var result = Set<UUID>()
+        while let id = pending.popLast() {
+            guard result.insert(id).inserted else { continue }
+            for child in children[id] ?? [] { pending.append(child.id) }
         }
         return result
+    }
+
+    /// Private roles and all descendants, including disconnected cycles with a private ancestor.
+    public static func privateFolderIDs(in folders: [NoteFolderInfo]) -> Set<UUID> {
+        subtreeIDs(of: folders.filter { $0.role?.isPrivate == true }.map(\.id), in: folders)
     }
 
     /// Whether a note may be shown to the assistant: its kind is not private, it does not lie in a private folder and it is
@@ -174,32 +269,31 @@ public enum NoteFolderRules {
         (try? validateCreation(under: parentID, in: folders)) != nil
     }
 
-    /// Checks that the destination accepts a new folder and leaves room for one more level.
+    /// Checks that the destination exists, has a path to the top level and accepts subfolders.
     public static func validateCreation(under parentID: UUID?, in folders: [NoteFolderInfo]) throws {
         guard let parentID else { return }
-        try validateParent(parentID, in: folders)
-        guard let parentDepth = depth(of: parentID, in: folders) else { throw MoveError.unknownFolder }
-        guard parentDepth < maximumDepth else { throw MoveError.tooDeep }
+        let index = foldersByID(folders)
+        try validateParent(parentID, in: index)
+        guard ancestry(of: parentID, in: index).depth != nil else { throw MoveError.unknownFolder }
     }
 
-    /// Checks a move of `id` below `parentID`: no system folder, no move into itself or its own subtree, and the
-    /// moved subtree must still fit into `maximumDepth`.
+    /// Checks the destination's ancestry to reject cycles without rebuilding the tree.
     public static func validateMove(_ id: UUID, to parentID: UUID?, in folders: [NoteFolderInfo]) throws {
-        guard let index = folders.firstIndex(where: { $0.id == id }) else { throw MoveError.unknownFolder }
-        guard folders[index].role == nil else { throw MoveError.systemFolder }
-        if let parentID { try validateParent(parentID, in: folders) }
-
-        var proposed = folders
-        proposed[index].parentID = parentID
-        // A cycle has no top-level ancestor, so the moved folder cannot appear in the proposed tree.
-        guard let node = tree(proposed).flatMap(\.flattened).first(where: { $0.id == id }) else {
-            throw MoveError.cycle
+        let index = foldersByID(folders)
+        guard let folder = index[id] else { throw MoveError.unknownFolder }
+        guard folder.role == nil else { throw MoveError.systemFolder }
+        if let parentID {
+            try validateParent(parentID, in: index)
+            guard ancestry(of: parentID, in: index, excluding: id).depth != nil else { throw MoveError.cycle }
         }
-        guard node.flattened.allSatisfy({ $0.depth <= maximumDepth }) else { throw MoveError.tooDeep }
+
+        // Splitting a malformed private cycle can strip private ancestry from its folders.
+        let source = ancestry(of: id, in: index)
+        guard source.depth != nil || !source.isPrivate else { throw MoveError.cycle }
     }
 
-    private static func validateParent(_ id: UUID, in folders: [NoteFolderInfo]) throws {
-        guard let parent = folders.first(where: { $0.id == id }) else { throw MoveError.unknownFolder }
+    private static func validateParent(_ id: UUID, in folders: [UUID: NoteFolderInfo]) throws {
+        guard let parent = folders[id] else { throw MoveError.unknownFolder }
         guard parent.role == nil else { throw MoveError.systemFolder }
     }
 
@@ -223,11 +317,15 @@ public enum NoteFolderRules {
     /// Notes per folder including the notes of all subfolders. `noteFolderIDs` holds the folder of each live note;
     /// `nil` stands for the default folder and is not counted here.
     public static func noteCounts(folders: [NoteFolderInfo], noteFolderIDs: [UUID?]) -> [UUID: Int] {
-        var own: [UUID: Int] = [:]
-        for case let id? in noteFolderIDs { own[id, default: 0] += 1 }
+        let entries = displayEntries(folders, ordered: false)
+        var direct: [UUID: Int] = [:]
+        for case let id? in noteFolderIDs { direct[id, default: 0] += 1 }
+        var totals = entries.map { direct[$0.folder.id, default: 0] }
         var counts: [UUID: Int] = [:]
-        for node in tree(folders).flatMap(\.flattened) {
-            counts[node.id] = node.flattened.reduce(0) { $0 + own[$1.id, default: 0] }
+        for index in entries.indices.reversed() {
+            let total = totals[index]
+            counts[entries[index].folder.id] = total
+            if let parent = entries[index].parentIndex { totals[parent] += total }
         }
         return counts
     }

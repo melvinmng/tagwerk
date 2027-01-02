@@ -32105,16 +32105,6 @@
         }
       }
     },
-    "Höchstens %lld Ordnerebenen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Up to %lld folder levels"
-          }
-        }
-      }
-    },
     "Höchstens 10 Personen je Issue.": {
       "localizations": {
         "en": {
@@ -46820,16 +46810,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move folder"
-          }
-        }
-      }
-    },
-    "Ordner lassen sich höchstens %lld Ebenen tief verschachteln.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folders can be nested up to %lld levels deep."
           }
         }
       }

@@ -7,7 +7,7 @@ public struct NoteFolderSearch: Sendable {
     public struct Match: Identifiable, Sendable {
         public var id: UUID { node.id }
         public let node: NoteFolderNode
-        public let path: String
+        public var path: String { NoteFolderSearch.path(node) }
     }
 
     public let query: String
@@ -40,22 +40,55 @@ public struct NoteFolderSearch: Sendable {
         return names.reversed().joined(separator: separator)
     }
 
+    public static func path(_ node: NoteFolderNode) -> String {
+        node.pathComponents.joined(separator: separator)
+    }
+
     /// Nil keeps the complete overview. A nonempty query searches only branches made up of user folders.
     public func ownMatches(in tree: [NoteFolderNode]) -> [Match]? {
         guard !query.isEmpty else { return nil }
+        return matchingNodes(in: tree, onlyOwnFolders: true).map { Match(node: $0) }
+    }
 
-        var results: [Match] = []
-        func visit(_ nodes: [NoteFolderNode], parents: [String]) {
-            for node in nodes where node.folder.role == nil {
-                let names = parents + [node.folder.name]
-                let path = names.joined(separator: Self.separator)
-                if matches(path) {
-                    results.append(Match(node: node, path: path))
+    /// Matches any visible branch, including system folders in destination pickers.
+    public func matchingIDs(in tree: [NoteFolderNode]) -> Set<UUID> {
+        guard !query.isEmpty else { return Set(tree.flatMap(\.flattened).map(\.id)) }
+        return Set(matchingNodes(in: tree, onlyOwnFolders: false).map(\.id))
+    }
+
+    private func matchingNodes(in tree: [NoteFolderNode], onlyOwnFolders: Bool) -> [NoteFolderNode] {
+        // A new hit can span at most this many folder names. Inherited hits need no further matching.
+        let windowSize = query.split(separator: "›").count
+        let isPathQuery = windowSize > 1
+        var results: [NoteFolderNode] = []
+        for root in tree {
+            var names: [String] = []
+            var normalizedNames: [String] = []
+            var ancestors: [(matched: Bool, blocked: Bool, hasNormalizedName: Bool)] = []
+            for node in root.flattened {
+                while ancestors.count >= node.depth, let previous = ancestors.popLast() {
+                    names.removeLast()
+                    if previous.hasNormalizedName { normalizedNames.removeLast() }
                 }
-                visit(node.children, parents: names)
+
+                let name = node.folder.name
+                let normalized = isPathQuery ? Self.normalized(name) : ""
+                names.append(name)
+                if !normalized.isEmpty { normalizedNames.append(normalized) }
+
+                let blocked = ancestors.last?.blocked == true || (onlyOwnFolders && node.folder.role != nil)
+                var matched = false
+                if !blocked {
+                    matched = ancestors.last?.matched == true ||
+                        names.suffix(windowSize).joined(separator: Self.separator).localizedStandardContains(query)
+                    if !matched && isPathQuery {
+                        matched = normalizedNames.suffix(windowSize).joined(separator: Self.separator).localizedStandardContains(query)
+                    }
+                }
+                ancestors.append((matched, blocked, !normalized.isEmpty))
+                if matched { results.append(node) }
             }
         }
-        visit(tree, parents: [])
         return results
     }
 }

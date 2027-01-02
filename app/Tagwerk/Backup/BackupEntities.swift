@@ -980,11 +980,8 @@ extension BackupEntities {
     }
 
     static func privateBackupFolderIDs(in folders: [NoteFolderInfo]) -> Set<UUID> {
-        var result = Set<UUID>()
-        for folder in folders where !isInDefaultBackup(folderRole: folder.role) {
-            result.formUnion(NoteFolderRules.subtreeIDs(of: folder.id, in: folders))
-        }
-        return result
+        let roots = folders.filter { !isInDefaultBackup(folderRole: $0.role) }.map(\.id)
+        return NoteFolderRules.subtreeIDs(of: roots, in: folders)
     }
 
     static func isInDefaultBackup(noteKind: NoteKind, folderID: UUID?, privateFolderIDs: Set<UUID>) -> Bool {

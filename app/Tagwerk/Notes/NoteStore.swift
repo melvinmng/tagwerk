@@ -538,12 +538,15 @@ final class NoteStore {
 
     /// Deletes a folder with its subfolders; their notes go to "Zuletzt gelöscht". A system folder cannot be deleted.
     func deleteFolder(_ id: UUID, undo: UndoCenter? = nil) throws {
-        let infos = folders().map(\.info)
-        guard let record = folder(id: id) else { return }
-        guard record.role == nil else { throw NoteFolderRules.MoveError.systemFolder }
+        let folders = folders()
+        let infos = folders.map(\.info)
         let removed = NoteFolderRules.subtreeIDs(of: id, in: infos)
+        guard !removed.isEmpty else { return }
+        let records = folders.filter { removed.contains($0.id) }
+        guard records.allSatisfy({ $0.role == nil }) else { throw NoteFolderRules.MoveError.systemFolder }
+        guard NoteFolderRules.depth(of: id, in: infos) != nil else { throw NoteFolderRules.MoveError.cycle }
         let notes = all().filter { $0.deletedAt == nil && $0.folderID.map(removed.contains) == true }
-        moveToTrash(notes, removing: folders().filter { removed.contains($0.id) }, undo: undo)
+        moveToTrash(notes, removing: records, undo: undo)
     }
 
     /// How many live notes a deletion of the folder would send to the trash (its subfolders included).

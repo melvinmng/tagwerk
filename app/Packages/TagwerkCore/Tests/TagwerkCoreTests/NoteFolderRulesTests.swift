@@ -37,21 +37,66 @@ struct NoteFolderRulesTests {
         #expect(NoteFolderRules.tree([first, second]).isEmpty)
     }
 
-    @Test func depth_andCreateLimit() {
-        let one = folder("1")
-        let two = folder("2", parent: one)
-        let three = folder("3", parent: two)
-        let four = folder("4", parent: three)
-        let five = folder("5", parent: four)
-        let all = [one, two, three, four, five]
-        #expect(NoteFolderRules.depth(of: five.id, in: all) == 5)
-        #expect(NoteFolderRules.canCreateFolder(under: nil, in: all))
-        #expect(NoteFolderRules.canCreateFolder(under: four.id, in: all))
-        #expect(!NoteFolderRules.canCreateFolder(under: five.id, in: all))
-        #expect(throws: NoteFolderRules.MoveError.tooDeep) {
-            try NoteFolderRules.validateCreation(under: five.id, in: all)
+    @Test func deepTreeSupportsCreationTraversalAndCounts() throws {
+        var folders: [NoteFolderInfo] = []
+        for level in 1...12_000 {
+            folders.append(folder("Level \(level)", parent: folders.last))
         }
-        #expect(!NoteFolderRules.canCreateFolder(under: UUID(), in: all))
+        let root = try #require(folders.first)
+        let leaf = try #require(folders.last)
+        let tree = NoteFolderRules.tree(Array(folders.reversed()))
+        let flat = try #require(tree.first).flattened
+
+        #expect(flat.map(\.id) == folders.map(\.id))
+        #expect(flat.last?.depth == folders.count)
+        #expect(NoteFolderRules.depth(of: leaf.id, in: folders) == folders.count)
+        try NoteFolderRules.validateCreation(under: leaf.id, in: folders)
+        #expect(!NoteFolderRules.canCreateFolder(under: UUID(), in: folders))
+        #expect(NoteFolderRules.subtreeIDs(of: root.id, in: folders).count == folders.count)
+        let counts = NoteFolderRules.noteCounts(folders: folders, noteFolderIDs: [root.id, leaf.id, nil, UUID()])
+        #expect(counts.count == folders.count)
+        #expect(counts[root.id] == 2 && counts[leaf.id] == 1)
+    }
+
+    @Test func siblingTiesUseIDRegardlessOfInputOrder() throws {
+        let root = folder("Root")
+        let first = NoteFolderInfo(id: try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001")),
+                                   name: "Same", parentID: root.id)
+        let second = folder("Same", parent: root)
+        for folders in [[root, second, first], [first, second, root]] {
+            let node = try #require(NoteFolderRules.tree(folders).first)
+            #expect(node.children.map(\.id) == [first.id, second.id])
+        }
+    }
+
+    @Test func privateCycleAndItsDescendantsStayOutOfTheTreeAndProtected() throws {
+        var journal = folder("Journal", role: .journal)
+        let cycle = folder("Cycle", parent: journal)
+        journal.parentID = cycle.id
+        let child = folder("Child", parent: cycle)
+        let leaf = folder("Leaf", parent: child)
+        let orphan = NoteFolderInfo(id: UUID(), name: "Orphan", parentID: UUID())
+        let recovered = folder("Recovered", parent: orphan)
+        let folders = [leaf, recovered, child, cycle, orphan, journal]
+
+        #expect(NoteFolderRules.tree(folders).flatMap(\.flattened).map(\.id) == [orphan.id, recovered.id])
+        #expect(NoteFolderRules.depth(of: recovered.id, in: folders) == 2)
+        #expect(NoteFolderRules.depth(of: leaf.id, in: folders) == nil)
+        #expect(NoteFolderRules.subtreeIDs(of: cycle.id, in: folders) == [journal.id, cycle.id, child.id, leaf.id])
+        let privateIDs = NoteFolderRules.privateFolderIDs(in: folders)
+        #expect(privateIDs == [journal.id, cycle.id, child.id, leaf.id])
+        #expect(!NoteFolderRules.mayLeaveDevice(kind: .free, folderID: leaf.id, privateFolderIDs: privateIDs))
+        #expect(NoteFolderRules.noteCounts(folders: folders, noteFolderIDs: [leaf.id, recovered.id]) ==
+                [orphan.id: 1, recovered.id: 1])
+        #expect(throws: NoteFolderRules.MoveError.cycle) {
+            try NoteFolderRules.validateMove(recovered.id, to: leaf.id, in: folders)
+        }
+        #expect(throws: NoteFolderRules.MoveError.cycle) {
+            try NoteFolderRules.validateMove(child.id, to: nil, in: folders)
+        }
+        #expect(throws: NoteFolderRules.MoveError.unknownFolder) {
+            try NoteFolderRules.validateCreation(under: leaf.id, in: folders)
+        }
     }
 
     @Test func systemFolders_haveNoSubfolders() {
@@ -215,26 +260,16 @@ struct NoteFolderRulesTests {
         #expect(throws: NoteFolderRules.MoveError.unknownFolder) { try NoteFolderRules.validateMove(other.id, to: UUID(), in: all) }
     }
 
-    @Test func validateMove_checksLastLevelOfEntireSubtree() throws {
-        let one = folder("1")
-        let two = folder("2", parent: one)
-        let three = folder("3", parent: two)
-        let four = folder("4", parent: three)
-        let five = folder("5", parent: four)
+    @Test func validateMove_acceptsDeepDestinationWithSubtree() throws {
+        var chain = [folder("Root")]
+        for level in 2...20 { chain.append(folder("Level \(level)", parent: chain.last)) }
         let source = folder("Source")
         let leaf = folder("Leaf", parent: source)
-        let all = [one, two, three, four, five, source, leaf]
+        let all = chain + [source, leaf]
 
-        try NoteFolderRules.validateMove(source.id, to: three.id, in: all)
-        try NoteFolderRules.validateMove(leaf.id, to: four.id, in: all)
-        #expect(throws: NoteFolderRules.MoveError.tooDeep) { try NoteFolderRules.validateMove(source.id, to: four.id, in: all) }
-        #expect(throws: NoteFolderRules.MoveError.tooDeep) { try NoteFolderRules.validateMove(leaf.id, to: five.id, in: all) }
-
-        // Existing data can include a tree taller than the current limit.
-        let six = folder("6", parent: five)
-        try NoteFolderRules.validateMove(two.id, to: nil, in: all + [six])
-        #expect(throws: NoteFolderRules.MoveError.tooDeep) {
-            try NoteFolderRules.validateMove(one.id, to: nil, in: all + [six])
+        try NoteFolderRules.validateMove(source.id, to: chain.last?.id, in: all)
+        #expect(throws: NoteFolderRules.MoveError.cycle) {
+            try NoteFolderRules.validateMove(source.id, to: leaf.id, in: all)
         }
     }
 

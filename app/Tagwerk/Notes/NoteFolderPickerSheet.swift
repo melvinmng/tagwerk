@@ -34,25 +34,29 @@ struct NoteFolderPickerSheet: View {
         let privateFolderIDs = destinationLock == nil ? [] : store.privateFolderIDs()
         // Folders that only the routines fill (Tagesstart, Tagesabschluss, Dream Log) are no destination for notes.
         // Moving a folder has its own rules (`validateMove`), so they stay visible there, disabled.
-        let nodes = NoteFolderRules.tree(infos).flatMap(\.flattened)
+        let tree = NoteFolderRules.tree(infos)
+        let nodes = tree.flatMap(\.flattened)
             .filter { movingFolderID != nil || $0.folder.role?.acceptsOwnNotes ?? true }
         let search = NoteFolderSearch(query)
-        let folders = Dictionary(uniqueKeysWithValues: infos.map { ($0.id, $0) })
+        let searchIDs = search.query.isEmpty ? [] : search.matchingIDs(in: tree)
+        let matches = search.query.isEmpty ? nodes : nodes.filter { searchIDs.contains($0.id) }
         let groups = Dictionary(grouping: nodes) { SearchText.fold($0.folder.name) }
-        let matches = search.query.isEmpty ? nodes : nodes.filter { search.matches(NoteFolderSearch.path($0.folder, in: folders)) }
+        let movingFolder = movingFolderID.flatMap { id in infos.first { $0.id == id } }
+        let descendants = movingFolder.map { NoteFolderRules.subtreeIDs(of: $0.id, in: infos) } ?? []
         let root = movingFolderID == nil ? String(localized: "Notizen") : String(localized: "Oberste Ordnerebene")
         let rootSymbol = movingFolderID == nil ? "note.text" : "folder"
         NavigationStack {
             List {
                 if search.matches(root) {
-                    row(name: root, id: nil, depth: 1, symbol: rootSymbol, reason: reason(nil, infos: infos))
+                    row(name: root, id: nil, depth: 1, symbol: rootSymbol, reason: reason(nil, movingFolder: movingFolder, descendants: descendants))
                 }
                 ForEach(matches) { node in
                     let duplicate = (groups[SearchText.fold(node.folder.name)]?.count ?? 0) > 1
                     row(name: node.folder.name, id: node.id, depth: search.query.isEmpty ? node.depth : 1,
                         symbol: NotesFoldersView.symbol(for: node.folder.role),
-                        path: duplicate || !search.query.isEmpty ? NoteFolderSearch.path(node.folder, in: folders) : nil,
-                        reason: reason(node.id, infos: infos, privateFolderIDs: privateFolderIDs))
+                        path: duplicate || !search.query.isEmpty ? NoteFolderSearch.path(node) : NotesFoldersView.deepFolderContext(node),
+                        reason: reason(node.folder, movingFolder: movingFolder, descendants: descendants,
+                                       privateFolderIDs: privateFolderIDs))
                 }
             }
             .overlay {
@@ -73,23 +77,16 @@ struct NoteFolderPickerSheet: View {
         .formSheetPresentation(requiresFullHeight: nodes.count > 5)
     }
 
-    private func reason(_ id: UUID?, infos: [NoteFolderInfo], privateFolderIDs: Set<UUID> = []) -> String? {
-        if let id, destinationLock?.isConcealed(folderID: id, privateFolderIDs: privateFolderIDs) == true {
+    private func reason(_ target: NoteFolderInfo?, movingFolder: NoteFolderInfo?, descendants: Set<UUID>,
+                        privateFolderIDs: Set<UUID> = []) -> String? {
+        if let target, destinationLock?.isConcealed(folderID: target.id, privateFolderIDs: privateFolderIDs) == true {
             return String(localized: "Gesperrt")
         }
         guard let movingFolderID else { return nil }
-        do {
-            try NoteFolderRules.validateMove(movingFolderID, to: id, in: infos)
-            return nil
-        } catch NoteFolderRules.MoveError.systemFolder {
-            return String(localized: "Systemordner")
-        } catch NoteFolderRules.MoveError.cycle {
-            return id == movingFolderID ? String(localized: "Dieser Ordner selbst") : String(localized: "Eigener Unterordner")
-        } catch NoteFolderRules.MoveError.tooDeep {
-            return String(localized: "Höchstens \(NoteFolderRules.maximumDepth) Ordnerebenen")
-        } catch {
-            return String(localized: "Ordner nicht verfügbar")
-        }
+        guard let movingFolder else { return String(localized: "Ordner nicht verfügbar") }
+        if movingFolder.role != nil || target?.role != nil { return String(localized: "Systemordner") }
+        guard let target, descendants.contains(target.id) else { return nil }
+        return target.id == movingFolderID ? String(localized: "Dieser Ordner selbst") : String(localized: "Eigener Unterordner")
     }
 
     private func row(name: String, id: UUID?, depth: Int, symbol: String, path: String? = nil, reason: String? = nil) -> some View {
@@ -114,6 +111,7 @@ struct NoteFolderPickerSheet: View {
                 }
             }
             .padding(.leading, NotesFoldersView.folderIndent(depth: depth, typeSize: typeSize))
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
