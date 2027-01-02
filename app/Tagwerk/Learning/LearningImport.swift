@@ -1,5 +1,7 @@
 import CryptoKit
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 import TagwerkCore
 
 /// In-memory values only. The caller owns source authorization, destination matching and staging.
@@ -127,6 +129,10 @@ enum LearningImport {
         return namespace + ":" + Data(hash.finalize()).base64EncodedString()
     }
 
+    static func mediaID(_ external: String, _ path: String) -> UUID {
+        uuid(identity("learning-media", [external, path]))
+    }
+
     static func uuid(_ key: String) -> UUID {
         var b = Array(SHA256.hash(data: Data(key.utf8)).prefix(16))
         b[6] = (b[6] & 15) | 128
@@ -178,6 +184,7 @@ struct LearningPreviewBuilder {
         let back: String
         var kind: LearningPrompt.Kind = .basic
         var documentID: String? = nil
+        var occlusion: RecallOcclusion? = nil
         var suspended = false
         var reviews: [RecallReview] = []
     }
@@ -191,6 +198,9 @@ struct LearningPreviewBuilder {
     private var issues: [LearningImportPreview.Issue] = []
     private var media: [String: Data] = [:]
     private var references: [String: Set<String>] = [:]
+    private var imageDigests: [String: Data] = [:]
+    private var rejectedImages = Set<String>()
+    private var pixelBudget = 500_000_000
     private var mediaBudget = 50_000
     private var textBudget = 32 * 1024 * 1024
 
@@ -232,9 +242,17 @@ struct LearningPreviewBuilder {
         for card in cards {
             guard counts[card.key] == 1 else { issue(.duplicateIdentity, card.key); continue }
             let id = LearningImport.uuid("card:" + card.key)
-            let learning = RecallLearning(suspended: card.suspended, externalID: card.key)
+            let source: RecallSource?
+            if let value = card.occlusion {
+                guard let owner = card.documentID, let paths = references[owner], paths.count == 1,
+                      let path = paths.first, LearningImport.mediaID(owner, path) == value.attachmentID,
+                      imageDigests[path] == value.digest else { throw LearningImport.Failure.invalidData }
+                source = try RecallSource(kind: .note, id: LearningImport.uuid("note:" + owner))
+            } else { source = nil }
+            let learning = RecallLearning(suspended: card.suspended, occlusion: card.occlusion, externalID: card.key)
             do {
-                try library.addCard(id: id, deckID: card.deck, front: card.front, back: card.back, learning: learning)
+                try library.addCard(id: id, deckID: card.deck, front: card.front, back: card.back,
+                                    source: source, learning: learning)
             } catch RecallLibraryError.emptySide {
                 issue(.invalidRecord, card.key)
                 continue
@@ -252,6 +270,62 @@ struct LearningPreviewBuilder {
         for name in entries.sorted() where media[name] == nil {
             issue(.unusedEntry, LearningImport.identity(format.rawValue, [name]))
         }
+    }
+
+    /// Anki stores one flat manifest name. Never substitute another image by basename or extension.
+    mutating func occlusionImage(_ raw: String, owner: String, files: [String: Data]) throws -> (id: UUID, digest: Data)? {
+        mediaBudget -= 1
+        guard mediaBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
+        guard raw.utf8.count <= 4096, let decoded = raw.removingPercentEncoding else {
+            issue(.unsafeMedia, owner)
+            return nil
+        }
+        let name = decoded.precomposedStringWithCanonicalMapping
+        if name.contains("://") || name.hasPrefix("//") {
+            issue(.remoteMedia, owner)
+            return nil
+        }
+        guard LearningImport.validPath(name), !name.utf8.contains(47),
+              !raw.contains("&"), !raw.contains("?"), !raw.contains("#"),
+              raw == name || files[raw] == nil else {
+            issue(.unsafeMedia, owner)
+            return nil
+        }
+        guard let data = files[name], !data.isEmpty else { issue(.missingMedia, owner); return nil }
+        if imageDigests[name] == nil {
+            guard !rejectedImages.contains(name), try acceptsImage(data, name: name) else {
+                rejectedImages.insert(name)
+                issue(.unsafeMedia, owner)
+                return nil
+            }
+            imageDigests[name] = Data(SHA256.hash(data: data))
+        }
+        guard let digest = imageDigests[name] else { throw LearningImport.Failure.invalidData }
+        media[name] = data
+        references[owner, default: []].insert(name)
+        return (LearningImport.mediaID(owner, name), digest)
+    }
+
+    /// Check the exact static raster and orientation before interpreting normalized coordinates.
+    private mutating func acceptsImage(_ data: Data, name: String) throws -> Bool {
+        guard data.count <= 25 * 1024 * 1024,
+              let expected = UTType(filenameExtension: (name as NSString).pathExtension),
+              expected == .png || expected == .jpeg,
+              let input = CGImageSourceCreateWithData(data as CFData, nil),
+              let type = CGImageSourceGetType(input), type as String == expected.identifier,
+              CGImageSourceGetCount(input) == 1, CGImageSourceGetStatus(input) == .statusComplete,
+              let properties = CGImageSourceCopyPropertiesAtIndex(input, 0, nil) as? [CFString: Any],
+              (properties[kCGImagePropertyOrientation] as? Int ?? 1) == 1,
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              (1...16_384).contains(width), (1...16_384).contains(height), width * height <= 40_000_000
+        else { return false }
+        pixelBudget -= width * height
+        guard pixelBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                       kCGImageSourceThumbnailMaxPixelSize: 64]
+        return CGImageSourceCreateThumbnailAtIndex(input, 0, options as CFDictionary) != nil &&
+            CGImageSourceGetStatusAtIndex(input, 0) == .statusComplete
     }
 
     /// References are resolved against the in-memory manifest only. Media bytes remain opaque.

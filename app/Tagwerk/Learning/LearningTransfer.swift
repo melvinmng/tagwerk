@@ -247,6 +247,9 @@ extension LearningTransfer {
             let decks = Dictionary(uniqueKeysWithValues: old.decks.map { ($0.id, $0) })
             let cards = Dictionary(uniqueKeysWithValues: old.cards.map { ($0.id, $0) })
             let identities = Dictionary(grouping: state.storage.library.cards) { $0.learning?.externalID }
+            let existingMasks = Dictionary(grouping: state.storage.library.cards.compactMap { $0.learning?.occlusion },
+                                           by: \.attachmentID)
+            var attemptedImages = Set<String>()
             let incoming = Set(input.library.cards.compactMap(\.learning?.externalID))
             let incomingIDs = Set(input.library.cards.map(\.id))
             for prior in state.storage.library.cards {
@@ -295,7 +298,29 @@ extension LearningTransfer {
                 if previous != nil || identities[external] != nil { conflicts += 1 }
                 guard acceptedDecks.contains(card.deckID) else { continue }
                 var link = input.documentIDByCard[card.id]
-                if input.format == .anki, input.mediaPathsBySource[external] != nil {
+                if let mask = learning.occlusion {
+                    guard input.format == .anki, let owner = link, let source = card.source,
+                          source.id == LearningImport.uuid("note:" + owner) else { throw LearningImport.Failure.invalidData }
+                    // Siblings use one immutable image. Never reinterpret an old ordinal or create a
+                    // second target after the exporting application has renumbered its clozes.
+                    if let previous {
+                        guard policy == .updateText, previous.source == source,
+                              previous.learning?.occlusion == mask else { continue }
+                    } else {
+                        guard identities[external] == nil else { continue }
+                        if let siblings = existingMasks[mask.attachmentID],
+                           siblings.contains(where: { $0.digest != mask.digest || $0.masks != mask.masks ||
+                               $0.hideAll != mask.hideAll || $0.targetID == mask.targetID }) {
+                            conflicts += 1
+                            continue
+                        }
+                    }
+                    if attemptedImages.insert(owner).inserted {
+                        let title = "Image occlusion · " + String(source.id.uuidString.prefix(8))
+                        let parent = try folder(path.dropLast())
+                        if try !note(owner, text: title, title: title, folderID: parent, deckID: nil) { skippedNotes += 1 }
+                    }
+                } else if input.format == .anki, input.mediaPathsBySource[external] != nil {
                     link = external
                     let parent = try folder(path.dropLast())
                     if try !note(external, text: card.front + "\n" + card.back, title: card.front,
@@ -310,7 +335,7 @@ extension LearningTransfer {
                 if let previous, let prior = cards[card.id] {
                     guard policy == .updateText, identities[external]?.count == 1,
                           previous.learning?.externalID == external, var local = previous.learning,
-                          local.importBatchID != nil, local.prompt == nil,
+                          local.importBatchID != nil, local.prompt == nil, local.occlusion == learning.occlusion,
                           previous.source == source, previous.deckID == card.deckID,
                           previous.front != card.front || previous.back != card.back else { continue }
                     local.importBatchID = batch.id
@@ -356,7 +381,7 @@ extension LearningTransfer {
             let paths = (input.mediaPathsBySource[external] ?? []).sorted()
             var text = text
             for path in paths {
-                let mediaID = mediaID(external, path)
+                let mediaID = LearningImport.mediaID(external, path)
                 let ext = (path as NSString).pathExtension
                 let type = UTType(filenameExtension: ext) ?? .data
                 // A filename must not inject outline syntax or create extra prompts.
@@ -368,7 +393,9 @@ extension LearningTransfer {
                 guard policy != .skip, existing.folderID == folderID,
                       existing.importSourceID?.hasPrefix(marker) == true else { return false }
                 for path in paths {
-                    guard let row = state.media[mediaID(external, path)], row.noteID == id,
+                    guard let row = state.media[LearningImport.mediaID(external, path)], row.noteID == id,
+                          !row.isCompanion, row.roleRaw.isEmpty, row.fileName == (path as NSString).lastPathComponent,
+                          row.typeIdentifier == (UTType(filenameExtension: (path as NSString).pathExtension) ?? .data).identifier,
                           let bytes = input.media[path], row.byteCount == bytes.count else { return false }
                     guard bytes.count <= remaining else { throw LearningArchive.ReadError.limitExceeded }
                     remaining -= bytes.count
@@ -443,10 +470,6 @@ extension LearningTransfer {
             return try JSONEncoder().encode(document)
         }
 
-        func mediaID(_ external: String, _ path: String) -> UUID {
-            LearningImport.uuid(LearningImport.identity("learning-media", [external, path]))
-        }
-
         func attach(_ external: String, to id: UUID) throws {
             for path in (input.mediaPathsBySource[external] ?? []).sorted() {
                 guard let data = input.media[path], data.count <= NoteAttachmentStore.maximumFileBytes,
@@ -454,7 +477,7 @@ extension LearningTransfer {
                 remaining -= data.count
                 let name = (path as NSString).lastPathComponent
                 let type = UTType(filenameExtension: (name as NSString).pathExtension) ?? .data
-                let row = NoteAttachmentRecord(id: mediaID(external, path), noteID: id, fileName: name, typeIdentifier: type.identifier,
+                let row = NoteAttachmentRecord(id: LearningImport.mediaID(external, path), noteID: id, fileName: name, typeIdentifier: type.identifier,
                                                byteCount: data.count, createdAt: batch.created)
                 let url = state.attachments.fileURL(for: row)
                 guard state.media[row.id] == nil, files[url] == nil, !FileManager.default.fileExists(atPath: url.path)
