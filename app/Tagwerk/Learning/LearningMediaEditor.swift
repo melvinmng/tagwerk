@@ -28,15 +28,21 @@ struct LearningMediaEditor: View {
                 if phase == .active, let selection, let image = lookup.image(selection) {
                     LearningMaskForm(image: image, selection: selection, decks: library.decks, failure: $failure)
                 } else if phase == .active, selection == nil, let choices = try? lookup.images(in: noteID), !choices.isEmpty {
-                    List {
-                        Section("Choose a note image") {
-                            ForEach(choices) { choice in
-                                LearningImageChoice(noteID: noteID, choice: choice) { value in
-                                    guard RecallSources.Lookup(environment.recall.sources).image(value) != nil else {
-                                        failure = recallMessage(RecallStore.Failure.sourceUnavailable)
-                                        return
+                    if choices.count == 1, let first = choices.first,
+                       let value = try? lookup.selectImage(noteID: noteID, attachmentID: first.id),
+                       let image = lookup.image(value) {
+                        LearningMaskForm(image: image, selection: value, decks: library.decks, failure: $failure)
+                    } else {
+                        List {
+                            Section("Choose a note image") {
+                                ForEach(choices) { choice in
+                                    LearningImageChoice(noteID: noteID, choice: choice) { value in
+                                        guard RecallSources.Lookup(environment.recall.sources).image(value) != nil else {
+                                            failure = recallMessage(RecallStore.Failure.sourceUnavailable)
+                                            return
+                                        }
+                                        selection = value
                                     }
-                                    selection = value
                                 }
                             }
                         }
@@ -90,6 +96,12 @@ private struct LearningMaskForm: View {
     @State private var revealed = false
     @State private var saved = false
 
+    private var documentAvailable: Bool {
+        guard let note = environment.recall.availableDocument(selection.source.id),
+              let data = note.learningData else { return false }
+        return !LearningDocument.needsReview(data, text: note.text)
+    }
+
     private var masks: [RecallOcclusion.Mask] { items.map(\.rect) }
 
     var body: some View {
@@ -135,9 +147,10 @@ private struct LearningMaskForm: View {
             }
             Section {
                 Toggle("Hide all regions and test one at a time", isOn: $hideAll)
-                if !decks.isEmpty {
+                if documentAvailable || !decks.isEmpty {
                     Picker("Deck", selection: $deckID) {
-                        if !decks.contains(where: { $0.id == deckID }) {
+                        if documentAvailable { Text("In diesem Dokument").tag(nil as UUID?) }
+                        if (deckID != nil || !documentAvailable) && !decks.contains(where: { $0.id == deckID }) {
                             Text("Choose a deck").tag(deckID)
                         }
                         ForEach(decks) { deck in
@@ -148,19 +161,18 @@ private struct LearningMaskForm: View {
                 Button("Create deck") { addingDeck = true }
             }
         }
-        .onAppear { if deckID == nil { deckID = decks.first?.id } }
         .sheet(isPresented: $addingDeck) { RecallDeckEditor(deck: nil) { deckID = $0 } }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 SheetToolbarButton(.save) {
-                    guard !saved, let deckID else { return }
+                    guard !saved else { return }
                     do {
                         try environment.recall.saveMasks(items, on: selection, deckID: deckID, hideAll: hideAll)
                         saved = true
                         dismiss()
                     } catch { failure = recallMessage(error) }
                 }
-                .disabled(saved || !decks.contains(where: { $0.id == deckID }) ||
+                .disabled(saved || !(deckID == nil && documentAvailable || decks.contains(where: { $0.id == deckID })) ||
                           !RecallOcclusion.accepts(masks) || !items.allSatisfy(\.hasAlternative))
                 .accessibilityIdentifier("learning.saveMasks")
             }

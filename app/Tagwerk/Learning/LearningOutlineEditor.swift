@@ -304,9 +304,9 @@ private struct LearningLines: View {
                     .frame(minWidth: 44, minHeight: 44)
             }
             .accessibilityLabel("Zeilenaktionen")
-            if let id = MarkdownText.attachmentReferences(in: block.text).first,
-               let data = draft.pendingImages[id], let image = UIImage(data: data) {
+            if let image = inlineImage(block.text) {
                 Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("Bild")
+                    .accessibilityIdentifier("learning.inlineImage")
             } else if preview {
                 LearningText(block.text).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             } else {
@@ -314,6 +314,16 @@ private struct LearningLines: View {
             }
         }
         .padding(.leading, CGFloat(min(block.depth, 6)) * 10)
+    }
+
+    private func inlineImage(_ text: String) -> UIImage? {
+        guard text.hasPrefix("!["), let id = MarkdownText.attachmentReferences(in: text).first,
+              let close = text.firstIndex(of: "]"),
+              text[close...].lowercased() == "](attachment:" + id.uuidString.lowercased() + ")" else { return nil }
+        if let data = draft.pendingImages[id] { return UIImage(data: data) }
+        let lookup = RecallSources.Lookup(environment.recall.sources)
+        guard let image = try? lookup.selectImage(noteID: draft.source.id, attachmentID: id) else { return nil }
+        return lookup.image(image, edge: 800)
     }
 
     private func cloze(_ block: LearningBlock) {

@@ -34294,6 +34294,16 @@
         }
       }
     },
+    "In diesem Dokument": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In this document"
+          }
+        }
+      }
+    },
     "In diesem Kreis ist noch niemand.": {
       "localizations": {
         "en": {

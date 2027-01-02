@@ -87,6 +87,21 @@ struct LearningMediaTests {
         #expect(LearningImageInput.jpeg(Data([0, 1, 2])) == nil)
     }
 
+    @Test func imageOnlyDocumentCreatesItsOwnDeckOnceWithoutUsingTheFirstDeck() throws {
+        let f = try Fixture()
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        let draft = try f.store.outline(noteID: f.note.id)
+        try f.store.saveOutline(draft)
+        let before = try f.store.library()
+        #expect(!before.decks.contains { $0.id == draft.deckID })
+        try f.store.saveMasks(f.items, on: f.selection, deckID: nil, hideAll: true)
+        let after = try f.store.library()
+        #expect(after.decks.count == before.decks.count + 1)
+        #expect(after.cards.count == 2)
+        #expect(after.cards.allSatisfy { $0.deckID == draft.deckID && $0.source == f.selection.source })
+        #expect(after.cards.allSatisfy { $0.deckID != f.deck })
+    }
+
     @Test func reversedDragIsClampedAndScalesWithTheImage() throws {
         let size = CGSize(width: 200, height: 100)
         let rect = try #require(RecallOcclusion.Mask(drawing: CGRect(x: 150, y: 80, width: -180, height: -30), in: size))

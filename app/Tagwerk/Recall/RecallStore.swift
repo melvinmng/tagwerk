@@ -111,10 +111,23 @@ final class RecallStore {
     }
 
     /// All siblings enter the archive in one save, after a fresh check of the selected bytes.
-    func saveMasks(_ items: [LearningMask], on selection: LearningImage, deckID: UUID, hideAll: Bool) throws {
+    func saveMasks(_ items: [LearningMask], on selection: LearningImage, deckID explicitDeck: UUID?, hideAll: Bool) throws {
         try change { archive, library in
-            guard library.decks.contains(where: { $0.id == deckID }) else { throw Failure.changed }
             guard RecallSources.Lookup(sources).image(selection) != nil else { throw Failure.sourceUnavailable }
+            let deckID: UUID
+            if let explicitDeck {
+                guard library.decks.contains(where: { $0.id == explicitDeck }) else { throw Failure.changed }
+                deckID = explicitDeck
+            } else {
+                guard let note = availableDocument(selection.source.id), let data = note.learningData,
+                      !LearningDocument.needsReview(data, text: note.text) else { throw Failure.changed }
+                deckID = try JSONDecoder().decode(LearningDocument.self, from: data).deckID
+                if !library.decks.contains(where: { $0.id == deckID }) {
+                    var incoming = RecallLibrary()
+                    try incoming.addDeck(id: deckID, name: String(localized: "Karten aus Notizen"), folderID: note.folderID)
+                    try archive.append(incoming)
+                }
+            }
             let masks = items.map(\.rect)
             guard RecallOcclusion.accepts(masks) else { throw RecallLibraryError.invalidLearningData }
             var position = archive.cards.map(\.position).max() ?? -1

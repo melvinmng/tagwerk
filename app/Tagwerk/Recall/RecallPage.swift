@@ -113,7 +113,13 @@ private struct RecallList: View {
         .sheet(item: $sheet) { item in
             switch item {
             case .deck: RecallDeckEditor(deck: deck)
-            case .card(let id): RecallCardEditor(deckID: deck.id, cardID: id)
+            case .card(let id):
+                if let id, let card = library.card(id: id), card.learning?.prompt != nil,
+                   let source = card.source, source.kind == .note {
+                    LearningOutlineEditor(noteID: source.id)
+                } else {
+                    RecallCardEditor(deckID: deck.id, cardID: id)
+                }
             case .study: RecallStudyView(deckID: deck.id, minutes: minutes, filter: filter)
             }
         }
