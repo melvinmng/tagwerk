@@ -24,6 +24,17 @@ struct StudyGoalBackupTests {
         #expect(try StudyGoalBackup.decodeRows(["settings/other": Data()]).isEmpty)
     }
 
+    @Test func taskScopesParticipateInLocalTaskReferenceChecks() throws {
+        let id = UUID()
+        let original = try Self.sample()
+        var goal = original.goal
+        goal.scopes = [.task(TaskID(source: .local, rawValue: id.uuidString.lowercased()))]
+        let value = try StudyGoalBackup(original.editing(goal))
+        #expect(try value.linkedLocalTaskIDs() == [id])
+        #expect(try value.archive().answers == original.answers)
+        #expect(CloudSnapshot.usesLearning([value.cloudKey: value.payload]))
+    }
+
     @Test func damagedMiskeyedAndFutureRowsFailBeforeImport() throws {
         let value = try StudyGoalBackup(Self.sample())
         for key in ["StudyGoalRecord", "StudyGoalRecord/", "StudyGoalRecord/\(UUID())", value.cloudKey + "/extra"] {
@@ -31,7 +42,7 @@ struct StudyGoalBackupTests {
         }
         #expect(throws: DecodingError.self) { try StudyGoalBackup.decodeRows([value.cloudKey: Data()]) }
         #expect(throws: StudyGoalArchive.Failure.unsupportedVersion) {
-            try StudyGoalBackup.decodeRows([value.cloudKey: Data(#"{"version":2}"#.utf8)])
+            try StudyGoalBackup.decodeRows([value.cloudKey: Data(#"{"version":3}"#.utf8)])
         }
         #expect(throws: StudyGoalArchive.Failure.duplicateID) { try StudyGoalBackup.validate([value, value]) }
     }
@@ -42,7 +53,7 @@ struct StudyGoalBackupTests {
         let restored = try CloudLocalStore.studyGoals(from: [value.cloudKey: value.payload])
         #expect(restored == [value])
         #expect(throws: CloudFailure.newerVersion) {
-            try CloudLocalStore.studyGoals(from: [value.cloudKey: Data(#"{"version":2}"#.utf8)])
+            try CloudLocalStore.studyGoals(from: [value.cloudKey: Data(#"{"version":3}"#.utf8)])
         }
         #expect(throws: CloudFailure.invalidData) {
             try CloudLocalStore.studyGoals(from: [value.cloudKey: Data()])

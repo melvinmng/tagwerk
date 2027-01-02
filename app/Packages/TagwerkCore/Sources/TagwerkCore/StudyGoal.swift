@@ -84,6 +84,27 @@ public struct StudyUnit: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+/// Scope membership is resolved against current access rights, never persisted as a card list.
+public enum StudyGoalScope: Codable, Hashable, Sendable {
+    case folder(UUID)
+    case note(UUID)
+    case deck(UUID)
+    case book(id: String, chapterID: UUID? = nil)
+    case task(TaskID)
+}
+
+public struct StudyCardPace: Codable, Equatable, Sendable {
+    public let initialSeconds: Int
+    public let reviewSeconds: Int
+
+    public init(initialSeconds: Int = 45, reviewSeconds: Int = 20) {
+        self.initialSeconds = initialSeconds
+        self.reviewSeconds = reviewSeconds
+    }
+
+    var isValid: Bool { initialSeconds > 0 && reviewSeconds > 0 }
+}
+
 public struct StudyGoal: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public var title: String
@@ -91,12 +112,20 @@ public struct StudyGoal: Identifiable, Codable, Equatable, Sendable {
     /// Whole calendar days immediately before the exam, in addition to the exam day itself.
     public var bufferDays: Int
     public var units: [StudyUnit]
+    public var scopes: [StudyGoalScope]?
+    public var cardPace: StudyCardPace?
 
-    public init(id: UUID = UUID(), title: String, exam: StudyExam, bufferDays: Int = 0, units: [StudyUnit]) {
+    public var hasStudyMaterial: Bool { !units.isEmpty || scopes?.isEmpty == false }
+    var requiresCardArchive: Bool { scopes != nil || cardPace != nil }
+
+    public init(id: UUID = UUID(), title: String, exam: StudyExam, bufferDays: Int = 0, units: [StudyUnit],
+                scopes: [StudyGoalScope]? = nil, cardPace: StudyCardPace? = nil) {
         self.id = id
         self.title = title
         self.exam = exam
         self.bufferDays = bufferDays
         self.units = units
+        self.scopes = scopes
+        self.cardPace = cardPace
     }
 }

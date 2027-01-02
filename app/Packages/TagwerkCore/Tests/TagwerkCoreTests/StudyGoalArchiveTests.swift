@@ -10,6 +10,59 @@ struct StudyGoalArchiveTests {
         return StudyGoal(title: "Exam", exam: .manual(day), bufferDays: 2, units: [unit])
     }
 
+    @Test func manualGoalsStayV1UntilAdoptionAndKeepTheirAnswerLog() throws {
+        var original = try StudyGoalArchive(goal: goal())
+        try original.record(.init(unitID: original.goal.units[0].id, day: day, rating: .hard))
+        let data = try JSONEncoder().encode(original)
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let fields = try #require(json["goal"] as? [String: Any])
+        #expect(json["version"] as? Int == 1)
+        #expect(fields["scopes"] == nil && fields["cardPace"] == nil)
+        let legacy = try JSONDecoder().decode(StudyGoalArchive.self, from: data)
+        #expect(legacy == original)
+
+        var updated = legacy.goal
+        updated.scopes = [.folder(UUID()), .note(UUID()), .deck(UUID()), .book(id: "book", chapterID: UUID()),
+                          .task(TaskID(source: .reminders, rawValue: "practice"))]
+        updated.cardPace = StudyCardPace(initialSeconds: 30, reviewSeconds: 12)
+        let adopted = try legacy.editing(updated)
+        #expect(adopted.version == 2)
+        #expect(adopted.answers == legacy.answers)
+        #expect(adopted.goal.units == legacy.goal.units)
+        let encoded = try JSONEncoder().encode(adopted)
+        #expect(try JSONDecoder().decode(StudyGoalArchive.self, from: encoded) == adopted)
+        var downgraded = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        downgraded["version"] = 1
+        let invalid = try JSONSerialization.data(withJSONObject: downgraded)
+        #expect(throws: StudyGoalArchive.Failure.unsupportedVersion) {
+            try JSONDecoder().decode(StudyGoalArchive.self, from: invalid)
+        }
+        let cleared = try adopted.editing(legacy.goal)
+        #expect(cleared.version == 2)
+        #expect(try JSONDecoder().decode(StudyGoalArchive.self, from: JSONEncoder().encode(cleared)) == cleared)
+    }
+
+    @Test func invalidScopesPaceAndAnswersForCardsAreRejected() throws {
+        let deck = UUID()
+        var draft = StudyGoal(title: "Exam", exam: .manual(day), units: [], scopes: [.deck(deck)])
+        var archive = try StudyGoalArchive(goal: draft)
+        #expect(archive.version == 2)
+        #expect(throws: StudyGoalArchive.Failure.invalidAnswer) {
+            try archive.record(.init(unitID: deck, day: day, rating: .hard))
+        }
+        for pace in [StudyCardPace(initialSeconds: 0), StudyCardPace(reviewSeconds: -1)] {
+            draft.cardPace = pace
+            #expect(throws: StudyGoalArchive.Failure.invalidGoal) { try StudyGoalArchive(goal: draft) }
+        }
+        draft.cardPace = nil
+        draft.scopes = [.book(id: " ")]
+        #expect(throws: StudyGoalArchive.Failure.invalidGoal) { try StudyGoalArchive(goal: draft) }
+        draft.scopes = [.task(.init(source: .local, rawValue: "invalid"))]
+        #expect(throws: StudyGoalArchive.Failure.invalidGoal) { try StudyGoalArchive(goal: draft) }
+        draft.scopes = [.deck(deck), .deck(deck)]
+        #expect(throws: StudyGoalArchive.Failure.duplicateID) { try StudyGoalArchive(goal: draft) }
+    }
+
     @Test func roundTripAndDeliberateAnswersRetainOrderAndIds() throws {
         var original = goal()
         original.exam = .event(EventReference(eventKey: "event", externalID: "external", calendarID: "calendar",
@@ -89,7 +142,7 @@ struct StudyGoalArchiveTests {
         object["answers"] = []
         let inconsistent = try JSONSerialization.data(withJSONObject: object)
         #expect(throws: StudyGoalArchive.Failure.invalidAnswer) { try JSONDecoder().decode(StudyGoalArchive.self, from: inconsistent) }
-        object["version"] = 2
+        object["version"] = 3
         let future = try JSONSerialization.data(withJSONObject: object)
         #expect(throws: StudyGoalArchive.Failure.unsupportedVersion) { try JSONDecoder().decode(StudyGoalArchive.self, from: future) }
     }

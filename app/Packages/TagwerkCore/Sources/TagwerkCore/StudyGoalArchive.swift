@@ -27,7 +27,12 @@ public struct StudyGoalArchive: Codable, Equatable, Sendable, Identifiable {
     public var id: UUID { goal.id }
 
     public init(goal: StudyGoal, answers: [Answer] = []) throws {
-        version = 1
+        try self.init(version: goal.requiresCardArchive ? 2 : 1, goal: goal, answers: answers)
+    }
+
+    private init(version: Int, goal: StudyGoal, answers: [Answer]) throws {
+        guard version == 2 || !goal.requiresCardArchive else { throw Failure.unsupportedVersion }
+        self.version = version
         self.goal = goal
         self.answers = answers
         try validate()
@@ -37,15 +42,19 @@ public struct StudyGoalArchive: Codable, Equatable, Sendable, Identifiable {
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        guard try values.decode(Int.self, forKey: .version) == 1 else { throw Failure.unsupportedVersion }
-        try self.init(goal: values.decode(StudyGoal.self, forKey: .goal), answers: values.decode([Answer].self, forKey: .answers))
+        let version = try values.decode(Int.self, forKey: .version)
+        guard version == 1 || version == 2 else { throw Failure.unsupportedVersion }
+        try self.init(version: version, goal: values.decode(StudyGoal.self, forKey: .goal),
+                      answers: values.decode([Answer].self, forKey: .answers))
     }
 
     /// Explicitly removing a unit removes only its history. Editing metadata cannot reset a schedule.
     public func editing(_ updated: StudyGoal) throws -> Self {
         guard updated.id == id else { throw Failure.invalidGoal }
         let retained = Set(updated.units.map(\.id))
-        return try Self(goal: updated, answers: answers.filter { retained.contains($0.unitID) })
+        // Clearing the last scope must not make an adopted archive look like a legacy row.
+        return try Self(version: updated.requiresCardArchive ? 2 : version, goal: updated,
+                        answers: answers.filter { retained.contains($0.unitID) })
     }
 
     public mutating func record(_ answer: Answer) throws {
@@ -72,7 +81,21 @@ public struct StudyGoalArchive: Codable, Equatable, Sendable, Identifiable {
 
     private func validate() throws {
         func hasText(_ text: String) -> Bool { text.contains { !$0.isWhitespace } }
-        guard hasText(goal.title), goal.bufferDays >= 0 else { throw Failure.invalidGoal }
+        guard hasText(goal.title), goal.bufferDays >= 0, goal.cardPace?.isValid != false else {
+            throw Failure.invalidGoal
+        }
+        var scopes = Set<StudyGoalScope>()
+        for scope in goal.scopes ?? [] {
+            guard scopes.insert(scope).inserted else { throw Failure.duplicateID }
+            switch scope {
+            case .book(let id, _):
+                guard hasText(id) else { throw Failure.invalidGoal }
+            case .task(let id):
+                guard hasText(id.rawValue), id.source != .local || UUID(uuidString: id.rawValue) != nil
+                else { throw Failure.invalidGoal }
+            case .folder, .note, .deck: break
+            }
+        }
         switch goal.exam {
         case .manual(let day):
             var calendar = Calendar(identifier: .gregorian)

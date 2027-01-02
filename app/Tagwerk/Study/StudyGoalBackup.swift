@@ -27,7 +27,12 @@ struct StudyGoalBackup: Codable, Equatable {
     /// Local task identity is a UUID even when imported text uses a different letter case.
     func linkedLocalTaskIDs() throws -> Set<UUID> {
         var ids = Set<UUID>()
-        for unit in try archive().goal.units {
+        let goal = try archive().goal
+        for case .task(let id) in goal.scopes ?? [] where id.source == .local {
+            guard let uuid = UUID(uuidString: id.rawValue) else { throw StudyGoalArchive.Failure.invalidGoal }
+            ids.insert(uuid)
+        }
+        for unit in goal.units {
             for case .task(let id) in unit.sources where id.source == .local {
                 guard let uuid = UUID(uuidString: id.rawValue) else { throw StudyGoalArchive.Failure.invalidUnit }
                 ids.insert(uuid)
