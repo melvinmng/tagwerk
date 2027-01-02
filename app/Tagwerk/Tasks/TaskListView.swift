@@ -20,7 +20,7 @@ struct TaskListView: View {
     /// The task whose follow-up date is being moved ("Nachfassen" swipe action).
     @State private var movingFollowUp: TaskItem?
     @State private var pickingDateFor: TaskItem?
-    @State private var editing: TaskItem?
+    @State private var editing: InboxEdit?
     @State private var editingContainers: [TaskContainer] = []
     @State private var openingTaskID: TaskID?
     @State private var gitHubLogin: GitHubLoginModel?
@@ -344,12 +344,14 @@ struct TaskListView: View {
                 MailTaskFlow(model: environment.makeMailTaskModel(text: mail.text), onFinished: {})
             }
             .alert("Die Zwischenablage enthält keinen Text.", isPresented: $showsEmptyClipboard) { Button("OK") {} }
-            .sheet(item: $editing) { item in
+            .sheet(item: $editing) { request in
+                let item = request.item
                 if let provider = model.provider(for: item.id.source) {
                     TaskEditorView(item: item, provider: provider, calendar: model.calendar,
                                    containers: editingContainers,
                                    addComment: commentAction(for: provider),
                                    isReadOnly: model.sourceStates[item.id.source]?.isOffline == true,
+                                   inboxIntent: request.intent,
                                    onDelete: { version in AppTelemetry.client.record(.tasksDelete); Task { await model.delete(item.id, version: version) } },
                                    planning: environment.planning,
                                    onShowDay: onShowDay) { saved, requested in
@@ -432,7 +434,7 @@ struct TaskListView: View {
                 ? await model.containers(for: item.id.source) : []
             guard openingTaskID == item.id else { return }
             editingContainers = containers
-            editing = item
+            editing = InboxEdit(item: item)
         }
     }
 
@@ -500,13 +502,13 @@ struct TaskListView: View {
                 }
                 .tint(.orange)
             } else if model.isWritable(item) {
-                if item.id.source != .jira || item.editableFields.contains(.due) {
+                if !item.id.source.isRemote || item.editableFields.contains(.due) {
                     Button { reschedulingItem = item } label: {
                         Label("Verschieben", systemImage: "calendar")
                     }
                     .tint(.orange)
                 }
-                if item.id.source != .jira {
+                if item.id.source != .jira, item.id.source != .github || item.canToggleCompletion {
                     Button { deleting = item } label: {
                         Label(Self.deleteTitle(for: item), systemImage: "trash")
                     }
@@ -721,6 +723,11 @@ struct TaskListView: View {
                 return environment.planning.recurringItem(for: item, on: today).map { recurring in { open(recurring, today) } }
             },
             isWritable: model.isWritable(item),
+            editGitHub: { request in
+                openingTaskID = nil
+                editingContainers = []
+                editing = request
+            },
             plannedText: environment.planning.plannedText(for: item.id),
             setStatus: { projectID, status in Task { await model.setStatus(item.id, subContainerID: projectID, to: status) } },
             waitingAnswer: { environment.waiting.askAnswer(item, surface: .taskList) }

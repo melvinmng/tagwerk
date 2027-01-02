@@ -179,7 +179,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
 
     private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
 
-    private var completedSwitch: XCUIElement { app.switches["Erledigt"].firstMatch }
+    private var issueState: XCUIElement { app.descendants(matching: .any)["github.issue.state"].firstMatch }
 
     private var editorTitle: XCUIElement { app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch }
 
@@ -190,11 +190,11 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         target.tap()
         XCTAssertTrue(editorTitle.fastWaitForExistence(timeout: Self.timeout), "The editor of \(title) did not open\n\(app.debugDescription)",
                       file: file, line: line)
-        XCTAssertTrue(completedSwitch.fastWaitForExistence(timeout: Self.timeout), "The editor has no switch Erledigt", file: file, line: line)
+        XCTAssertTrue(issueState.fastWaitForExistence(timeout: Self.timeout), "The editor has no issue state picker", file: file, line: line)
     }
 
-    private func isOn(_ toggle: XCUIElement) -> Bool {
-        (toggle.value as? String) == "1"
+    private var showsClosedIssue: Bool {
+        (issueState.value as? String ?? "").contains("Geschlossen") || issueState.label.contains("Geschlossen")
     }
 
     func testBoardSearchFiltersTheActiveColumnAndClears() {
@@ -231,23 +231,14 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         waitUntilGone(otherIssue)
 
         openEditor(of: "Strichcode-Scan")
-        XCTAssertTrue(isOn(completedSwitch))
+        XCTAssertTrue(showsClosedIssue)
     }
 
-    /// Flips "Erledigt" in the open editor, saves and waits until the editor is closed.
     private func toggleCompletedAndSave(file: StaticString = #filePath, line: UInt = #line) {
-        let wasOn = isOn(completedSwitch)
-        // The element covers the whole row; a tap in its middle hits the label, which does not switch. The switch sits at the trailing edge.
-        // A tap that arrives while the sheet is still settling can be lost on a loaded runner (CI run 48259221499: the switch did not
-        // change); a tap that changed nothing is made once more, as a user would, and the log says so.
-        for attempt in 1...3 {
-            completedSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-            let deadline = Date().addingTimeInterval(attempt == 3 ? Self.timeout : 3)
-            while Date() < deadline, isOn(completedSwitch) == wasOn { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
-            if isOn(completedSwitch) != wasOn { break }
-            print("The tap on the switch Erledigt changed nothing (attempt \(attempt) of 3)")
-        }
-        XCTAssertNotEqual(isOn(completedSwitch), wasOn, "The switch Erledigt did not change", file: file, line: line)
+        let action = showsClosedIssue ? "Wieder öffnen" : "Als erledigt schließen"
+        scrollTo(issueState)
+        issueState.tap()
+        onScreen(label: action).tap()
         let save = app.buttons["Sichern"].firstMatch
         XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout), "The editor has no Sichern", file: file, line: line)
         save.tap()
@@ -258,7 +249,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         openBoard("Beispiel-Projekt")
         choose(done)
         openEditor(of: "Strichcode-Scan")
-        XCTAssertTrue(isOn(completedSwitch), "The editor of a completed issue does not show it as completed")
+        XCTAssertTrue(showsClosedIssue, "The editor of a completed issue does not show it as completed")
         let link = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Auf GitHub öffnen")).firstMatch
         scrollTo(link)
         try Self.exportLayout(app, screen: "Aufgaben › Erledigtes Issue")
@@ -271,7 +262,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     func testCompletingAnOpenGitHubIssueFromTheBoardOffersUndoAndBringsTheCardBack() {
         openBoard("Beispiel-Projekt")
         openEditor(of: "Sprachmodell wechseln")
-        XCTAssertFalse(isOn(completedSwitch), "The editor of an open issue shows it as completed")
+        XCTAssertFalse(showsClosedIssue, "The editor of an open issue shows it as completed")
         toggleCompletedAndSave()
         XCTAssertTrue(undoButtons.firstMatch.fastWaitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after completing the issue")
         // The board is read again when the editor closes: the card is in Done now.
@@ -290,7 +281,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         openBoard("Beispiel-Projekt")
         choose(done)
         openEditor(of: "Strichcode-Scan")
-        XCTAssertTrue(isOn(completedSwitch))
+        XCTAssertTrue(showsClosedIssue)
         toggleCompletedAndSave()
         // The project is read again when the editor closes: the card is open again and has left Done.
         waitUntilGone(card("Strichcode-Scan"))

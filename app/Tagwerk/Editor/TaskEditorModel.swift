@@ -3,6 +3,20 @@ import GitHubKit
 import Observation
 import TagwerkCore
 
+extension TaskItem {
+    /// Match the implicit state changes in GitHubTaskProvider before offering a board move.
+    func allowsGitHubStatus(_ option: String, in project: String) -> Bool {
+        guard id.source == .github, editableFields.contains(.status),
+              let row = statuses.first(where: { $0.subContainerID == project }),
+              row.isWritable, row.options.contains(option) else { return false }
+        if canToggleCompletion || row.current == option { return true }
+        if isCompleted { return GitHubMapping.isDone(option) }
+        return !GitHubMapping.isDone(option) || statuses.contains {
+            $0.isWritable && $0.subContainerID != project && !GitHubMapping.isDone($0.current)
+        }
+    }
+}
+
 /// Edit state of one task with conflict protection (mockup 3).
 @MainActor
 @Observable
@@ -64,12 +78,24 @@ final class TaskEditorModel {
         if case .dueDate = inboxIntent, isVisible(.due) {
             setHasDue(true, today: PlanDay(date: .now, calendar: .tagwerk))
         }
-        guard item.id.source == .github else { return }
-        switch inboxIntent {
+        applyGitHubIntent(inboxIntent)
+    }
+
+    func applyGitHubIntent(_ intent: InboxEdit.Intent) {
+        let item = draft
+        guard item.id.source == .github, provider.offlineSince == nil else { return }
+        switch intent {
         case .close(let reason) where item.canToggleCompletion && !item.isCompleted:
             draft.isCompleted = true
             draft.gitHubCloseReason = reason
-        case .done(let project, let option):
+        case .reopen where item.canToggleCompletion && item.isCompleted:
+            draft.isCompleted = false
+            draft.gitHubCloseReason = nil
+        case .claim where isVisible(.assignees):
+            if let viewerLogin, !AssigneeRules.contains(item.assignees, viewerLogin) {
+                draft.assignees = (item.assignees ?? []) + [viewerLogin]
+            }
+        case .projectStatus(let project, let option):
             setStatus(option, in: project)
         default: break
         }
@@ -224,8 +250,7 @@ final class TaskEditorModel {
 
     /// Sets the stage of one Project in the draft. Always per project, independent of `targetProjects`.
     func setStatus(_ status: String, in subContainerID: String) {
-        guard let index = draft.statuses.firstIndex(where: { $0.subContainerID == subContainerID && $0.isWritable }),
-              draft.statuses[index].options.contains(status) else { return }
+        guard draft.allowsGitHubStatus(status, in: subContainerID), let index = draft.statuses.firstIndex(where: { $0.subContainerID == subContainerID }) else { return }
         draft.statuses[index].current = status
     }
 
@@ -347,7 +372,7 @@ final class TaskEditorModel {
 
     /// "Trotzdem sichern": writes only the user's own changes, ignoring the newer version.
     func saveAnyway(discardingComment: Bool = false) async -> Bool {
-        let guarded = original.id.source == .jira || (original.id.source == .github && original.isCompleted != draft.isCompleted)
+        let guarded = original.id.source == .jira || (original.id.source == .github && (original.isCompleted != draft.isCompleted || original.statuses != draft.statuses))
         return await write(expectedVersion: guarded ? conflict?.version ?? original.version : nil,
                            discardingComment: discardingComment)
     }
