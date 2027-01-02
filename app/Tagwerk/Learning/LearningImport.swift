@@ -31,6 +31,7 @@ struct LearningImportPreview: Sendable {
     /// Includes the leaf deck name. No foreign folder or note IDs enter the library.
     let deckPaths: [UUID: [String]]
     let documents: [Document]
+    let documentIDByCard: [UUID: String]
     let kindCounts: [LearningPrompt.Kind: Int]
     let media: [String: Data]
     let mediaPathsBySource: [String: Set<String>]
@@ -98,7 +99,8 @@ enum LearningImport {
             for prompt in prompts {
                 let key = identity("markdown", [documentID, prompt.kind.rawValue, prompt.direction.rawValue,
                                                 prompt.front, prompt.back] + prompt.breadcrumb)
-                try result.add(.init(key: key, deck: deck, front: prompt.front, back: prompt.back, kind: prompt.kind))
+                try result.add(.init(key: key, deck: deck, front: prompt.front, back: prompt.back,
+                                     kind: prompt.kind, documentID: documentID))
             }
         }
         result.reportUnused(files.keys.filter { !isMarkdown($0) })
@@ -171,6 +173,7 @@ struct LearningPreviewBuilder {
         let front: String
         let back: String
         var kind: LearningPrompt.Kind = .basic
+        var documentID: String? = nil
         var suspended = false
         var reviews: [RecallReview] = []
     }
@@ -215,6 +218,7 @@ struct LearningPreviewBuilder {
 
     mutating func finish() throws -> LearningImportPreview {
         let counts = cards.reduce(into: [String: Int]()) { $0[$1.key, default: 0] += 1 }
+        var links: [UUID: String] = [:]
         var kinds: [LearningPrompt.Kind: Int] = [:]
         for card in cards {
             guard counts[card.key] == 1 else { issue(.duplicateIdentity, card.key); continue }
@@ -226,12 +230,13 @@ struct LearningPreviewBuilder {
                 issue(.invalidRecord, card.key)
                 continue
             }
+            links[id] = card.documentID
             if card.reviews.isEmpty { issue(.missingHistory, card.key) }
             for event in card.reviews { try library.review(cardID: id, event: event) }
             kinds[card.kind, default: 0] += 1
         }
         return .init(format: format, library: library, deckPaths: paths, documents: documents,
-                     kindCounts: kinds, media: media, mediaPathsBySource: references, issues: issues)
+                     documentIDByCard: links, kindCounts: kinds, media: media, mediaPathsBySource: references, issues: issues)
     }
 
     mutating func reportUnused(_ entries: [String]) {
@@ -246,35 +251,94 @@ struct LearningPreviewBuilder {
         let regex = try NSRegularExpression(pattern: pattern)
         let string = text as NSString
         for match in regex.matches(in: text, range: NSRange(location: 0, length: string.length)) {
-            mediaBudget -= 1
-            guard mediaBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
             for index in 1..<match.numberOfRanges where match.range(at: index).location != NSNotFound {
                 let raw = string.substring(with: match.range(at: index))
-                guard raw.utf8.count <= 4096, let target = raw.removingPercentEncoding else {
-                    issue(.unsafeMedia, source)
-                    continue
-                }
-                if target.contains("://") || target.hasPrefix("//") {
-                    issue(.remoteMedia, source)
-                    continue
-                }
-                var path = base
-                var safe = true
-                for part in LearningImport.components(target) {
-                    if part == "." { continue }
-                    if part == ".." {
-                        if path.popLast() == nil { safe = false; break }
-                    } else { path.append(part) }
-                }
-                let name = path.joined(separator: "/").precomposedStringWithCanonicalMapping
-                guard safe, LearningImport.validPath(name) else { issue(.unsafeMedia, source); continue }
-                guard let bytes = files[name], !bytes.isEmpty, !LearningImport.isMarkdown(name) else {
-                    issue(.missingMedia, source)
-                    continue
-                }
-                media[name] = bytes
-                references[source, default: []].insert(name)
+                try reference(raw, source: source, base: base, files: files)
             }
         }
+    }
+
+    mutating func reference(_ raw: String, source: String, base: [String], files: [String: Data]) throws {
+        mediaBudget -= 1
+        guard mediaBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
+        guard raw.utf8.count <= 4096, let target = raw.removingPercentEncoding else {
+            issue(.unsafeMedia, source)
+            return
+        }
+        if target.contains("://") || target.hasPrefix("//") {
+            issue(.remoteMedia, source)
+            return
+        }
+        var path = base
+        var safe = true
+        for part in LearningImport.components(target) {
+            if part == "." { continue }
+            if part == ".." {
+                if path.popLast() == nil { safe = false; break }
+            } else { path.append(part) }
+        }
+        let name = path.joined(separator: "/").precomposedStringWithCanonicalMapping
+        guard safe, LearningImport.validPath(name) else { issue(.unsafeMedia, source); return }
+        guard let bytes = files[name], !bytes.isEmpty, !LearningImport.isMarkdown(name) else {
+            issue(.missingMedia, source)
+            return
+        }
+        media[name] = bytes
+        references[source, default: []].insert(name)
+    }
+}
+
+extension LearningImport {
+    // Foundation accepts repeated object keys. Check decoded names before allowing it to choose a value.
+    static func json(_ data: Data) throws -> Any {
+        guard data.count <= 16 * 1024 * 1024 else { throw LearningArchive.ReadError.limitExceeded }
+        guard !data.contains(0), String(data: data, encoding: .utf8) != nil else { throw Failure.invalidData }
+        var keys: [Set<String>] = []
+        var budget = 1_000_000
+        var i = data.startIndex
+        while i < data.endIndex {
+            let byte = data[i]
+            i += 1
+            switch byte {
+            case 123, 91:
+                keys.append([])
+                guard keys.count <= 64 else { throw LearningArchive.ReadError.limitExceeded }
+            case 125, 93:
+                guard keys.popLast() != nil else { throw Failure.invalidData }
+            case 44: budget -= 1
+            case 34:
+                let start = i - 1
+                while i < data.endIndex && data[i] != 34 {
+                    if data[i] == 92 { i += 1 }
+                    i += 1
+                }
+                guard i < data.endIndex else { throw Failure.invalidData }
+                i += 1
+                let end = i
+                while i < data.endIndex && [9, 10, 13, 32].contains(data[i]) { i += 1 }
+                if i < data.endIndex && data[i] == 58 {
+                    guard !keys.isEmpty, end - start <= 4096,
+                          let key = try? JSONDecoder().decode(String.self, from: data[start..<end]),
+                          keys[keys.count - 1].insert(key).inserted else { throw Failure.invalidData }
+                }
+            default: break
+            }
+            guard budget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
+        }
+        guard keys.isEmpty, let object = try? JSONSerialization.jsonObject(with: data) else { throw Failure.invalidData }
+        return object
+    }
+
+    static func review(key: String, milliseconds: Int, rating: RecallRating,
+                       duration: Int? = nil, timeZone: TimeZone) -> RecallReview? {
+        // Require an epoch in milliseconds. Reject second-scale values and unsupported civil dates.
+        guard (1_000_000_000_000...9_999_999_999_999).contains(milliseconds),
+              (duration ?? 0) >= 0 else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let date = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
+        return RecallReview(id: uuid("review:" + key + ":\(milliseconds)"),
+                            day: PlanDay(date: date, calendar: calendar), rating: rating,
+                            reviewedAtMilliseconds: milliseconds, durationMilliseconds: duration)
     }
 }

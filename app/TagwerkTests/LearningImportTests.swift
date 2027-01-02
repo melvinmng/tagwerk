@@ -66,3 +66,63 @@ struct LearningImportTests {
         #expect(preview.issueCounts[.unsafeMedia] == 1)
     }
 }
+
+extension LearningImportTests {
+    @Test func remNoteRequiresExplicitCardsAndPreservesParentAndHistory() throws {
+        let json = #"""
+        {"docs":[
+          {"_id":"child","parent":"root","key":["Question"],"value":["Answer"]},
+          {"_id":"root","parent":null,"key":["Subject"]},
+          {"_id":"disabled","parent":"root","key":["Inactive"],"value":["Text"]}
+        ],"cards":[
+          {"_id":"c1","remId":"child","cardType":"f","history":[
+            {"date":1700000000100,"score":1},{"date":1700000000000,"score":0.5}]},
+          {"_id":"c2","remId":"child","type":"backward"}
+        ]}
+        """#
+        let preview = try RemNoteReader.read(Data(json.utf8))
+        #expect(preview.documents.count == 3)
+        #expect(preview.library.decks.map(\.name) == ["Subject"])
+        #expect(preview.library.cards.map(\.front) == ["Question", "Answer"])
+        #expect(preview.library.cards.first?.reviews.map(\.rating) == [.hard, .good])
+        #expect(preview.cardsWithHistory == 1)
+        #expect(preview.newCards == 1)
+        #expect(preview.issueCounts[.missingHistory] == 1)
+        let archive = try RemNoteReader.read(entries: ["Backup/rem.json": Data(json.utf8)])
+        #expect(archive.library == preview.library)
+    }
+
+    @Test func remNoteSkipsAmbiguousSourcesAndDiagnosesUnsupportedRichText() throws {
+        let docs = #"""
+        [{"_id":"same","key":["A"]},{"_id":"same","key":["B"]},
+         {"_id":"bad","key":["C"],"parent":"same"},
+         {"_id":"p","key":["Portal"],"type":6},
+         {"_id":"img","key":[{"i":"i","url":"https://example.invalid/a","blocks":[{}]}]},
+         {"_id":"loop","key":["Cycle"],"parent":"loop"},
+         {"_id":"n","text":["Front"],"backText":["Back"]}]
+        """#
+        let cards = #"""
+        [{"_id":"a","remId":"n","type":"forward","repetitionHistory":[
+            {"date":1700000000000,"score":1},{"date":1700000000001,"score":3}]},
+         {"_id":"b","remId":"same","cardType":"b"}]
+        """#
+        let result = try RemNoteReader.read(entries: ["docs.json": Data(docs.utf8), "cards.json": Data(cards.utf8)])
+        #expect(result.library.cards.count == 1)
+        #expect(result.library.cards.first?.schedule == nil)
+        #expect(result.issueCounts[.duplicateIdentity] == 2)
+        #expect(result.issueCounts[.invalidHistory] == 1)
+        #expect(result.issueCounts[.remoteMedia] == 1)
+        #expect(result.issueCounts[.unsupportedMask] == 1)
+        #expect(result.issueCounts[.portal] == 1)
+        #expect(result.issueCounts[.missingParent] != nil)
+    }
+
+    @Test func ambiguousOrUnrecognizedRemNoteDataFailsClosed() throws {
+        for raw in [#"{"docs":[],"docs":[]}"#, #"{"unknown":[]}"#, #"{"docs":[],"version":888}"#] {
+            #expect(throws: LearningImport.Failure.self) { try RemNoteReader.read(Data(raw.utf8)) }
+        }
+        #expect(throws: LearningImport.Failure.ambiguousPackage) {
+            try RemNoteReader.read(entries: ["rem.json": Data(), "other/rem.json": Data()])
+        }
+    }
+}
