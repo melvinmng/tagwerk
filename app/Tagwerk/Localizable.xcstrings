@@ -64657,6 +64657,16 @@
         }
       }
     },
+    "Zeitlimit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time limit"
+          }
+        }
+      }
+    },
     "Zeitmessung läuft": {
       "localizations": {
         "en": {

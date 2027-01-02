@@ -31,7 +31,7 @@ struct LearningList<Exams: View>: View {
     @State private var retry = 0
     @State private var scope: StudyGoalScope?
     @State private var includeEarly = false
-    @State private var minutes = 2
+    @State private var minutes = 0
     @State private var filter = RecallSession.Filter.all
     @ViewBuilder let exams: Exams
 

@@ -93,7 +93,7 @@ private struct RecallList: View {
 
     @Environment(AppEnvironment.self) private var environment
     @State private var sheet: Sheet?
-    @State private var minutes = 2
+    @State private var minutes = 0
     @State private var filter = RecallSession.Filter.all
     let library: RecallLibrary
     let deck: RecallDeck
@@ -182,14 +182,15 @@ struct RecallQueue: View {
                     Text("Heute fällig oder neu: \(due.count)").font(.headline)
                 }
                 Button(action: start) {
-                    FormActionLabel("Übung starten", systemImage: "timer")
+                    FormActionLabel("Übung starten", systemImage: minutes > 0 ? "timer" : "play.fill")
                 }
                 .disabled(!due.contains { card in
                     filter == .all || (filter == .unseen) == card.reviews.isEmpty
                 })
                 .accessibilityIdentifier("recall.study")
                 DisclosureGroup("Übungsdauer und Karten") {
-                    Stepper("Dauer: \(minutes) Min.", value: $minutes, in: 1...1_440)
+                    Toggle("Zeitlimit", isOn: Binding(get: { minutes > 0 }, set: { minutes = $0 ? 2 : 0 }))
+                    if minutes > 0 { Stepper("Dauer: \(minutes) Min.", value: $minutes, in: 1...1_440) }
                     Picker("Karten", selection: $filter) {
                         Text("Alle fälligen Karten").tag(RecallSession.Filter.all)
                         Text("Nur neue Karten").tag(RecallSession.Filter.unseen)

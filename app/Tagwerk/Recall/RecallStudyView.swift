@@ -30,7 +30,7 @@ struct RecallStudyView: View {
                 if !finished, let card = session.next(in: library, on: environment.recallDay, deckID: deckID, eligible: eligible) {
                     RecallStudyCard(card: card, session: session) { rating, elapsed in
                         guard !fromWidget || environment.recallWidget.isAllowed,
-                              (session.filter == .everything || session.remaining() > 0),
+                              (!session.timed || session.remaining() > 0),
                               session.next(in: library, on: environment.recallDay, deckID: deckID, eligible: eligible) == card else { return }
                         do {
                             let event = RecallReview(day: environment.recallDay, rating: rating,
@@ -56,7 +56,7 @@ struct RecallStudyView: View {
                 if revoked { dismiss() }
             }
             .task {
-                guard session.filter != .everything else { return }
+                guard session.timed else { return }
                 do {
                     try await ContinuousClock().sleep(until: session.deadline)
                     finished = true
@@ -96,7 +96,7 @@ private struct RecallStudyCard: View {
 
     private func study<Media: View>(@ViewBuilder media: () -> Media) -> some View {
         List {
-            if session.filter != .everything {
+            if session.timed {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     Text("Verbleibende Sekunden: \(session.remaining())")
                         .monospacedDigit().foregroundStyle(.secondaryText)
@@ -123,6 +123,7 @@ private struct RecallStudyCard: View {
             } label: {
                 FormActionLabel("Karte umdrehen", systemImage: "arrow.triangle.2.circlepath")
             }
+            .keyboardShortcut(.space, modifiers: [])
             .accessibilityIdentifier("recall.flip")
             if flipped {
                 Section("Wie gut wusstest du die Antwort?") {
@@ -150,10 +151,17 @@ private struct RecallStudyCard: View {
     }
 
     private func rating(_ rating: RecallRating, _ title: LocalizedStringResource, symbol: String) -> some View {
-        Button {
+        let key: KeyEquivalent = switch rating {
+        case .again: "1"
+        case .hard: "2"
+        case .good: "3"
+        case .easy: "4"
+        }
+        return Button {
             let time = started.duration(to: .now).components
             rate(rating, Int(time.seconds * 1000 + time.attoseconds / 1_000_000_000_000_000))
         } label: { FormActionLabel(title, systemImage: symbol) }
+            .keyboardShortcut(key, modifiers: [])
             .accessibilityIdentifier("recall.rate.\(rating.rawValue)")
     }
 }

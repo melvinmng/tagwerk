@@ -70,7 +70,7 @@ private struct LearningImageChoice: View {
             }
             .accessibilityIdentifier("learning.image")
         } else {
-            Text("No accessible image").foregroundStyle(.secondary)
+            Text("No accessible image").foregroundStyle(.secondaryText)
         }
     }
 }

@@ -4,6 +4,19 @@ import Testing
 @testable import Tagwerk
 
 struct RecallSessionTests {
+    @Test func unlimitedPracticeStillFiltersByDueStatus() throws {
+        let session = RecallSession(minutes: 0)
+        #expect(!session.timed)
+        #expect(RecallSession(minutes: 2).timed)
+        let day = PlanDay(year: 2028, month: 3, day: 1)
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Terms")
+        let card = try library.addCard(deckID: deck, front: "Question", back: "Answer")
+        try library.review(cardID: card, event: .init(day: day, rating: .easy))
+        #expect(session.next(in: library, on: day, deckID: nil) == nil)
+        #expect(RecallSession(filter: .everything).next(in: library, on: day, deckID: nil)?.id == card)
+    }
+
     @Test func deadlineIncludesSleepAndNeverRoundsDownEarly() {
         let start = ContinuousClock.Instant.now
         let session = RecallSession(start: start)

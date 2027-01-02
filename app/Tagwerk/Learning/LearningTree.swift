@@ -110,7 +110,7 @@ struct LearningTree {
             guard let parentID = unique[branch.id]?.first?.parentID, let parent = offsets[parentID] else { continue }
             branches[parent].end = max(branches[parent].end, branch.end)
             if let child = counts[.folder(branch.id)] { counts[.folder(parentID), default: Count()].add(child) }
-            if branch.enrolled || counts[.folder(branch.id)] != nil {
+            if branch.enrolled || counts[.folder(branch.id)] != nil || documents[branch.id] != nil {
                 counts[.folder(parentID), default: Count()].add(Count())
             }
         }

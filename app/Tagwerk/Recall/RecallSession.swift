@@ -11,6 +11,7 @@ struct RecallSession {
         let readyAfter: Int
     }
 
+    let timed: Bool
     let deadline: ContinuousClock.Instant
     let filter: Filter
     let cardIDs: Set<UUID>?
@@ -21,6 +22,7 @@ struct RecallSession {
 
     init(start: ContinuousClock.Instant = .now, minutes: Int = 2,
          filter: Filter = .all, cardIDs: Set<UUID>? = nil) {
+        timed = minutes > 0 && filter != .everything
         deadline = start.advanced(by: .seconds(60 * min(1_440, max(1, minutes))))
         self.filter = filter
         self.cardIDs = cardIDs
