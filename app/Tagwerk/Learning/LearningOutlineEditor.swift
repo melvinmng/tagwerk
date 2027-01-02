@@ -49,6 +49,8 @@ struct LearningOutlineEditor: View {
 }
 
 private struct LearningLines: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var selectedPassage: LearningLinkEntry?
     @Binding var draft: LearningOutlineDraft
     let save: (LearningOutlineDraft) -> Void
     @FocusState private var focus: UUID?
@@ -129,6 +131,19 @@ private struct LearningLines: View {
                 }
             }
         }
+        .sheet(item: $selectedPassage) { entry in
+            LearningDrafts(passage: entry.selected.isEmpty ? entry.original : entry.selected, available: {
+                guard let note = environment.recall.availableDocument(draft.source.id),
+                      note.text.utf8.elementsEqual(draft.original.utf8), note.learningData == draft.metadata,
+                      let block = draft.blocks.first(where: { $0.id == entry.id }) else { return false }
+                return block.text.utf8.elementsEqual(entry.original.utf8)
+            }, accept: { line in
+                guard let index = draft.blocks.firstIndex(where: { $0.id == entry.id }) else { return }
+                draft.decisions.removeAll()
+                draft.folded.remove(entry.id)
+                draft.blocks.insert(LearningBlock(depth: draft.blocks[index].depth + 1, text: line), at: index + 1)
+            })
+        }
         .sheet(item: $link) { entry in
             LearningLinkPicker(source: draft.source, entry: entry) { text in
                 if entry.inserting(text, into: &draft.blocks) {
@@ -176,6 +191,12 @@ private struct LearningLines: View {
         HStack(alignment: .top) {
             Menu {
                 Button("Link einfügen", systemImage: "link") { showLinks(block) }
+                Button("Kartenentwürfe", systemImage: "sparkles") {
+                    selectedPassage = LearningLinkEntry(block: block, selection: selections[block.id])
+                    focus = nil
+                }
+                .disabled(block.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("learning.drafts")
                 Button("Einrücken", systemImage: "increase.indent") { adjust(index, by: 1) }
                 Button("Ausrücken", systemImage: "decrease.indent") { adjust(index, by: -1) }
                 Button("Zeile hinzufügen", systemImage: "plus") { add(after: index) }

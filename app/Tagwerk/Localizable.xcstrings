@@ -11091,6 +11091,16 @@
         }
       }
     },
+    "Auf diesem Gerät entwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft on this device"
+          }
+        }
+      }
+    },
     "Auf diesem Gerät erstellt. Prüfe den Inhalt vor der Übernahme.": {
       "localizations": {
         "en": {
@@ -12134,6 +12144,16 @@
         }
       }
     },
+    "Ausgewählter Text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected text"
+          }
+        }
+      }
+    },
     "Ausklappen": {
       "localizations": {
         "en": {
@@ -12204,6 +12224,16 @@
         }
       }
     },
+    "Auswahl an ChatGPT senden?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send selection to ChatGPT?"
+          }
+        }
+      }
+    },
     "Auswahl anpassen": {
       "localizations": {
         "en": {
@@ -12240,6 +12270,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirm selection and continue"
+          }
+        }
+      }
+    },
+    "Auswahl senden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send selection"
           }
         }
       }
@@ -16339,6 +16379,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The on-device language model is ready. Inputs stay completely on your iPhone."
+          }
+        }
+      }
+    },
+    "Das lokale Sprachmodell ist nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The on-device language model is unavailable."
           }
         }
       }
@@ -33452,6 +33502,16 @@
         }
       }
     },
+    "In Gliederung übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to outline"
+          }
+        }
+      }
+    },
     "In Health erlauben %@": {
       "localizations": {
         "en": {
@@ -35628,6 +35688,16 @@
         }
       }
     },
+    "Kartenentwürfe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card drafts"
+          }
+        }
+      }
+    },
     "Kartenvorschau": {
       "localizations": {
         "en": {
@@ -37244,6 +37314,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No matching shared items"
+          }
+        }
+      }
+    },
+    "Keine sicheren Entwürfe verfügbar. Prüfe Auswahl und Freigabe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No safe drafts available. Check the selection and permission."
           }
         }
       }
@@ -41896,6 +41976,16 @@
         }
       }
     },
+    "Mit ChatGPT entwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft with ChatGPT"
+          }
+        }
+      }
+    },
     "Mit ChatGPT planen: in Einstellungen › KI anmelden": {
       "extractionState": "stale",
       "localizations": {
@@ -46065,6 +46155,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only the text of this line will be used as the task title. You can edit it before saving."
+          }
+        }
+      }
+    },
+    "Nur der angezeigte Text wird über dein angemeldetes Konto an ChatGPT gesendet. Prüfe ihn vor dem Senden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the text shown will be sent to ChatGPT through your signed-in account. Review it before sending."
           }
         }
       }
