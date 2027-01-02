@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SQLite3
 import zlib
@@ -504,5 +505,174 @@ extension LearningImportTests {
         #expect(preview.issueCounts[.duplicateIdentity] == 2)
         #expect(preview.issueCounts[.invalidHistory] == 1)
         #expect(preview.cardsWithHistory == 0)
+    }
+}
+
+extension LearningImportTests {
+    // One raw block in a Zstandard frame without a declared size, like a streaming export.
+    private func frame(_ bytes: Data) -> Data {
+        precondition(bytes.count <= 131_072)
+        let header = (bytes.count << 3) | 1
+        let block = (0..<3).map { UInt8(truncatingIfNeeded: header >> (8 * $0)) }
+        return Data([0x28, 0xb5, 0x2f, 0xfd, 0, 0x58]) + Data(block) + bytes
+    }
+
+    private func protobufBytes(_ number: UInt8, _ bytes: Data) -> Data {
+        precondition(bytes.count < 128)
+        return Data([number << 3 | 2, UInt8(bytes.count)]) + bytes
+    }
+
+    private func mediaEntry(_ name: String, _ bytes: Data) -> Data {
+        let filename = protobufBytes(1, Data(name.utf8))
+        let size = Data([16, UInt8(bytes.count)])
+        let checksum = protobufBytes(3, Data(Insecure.SHA1.hash(data: bytes)))
+        return protobufBytes(1, filename + size + checksum)
+    }
+
+    private func modernPackage(_ database: Data, files: [(String, Data)] = []) -> [String: Data] {
+        var snapshot = database
+        snapshot[18] = 2
+        snapshot[19] = 2
+        var entries = ["meta": Data([8, 3]), "collection.anki21b": frame(snapshot), "collection.anki2": Data([0])]
+        var list = Data()
+        for (index, file) in files.enumerated() {
+            list += mediaEntry(file.0, file.1)
+            entries[String(index)] = frame(file.1)
+        }
+        entries["media"] = frame(list)
+        return entries
+    }
+
+    private func templateBlob(_ question: String, _ answer: String) -> String {
+        let bytes = protobufBytes(1, Data(question.utf8)) + protobufBytes(2, Data(answer.utf8))
+        return "x'" + bytes.map { String(format: "%02x", $0) }.joined() + "'"
+    }
+
+    private var normalizedSchema: String {
+        """
+        DROP TABLE col;
+        CREATE TABLE col(ver);
+        INSERT INTO col VALUES(18);
+        CREATE TABLE decks(id INTEGER PRIMARY KEY, name TEXT);
+        INSERT INTO decks VALUES(1,'Term' || char(31) || 'Topic');
+        CREATE TABLE notetypes(id INTEGER PRIMARY KEY, name TEXT, config BLOB);
+        CREATE TABLE fields(ntid, ord, name, config BLOB);
+        CREATE TABLE templates(ntid, ord, config BLOB);
+        INSERT INTO notetypes VALUES(1,'Basic',x'1a036373734801'),(3,'Cloze',x'08014805');
+        INSERT INTO fields VALUES(1,1,'Back',x''),(1,0,'Front',x''),(3,0,'Text',x'5000');
+        INSERT INTO templates VALUES
+          (1,0,\(templateBlob("{{Front}}", "{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}"))),
+          (1,1,\(templateBlob("<script>{{Back}}</script>", "{{Front}}"))),
+          (3,0,\(templateBlob("{{cloze:Text}}", "{{cloze:Text}}")));
+        """
+    }
+
+    @Test func modernAnkiMatchesLegacyAcrossChangedRowIDsAndMissingMediaSlots() throws {
+        let history = """
+            CREATE TABLE revlog(id INTEGER PRIMARY KEY, cid, ease, time, type);
+            INSERT INTO revlog VALUES(1700000000001,10,3,200,1),(1700000000002,11,2,100,0);
+            INSERT INTO notes VALUES(2,'other',3,'{{c1::One}} and {{c2::Two::hint}}');
+            INSERT INTO cards VALUES(11,2,1,1,0,0,0,0),(12,1,1,1,0,0,0,0);
+            """
+        let legacy = try AnkiReader.read(entries: ["collection.anki21": collection(history)], timeZone: .gmt)
+        let database = try collection("""
+            \(history)
+            \(normalizedSchema)
+            UPDATE notes SET id=id+100;
+            UPDATE cards SET id=id+100, nid=nid+100;
+            UPDATE revlog SET cid=cid+100;
+            """)
+        var entries = modernPackage(database, files: [("unused.png", Data([1])), ("fig.png", Data([42]))])
+        entries.removeValue(forKey: "0")
+        let preview = try LearningImport.preview(zip(entries), filename: "Study.apkg", timeZone: .gmt)
+        #expect(preview.library == legacy.library)
+        #expect(preview.deckPaths.values.contains(["Term", "Topic"]))
+        #expect(preview.media == ["fig.png": Data([42])])
+        #expect(preview.cardsWithHistory == 1)
+        #expect(preview.issueCounts[.invalidHistory] == 1)
+        #expect(preview.issueCounts[.unsupportedTemplate] == 1)
+        #expect(preview.library.cards.contains { $0.front == "One and [hint]" && $0.reviews.isEmpty })
+        #expect(preview.library.cards.contains { $0.reviews.map(\.rating) == [.good] })
+    }
+
+    @Test func modernAnkiPreservesLocalizedRectangleRolesAndReviewIdentity() throws {
+        let sql = """
+            \(normalizedSchema)
+            INSERT INTO notetypes VALUES(2,'Diagramme',x'08014806');
+            INSERT INTO fields VALUES(2,1,'Abdeckung',x'50005801'),(2,0,'Bild',x'50015801'),
+                (2,2,'Titel',x'5002'),(2,3,'Zusatz',x'5003'),(2,4,'Kommentar',x'5004');
+            INSERT INTO templates VALUES(2,0,\(templateBlob("<script>ignored()</script>", "{{Bild}}")));
+            """
+        let image = try #require(Self.maskImage)
+        func load(_ extra: String = "") throws -> LearningImportPreview {
+            let entries = try imageEntries(additionalSQL: sql + "\n" + extra)
+            let database = try #require(entries["collection.anki21"])
+            return try AnkiReader.read(entries: modernPackage(database, files: [("diagram.png", image)]))
+        }
+        let legacy = try AnkiReader.read(entries: imageEntries())
+        let preview = try load()
+        #expect(preview.library == legacy.library)
+        #expect(preview.media == legacy.media)
+        #expect(preview.library.cards.first?.learning?.occlusion?.masks.count == 2)
+        #expect(preview.cardsWithHistory == 1)
+        let conflict = try load("UPDATE fields SET config=x'5000' WHERE ntid=2 AND ord=0;")
+        #expect(conflict.library.cards.isEmpty)
+        #expect(conflict.issueCounts[.unsupportedMask] == 1)
+        let duplicate = try load("INSERT INTO cards VALUES(11,1,1,2,0,0,0,0);")
+        #expect(duplicate.library.cards.isEmpty)
+        #expect(duplicate.issueCounts[.duplicateIdentity] == 2)
+    }
+
+    @Test func modernAnkiRejectsInconsistentSchemasAndMalformedProtobuf() throws {
+        for sql in ["UPDATE col SET ver=19;", "UPDATE col SET ver=11;"] {
+            let entries = modernPackage(try collection(normalizedSchema + sql))
+            #expect(throws: LearningImport.Failure.unsupportedVersion) { try AnkiReader.read(entries: entries) }
+        }
+        let missing = modernPackage(try collection(normalizedSchema + "DROP TABLE fields;"))
+        #expect(throws: LearningImport.Failure.invalidDatabase) { try AnkiReader.read(entries: missing) }
+        for sql in ["UPDATE templates SET config=x'0a077b';", "UPDATE notetypes SET config=x'08010800';",
+                    "INSERT INTO fields VALUES(1,0,'Other',x'');", "UPDATE fields SET config=x'50ffffffffffffffffff02';"] {
+            let entries = modernPackage(try collection(normalizedSchema + sql))
+            #expect(throws: LearningImport.Failure.invalidData) { try AnkiReader.read(entries: entries) }
+        }
+        var entries = modernPackage(try collection(normalizedSchema))
+        let preview = try AnkiReader.read(entries: entries)
+        #expect(preview.issueCounts[.missingMedia] == 1)
+        entries["collection.anki21b-wal"] = Data([1])
+        #expect(throws: LearningImport.Failure.invalidDatabase) { try AnkiReader.read(entries: entries) }
+        entries["meta"] = Data([8, 2])
+        #expect(throws: LearningImport.Failure.unsupportedVersion) { try AnkiReader.read(entries: entries) }
+    }
+
+    @Test func modernAnkiValidatesMediaPathsSizesAndChecksumsBeforeRendering() throws {
+        let database = try collection(normalizedSchema)
+        let unsafe = modernPackage(database, files: [("../fig.png", Data([1]))])
+        #expect(throws: LearningArchive.ReadError.unsafePath) { try AnkiReader.read(entries: unsafe) }
+        let duplicate = modernPackage(database, files: [("fig.png", Data([1])), ("FIG.png", Data([2]))])
+        #expect(throws: LearningArchive.ReadError.duplicatePath) { try AnkiReader.read(entries: duplicate) }
+        var entries = modernPackage(database, files: [("fig.png", Data([1]))])
+        entries["0"] = frame(Data([2]))
+        #expect(throws: LearningImport.Failure.invalidData) { try AnkiReader.read(entries: entries) }
+        entries["0"] = frame(Data([1, 2]))
+        #expect(throws: LearningArchive.ReadError.limitExceeded) { try AnkiReader.read(entries: entries) }
+        entries["media"] = frame(Data([10, 4, 10]))
+        #expect(throws: LearningImport.Failure.invalidData) { try AnkiReader.read(entries: entries) }
+    }
+
+    @Test func modernAnkiBoundsUnknownSizeZstandardFramesAndRequiresExactlyOne() throws {
+        // Compressed blocks for 150,000 copies of "A" without a frame content size.
+        let compressed = try #require(Data(base64Encoded: "KLUv/QBAVAAAEEFBAQD7/znAAoNPAkE="))
+        let decoded = try AnkiModernPackage.expand(compressed, limit: 150_000)
+        #expect(decoded == Data(repeating: 65, count: 150_000))
+        #expect(throws: LearningArchive.ReadError.limitExceeded) {
+            try AnkiModernPackage.expand(compressed, limit: 149_999)
+        }
+        var oversizedWindow = compressed
+        oversizedWindow[5] = 0x80
+        for invalid in [compressed.dropLast(), compressed + compressed, compressed + Data([0]), oversizedWindow] {
+            #expect(throws: LearningArchive.ReadError.invalidArchive) {
+                try AnkiModernPackage.expand(invalid, limit: 150_000)
+            }
+        }
     }
 }

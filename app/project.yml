@@ -19,6 +19,9 @@ settings:
     GITHUB_CLIENT_ID: ""
     JIRA_OAUTH_ORIGIN: ""
 packages:
+  zstd:
+    url: https://github.com/facebook/zstd.git
+    revision: f8745da6ff1ad1e7bab384bd1f9d742439278e99 # v1.5.7, BSD-3-Clause
   TagwerkCore:
     path: Packages/TagwerkCore
   SecureStore:
@@ -51,6 +54,8 @@ targets:
       # The simulator can exercise the extension's real form without reading an extension context.
       - path: TagwerkShare/ShareView.swift
     dependencies:
+      - package: zstd
+        product: libzstd
       - package: TagwerkCore
       - package: SecureStore
       - package: RemindersKit

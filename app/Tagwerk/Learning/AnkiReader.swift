@@ -3,7 +3,7 @@ import Foundation
 import SQLite3
 import TagwerkCore
 
-/// Legacy packaged decks only. Format references:
+/// Packaged decks with schema 11 (legacy) or 18 (version 3).
 /// https://docs.ankiweb.net/manual/exporting
 /// https://github.com/ankidroid/Anki-Android/wiki/Database-Structure
 /// https://github.com/ankitects/anki/tree/main/rslib/src/import_export/package
@@ -11,10 +11,30 @@ enum AnkiReader {
     private typealias Failure = LearningImport.Failure
     private typealias Object = [String: Any]
 
+    static let maximumDatabaseBytes = 64 * 1024 * 1024
+
     static func read(entries: [String: Data], timeZone: TimeZone = .current) throws -> LearningImportPreview {
         var files = try LearningImport.validated(entries)
-        // Newer packages include a dummy .anki2 with an upgrade message.
-        guard files["collection.anki21b"] == nil else { throw Failure.unsupportedVersion }
+        let modern = files["collection.anki21b"] != nil
+        let data: Data
+        let media: [String: Data]
+        if modern {
+            let package = try AnkiModernPackage(files: &files)
+            data = package.database
+            media = package.media
+        } else {
+            (data, media) = try legacyPackage(files: &files)
+        }
+        var result = LearningPreviewBuilder(format: .anki)
+        result.reportUnused(Array(files.keys))
+        try AnkiDatabase.withReader(data, modern: modern) { db in
+            try readCollection(db, modern: modern, media: media, timeZone: timeZone, result: &result)
+        }
+        result.reportUnused(Array(media.keys))
+        return try result.finish()
+    }
+
+    private static func legacyPackage(files: inout [String: Data]) throws -> (Data, [String: Data]) {
         let name = files["collection.anki21"] == nil ? "collection.anki2" : "collection.anki21"
         // PackageMetadata.version is protobuf field 1, varint 1 or 2 for the two schema 11 layouts.
         if let meta = files.removeValue(forKey: "meta") {
@@ -23,7 +43,6 @@ enum AnkiReader {
         }
         guard let data = files.removeValue(forKey: name) else { throw Failure.unsupportedFormat }
         files.removeValue(forKey: "collection.anki2")
-        var result = LearningPreviewBuilder(format: .anki)
         var media: [String: Data] = [:]
         if let manifest = files.removeValue(forKey: "media") {
             guard let map = try LearningImport.json(manifest) as? [String: String],
@@ -38,12 +57,7 @@ enum AnkiReader {
             }
             media = try LearningImport.validated(media)
         }
-        result.reportUnused(Array(files.keys))
-        try AnkiDatabase.withReader(data) { db in
-            try readCollection(db, media: media, timeZone: timeZone, result: &result)
-        }
-        result.reportUnused(Array(media.keys))
-        return try result.finish()
+        return (data, media)
     }
 
     private struct Note {
@@ -52,7 +66,7 @@ enum AnkiReader {
         let fields: [String]
     }
 
-    private static func readCollection(_ db: AnkiDatabase, media: [String: Data], timeZone: TimeZone,
+    private static func readCollection(_ db: AnkiDatabase, modern: Bool, media: [String: Data], timeZone: TimeZone,
                                        result: inout LearningPreviewBuilder) throws {
         var tables: Set<String> = []
         try db.rows("SELECT name, type, rootpage FROM main.sqlite_schema", limit: 256) { row in
@@ -61,16 +75,27 @@ enum AnkiReader {
             if type == "table" { tables.insert(try row.text(0)) }
         }
         guard tables.isSuperset(of: ["col", "notes", "cards"]) else { throw Failure.invalidDatabase }
-        var decks: [String: Object] = [:]
-        var models: [String: Object] = [:]
-        try db.rows("SELECT ver, decks, models FROM main.col", limit: 1) { row in
-            guard try row.integer(0) == 11 else { throw Failure.unsupportedVersion }
-            guard let metadata = try LearningImport.json(Data(row.text(1).utf8)) as? [String: Object],
-                  let types = try LearningImport.json(Data(row.text(2).utf8)) as? [String: Object] else {
-                throw Failure.invalidData
+        var version: Int?
+        try db.rows("SELECT ver FROM main.col", limit: 1) { version = try $0.integer(0) }
+        guard version == (modern ? 18 : 11) else { throw Failure.unsupportedVersion }
+        let decks: [String: Object]
+        let models: [String: Object]
+        if modern {
+            guard tables.isSuperset(of: ["decks", "notetypes", "fields", "templates"]) else {
+                throw Failure.invalidDatabase
             }
-            decks = metadata
-            models = types
+            (decks, models) = try modernMetadata(db)
+        } else {
+            var metadata: ([String: Object], [String: Object])?
+            try db.rows("SELECT decks, models FROM main.col", limit: 1) { row in
+                guard let names = try LearningImport.json(Data(row.text(0).utf8)) as? [String: Object],
+                      let types = try LearningImport.json(Data(row.text(1).utf8)) as? [String: Object] else {
+                    throw Failure.invalidData
+                }
+                metadata = (names, types)
+            }
+            guard let metadata else { throw Failure.invalidData }
+            (decks, models) = metadata
         }
         guard !decks.isEmpty, !models.isEmpty else { throw Failure.invalidData }
 
@@ -201,6 +226,59 @@ enum AnkiReader {
         for cid in Set(history.keys).union(invalid).subtracting(seen).sorted() {
             result.issue(.orphanReview, LearningImport.identity("anki-orphan", [String(cid)]))
         }
+    }
+
+    /// Adapt the normalized tables to the same validated rendering path as schema 11.
+    /// https://github.com/ankitects/anki/blob/main/rslib/src/storage/upgrades/schema15_upgrade.sql
+    /// https://github.com/ankitects/anki/blob/main/proto/anki/notetypes.proto
+    private static func modernMetadata(_ db: AnkiDatabase) throws -> ([String: Object], [String: Object]) {
+        var decks: [String: Object] = [:]
+        try db.rows("SELECT id, name FROM main.decks", limit: 20_000) { row in
+            let id = String(try row.integer(0))
+            let name = try row.text(1)
+            guard name.utf8.count <= 4096 else { throw LearningArchive.ReadError.limitExceeded }
+            guard decks[id] == nil, !name.contains("::") else { throw Failure.invalidData }
+            decks[id] = ["name": name.replacingOccurrences(of: "\u{1f}", with: "::")]
+        }
+
+        // Ordinals, not row order or localized names, bind fields to note values and cards to templates.
+        var fields: [Int: [Int: Object]] = [:]
+        try db.rows("SELECT ntid, ord, name, config FROM main.fields", limit: 20_000) { row in
+            let id = try row.integer(0)
+            let ord = try row.integer(1)
+            let name = try row.text(2)
+            guard (0..<128).contains(ord), name.utf8.count <= 256 else { throw LearningArchive.ReadError.limitExceeded }
+            let config = try AnkiProtobuf(row.blob(3), retaining: [10])
+            var field: Object = ["ord": ord, "name": name]
+            if let tag = try config.integer(10) { field["tag"] = tag }
+            guard fields[id, default: [:]].updateValue(field, forKey: ord) == nil else { throw Failure.invalidData }
+        }
+        var templates: [Int: [Int: Object]] = [:]
+        try db.rows("SELECT ntid, ord, config FROM main.templates", limit: 20_000) { row in
+            let id = try row.integer(0)
+            let ord = try row.integer(1)
+            guard (0..<128).contains(ord) else { throw LearningArchive.ReadError.limitExceeded }
+            let config = try AnkiProtobuf(row.blob(2), retaining: [1, 2])
+            let template: Object = ["ord": ord, "qfmt": try config.string(1) ?? "", "afmt": try config.string(2) ?? ""]
+            guard templates[id, default: [:]].updateValue(template, forKey: ord) == nil else { throw Failure.invalidData }
+        }
+        var models: [String: Object] = [:]
+        try db.rows("SELECT id, name, config FROM main.notetypes", limit: 10_000) { row in
+            let id = try row.integer(0)
+            let name = try row.text(1)
+            guard name.utf8.count <= 4096 else { throw LearningArchive.ReadError.limitExceeded }
+            guard models[String(id)] == nil else { throw Failure.invalidData }
+            let config = try AnkiProtobuf(row.blob(2), retaining: [1, 9])
+            let orderedFields = fields[id] ?? [:]
+            let orderedTemplates = templates[id] ?? [:]
+            models[String(id)] = [
+                "name": name, "type": try config.integer(1) ?? 0,
+                "originalStockKind": try config.integer(9) ?? 0,
+                "flds": orderedFields.keys.sorted().compactMap { orderedFields[$0] },
+                "tmpls": orderedTemplates.keys.sorted().compactMap { orderedTemplates[$0] }
+            ]
+        }
+        return (decks, models)
     }
 
     private struct Sides {
@@ -391,19 +469,25 @@ private struct AnkiDatabase {
     private static let invalid = LearningImport.Failure.invalidDatabase
     private let handle: OpaquePointer
 
-    static func withReader(_ data: Data, read: (Self) throws -> Void) throws {
-        guard data.count <= 64 * 1024 * 1024 else { throw LearningArchive.ReadError.limitExceeded }
+    static func withReader(_ data: Data, modern: Bool, read: (Self) throws -> Void) throws {
+        guard data.count <= AnkiReader.maximumDatabaseBytes else { throw LearningArchive.ReadError.limitExceeded }
         guard data.count >= 512, data.starts(with: "SQLite format 3\0".utf8),
-              data.dropFirst(18).starts(with: [1, 1]) else { throw invalid }
+              data.dropFirst(18).starts(with: [1, 1]) || (modern && data.dropFirst(18).starts(with: [2, 2]))
+        else { throw invalid }
+        // Anki closes schema 18 exports in WAL mode. SQLite documents switching the two header bytes
+        // on a standalone snapshot before deserialization, and padding untrusted input by 20 bytes.
         var copy = data
+        copy[copy.startIndex + 18] = 1
+        copy[copy.startIndex + 19] = 1
+        copy.append(Data(repeating: 0, count: 20))
         try copy.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
             var connection: OpaquePointer?
             let status = sqlite3_open_v2(":memory:", &connection,
                                          SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_PRIVATECACHE, nil)
             defer { sqlite3_close(connection) }
             guard status == SQLITE_OK, let db = connection else { throw invalid }
-            let length = Int64(bytes.count)
-            guard sqlite3_deserialize(db, "main", bytes.bindMemory(to: UInt8.self).baseAddress, length, length,
+            let length = Int64(data.count)
+            guard sqlite3_deserialize(db, "main", bytes.bindMemory(to: UInt8.self).baseAddress, length, Int64(bytes.count),
                                       UInt32(SQLITE_DESERIALIZE_READONLY)) == SQLITE_OK else { throw invalid }
             sqlite3_limit(db, SQLITE_LIMIT_ATTACHED, 0)
             sqlite3_limit(db, SQLITE_LIMIT_LENGTH, 4_194_304)
@@ -423,7 +507,8 @@ private struct AnkiDatabase {
                 guard source == nil else { return SQLITE_DENY }
                 if action == SQLITE_SELECT { return SQLITE_OK }
                 guard action == SQLITE_READ, let database, String(cString: database) == "main",
-                      let table, ["sqlite_master", "sqlite_schema", "col", "notes", "cards", "revlog"]
+                      let table, ["sqlite_master", "sqlite_schema", "col", "notes", "cards", "revlog",
+                                  "decks", "notetypes", "fields", "templates"]
                         .contains(String(cString: table)) else { return SQLITE_DENY }
                 return SQLITE_OK
             }, nil)
@@ -467,6 +552,14 @@ private struct AnkiDatabase {
             guard sqlite3_column_type(statement, index) == SQLITE_INTEGER,
                   let value = Int(exactly: sqlite3_column_int64(statement, index)) else { throw AnkiDatabase.invalid }
             return value
+        }
+
+        func blob(_ index: Int32) throws -> Data {
+            guard sqlite3_column_type(statement, index) == SQLITE_BLOB else { throw AnkiDatabase.invalid }
+            let length = Int(sqlite3_column_bytes(statement, index))
+            if length == 0 { return Data() }
+            guard let bytes = sqlite3_column_blob(statement, index) else { throw AnkiDatabase.invalid }
+            return Data(bytes: bytes, count: length)
         }
 
         func text(_ index: Int32) throws -> String {
