@@ -36,18 +36,24 @@ public final class TelemetryLaunchChoice {
 
     public init(policy: String, defaults: UserDefaults = .standard, release: TelemetryRelease,
                 transport: any TelemetryTransport, directory: URL?) {
-        let contract = "beta-aggregates-v3." + policy
+        let contract = "background-v4." + policy
         self.policy = contract
         self.defaults = defaults
         // A restored preferences domain cannot stand in for the local decision, even for a refusal.
-        receipt = directory?.appending(path: "decision-v3")
+        receipt = directory?.appending(path: "decision-v4")
         let previous = defaults.string(forKey: key)
         let hasReceipt = receipt.map { (try? Data(contentsOf: $0)) == Data(contract.utf8) } ?? true
         let pending = previous != self.policy || !hasReceipt
         needsDecision = pending
         // Never open a previous contract's queues, even if protected files cannot be removed yet.
         let storage = directory.map {
-            $0.appending(path: $0.lastPathComponent + "-beta-aggregates-v3", directoryHint: .isDirectory)
+            $0.appending(path: $0.lastPathComponent + "-background-v4", directoryHint: .isDirectory)
+        }
+        // Retry removal on later launches if the previous files were protected during migration.
+        if let directory {
+            let previousStorage = directory.appending(path: directory.lastPathComponent + "-beta-aggregates-v3")
+            try? FileManager.default.removeItem(at: previousStorage)
+            try? FileManager.default.removeItem(at: directory.appending(path: "decision-v3"))
         }
         if pending {
             defaults.removeObject(forKey: key)

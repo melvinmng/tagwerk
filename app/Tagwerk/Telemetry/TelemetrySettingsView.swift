@@ -45,8 +45,10 @@ struct TelemetryStartView: View {
                     .accessibilityIdentifier("telemetry.start.coverage")
                 Text("Melvin Mannings eigener Tagwerk-Dienst erhält auch Version, Build, kurzlebige Sitzungskennung, Reihenfolge und grobe Zeitabstände. Tailscale verarbeitet Verbindungsdaten. Seltene Handlungen können erkennbar sein.")
                     .accessibilityIdentifier("telemetry.start.recipient")
-                Text("Du entscheidest getrennt über Nutzung und Diagnose. Melvin Manning wertet deine freiwillig gesendeten Daten zusammengefasst nach Funktion, Fehlergruppe und App-Build aus, um Tagwerk zu verbessern. Dafür ist deine neue Zustimmung nötig. Frühere Meldungen bleiben ausgeschlossen. Keine Identifizierung, Nutzerprofile oder Werbung.")
+                Text("Du entscheidest getrennt über Nutzung und Diagnose. Melvin Manning wertet deine freiwillig gesendeten Daten zusammengefasst nach Funktion, Fehlergruppe und App-Build aus, um Tagwerk zu verbessern. Für den Versand beim Wechsel in den Hintergrund entscheidest du neu. Alte Warteschlangen werden gelöscht. Keine Identifizierung, Nutzerprofile oder Werbung.")
                     .accessibilityIdentifier("telemetry.start.aggregation")
+                Text("Beim Wechsel in den Hintergrund kann Tagwerk bereits erfasste Meldungen kurz weitersenden. Dabei erfasst es nichts Neues. Scheitert der Versand, versucht es Tagwerk später automatisch erneut, solange deine Freigabe gilt.")
+                    .accessibilityIdentifier("telemetry.start.delivery")
                 Text("Nur zur Verbesserung der App. Keine Werbung oder Nutzerprofile. Freiwillig, jederzeit unter Einstellungen › Datenschutz › Tagwerk verbessern widerrufbar. Alle Funktionen bleiben verfügbar.")
                     .accessibilityIdentifier("telemetry.start.withdrawal")
                 if let origin = AppTelemetry.origin {
@@ -118,7 +120,8 @@ private struct TelemetryChoices: View {
             Text("Melvin Manning erhält über Tailscale nur die freigegebenen Meldungen. Der öffentliche HTTPS-Eingang verarbeitet Verbindungsdaten.")
             Text(verbatim: origin).font(.footnote).textSelection(.enabled)
         }
-        WrappingTextLabel(text: String(localized: "Du entscheidest getrennt über Nutzung und Diagnose. Melvin Manning wertet deine freiwillig gesendeten Daten zusammengefasst nach Funktion, Fehlergruppe und App-Build aus, um Tagwerk zu verbessern. Dafür ist deine neue Zustimmung nötig. Frühere Meldungen bleiben ausgeschlossen. Keine Identifizierung, Nutzerprofile oder Werbung."))
+        WrappingTextLabel(text: String(localized: "Du entscheidest getrennt über Nutzung und Diagnose. Melvin Manning wertet deine freiwillig gesendeten Daten zusammengefasst nach Funktion, Fehlergruppe und App-Build aus, um Tagwerk zu verbessern. Für den Versand beim Wechsel in den Hintergrund entscheidest du neu. Alte Warteschlangen werden gelöscht. Keine Identifizierung, Nutzerprofile oder Werbung."))
+        WrappingTextLabel(text: String(localized: "Beim Wechsel in den Hintergrund kann Tagwerk bereits erfasste Meldungen kurz weitersenden. Dabei erfasst es nichts Neues. Scheitert der Versand, versucht es Tagwerk später automatisch erneut, solange deine Freigabe gilt."))
         choice(client.usage, title: "Nutzungsstatistik",
                detail: "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben und Filtern, Kalender, Erinnerungen, Suche, GitHub einschließlich Labels, Jira, Projekten, Fokus und Timer-Einstellungen, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Inhalte, Suchbegriffe, Labeldaten, Filterwerte, Sperrlisten, Timerwerte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.")
         choice(client.diagnostics, title: "Technische Fehlerdiagnose",

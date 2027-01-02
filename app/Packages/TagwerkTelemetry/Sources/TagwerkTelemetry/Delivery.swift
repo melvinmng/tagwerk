@@ -89,14 +89,18 @@ public struct PrivateTelemetryTransport: TelemetryTransport {
             }
             let (_, response) = try await session.data(for: submission)
             guard let http = response as? HTTPURLResponse else { return .retry }
-            switch http.statusCode {
-            case 204: return .accepted
-            case 409 where key == nil: return .retry
-            case 408, 425, 429, 500...599: return .retry
-            default: return .rejected
-            }
+            return result(for: http.statusCode)
         } catch {
             return .retry
+        }
+    }
+
+    func result(for statusCode: Int) -> DeliveryResult {
+        switch statusCode {
+        case 204: return .accepted
+        case 409 where key == nil: return .retry
+        case 408, 425, 429, 500...599: return .retry
+        default: return .rejected
         }
     }
 }

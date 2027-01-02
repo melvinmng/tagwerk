@@ -36,6 +36,9 @@ struct PilotTests {
         let transport = try #require(PrivateTelemetryTransport(pilot: configuration))
         let request = transport.request(Data(), day: 1)
         #expect(request.url?.absoluteString == "https://receiver.example.ts.net:10000/v1/events")
+        #expect(transport.result(for: 409) == .retry)
+        #expect(transport.result(for: 204) == .accepted)
+        #expect(transport.result(for: 200) == .rejected)
         let challenge = transport.ticketRequest()
         #expect(challenge.url == request.url && challenge.httpBody == Data("{}".utf8))
         #expect(challenge.value(forHTTPHeaderField: "X-Tagwerk-Ticket") == "request")
@@ -129,6 +132,38 @@ struct PilotTests {
         client.setActive(false)
     }
 
+    @Test func build24DecisionAndBothQueuesAreDiscardedBeforeDelivery() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let root = FileManager.default.temporaryDirectory.appending(path: suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let previous = root.appending(path: suite + "-beta-aggregates-v3")
+        let old = TelemetryClient(release: release, transport: offline, directory: previous)
+        old.setEnabled(.usage, true)
+        old.setEnabled(.diagnostics, true)
+        old.setActive(true)
+        old.record(.syncOffline)
+        old.setActive(false)
+        old.usage.flushStorage()
+        old.diagnostics.flushStorage()
+        defaults.set("beta-aggregates-v3.synthetic", forKey: "telemetry.answeredPolicy")
+        let receipt = root.appending(path: "decision-v3")
+        try Data("beta-aggregates-v3.synthetic".utf8).write(to: receipt)
+        let choice = TelemetryLaunchChoice(policy: "synthetic", defaults: defaults, release: release,
+                                           transport: offline, directory: root)
+        #expect(choice.needsDecision)
+        #expect(!FileManager.default.fileExists(atPath: previous.path))
+        #expect(!FileManager.default.fileExists(atPath: receipt.path))
+        choice.client.setActive(true)
+        #expect(choice.client.begin() == nil)
+        choice.decide(usage: false, diagnostics: true)
+        #expect(!choice.client.usage.isEnabled && choice.client.diagnostics.isEnabled)
+        #expect(choice.client.diagnostics.pendingCount == 0)
+    }
+
     @Test(arguments: ["", "usage-v2."])
     func upgradeRequiresFreshConsentForBothChannels(prefix: String) throws {
         let suite = UUID().uuidString
@@ -175,7 +210,7 @@ struct PilotTests {
         #expect(!retry.client.diagnostics.isEnabled && retry.client.diagnostics.pendingCount == 0)
         #expect(retry.client.usage.isEnabled && retry.client.usage.pendingCount == 0)
         retry.client.diagnostics.flushStorage()
-        try FileManager.default.removeItem(at: root.appending(path: "decision-v3"))
+        try FileManager.default.removeItem(at: root.appending(path: "decision-v4"))
         let restored = launch()
         #expect(restored.needsDecision && !restored.client.usage.isEnabled)
         #expect(!restored.client.diagnostics.isEnabled)

@@ -95,6 +95,12 @@ final class Outbox: Sendable {
         #endif
     }
 
+    func drain() async {
+        await withCheckedContinuation { continuation in
+            worker.async { continuation.resume() }
+        }
+    }
+
     func flush() { worker.sync {} }
 
     func erase() {
