@@ -60,6 +60,25 @@ struct LearningTransferTests {
         }
     }
 
+    @Test func fileSelectionRechecksEveryFileAndRejectsLinks() throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let root = f.root.appending(path: "selection", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appending(path: "Quiz.md")
+        try Data("A >> B".utf8).write(to: url)
+        let selection = try LearningTransferFiles.preview(root, folder: true)
+        let single = try LearningTransferFiles.preview(url, folder: false)
+        #expect(selection.digest == single.digest)
+        #expect(try LearningTransferFiles.digest(root, folder: true) == selection.digest)
+        try Data("A >> C".utf8).write(to: url)
+        #expect(try LearningTransferFiles.digest(root, folder: true) != selection.digest)
+        let outside = f.root.appending(path: "outside.md")
+        try Data("Not selected".utf8).write(to: outside)
+        try FileManager.default.createSymbolicLink(at: root.appending(path: "alias.md"), withDestinationURL: outside)
+        #expect(throws: (any Error).self) { try LearningTransferFiles.preview(root, folder: true) }
+    }
+
     @Test func previewIsReadOnlyAndReimportPreservesLocalHistoryAndUndoRestoresPriorValues() throws {
         let f = try Fixture()
         defer { f.cleanup() }
@@ -108,6 +127,9 @@ struct LearningTransferTests {
         let file = try #require(f.store.context.fetch(FetchDescriptor<NoteAttachmentRecord>()).first)
         let url = f.attachments.fileURL(for: file)
         #expect(try Data(contentsOf: url) == Data([1, 2, 3]))
+        let text = try #require(f.notes.notes().first?.text)
+        #expect(MarkdownText.attachmentIDs(in: text) == [file.id])
+        #expect(try f.transfer.preview(input, policy: .addNew).isEmpty)
         let folder = try #require(f.notes.folders().first)
         let other = try #require(f.notes.create(text: "Keep me", folderID: folder.id))
         #expect(try f.transfer.undo(plan.id).preserved == 1)

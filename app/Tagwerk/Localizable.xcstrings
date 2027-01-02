@@ -6910,6 +6910,16 @@
         }
       }
     },
+    "Abfrage übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Query skipped"
+          }
+        }
+      }
+    },
     "Abgeben": {
       "localizations": {
         "en": {
@@ -7549,12 +7559,32 @@
         }
       }
     },
+    "Aktiviere Notizen und Lernkarten, um Lerninhalte zu importieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Notes and Flashcards to import learning materials."
+          }
+        }
+      }
+    },
     "Aktiviere das lokale Apple-Modell in den Einstellungen, um Kontrollfragen zu erstellen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Enable Apple’s on-device model in Settings to create review questions."
+          }
+        }
+      }
+    },
+    "Aktiviere die Verschlüsselung der Datensicherung, bevor du importierst oder einen Import rückgängig machst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable backup encryption before importing or undoing an import."
           }
         }
       }
@@ -13202,6 +13232,16 @@
         }
       }
     },
+    "Bei vorhandenen Inhalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For existing items"
+          }
+        }
+      }
+    },
     "Bei wenigen Fällen pro Bereich schwanken die Anteile stark.": {
       "localizations": {
         "en": {
@@ -13919,6 +13959,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rating not saved"
+          }
+        }
+      }
+    },
+    "Bewertung ohne Karte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review without a card"
           }
         }
       }
@@ -16503,12 +16553,32 @@
         }
       }
     },
+    "Dateien werden geprüft …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking files…"
+          }
+        }
+      }
+    },
     "Dateien werden nur bei Notizen und Rezepten übernommen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Files are only kept with notes and recipes."
+          }
+        }
+      }
+    },
+    "Dateien, Ordner, Medien und Importverlauf. Für Tagwerk-Archive und einfachen Text verwende die Auswahl unten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files, folders, media and import history. Use the options below for Tagwerk archives and plain text."
           }
         }
       }
@@ -18227,6 +18297,16 @@
         }
       }
     },
+    "Der Verlauf liegt verschlüsselt auf diesem iPhone. Nach einem Schlüsselwechsel können frühere Importe nicht mehr direkt rückgängig gemacht werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History is encrypted on this iPhone. After a key change, earlier imports can no longer be undone directly."
+          }
+        }
+      }
+    },
     "Der Verlauf und die Notiz dieser Person werden ebenfalls gelöscht.": {
       "localizations": {
         "en": {
@@ -18553,6 +18633,16 @@
         }
       }
     },
+    "Der passende Sicherungsschlüssel fehlt oder die verschlüsselte Datei ist beschädigt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The matching backup key is missing or the encrypted file is damaged."
+          }
+        }
+      }
+    },
     "Derselbe Termin?": {
       "localizations": {
         "en": {
@@ -18599,6 +18689,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diagnostics"
+          }
+        }
+      }
+    },
+    "Diagnose als Klartext speichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save diagnostics as plain text"
+          }
+        }
+      }
+    },
+    "Diagnose gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics saved."
           }
         }
       }
@@ -20064,6 +20174,16 @@
         }
       }
     },
+    "Die Rücknahme wurde gespeichert. Einzelne lokale Dateien konnten nicht entfernt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo was saved. Some local files could not be removed."
+          }
+        }
+      }
+    },
     "Die Schätzung ist fehlgeschlagen. Versuch es noch einmal oder trag die Werte selbst ein.": {
       "localizations": {
         "en": {
@@ -20901,6 +21021,16 @@
         }
       }
     },
+    "Die unverschlüsselte JSON-Datei enthält Fehlercodes und pseudonyme Kennungen. Wer Zugriff auf den Zielordner hat, kann sie lesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The unencrypted JSON file contains error codes and pseudonymous identifiers. Anyone with access to the destination folder can read it."
+          }
+        }
+      }
+    },
     "Die ursprüngliche Aufgabe passt nicht zum Profil. Du kannst frei starten oder eine andere Aufgabe wählen.": {
       "localizations": {
         "en": {
@@ -20927,6 +21057,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The encrypted copy under “Safety copies” contains your previous financial data."
+          }
+        }
+      }
+    },
+    "Die verschlüsselte Sicherheitskopie konnte nicht geprüft oder gespeichert werden. Es wurde nichts importiert oder entfernt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The encrypted safety copy could not be verified or saved. Nothing was imported or removed."
           }
         }
       }
@@ -21978,6 +22118,16 @@
         }
       }
     },
+    "Doppelte Kennung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate identifier"
+          }
+        }
+      }
+    },
     "Doppelte Meldung": {
       "localizations": {
         "en": {
@@ -22014,6 +22164,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duplicate alert times · %lld"
+          }
+        }
+      }
+    },
+    "Doppelter Pfad": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate path"
           }
         }
       }
@@ -23005,6 +23165,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A change applies from today. Earlier days, including the weekly review, use the plan that held then."
+          }
+        }
+      }
+    },
+    "Einfache Karten: %lld · Beide Richtungen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basic cards: %lld · Both directions: %lld"
           }
         }
       }
@@ -26044,6 +26214,16 @@
         }
       }
     },
+    "Externe Medien nicht geladen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "External media not loaded"
+          }
+        }
+      }
+    },
     "Face ID, Code, Sperre, Privat": {
       "localizations": {
         "en": {
@@ -27151,6 +27331,16 @@
         }
       }
     },
+    "Formatierung vereinfacht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formatting simplified"
+          }
+        }
+      }
+    },
     "Formhilfe": {
       "localizations": {
         "en": {
@@ -28149,6 +28339,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Fälligkeit wird neu berechnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due date will be recalculated"
           }
         }
       }
@@ -30791,6 +30991,16 @@
         }
       }
     },
+    "Geänderte, später bewertete oder weiterverwendete Inhalte bleiben erhalten. Vorher wird eine verschlüsselte Sicherheitskopie gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo import"
+          }
+        }
+      }
+    },
     "Geöffnet": {
       "localizations": {
         "en": {
@@ -33249,6 +33459,26 @@
         }
       }
     },
+    "Import rückgängig machen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Items you changed, reviewed or used elsewhere will be kept. An encrypted safety copy will be saved first."
+          }
+        }
+      }
+    },
+    "Import rückgängig machen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo import?"
+          }
+        }
+      }
+    },
     "Import und Export": {
       "localizations": {
         "en": {
@@ -33305,6 +33535,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pages that belong to “Tagebuch mit Gott” in Notion are imported. The text is not sent to ChatGPT."
+          }
+        }
+      }
+    },
+    "Importverlauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import history"
           }
         }
       }
@@ -35718,6 +35958,16 @@
         }
       }
     },
+    "Kartenangaben fehlen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing card details"
+          }
+        }
+      }
+    },
     "Kartenentwürfe": {
       "localizations": {
         "en": {
@@ -36077,6 +36327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No balance by this date. No entry."
+          }
+        }
+      }
+    },
+    "Kein Verlauf im Export": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No history in export"
           }
         }
       }
@@ -37358,6 +37618,16 @@
         }
       }
     },
+    "Keine sicheren Änderungen für diese Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No safe changes for this selection."
+          }
+        }
+      }
+    },
     "Keine ungeplanten Aufgaben": {
       "localizations": {
         "en": {
@@ -37787,6 +38057,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Review conflicts (%lld)"
+          }
+        }
+      }
+    },
+    "Konflikte: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflicts: %lld"
           }
         }
       }
@@ -39124,6 +39404,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start study focus for %@"
+          }
+        }
+      }
+    },
+    "Lerninhalte importieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import learning materials"
           }
         }
       }
@@ -40769,6 +41059,16 @@
         }
       }
     },
+    "Lückentexte: %lld · Mehrzeilig: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloze: %lld · Multiline: %lld"
+          }
+        }
+      }
+    },
     "Mahlzeit": {
       "localizations": {
         "en": {
@@ -41194,6 +41494,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Difference in medians (upper minus lower group)"
+          }
+        }
+      }
+    },
+    "Mediendatei fehlt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing media file"
           }
         }
       }
@@ -42404,6 +42714,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "With a time"
+          }
+        }
+      }
+    },
+    "Mit Verlauf: %lld · Starten als neu: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With history: %lld · Starting as new: %lld"
           }
         }
       }
@@ -43985,6 +44305,16 @@
         }
       }
     },
+    "Neue Karten: %lld · Aktualisiert: %lld · Übersprungen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New cards: %lld · Updated: %lld · Skipped: %lld"
+          }
+        }
+      }
+    },
     "Neue Kategorie": {
       "localizations": {
         "en": {
@@ -44051,6 +44381,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "New note “%@”"
+          }
+        }
+      }
+    },
+    "Neue Notizen: %lld · Aktualisiert: %lld · Übersprungen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New notes: %lld · Updated: %lld · Skipped: %lld"
+          }
+        }
+      }
+    },
+    "Neue Ordner: %lld · Neue Stapel: %lld · Anhänge: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New folders: %lld · New decks: %lld · Attachments: %lld"
           }
         }
       }
@@ -44738,6 +45088,36 @@
         }
       }
     },
+    "Nicht unterstützte Bildabdeckung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsupported image occlusion"
+          }
+        }
+      }
+    },
+    "Nicht unterstützte Vorlage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsupported template"
+          }
+        }
+      }
+    },
+    "Nicht unterstützter Eintrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsupported entry"
+          }
+        }
+      }
+    },
     "Nicht verfügbar": {
       "localizations": {
         "en": {
@@ -44774,6 +45154,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove unavailable items?"
+          }
+        }
+      }
+    },
+    "Nicht verwendete Datei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unused file"
           }
         }
       }
@@ -45842,6 +46232,16 @@
         }
       }
     },
+    "Notizen: %lld · Stapel: %lld · Karten: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes: %lld · Decks: %lld · Cards: %lld"
+          }
+        }
+      }
+    },
     "Notizen: „%@“": {
       "localizations": {
         "en": {
@@ -46309,6 +46709,16 @@
         }
       }
     },
+    "Nur eindeutige Kennungen erlauben Textänderungen. Geänderte Markdown-Notizen und mehrdeutige Zuordnungen werden übersprungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only unique identifiers allow text changes. Modified Markdown notes and ambiguous matches are skipped."
+          }
+        }
+      }
+    },
     "Nur feste Fehlergruppen und grobe Laufzeiten, um Fehler ohne Absturz zu beheben. Keine Fehlermeldungen oder Protokolle.": {
       "localizations": {
         "en": {
@@ -46448,6 +46858,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New cards only"
+          }
+        }
+      }
+    },
+    "Nur neue hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only add new items"
           }
         }
       }
@@ -47809,6 +48229,16 @@
         }
       }
     },
+    "Ordner für Vorschau auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose folder for preview"
+          }
+        }
+      }
+    },
     "Ordner nicht gefunden.": {
       "localizations": {
         "en": {
@@ -47885,6 +48315,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete folder “%@”?"
+          }
+        }
+      }
+    },
+    "Ordner, Kennung oder Mediendatei nicht eindeutig. Prüfe die Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambiguous folder, identifier or media file. Check your selection."
           }
         }
       }
@@ -49009,6 +49449,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pomodoro, break, rounds, concentration, timer, collection"
+          }
+        }
+      }
+    },
+    "Portal übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portal skipped"
           }
         }
       }
@@ -50625,6 +51075,26 @@
         }
       }
     },
+    "RemNote (.rem, JSON), Markdown (.md, Ordner, ZIP) oder Anki (.apkg). Medien werden nur aus der Auswahl gelesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RemNote (.rem, JSON), Markdown (.md, folder, ZIP) or Anki (.apkg). Media are read only from your selection."
+          }
+        }
+      }
+    },
+    "RemNote, Markdown oder Anki importieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import RemNote, Markdown or Anki"
+          }
+        }
+      }
+    },
     "RemNote: eine Karte pro Zeile, zum Beispiel Frage >> Antwort.": {
       "localizations": {
         "en": {
@@ -51472,6 +51942,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unable to undo"
+          }
+        }
+      }
+    },
+    "Rücknahme geprüft. Geänderte, fehlende oder weiterverwendete Einträge übersprungen: %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo checked. Changed, missing or reused items skipped: %lld."
           }
         }
       }
@@ -56976,6 +57456,16 @@
         }
       }
     },
+    "Text aktualisieren und Lernstand behalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update text and keep learning progress"
+          }
+        }
+      }
+    },
     "Text an Buchnotizen anhängen": {
       "localizations": {
         "en": {
@@ -58176,6 +58666,16 @@
         }
       }
     },
+    "Unbekanntes, beschädigtes oder unsicheres Exportformat. Prüfe die Datei oder verwende Markdown.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown, damaged or unsafe export format. Check the file or use Markdown."
+          }
+        }
+      }
+    },
     "Unerledigt von heute": {
       "localizations": {
         "en": {
@@ -58286,6 +58786,26 @@
         }
       }
     },
+    "Ungültiger Eintrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid entry"
+          }
+        }
+      }
+    },
+    "Ungültiger Verlauf verworfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid history discarded"
+          }
+        }
+      }
+    },
     "Ungültiger oder zu großer Aufwand. Der bisherige Wert bleibt erhalten.": {
       "localizations": {
         "en": {
@@ -58312,6 +58832,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unsure"
+          }
+        }
+      }
+    },
+    "Unsichere Medien übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsafe media skipped"
           }
         }
       }
@@ -59871,6 +60401,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Before every restore, Tagwerk saves a copy of the current state in the “Sicherungen” folder in the Tagwerk documents (Files app › On My iPhone › Tagwerk)."
+          }
+        }
+      }
+    },
+    "Vor jeder Änderung wird eine verschlüsselte lokale Sicherheitskopie angelegt. Die Rücknahme benötigt den aktuellen Sicherungsschlüssel.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An encrypted local safety copy is saved before every change. Undo requires the current backup key."
           }
         }
       }
@@ -64619,6 +65159,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Too large (over 2 MB): %lld"
+          }
+        }
+      }
+    },
+    "Zu viele oder zu große Dateien. Teile den Export auf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many files or files too large. Split the export."
           }
         }
       }
@@ -69674,6 +70224,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parent issue"
+          }
+        }
+      }
+    },
+    "Übergeordnetes Element fehlt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing parent"
           }
         }
       }

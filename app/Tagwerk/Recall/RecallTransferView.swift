@@ -18,6 +18,18 @@ struct RecallTransferView: View {
         NavigationStack {
             RecallContent { library in
                 Form {
+                    if importing {
+                        Section {
+                            NavigationLink {
+                                LearningTransferView()
+                            } label: {
+                                FormActionLabel("RemNote, Markdown oder Anki importieren", systemImage: "square.and.arrow.down")
+                            }
+                            .accessibilityIdentifier("learning.transfer")
+                        } footer: {
+                            Text("Dateien, Ordner, Medien und Importverlauf. Für Tagwerk-Archive und einfachen Text verwende die Auswahl unten.")
+                        }
+                    }
                     Section {
                         Picker("Richtung", selection: $importing) {
                             Text("Import").tag(true)
