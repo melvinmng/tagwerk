@@ -46,7 +46,8 @@ struct TaskEditorView: View {
     @State private var confirmsDelete = false
     /// Source of the assignable people; `nil` for tasks that are no GitHub issues.
     private let gitHub: GitHubTaskProvider?
-    private let opensPeople: Bool
+    private let directory: (any InboxDirectory)?
+    @State private var peopleRequest = 0
     private let jira: JiraTaskProvider?
     @State private var assignable: [String]?
     @State private var assigneeLoad: AssigneeLoad = .idle
@@ -58,10 +59,11 @@ struct TaskEditorView: View {
          onShowDay: ((PlanDay) -> Void)? = nil, onSaved: @escaping (TaskItem, [String]) -> Void) {
         let gitHub = provider as? GitHubTaskProvider
         self.gitHub = gitHub
-        if case .people = inboxIntent { opensPeople = true } else { opensPeople = false }
+        self.directory = provider as? any InboxDirectory
+        if case .people = inboxIntent { _peopleRequest = State(initialValue: 1) }
         let jira = provider as? JiraTaskProvider
         self.jira = jira
-        self.onDelete = item.id.source == .jira ? nil : onDelete
+        self.onDelete = item.id.source.isRemote ? nil : onDelete
         self.planning = planning
         _plannedEdit = State(initialValue: planning?.plannedEdit(for: item))
         _cachedSuggestedMinutes = State(initialValue: planning?.suggestedBlockMinutes(for: item) ?? 30)
@@ -69,10 +71,10 @@ struct TaskEditorView: View {
         self.onShowDay = onShowDay
         _model = State(initialValue: TaskEditorModel(item: item, provider: provider,
             addComment: addComment ?? (jira == nil ? nil : AppTaskEditorSheet.commentAction(for: provider)),
-            viewerLogin: gitHub?.login ?? jira?.account.accountID, inboxIntent: inboxIntent))
+            viewerLogin: (provider as? any InboxDirectory)?.login ?? jira?.account.accountID, inboxIntent: inboxIntent))
         self.calendar = calendar
         self.containers = containers
-        self.isReadOnly = isReadOnly || jira?.offlineSince != nil
+        self.isReadOnly = isReadOnly || (item.id.source.isRemote && provider.offlineSince != nil)
         self.onSaved = onSaved
     }
 
@@ -161,7 +163,10 @@ struct TaskEditorView: View {
                     }
                 }
 
-                if model.original.id.source == .github { gitHubIssueState }
+                if model.original.id.source == .github {
+                    gitHubIssueState
+                    statusSection.disabled(isReadOnly || isWriting)
+                }
 
                 Section {
                     if model.original.id.source == .github, model.original.subContainers.count > 1 {
@@ -197,7 +202,7 @@ struct TaskEditorView: View {
                 }
 
                 if let jira { JiraWorkflowSection(source: jira, model: model).disabled(isReadOnly) }
-                else { statusSection }
+                else if model.original.id.source != .github { statusSection }
 
                 if model.isVisible(.notes) {
                     Section {
@@ -243,7 +248,11 @@ struct TaskEditorView: View {
                     commentSection
                 }
 
-                if let url = model.original.url {
+                if model.original.id.source == .github {
+                    if let link = TaskIssueLink(model.original) {
+                        Section { TaskIssueLinkButtons(link: link) }
+                    }
+                } else if let url = model.original.url {
                     Section {
                         if jira != nil { Link("In Jira öffnen", destination: url) }
                         else { Link("Auf GitHub öffnen", destination: url) }
@@ -350,6 +359,19 @@ struct TaskEditorView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetToolbarButton(.cancel) { requestExit(.close) }
                         .disabled(isWriting)
+                }
+                if model.original.id.source == .github {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            GitHubInboxMenu(issue: model.draft, readOnly: isReadOnly || isWriting, edit: { request in
+                                if case .people = request.intent { peopleRequest += 1 }
+                                else { model.applyGitHubIntent(request.intent) }
+                            }, viewer: model.viewerLogin, showsOpen: false)
+                        } label: {
+                            Label("GitHub", systemImage: "ellipsis.circle")
+                        }
+                        .accessibilityIdentifier("github.issue.actions")
+                    }
                 }
                 // Starting the timer closes the editor, so it is offered only while nothing would be lost.
                 ToolbarItem(placement: .secondaryAction) {
@@ -704,56 +726,47 @@ struct TaskEditorView: View {
 
     private var gitHubIssueState: some View {
         Section {
-            if model.original.statuses.isEmpty {
-                Picker("Issue-Status", selection: Binding(
-                    get: { model.draft.isCompleted ? (model.draft.gitHubCloseReason ?? .completed) : nil },
-                    set: { (reason: GitHubCloseReason?) in
-                        model.draft.gitHubCloseReason = reason
-                        model.draft.isCompleted = reason != nil
-                    }
-                )) {
-                    if model.original.isCompleted {
-                        Text("Wieder öffnen").tag(GitHubCloseReason?.none)
-                    } else {
-                        Text("Offen").tag(GitHubCloseReason?.none)
-                    }
-                    if model.original.isCompleted {
-                        Text(closedTitle).tag(Optional(model.original.gitHubCloseReason ?? .completed))
-                    } else {
-                        Text("Als erledigt schließen").tag(Optional(GitHubCloseReason.completed))
-                        Text("Als nicht geplant schließen").tag(Optional(GitHubCloseReason.notPlanned))
-                    }
+            Picker("Issue-Status", selection: Binding(
+                get: { model.draft.isCompleted ? (model.draft.gitHubCloseReason ?? .completed) : nil },
+                set: { (reason: GitHubCloseReason?) in
+                    model.draft.gitHubCloseReason = reason
+                    model.draft.isCompleted = reason != nil
                 }
-                .accessibilityIdentifier("github.issue.state")
-            } else {
-                Toggle("Erledigt", isOn: $model.draft.isCompleted)
-                if model.draft.isCompleted && !model.original.isCompleted {
-                    Picker("Schließgrund", selection: Binding(
-                        get: { model.draft.gitHubCloseReason ?? .completed },
-                        set: { model.draft.gitHubCloseReason = $0 }
-                    )) {
-                        Text("Erledigt").tag(GitHubCloseReason.completed)
-                        Text("Nicht geplant").tag(GitHubCloseReason.notPlanned)
-                    }
+            )) {
+                if model.original.isCompleted {
+                    Text("Wieder öffnen").tag(GitHubCloseReason?.none)
+                } else {
+                    Text("Offen").tag(GitHubCloseReason?.none)
+                }
+                if model.original.isCompleted {
+                    Text(closedTitle).tag(Optional(model.original.gitHubCloseReason ?? .completed))
+                } else {
+                    Text("Als erledigt schließen").tag(Optional(GitHubCloseReason.completed))
+                    Text("Als nicht geplant schließen").tag(Optional(GitHubCloseReason.notPlanned))
                 }
             }
+            .accessibilityIdentifier("github.issue.state")
         } footer: {
             if model.draft.isCompleted != model.original.isCompleted {
                 if model.draft.isCompleted {
-                    if model.original.statuses.isEmpty {
-                        Text("Beim Sichern wird das Issue auf GitHub geschlossen.")
-                    } else {
+                    if model.original.statuses.contains(where: { $0.isWritable && $0.options.contains(where: GitHubMapping.isDone) }),
+                       model.draft.statuses == model.original.statuses {
                         Text("Beim Sichern wird das Issue auf GitHub geschlossen und in beschreibbaren Projekten auf „Done“ gesetzt.")
+                    } else {
+                        Text("Beim Sichern wird das Issue auf GitHub geschlossen.")
                     }
                 } else {
                     Text("Beim Sichern wird das Issue auf GitHub wieder geöffnet.")
                 }
-            } else if !model.original.isCompleted && model.draft.statuses.contains(where: { row in
-                row.isWritable && GitHubMapping.isDone(row.current) && model.original.statuses.contains {
-                    $0.subContainerID == row.subContainerID && !GitHubMapping.isDone($0.current)
+            } else if model.original.isCompleted && model.draft.statuses.contains(where: { row in
+                row.isWritable && !GitHubMapping.isDone(row.current) && model.original.statuses.contains {
+                    $0.subContainerID == row.subContainerID && $0.current != row.current
                 }
             }) {
-                Text("Ist das Issue danach in allen beschreibbaren Projekten erledigt, wird es beim Sichern auch auf GitHub geschlossen.")
+                Text("Beim Sichern wird das Issue auf GitHub wieder geöffnet.")
+            } else if !model.original.isCompleted && model.draft.statuses != model.original.statuses &&
+                        model.draft.statuses.filter(\.isWritable).allSatisfy({ GitHubMapping.isDone($0.current) }) {
+                Text("Beim Sichern wird das Issue auf GitHub geschlossen.")
             }
         }
         .disabled(isReadOnly || isWriting || !model.original.canToggleCompletion)
@@ -781,17 +794,18 @@ struct TaskEditorView: View {
             AssigneeSelectionRow(candidates: candidates, me: model.viewerLogin, load: assigneeLoad,
                                  selection: Binding(get: { Set(model.draft.assignees ?? []) },
                                                     set: { model.setAssignees($0, candidates: candidates) }),
-                                 openOnLoad: opensPeople)
+                                 openOnLoad: peopleRequest > 0)
+                .id(peopleRequest)
         }
     }
 
     /// Loads the assignable people of the issue's repository when the editor opens. Until then and after
     /// a failed load the menu offers only the assigned people (removing works, adding does not).
     private func loadAssignable() async {
-        guard let gitHub, model.original.id.source == .github, model.isVisible(.assignees), !isReadOnly else { return }
+        guard let directory, model.original.id.source == .github, model.isVisible(.assignees), !isReadOnly else { return }
         let repository = model.original.container.id
         assigneeLoad = .loading(repository: repository)
-        assignable = await gitHub.assignableUsers(in: repository, maxAge: AppEnvironment.catalogMaxAge)
+        assignable = await directory.assignableUsers(in: repository, maxAge: AppEnvironment.catalogMaxAge)
         assigneeLoad = assigneeLoad.adopting(assignable, for: repository, selected: repository)
     }
 
@@ -906,8 +920,12 @@ struct TaskEditorView: View {
         if row.isWritable {
             Picker(row.subContainerName, selection: statusBinding(row.subContainerID)) {
                 if row.current == nil { Text("–").tag(String?.none) }
-                ForEach(row.options, id: \.self) { Text($0).tag(Optional($0)) }
+                ForEach(row.options, id: \.self) { option in
+                    Text(option).tag(Optional(option))
+                        .disabled(model.original.id.source == .github && !model.draft.allowsGitHubStatus(option, in: row.subContainerID))
+                }
             }
+            .accessibilityIdentifier("github.project.status.\(row.subContainerID)")
         } else {
             LabeledContent(row.subContainerName) {
                 Text(verbatim: row.current ?? "–").foregroundStyle(.secondaryText)

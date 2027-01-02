@@ -10,6 +10,7 @@ struct InboxEdit: Identifiable {
         case details, people, dueDate
         case jiraTransition(String)
         case close(GitHubCloseReason)
-        case done(project: String, option: String)
+        case reopen, claim
+        case projectStatus(project: String, option: String)
     }
 }

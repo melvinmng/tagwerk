@@ -27,10 +27,10 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
         let editorTitle = app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch
         XCTAssertTrue(editorTitle.waitForExistence(timeout: Self.timeout), "The issue editor did not open")
         XCTAssertEqual(editorTitle.value as? String, title)
-        let completed = app.switches["Erledigt"].firstMatch
-        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout))
-        completed.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        eventually("The issue was not marked as completed") { (completed.value as? String) == "1" }
+        let state = app.descendants(matching: .any)["github.issue.state"].firstMatch
+        scrollTo(state, what: "Issue state")
+        state.tap()
+        onScreen(label: "Als erledigt schließen").tap()
         app.buttons["Sichern"].firstMatch.tap()
 
         XCTAssertTrue(editorTitle.waitForNonExistence(timeout: Self.timeout), "The editor did not close")

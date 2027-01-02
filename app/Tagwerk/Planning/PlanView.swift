@@ -9,6 +9,7 @@ struct PlanView: View {
     let onOpenEvent: (CalendarEvent) -> Void
     let onShowTask: (TaskID) -> Void
     let onEditRecurring: (RecurringItem, PlanDay) -> Void
+    @State private var gitHubEdit: InboxEdit?
     @State private var deleting: TaskItem?
     @State private var planningDateFor: TaskItem?
     @State private var dueDateFor: TaskItem?
@@ -208,6 +209,9 @@ struct PlanView: View {
                         AppTelemetry.client.record(.tasksDelete); Task { await model.taskList.delete(item.id); await model.reload() }
                     }
                 }
+                .sheet(item: $gitHubEdit) { request in
+                    AppTaskEditorSheet(item: request.item, allowsComments: true, respectsOffline: true, inboxIntent: request.intent)
+                }
                 .sheet(item: $planningDateFor) { item in
                     RescheduleDateSheet(item: item, planning: true, plannedDay: model.plannedDay(of: item.id),
                                         calendar: model.calendar, now: model.now()) { day in
@@ -253,6 +257,7 @@ struct PlanView: View {
                 { onEditRecurring(recurring, model.anchor) }
             },
             isWritable: writable,
+            editGitHub: { gitHubEdit = $0 },
             plannedText: model.plannedText(for: item.id),
             setStatus: { projectID, status in
                 Task {

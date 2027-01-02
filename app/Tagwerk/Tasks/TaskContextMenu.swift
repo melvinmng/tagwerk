@@ -56,6 +56,7 @@ struct TaskMenuActions {
     var delete: () -> Void
     var editEffort: (() -> Void)?
     var isWritable: Bool
+    var editGitHub: ((InboxEdit) -> Void)?
     /// Day view only: create a time block / remove the planned day (replace the former swipe actions).
     var createBlock: (() -> Void)? = nil
     /// "Arbeitstag: Mi. 18. Nov." or "noch nicht eingeplant".
@@ -105,7 +106,12 @@ struct TaskContextMenu: View {
         if typeSize.isAccessibilitySize {
             WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
         }
-        if let link = TaskIssueLink(item) {
+        if item.id.source == .github, let edit = actions.editGitHub {
+            Section("GitHub") {
+                GitHubInboxMenu(issue: item, readOnly: !actions.isWritable || environment.taskList.loadingSources.contains(.github),
+                                edit: edit, viewer: (environment.taskList.provider(for: .github) as? any InboxDirectory)?.login)
+            }
+        } else if let link = TaskIssueLink(item) {
             Section { TaskIssueLinkButtons(link: link) }
         }
         // Mockup F1: the planned day lives in Tagwerk only; the due date changes the source.
@@ -123,7 +129,7 @@ struct TaskContextMenu: View {
                 Button("Anderer Tag …", systemImage: "calendar") { actions.planOnDate() }
             }
         }
-        if actions.isWritable, item.id.source != .jira || item.editableFields.contains(.due) {
+        if actions.isWritable, !item.id.source.isRemote || item.editableFields.contains(.due) {
             Section("Fälligkeit · ändert \(sourceName)") {
                 Menu {
                     Button("Heute") { actions.moveDue(.today) }
@@ -141,7 +147,7 @@ struct TaskContextMenu: View {
         if !typeSize.isAccessibilitySize {
             WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
         }
-        if actions.isWritable, let setStatus = actions.setStatus, !Self.statusRows(of: item).isEmpty {
+        if item.id.source != .github, actions.isWritable, let setStatus = actions.setStatus, !Self.statusRows(of: item).isEmpty {
             Section("Status · ändert \(sourceName)") {
                 statusMenu(setStatus)
             }
@@ -183,7 +189,7 @@ struct TaskContextMenu: View {
                 }
             }
         }
-        if actions.isWritable {
+        if actions.isWritable, item.id.source != .github {
             Section {
                 if item.canToggleCompletion { Button("Erledigt", systemImage: "checkmark.circle") { actions.complete() } }
                 if item.id.source != .jira {

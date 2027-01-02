@@ -8,7 +8,8 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         let clock = name.contains("TimeBlock") || name.contains("AvailableProjectAndType") ? Self.morningClockArguments : []
         let noDueField = name.contains("NoDueField") ? ["-TagwerkUITestJiraNoDueField"] : []
         let failure = name.contains("FailedComment") ? ["-TagwerkUITestGitHubCommentFailure"] : []
-        return jira + github + clock + noDueField + failure
+        let stages = name.contains("GitHubOnlyProject") ? ["-TagwerkUITestGitHubStages"] : []
+        return jira + github + clock + noDueField + failure + stages
     }
 
     private var jiraRow: XCUIElement { app.buttons[AccessibilityID.Tasks.row("Beispielvorgang")].firstMatch }
@@ -265,13 +266,45 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
     }
 
-    func testGitHubOnlyKeepsTheIssueEditorAndCompletionSwitch() {
+    func testGitHubOnlyProjectLongPressDraft() {
+        openRemote()
+        scrollClearOfTabBar(githubRow).press(forDuration: 1)
+        XCTAssertTrue(onScreen(label: "Zuweisen").isEnabled)
+        XCTAssertTrue(onScreen(label: "Als erledigt schließen").isEnabled)
+        onScreen(label: "Als nicht geplant schließen").tap()
+        let state = app.descendants(matching: .any)["github.issue.state"].firstMatch
+        XCTAssertTrue(state.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue((state.value as? String ?? "").contains("nicht geplant") || state.label.contains("nicht geplant"))
+        tapButton("Abbrechen")
+        XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testGitHubOnlyProjectDetailActions() {
         openRemote()
         XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(service.exists)
         XCTAssertFalse(jiraRow.exists)
         githubRow.tap()
-        XCTAssertTrue(app.switches["Erledigt"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        let actions = app.buttons["github.issue.actions"].firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: Self.timeout))
+        actions.tap()
+        XCTAssertTrue(onScreen(label: "Zuweisen").isEnabled)
+        XCTAssertTrue(onScreen(label: "Erledigt in Beispiel-Projekt").isEnabled)
+        onScreen(label: "Beispiel-Projekt").tap()
+        onScreen(label: "Review").tap()
+        tapButton("Sichern")
+        waitUntilGone(actions)
+        githubRow.tap()
+        let state = app.descendants(matching: .any)["github.issue.state"].firstMatch
+        scrollTo(state)
+        let project = app.descendants(matching: .any)["github.project.status.PVT_demo_tagwerk"].firstMatch
+        scrollTo(project)
+        XCTAssertTrue((project.value as? String ?? "").contains("Review") || project.label.contains("Review"))
+        state.tap()
+        XCTAssertTrue(onScreen(label: "Als erledigt schließen").isEnabled)
+        onScreen(label: "Als nicht geplant schließen").tap()
+        tapButton("Sichern")
+        waitUntilGone(githubRow)
         XCTAssertFalse(app.descendants(matching: .any)["jira.workflow"].firstMatch.exists)
     }
 
