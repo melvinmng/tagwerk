@@ -35,28 +35,67 @@ enum LearningTransferFiles {
         var entries: [String: Data] = [:]
         let flags = O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC
 
-        func visit(_ current: URL, path: String, descriptor: Int32, root: Bool) throws {
-            guard descriptor >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let root = url.withUnsafeFileSystemRepresentation { path in
+            path.map { open($0, flags) } ?? -1
+        }
+        guard root >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        defer { close(root) }
+
+        // Reopen from the selected root, without retaining one descriptor per directory depth.
+        var work = 32 * 1024 * 1024
+        func openEntry(_ path: String) throws -> Int32 {
+            var descriptor = dup(root)
+            guard descriptor >= 0 else { throw CocoaError(.fileReadUnknown) }
+            for part in path.utf8.split(separator: 47) {
+                let next = openat(descriptor, String(decoding: part, as: UTF8.self), flags)
+                close(descriptor)
+                guard next >= 0 else { throw CocoaError(.fileReadNoPermission) }
+                descriptor = next
+            }
+            return descriptor
+        }
+
+        var pending = [""]
+        while let path = pending.popLast() {
+            try Task.checkCancellation()
+            let descriptor = try openEntry(path)
             let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
             defer { try? handle.close() }
             var info = stat()
             guard fstat(descriptor, &info) == 0 else { throw CocoaError(.fileReadUnknown) }
             let directory = (info.st_mode & mode_t(S_IFMT)) == mode_t(S_IFDIR)
-            guard !root || directory == folder else { throw LearningArchive.ReadError.unsafePath }
+            guard !path.isEmpty || directory == folder else { throw LearningArchive.ReadError.unsafePath }
             if directory {
-                let children = try FileManager.default.contentsOfDirectory(at: current, includingPropertiesForKeys: nil,
-                                                                           options: .skipsHiddenFiles)
-                visited += children.count
-                guard visited <= limits.maximumEntries else { throw LearningArchive.ReadError.limitExceeded }
-                for child in children {
-                    let name = child.lastPathComponent
+                let copy = dup(descriptor)
+                guard copy >= 0 else { throw CocoaError(.fileReadUnknown) }
+                guard let stream = fdopendir(copy) else {
+                    close(copy)
+                    throw CocoaError(.fileReadUnknown)
+                }
+                defer { closedir(stream) }
+                while true {
+                    errno = 0
+                    guard let entry = readdir(stream) else {
+                        guard errno == 0 else { throw CocoaError(.fileReadUnknown) }
+                        break
+                    }
+                    visited += 1
+                    let name = withUnsafeBytes(of: &entry.pointee.d_name) { buffer in
+                        String(bytes: buffer.prefix { $0 != 0 }, encoding: .utf8)
+                    }
+                    guard let name else { throw LearningArchive.ReadError.unsafePath }
+                    if name == "." || name == ".." { visited -= 1; continue }
+                    guard visited <= limits.maximumEntries else { throw LearningArchive.ReadError.limitExceeded }
+                    if name.hasPrefix(".") { continue }
                     let relative = path.isEmpty ? name : path + "/" + name
+                    work -= relative.utf8.count
+                    guard work >= 0 else { throw LearningArchive.ReadError.limitExceeded }
                     guard !name.utf8.contains(47), LearningImport.validPath(relative) else {
                         throw LearningArchive.ReadError.unsafePath
                     }
-                    try visit(child, path: relative, descriptor: openat(descriptor, name, flags), root: false)
+                    pending.append(relative)
                 }
-                return
+                continue
             }
             guard (info.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG) else { throw LearningArchive.ReadError.unsafePath }
             guard info.st_size >= 0, info.st_size <= remaining else { throw LearningArchive.ReadError.limitExceeded }
@@ -67,12 +106,8 @@ enum LearningTransferFiles {
                 data.append(chunk)
             }
             guard data.count == info.st_size else { throw RecallStore.Failure.changed }
-            guard entries.updateValue(data, forKey: path) == nil else { throw LearningArchive.ReadError.duplicatePath }
+            guard entries.updateValue(data, forKey: folder ? path : url.lastPathComponent) == nil else { throw LearningArchive.ReadError.duplicatePath }
         }
-        let descriptor = url.withUnsafeFileSystemRepresentation { path in
-            path.map { open($0, flags) } ?? -1
-        }
-        try visit(url, path: folder ? "" : url.lastPathComponent, descriptor: descriptor, root: true)
         return entries
     }
 }
