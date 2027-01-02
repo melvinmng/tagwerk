@@ -31,6 +31,8 @@ enum DemoJira {
     actor Service: JiraTransport {
         private var issues: [String: JiraJSON]
         private var revision = 1
+        private let delayedInbox = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestJiraDelayedInbox")
+        private let deniedClaim = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestJiraDeniedClaim")
         private let allowsDueDateOnCreate: Bool
 
         init(due: PlanDay? = nil, blocked: Bool = false, allowsDueDateOnCreate: Bool = true, inbox: Bool = false) {
@@ -133,6 +135,9 @@ enum DemoJira {
             if path.hasSuffix("/search/jql") || path.hasSuffix("/board/10/issue") {
                 let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems
                 let jql = payload["jql"].text ?? query?.first { $0.name == "jql" }?.value ?? ""
+                if delayedInbox && jql.contains("assignee IS EMPTY") && !jql.contains("id = ") {
+                    try await Task.sleep(for: .seconds(3))
+                }
                 // A scoped preflight requests one specific issue before applying maxResults.
                 let matches = issues.values.filter { issue in
                     let fields = issue["fields"]
@@ -155,6 +160,10 @@ enum DemoJira {
             if method == "GET" {
                 if path.hasSuffix("/transitions") { return try reply(.object(["transitions": original["transitions"]])) }
                 return try reply(original)
+            }
+            if method == "PUT", id == "81", payload["fields"]["assignee"] != .null, delayedInbox {
+                try await Task.sleep(for: .seconds(3))
+                if deniedClaim { return try reply(.null, 403) }
             }
             var done = fields["status"]?["id"].text == "2"
             if method == "PUT" { fields.merge(payload["fields"].fields ?? [:]) { _, new in new } }

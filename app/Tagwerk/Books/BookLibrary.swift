@@ -336,10 +336,12 @@ final class BookLibrary {
         let url = temporary()
         defer { try? FileManager.default.removeItem(at: url) }
         try await database.download(asset, to: url)
+        try Task.checkCancellation()
         try BookPDF.protect(url)
         let hash = try await Task.detached { try BookPDF.digest(url) }.value
         guard hash == id, enabled, try await database.account() == owner,
               state.books[id] != nil, state.files["BookFile/" + id] == asset else { throw BookPDF.Failure.damaged }
+        try Task.checkCancellation()
         if stored(id) { return }
         try FileManager.default.moveItem(at: url, to: file(id))
         localIDs.insert(id)

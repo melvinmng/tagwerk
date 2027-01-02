@@ -93,6 +93,28 @@ extension CounterTests {
         }
     }
 
+    @Test func historyPreservesStoredDaysAcrossBackdatedCorrections() throws {
+        func event(_ day: String, kind: CounterRow.Kind = .tap) -> CounterRow {
+            var row = CounterRow(kind, label: "Example", now: Date(timeIntervalSince1970: 0))
+            row.day = day
+            row.time = "23:59:58"
+            return row
+        }
+        let first = event("2027-01-02")
+        var corrected = event("2026-12-31")
+        corrected.corrected = true
+        let latest = [event("2027-01-02", kind: .reset), event("2027-01-02", kind: .snapshot)]
+        let chronological = [first, corrected] + latest
+        let groups = CounterHistoryGroup.newestFirst(chronological)
+        #expect(CounterHistoryGroup.newestFirst([]).isEmpty)
+        #expect(groups.map(\.day) == ["2027-01-02", "2026-12-31", "2027-01-02"])
+        #expect(groups.flatMap(\.rows) == Array(chronological.reversed()))
+        #expect(Set(groups.map(\.id)).count == 3)
+        let group = try #require(groups.first)
+        #expect(group.title(locale: Locale(identifier: "de_DE")) == "2. Januar 2027")
+        #expect(group.title(locale: Locale(identifier: "en_US")) == "January 2, 2027")
+    }
+
     @Test func annualCSVAndLocalCalendarDatesAgree() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current

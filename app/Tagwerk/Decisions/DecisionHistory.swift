@@ -7,6 +7,7 @@ struct DecisionHistory: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.openURL) private var openURL
     @State private var cards: [DecisionCard] = []
+    @State private var loaded = false
     @State private var failed = false
     @State private var now = UITestMode.now()
     let create: () -> Void
@@ -23,11 +24,28 @@ struct DecisionHistory: View {
     var body: some View {
         List {
             Section {
+                if loaded && !failed && cards.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Wie gut schätzt du Folgen ein?").font(.headline)
+                        Text("Halte fest, was du wählst und warum. Prüfe später, ob deine Erwartung eingetroffen ist.")
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
                 Button(action: create) {
                     FormActionLabel("Neue Entscheidung", systemImage: "plus")
                 }
                 .disabled(failed)
                 .accessibilityIdentifier("decision.create")
+                if loaded && !failed && cards.isEmpty {
+                    DisclosureGroup {
+                        example("Rad oder Bus?", "Ich nehme das Rad. Morgens steht der Bus oft im Stau.")
+                        example("Meine Prognose", "Mit 70 % Wahrscheinlichkeit bin ich diese Woche an mindestens vier von fünf Tagen vor 8 Uhr da.")
+                        example("Rückblick am Freitag", "Nur dreimal. Bei Regen brauche ich mehr Zeit. Dann fahre ich früher los.")
+                    } label: {
+                        Text("Beispiel · Arbeitsweg").fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityIdentifier("decision.example")
+                }
                 protection
             } footer: {
                 Text("Bei aktiviertem iCloud-Abgleich werden auch gesperrte Entscheidungen und Prüfungen privat synchronisiert. Lokale Sicherungen enthalten sie nur mit Backup-Passwort.")
@@ -38,16 +56,13 @@ struct DecisionHistory: View {
                     Text("Entscheidungen konnten nicht geladen werden.")
                     Button("Erneut versuchen", action: reload)
                 }
-            } else {
+            } else if !cards.isEmpty {
                 if !due.isEmpty {
                     Section("Fällige Wiedervorlagen") {
                         ForEach(due) { card in row(card, due: true).groupedListRow() }
                     }
                 }
                 Section("Chronik") {
-                    if cards.isEmpty {
-                        Text("Noch keine Entscheidungen").foregroundStyle(.secondaryText)
-                    }
                     ForEach(cards) { card in row(card, due: false).groupedListRow() }
                 }
                 calibration
@@ -58,6 +73,14 @@ struct DecisionHistory: View {
         .onChange(of: environment.decisionLock.externalRevision) { reload() }
         .onChange(of: environment.decisions.revision) { _, _ in reload() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = UITestMode.now() }
+    }
+
+    private func example(_ title: LocalizedStringResource, _ detail: LocalizedStringResource) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            Text(detail)
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var notificationSettings: some View {
@@ -153,6 +176,7 @@ struct DecisionHistory: View {
         do {
             cards = try environment.decisions.cards()
             failed = false
+            loaded = true
         } catch {
             cards = []
             failed = true

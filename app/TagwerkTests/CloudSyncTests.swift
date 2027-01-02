@@ -574,6 +574,11 @@ struct CloudSyncTests {
         await target.waitForSync()
         #expect(target.active == item)
         #expect(!target.stored(item.id))
+        db.afterNextDownload = { withUnsafeCurrentTask { $0?.cancel() } }
+        let cancelled = Task { try await target.download(item.id) }
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+        #expect(!target.stored(item.id))
+        #expect(target.active == item)
         try await target.download(item.id)
         #expect(target.stored(item.id))
         source.update(item) { book in

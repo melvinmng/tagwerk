@@ -147,3 +147,35 @@ struct CounterRow: BackupEntity, Identifiable {
         return "\u{feff}" + ([header] + lines).map { $0.map(quote).joined(separator: ";") }.joined(separator: "\r\n")
     }
 }
+
+/// Runs of stored civil dates preserve the event order even after backdating a correction.
+struct CounterHistoryGroup: Identifiable {
+    let id: UUID
+    let day: String
+    private(set) var rows: [CounterRow]
+
+    static func newestFirst(_ chronologicalEvents: [CounterRow]) -> [Self] {
+        var groups: [Self] = []
+        for row in chronologicalEvents.reversed() {
+            if groups.last?.day == row.day {
+                groups[groups.count - 1].rows.append(row)
+            } else {
+                groups.append(Self(id: row.id, day: row.day, rows: [row]))
+            }
+        }
+        return groups
+    }
+
+    func title(locale: Locale) -> String {
+        // Use the same fixed zone for reading and formatting the stored civil date.
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone.gmt
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let date = formatter.date(from: day) else { return day }
+        formatter.locale = locale
+        formatter.setLocalizedDateFormatFromTemplate("yMMMMd")
+        return formatter.string(from: date)
+    }
+}

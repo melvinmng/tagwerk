@@ -20,6 +20,7 @@ struct PlaybookEntry: View {
             PlaybookLibrary(store: PlaybookStore(container: environment.modelContainer))
                 .environment(\.calendar, calendar)
                 .environment(\.timeZone, calendar.timeZone)
+                .formSheetPresentation(requiresFullHeight: true)
         }
     }
 }
@@ -161,9 +162,12 @@ private struct PlaybookEditor: View {
         .navigationBarBackButtonHidden()
         .interactiveDismissDisabled(draft != (original ?? PlaybookTemplate(id: draft.id)))
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) {
+                SheetToolbarButton(.cancel) { dismiss() }
+                    .accessibilityIdentifier("playbooks.cancel")
+            }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Speichern") { save() }
+                SheetToolbarButton(.save) { save() }
                     .disabled(!draft.isValid || draft == original)
                     .accessibilityIdentifier("playbooks.save")
             }
@@ -176,6 +180,7 @@ private struct PlaybookEditor: View {
                     draft.steps.append(result)
                 }
             }
+            .formSheetPresentation(requiresFullHeight: true)
         }
         .alert("Vorlage konnte nicht geändert werden.", isPresented: $failed) {
             Button("OK", role: .cancel) {}

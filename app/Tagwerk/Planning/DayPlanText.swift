@@ -145,10 +145,6 @@ enum DayPlanText {
         return String(localized: "\(count) Aufgaben passen nicht (\(CapacityText.duration(minutes)))")
     }
 
-    static var outdatedHint: String {
-        String(localized: "Seit dem Vorschlag hat sich etwas geändert. Der Vorschlag bleibt, wie er ist.")
-    }
-
     static var noBlocksHint: String {
         String(localized: "Für diesen Tag gibt es nichts zu planen.")
     }

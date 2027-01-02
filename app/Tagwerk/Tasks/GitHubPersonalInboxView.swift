@@ -3,13 +3,13 @@ import SwiftUI
 import TagwerkCore
 
 enum GitHubPersonalInboxPlaceholder: Equatable {
-    case none, initialLoading, empty
+    case none, initialLoading, empty, noPlannedMatches
 
-    init(state: SourceState?, loading: Bool, refreshing: Bool, hasMatches: Bool, hasWarning: Bool) {
+    init(state: SourceState?, loading: Bool, refreshing: Bool, hasMatches: Bool, hasWarning: Bool, excludesUnplanned: Bool = false) {
         guard !hasMatches, !hasWarning else { self = .none; return }
         // Reload keeps the previous snapshot, including a confirmed empty result.
         switch state {
-        case .loaded: self = .empty
+        case .loaded: self = excludesUnplanned ? .noPlannedMatches : .empty
         case nil where loading && !refreshing: self = .initialLoading
         default: self = .none
         }
@@ -33,12 +33,15 @@ struct GitHubPersonalInboxView: View {
     var body: some View {
         let search = GitHubInboxSearch(query)
         let snapshot = TaskInboxSnapshot(environment: environment)
-        let issues = snapshot.outside.filter { (!plannedOnly || $0.personalPlan != nil) && search.matches($0.item) }
+        let matches = snapshot.outside.filter { search.matches($0.item) }
+        let issues = plannedOnly ? matches.filter { $0.personalPlan != nil } : matches
         let groups = Dictionary(grouping: issues, by: { $0.item.container.id })
         let warning = snapshot.warning(.github)
+            ?? (offline ? String(localized: "Offline. Die Liste kann unvollständig sein und ist nur lesbar.") : nil)
         let placeholder = GitHubPersonalInboxPlaceholder(
             state: list.sourceStates[.github], loading: list.loadingSources.contains(.github),
-            refreshing: refreshing, hasMatches: !issues.isEmpty, hasWarning: warning != nil
+            refreshing: refreshing, hasMatches: !issues.isEmpty, hasWarning: warning != nil,
+            excludesUnplanned: plannedOnly && !matches.isEmpty
         )
         List {
             if let warning {
@@ -48,10 +51,16 @@ struct GitHubPersonalInboxView: View {
             if let justClosed {
                 Button("Geschlossenes Issue öffnen") { editing = InboxEdit(item: justClosed) }
             }
-            if placeholder == .empty {
+            if placeholder == .empty || placeholder == .noPlannedMatches {
                 ContentUnavailableView {
-                    Label("Keine passenden Issues", systemImage: search.isEmpty ? "tray" : "magnifyingglass")
+                    Label {
+                        if placeholder == .noPlannedMatches { Text("Keine persönlich geplanten Treffer") }
+                        else { Text("Keine passenden Issues") }
+                    } icon: { Image(systemName: search.isEmpty ? "tray" : "magnifyingglass") }
                 } actions: {
+                    if placeholder == .noPlannedMatches {
+                        Button("Auch ungeplante anzeigen") { plannedOnly = false }
+                    }
                     if !search.isEmpty {
                         Button("Suche leeren") { query = "" }
                     }

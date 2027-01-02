@@ -19,7 +19,9 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
             return ["-TagwerkUITestPersonalInbox"] + (name.contains("Revoked") ? ["-TagwerkUITestRevokeClose"] : [])
         }
         if name.contains("Jira") {
-            return ["-TagwerkUITestJiraTasks"] + (name.contains("Empty") ? [] : ["-TagwerkUITestJiraInbox"])
+            let delay = name.contains("Delayed") ? ["-TagwerkUITestJiraDelayedInbox"] : []
+            let denial = name.contains("Denied") ? ["-TagwerkUITestJiraDeniedClaim"] : []
+            return ["-TagwerkUITestJiraTasks"] + (name.contains("Empty") ? [] : ["-TagwerkUITestJiraInbox"]) + delay + denial
         }
         return ["-TagwerkUITestGitHubTasks"] + (name.contains("Offline") ? ["-TagwerkUITestGitHubOffline"] : [])
     }
@@ -234,6 +236,34 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         XCTAssertTrue(app.buttons["tasks.undated"].exists)
     }
 
+    func testPersonalFilterKeepsSearchWhenShowingUnplannedIssues() throws {
+        openInbox("github.personalInbox")
+        let planned = app.switches["Nur persönlich geplant"].firstMatch
+        setSwitchByDragging(planned, to: true)
+        let include = app.buttons["Auch ungeplante anzeigen"].firstMatch
+        XCTAssertTrue(include.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["Suche leeren"].exists)
+        let field = adaptiveListSearchField
+        field.tap()
+        field.typeText("#701\n")
+        XCTAssertTrue(include.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Suche leeren"].exists)
+        try Self.exportLayout(app, screen: "GitHub › Persönlicher Planungsfilter")
+        include.tap()
+        XCTAssertTrue(app.buttons["github.personalInbox.edit"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(field.value as? String, "#701")
+        XCTAssertEqual(planned.value as? String, "0")
+
+        setSwitchByDragging(planned, to: true)
+        field.tap()
+        field.typeText("9\n")
+        XCTAssertTrue(app.buttons["Suche leeren"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(include.exists)
+        tapButton("Suche leeren")
+        XCTAssertTrue(include.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(planned.value as? String, "1")
+    }
+
     func testPersonalMenuOpensLocalPlanning() {
         openInbox("github.personalInbox")
         pressRow("github.personalInbox.edit")
@@ -343,6 +373,32 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
         tapButton("Status ändern")
         XCTAssertTrue(app.staticTexts["jira.inbox.empty"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["jira.inbox.issue.81"].exists)
+    }
+
+    func testJiraDelayedClaimLabelsReadsAndWrites() throws { try checkDelayedClaim(denied: false) }
+    func testJiraDelayedDeniedClaimKeepsIssue() throws { try checkDelayedClaim(denied: true) }
+
+    private func checkDelayedClaim(denied: Bool) throws {
+        openInbox("jira.inbox.check")
+        let refresh = app.descendants(matching: .any)["Vorgänge werden aktualisiert …"].firstMatch
+        let claiming = app.descendants(matching: .any)["Vorgang wird übernommen …"].firstMatch
+        XCTAssertTrue(refresh.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(claiming.exists)
+        pressRow("jira.inbox.issue.81")
+        onScreen(label: "Mir zuweisen").tap()
+        XCTAssertTrue(claiming.fastWaitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Jira › Übernahme")
+        if denied {
+            let alert = app.alerts["Zuweisung fehlgeschlagen"].firstMatch
+            XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout))
+            alert.buttons["OK"].tap()
+            XCTAssertTrue(app.buttons["jira.inbox.issue.81"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+            XCTAssertFalse(app.staticTexts["jira.inbox.empty"].exists)
+        } else {
+            XCTAssertTrue(refresh.fastWaitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(app.staticTexts["jira.inbox.empty"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        }
+        XCTAssertFalse(claiming.exists)
     }
 
     func testJiraLongPressClaim() {

@@ -110,7 +110,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .studyGoals: "Stoff in Einheiten aufteilen und den Abruf vor einer Prüfung üben."
         case .recall: "Eigene Stapel anlegen und fällige Karten in zwei Minuten üben."
         case .books: "PDF-Bücher in tägliche Leseabschnitte einteilen."
-        case .decisions: "Entscheidungen festhalten und Prognosen später prüfen."
+        case .decisions: "Halte deine Wahl fest und prüfe später, ob du richtiglagst."
         case .journal: "Dein persönliches Tagebuch mit Gott führen."
         case .bibleStudy: "Bibel lesen, Lesepläne und Studiennotizen verwalten."
         case .advice: "Jeden Tag einen Denkanstoß erhalten."

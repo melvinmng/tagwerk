@@ -927,10 +927,13 @@ struct DayPlannerFlowTests {
         try #require(moveError == nil)
         await dayPlanner.reassess(batchContaining: mails.id)
         let moved = try #require(store.batches().first)
+        #expect(!dayPlanner.isOutdated(moved))
         #expect(dayPlanner.offersRecompute(moved))
+        #expect(dayPlanner.runCount == 1)
         await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
         let batch = try #require(store.batches().first)
         let kept = try #require(batch.suggestions.first { $0.taskKey == "local:4" })
+        #expect(!dayPlanner.isOutdated(batch))
         #expect(clock(kept.startMinutes) == "14:30")
         #expect(kept.isMovedByUser)
         // The planner leaves the time of the fixed suggestion alone and plans the others around it.

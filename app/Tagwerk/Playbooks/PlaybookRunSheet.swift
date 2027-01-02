@@ -15,6 +15,8 @@ struct PlaybookRunSheet: View {
     @State private var locked = false
     @State private var undo: TaskBatchUndoPreview?
     @State private var matching: ConfirmedTaskBatch.Step?
+    @AccessibilityFocusState private var approvalFocus: UUID?
+    @State private var requestedFocus: UUID?
     @AccessibilityFocusState private var statusFocused: Bool
 
     init(review: PlaybookReview) {
@@ -50,6 +52,13 @@ struct PlaybookRunSheet: View {
                                     WrappingToggle("Übertragung freigeben", isOn: selected([step.id]))
                                         .accessibilityLabel("Übertragung von „\(step.title)“ freigeben")
                                         .accessibilityIdentifier("playbooks.release")
+                                        .accessibilityFocused($approvalFocus, equals: step.id)
+                                        .id(step.id)
+                                        .task(id: requestedFocus) {
+                                            guard requestedFocus == step.id else { return }
+                                            approvalFocus = step.id
+                                            requestedFocus = nil
+                                        }
                                 }
                             }
                         }
@@ -57,6 +66,7 @@ struct PlaybookRunSheet: View {
                             if let record {
                                 actions(record)
                             } else if let review {
+                                approvals(review, reader: reader)
                                 Button { start(review) } label: {
                                     FormActionLabel("Aufgaben verbindlich anlegen", systemImage: "checkmark.circle")
                                 }
@@ -107,6 +117,25 @@ struct PlaybookRunSheet: View {
                         matching = nil
                     }
                 }
+            }
+        }
+    }
+
+    @ViewBuilder private func approvals(_ review: PlaybookReview, reader: ScrollViewProxy) -> some View {
+        let external = review.external
+        if !external.isEmpty {
+            Text("\(selection.intersection(external).count) von \(external.count) Übertragungen freigegeben")
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("playbooks.approvedCount")
+            if let first = review.batch.steps.first(where: { external.contains($0.id) && !selection.contains($0.id) }) {
+                Button {
+                    requestedFocus = first.id
+                    reader.scrollTo(first.id, anchor: .center)
+                } label: {
+                    FormActionLabel("Zur offenen Freigabe", systemImage: "arrow.up")
+                }
+                .accessibilityIdentifier("playbooks.findApproval")
             }
         }
     }

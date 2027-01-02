@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct CounterPage: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
     @Query(sort: \CounterRecord.created) private var records: [CounterRecord]
     @AppStorage("counter.selection") private var selection = ""
@@ -64,10 +65,11 @@ struct CounterPage: View {
                         }
                     }
             }
-            .sheet(item: $editor) { form($0) }
+            .modifier(UITestAppearance())
+            .sheet(item: $editor) { form($0).modifier(UITestAppearance()) }
             .alert("Speichern fehlgeschlagen", isPresented: $failed) { Button("OK") {} }
         }
-        .sheet(item: Binding(get: { panel == nil ? editor : nil }, set: { editor = $0 })) { form($0) }
+        .sheet(item: Binding(get: { panel == nil ? editor : nil }, set: { editor = $0 })) { form($0).modifier(UITestAppearance()) }
         .alert("Speichern fehlgeschlagen", isPresented: $failed) { Button("OK") {} }
         .onChange(of: current?.id) {
             reset = false
@@ -146,15 +148,14 @@ struct CounterPage: View {
     }
 
     private func actions(_ counter: CounterRecord, total: String, last: CounterRow?) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: size.isAccessibilitySize ? 1 : 4)
-        return LazyVGrid(columns: columns, spacing: 4) {
+        ActionGridLayout(gap: 4, maximumColumns: size.isAccessibilitySize ? 1 : 4) {
             Button {
                 _ = perform { try store.undo(counter) }
             } label: { tool("Rückgängig", "arrow.uturn.backward") }
             .disabled(last == nil).accessibilityIdentifier("counter.undo")
             Button {
                 editor = Editor(.snapshot, row: CounterRow(.snapshot, owner: counter.id, amount: total))
-            } label: { tool("Speichern", "bookmark") }
+            } label: { tool("Zwischenstand", "bookmark") }
             .accessibilityIdentifier("counter.save")
             Button { panel = .history } label: { tool("Verlauf", "clock.arrow.circlepath") }
                 .accessibilityIdentifier("counter.history")
@@ -172,7 +173,7 @@ struct CounterPage: View {
 
     private func tool(_ title: LocalizedStringKey, _ symbol: String) -> some View {
         VStack {
-            Image(systemName: symbol)
+            Image(systemName: symbol).accessibilityHidden(true)
             Text(title).font(.caption).fixedSize(horizontal: false, vertical: true)
         }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
     }
@@ -187,13 +188,22 @@ struct CounterPage: View {
                             selection = item.id.uuidString
                             panel = nil
                         } label: {
-                            VStack(alignment: .leading) {
-                                Text(verbatim: item.label).font(.headline)
-                                Text(verbatim: CounterNumber.grouped(CounterRow.sum(CounterRow.active(events(item.id)))))
-                                    .foregroundStyle(.secondaryText)
-                            }
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(verbatim: item.label).font(.headline).foregroundStyle(.primary)
+                                    Text(verbatim: CounterNumber.grouped(CounterRow.sum(CounterRow.active(events(item.id)))))
+                                        .foregroundStyle(.secondaryText)
+                                }
+                                Spacer()
+                                if item.id == counter.id {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(Color.accentColor)
+                                        .accessibilityHidden(true)
+                                }
+                            }.contentShape(Rectangle())
                         }
                         .accessibilityAddTraits(item.id == counter.id ? .isSelected : [])
+                        .accessibilityIdentifier("counter.option")
                     }
                     createButton
                     Section {
@@ -210,10 +220,20 @@ struct CounterPage: View {
             case .history:
                 List {
                     Button("Jahresübersicht", systemImage: "chart.bar") { panel = .year }
-                    ForEach(events(counter.id).reversed()) { row in
-                        if row.kind == .tap {
-                            Button { editor = Editor(.edit, row: row) } label: { entry(row) }
-                        } else { entry(row) }
+                    let groups = CounterHistoryGroup.newestFirst(events(counter.id))
+                    if groups.isEmpty {
+                        Text("Noch keine Einträge").foregroundStyle(.secondaryText)
+                    }
+                    ForEach(groups) { group in
+                        Section {
+                            ForEach(group.rows) { row in
+                                if row.kind == .tap {
+                                    Button { editor = Editor(.edit, row: row) } label: { entry(row) }
+                                } else { entry(row) }
+                            }
+                        } header: {
+                            Text(verbatim: group.title(locale: locale))
+                        }
                     }
                 }.navigationTitle("Verlauf")
             case .year:
@@ -225,9 +245,9 @@ struct CounterPage: View {
 
     private func entry(_ row: CounterRow) -> some View {
         VStack(alignment: .leading) {
-            Text(verbatim: row.day + " · " + row.time).font(.caption).foregroundStyle(.secondaryText)
+            Text(verbatim: row.time).font(.caption).foregroundStyle(.secondaryText)
             if row.kind == .reset { Text("Zurückgesetzt") }
-            if row.kind == .snapshot { Text(verbatim: row.label).bold() }
+            if row.kind == .snapshot { Text("Zwischenstand: \(row.label)").bold() }
             if row.corrected { Text("Korrigiert").font(.caption) }
             Text(verbatim: (row.kind == .tap ? "+" : "") + CounterNumber.grouped(row.amount))
         }.frame(minHeight: 44).accessibilityElement(children: .combine)
@@ -387,9 +407,9 @@ private struct CounterEditor: View {
             .navigationTitle(draft.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern") { submit() }.accessibilityIdentifier("counter.commit")
+                    SheetToolbarButton(.save) { submit() }.accessibilityIdentifier("counter.commit")
                 }
             }
             .onAppear {

@@ -4,7 +4,8 @@ import XCTest
 final class MainTabLayoutUITests: UITestCase {
     override var extraLaunchArguments: [String] {
         let large = name.contains("LargestText") ? ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] : []
-        return Self.morningClockArguments + large
+        let language = name.contains("English") ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"] : []
+        return Self.morningClockArguments + large + language
     }
 
     private func inspectTabs(large: Bool) throws {
@@ -54,36 +55,7 @@ final class MainTabLayoutUITests: UITestCase {
                     XCTAssertTrue(action.isHittable, "Task action not reachable: \(label)")
                     XCTAssertFalse(action.frame.intersects(titleFrame), "The title covers \(label)")
                 }
-                bar.buttons["Auswählen"].firstMatch.tap()
-                let done = bar.buttons["Fertig"].firstMatch
-                XCTAssertTrue(done.fastWaitForExistence(timeout: Self.timeout))
-                XCTAssertTrue(bar.buttons["Alle"].firstMatch.isHittable)
-                let task = "Bericht überarbeiten"
-                let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(task)].firstMatch
-                let complete = app.descendants(matching: .any)[AccessibilityID.Tasks.completion(task)].firstMatch
-                let count = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
-                XCTAssertTrue(count.fastWaitForExistence(timeout: Self.timeout))
-                let footerTop = count.frame.minY - 8 // Top padding of the empty selection bar.
-                // At AX5 the title can still be tappable after its top-aligned checkmark has scrolled behind the bar.
-                guard reveal(row, bounds: { (bar.frame.maxY, footerTop) }) else { return }
-                eventually("Selection and completion need distinct, reachable targets") {
-                    row.exists && complete.exists && row.isHittable && complete.isHittable && row.frame.maxX <= complete.frame.minX
-                }
-                XCTAssertGreaterThanOrEqual(complete.frame.minY, bar.frame.maxY)
-                XCTAssertLessThanOrEqual(complete.frame.maxY, footerTop)
-                XCTAssertGreaterThanOrEqual(complete.frame.width, Self.minimumTapTarget)
-                XCTAssertGreaterThanOrEqual(complete.frame.height, Self.minimumTapTarget)
-                let actions = app.buttons["Aktionen"].firstMatch
-                XCTAssertFalse(actions.exists)
-                try Self.exportLayout(app, screen: prefix + "Aufgaben auswählen")
-                row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                eventually("Tapping the title should select the task and reveal its actions") {
-                    count.exists && count.label.hasPrefix("1 ausgewählt") && actions.exists && actions.isHittable
-                }
-                XCTAssertFalse(app.buttons["Rückgängig"].firstMatch.exists)
-                try Self.exportLayout(app, screen: prefix + "Eine Aufgabe ausgewählt")
-                done.tap()
-                XCTAssertTrue(bar.buttons["Auswählen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+                try inspectSelection(large: large, english: false, prefix: prefix, bar: bar)
             }
             if large && title == "Aufgaben" {
                 if !control.exists || !control.isHittable || control.frame.minY < bar.frame.maxY {
@@ -122,6 +94,54 @@ final class MainTabLayoutUITests: UITestCase {
                 }, "The calendar decision must be visible together with its question")
             }
         }
+    }
+
+    private func inspectSelection(large: Bool, english: Bool, prefix: String, bar: XCUIElement) throws {
+        let select = bar.buttons[english ? "Select" : "Auswählen"].firstMatch
+        select.tap()
+        let done = bar.buttons[english ? "Done" : "Fertig"].firstMatch
+        let all = bar.buttons[english ? "All" : "Alle"].firstMatch
+        XCTAssertTrue(done.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(all.isHittable)
+        let task = "Bericht überarbeiten"
+        let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(task)].firstMatch
+        let complete = app.descendants(matching: .any)[AccessibilityID.Tasks.completion(task)].firstMatch
+        let count = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
+        XCTAssertTrue(count.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(count.label.hasPrefix(english ? "0 selected" : "0 ausgewählt"), count.label)
+        let bounds = { (bar.frame.maxY, count.frame.minY - 8) }
+        guard reveal(complete, bounds: bounds) else { return }
+        XCTAssertEqual(complete.label, english ? "Complete “Bericht überarbeiten”" : "„Bericht überarbeiten“ erledigen")
+        XCTAssertGreaterThanOrEqual(complete.frame.width, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(complete.frame.height, Self.minimumTapTarget)
+        XCTAssertLessThanOrEqual(complete.frame.maxX, app.frame.maxX)
+        guard reveal(row, bounds: bounds) else { return }
+        if large {
+            XCTAssertLessThanOrEqual(row.frame.maxY, complete.frame.minY)
+        } else {
+            XCTAssertFalse(row.frame.intersects(complete.frame))
+        }
+        let actions = app.buttons[english ? "Actions" : "Aktionen"].firstMatch
+        XCTAssertFalse(actions.exists)
+        try Self.exportLayout(app, screen: prefix + "Aufgaben auswählen")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        eventually("Tapping the title should select the task and reveal its actions") {
+            count.label.hasPrefix(english ? "1 selected" : "1 ausgewählt") && actions.exists && actions.isHittable
+        }
+        XCTAssertFalse(app.buttons[english ? "Undo" : "Rückgängig"].firstMatch.exists)
+        try Self.exportLayout(app, screen: prefix + "Eine Aufgabe ausgewählt")
+        all.tap()
+        eventually("The bulk selection must contain several tasks") {
+            (Int(count.label.split(separator: " ").first ?? "") ?? 0) > 1
+        }
+        try Self.exportLayout(app, screen: prefix + "Mehrere Aufgaben ausgewählt")
+        done.tap()
+        XCTAssertTrue(select.fastWaitForExistence(timeout: Self.timeout))
+    }
+
+    func testEnglishSelectionAtLargestText() throws {
+        tab("Tasks")
+        try inspectSelection(large: true, english: true, prefix: "AX5 English ", bar: app.navigationBars["Tasks"].firstMatch)
     }
 
     func testMainTabs() throws { try inspectTabs(large: false) }

@@ -4,32 +4,22 @@ import TagwerkCore
 struct BookSearchResult: Identifiable {
     enum Status { case active, paused, finished }
 
-    struct Chapter: Identifiable {
-        let title: String
-        let pages: ClosedRange<Int>
-        var id: Int { pages.lowerBound }
-    }
-
     let id: String
     let title: String
     let status: Status
-    let titlePages: ClosedRange<Int>?
-    let chapters: [Chapter]
+    let titleHit: BookSearchItem?
+    let chapters: [BookSearchItem]
 
-    static func matches(in books: [ReadingBook], activeID: String?, query: String) -> [Self] {
+    static func matches(in books: [ReadingBook], activeIDs: Set<String>, query: String) -> [Self] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return [] }
         return books.compactMap { book in
-            guard let ranges = book.schedule?.chapters, let first = ranges.first else { return nil }
-            let titleMatches = book.title.localizedStandardContains(term)
-            let chapters = zip(book.chapters, ranges).compactMap { chapter, pages -> Chapter? in
-                guard chapter.title.localizedStandardContains(term) else { return nil }
-                return Chapter(title: chapter.title, pages: pages)
-            }
-            guard titleMatches || !chapters.isEmpty else { return nil }
-            let status: Status = book.position.read >= book.last ? .finished : (book.id == activeID ? .active : .paused)
-            return Self(id: book.id, title: book.title, status: status,
-                        titlePages: titleMatches ? first.lowerBound...book.last : nil, chapters: chapters)
+            let items = book.searchItems
+            let titleHit = items.first.flatMap { $0.title.localizedStandardContains(term) ? $0 : nil }
+            let chapters = items.dropFirst().filter { $0.title.localizedStandardContains(term) }
+            guard titleHit != nil || !chapters.isEmpty else { return nil }
+            let status: Status = book.position.read >= book.last ? .finished : (activeIDs.contains(book.id) ? .active : .paused)
+            return Self(id: book.id, title: book.title, status: status, titleHit: titleHit, chapters: chapters)
         }
     }
 }

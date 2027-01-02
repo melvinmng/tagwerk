@@ -6,6 +6,8 @@ struct SearchBookLabel: View {
     let item: BookSearchItem
     var ranges: [Range<String.Index>] = []
 
+    var showsContext = true
+
     private var spokenPages: String {
         if item.pages.lowerBound == item.pages.upperBound {
             return String(localized: "Seite \(item.pages.lowerBound)")
@@ -18,7 +20,7 @@ struct SearchBookLabel: View {
         let context = item.chapterID == nil ? kind : kind + " · " + item.bookTitle
         VStack(alignment: .leading, spacing: 4) {
             Text(SearchTexts.highlighted(item.title, ranges: ranges)).font(.headline)
-            Text(context).font(.subheadline)
+            if showsContext { Text(context).font(.subheadline) }
             Text(bookPages(item.pages)).font(.footnote).foregroundStyle(.secondaryText)
         }
         .multilineTextAlignment(.leading)

@@ -102,6 +102,45 @@ final class DayPlannerHistoryUITests: DayPlannerUITestCase {
 }
 
 final class DayPlannerUITests: DayPlannerUITestCase {
+    override var extraLaunchArguments: [String] {
+        name.contains("ZeroBlocks") ? Self.plannerDayArguments.map { $0 == "08:30" ? "23:50" : $0 }
+                                    : Self.plannerDayArguments
+    }
+
+    func testZeroBlocksCannotBeApplied() {
+        openPlannerDay()
+        planTheDay()
+        XCTAssertEqual(applyButton.label, "Anwenden (0)")
+        XCTAssertFalse(applyButton.isEnabled)
+    }
+
+    func testChangedBasisOffersRecalculationBeforeApplyingTheOriginalPreview() throws {
+        openPlannerDay()
+        planTheDay()
+        let warning = element(AccessibilityID.DayPlanner.outdated)
+        let recalculate = app.buttons[AccessibilityID.DayPlanner.recompute].firstMatch
+        let discard = app.buttons[AccessibilityID.DayPlanner.discard].firstMatch
+        XCTAssertFalse(warning.exists)
+        XCTAssertFalse(recalculate.exists)
+        let original = applyButton.label
+        enableMovement()
+        tab("Planen")
+        guard revealInDayView(recalculate) else { return }
+        XCTAssertTrue(warning.label.contains("Grundlage geändert"))
+        XCTAssertTrue(warning.label.contains("Die Vorschau enthält diese Änderung noch nicht."))
+        XCTAssertEqual(applyButton.label, original)
+        XCTAssertTrue(applyButton.isEnabled)
+        XCTAssertTrue(discard.isEnabled)
+        XCTAssertLessThanOrEqual(warning.frame.maxY, recalculate.frame.minY + 1)
+        XCTAssertLessThanOrEqual(recalculate.frame.maxY, applyButton.frame.minY + 1)
+        XCTAssertEqual(applyButton.frame.width, discard.frame.width, accuracy: 1)
+        try Self.exportLayout(app, screen: "Planen › Grundlage geändert")
+        recalculate.tap()
+        waitUntilGone(warning)
+        XCTAssertFalse(element(AccessibilityID.DayPlanner.applied).exists)
+        XCTAssertTrue(element(AccessibilityID.DayPlanner.preview).exists)
+    }
+
     private func enableMovement() {
         tab("Einstellungen")
         openSettingsRow("Tagesplaner", fromTop: false)

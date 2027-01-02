@@ -56,6 +56,71 @@ final class BooksUITests: UITestCase {
         XCTFail("Could not reveal the complete book row: \(element)")
     }
 
+    func testParallelLibraryTitleOpensFullRange() {
+        openBooks()
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("Alpenlicht\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        let hit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'books.search.'")).firstMatch
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(hit.label, "Buch, Alpenlicht, Seiten 1 bis 4")
+        hit.tap()
+        let detail = app.descendants(matching: .any)["search.book.target"].firstMatch
+        XCTAssertTrue(detail.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(detail.label, "Buch, Alpenlicht, Seiten 1 bis 4")
+        tapButton("Schließen")
+        waitUntilGone(detail)
+        XCTAssertEqual(field.value as? String, "Alpenlicht")
+        XCTAssertTrue(hit.isHittable)
+    }
+
+    func testParallelLibraryChapterSearchPreservesQueryAndPausedPlanAX5() {
+        openBooks()
+        action("adjust", book: "Alpenlicht").tap()
+        action("pause", book: "Alpenlicht").tap()
+        let field = adaptiveListSearchField
+        field.tap()
+        field.typeText("Rückweg\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        for (index, book) in ["Alpenlicht", "Blaue See"].enumerated() {
+            let label = "Kapitel · \(book), Rückweg, Seiten 3 bis 4"
+            let hit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'books.search.' AND label == %@", label)).firstMatch
+            revealBookRow(hit, above: false)
+            hit.tap()
+            let detail = app.descendants(matching: .any)["search.book.target"].firstMatch
+            XCTAssertTrue(detail.fastWaitForExistence(timeout: Self.timeout))
+            XCTAssertEqual(detail.label, label)
+            XCTAssertTrue(app.staticTexts[index == 0 ? "Pausiert" : "Aktiv"].exists)
+            XCTAssertFalse(app.buttons["books.reader.close"].exists)
+            tapButton("Schließen")
+            waitUntilGone(detail)
+            XCTAssertEqual(field.value as? String, "Rückweg")
+            XCTAssertTrue(hit.isHittable)
+        }
+        tapButton("Suche leeren")
+        _ = action("read", book: "Blaue See")
+        _ = action("resume", book: "Alpenlicht")
+    }
+
+    func testParallelPlanControlsExpandIndependently() {
+        openBooks()
+        let first = action("adjust", book: "Alpenlicht")
+        let firstID = String(first.identifier.dropFirst("books.adjust.".count))
+        XCTAssertFalse(app.buttons["books.shift." + firstID].exists)
+        first.tap()
+        _ = action("shift", book: "Alpenlicht")
+        let second = action("adjust", book: "Blaue See")
+        let secondID = String(second.identifier.dropFirst("books.adjust.".count))
+        XCTAssertFalse(app.buttons["books.shift." + secondID].exists)
+        second.tap()
+        _ = action("redistribute", book: "Blaue See")
+        action("adjust", book: "Alpenlicht", above: true).tap()
+        XCTAssertFalse(app.buttons["books.shift." + firstID].exists)
+        _ = action("shift", book: "Blaue See")
+    }
+
     func testParallelGlobalBookSearchOpensPlannedRange() {
         openSearch(typing: "Alpenlicht\n")
         let hit = app.buttons["search.book"].firstMatch
@@ -331,6 +396,7 @@ final class BooksUITests: UITestCase {
 
     func testMinuteGoalPreservesPagesAndSavesTheTypedBudget() {
         openBooks()
+        action("adjust", book: "Island").tap()
         action("redistribute", book: "Island").tap()
         let picker = app.buttons["books.goal"].firstMatch
         XCTAssertTrue(picker.fastWaitForExistence(timeout: Self.timeout))
@@ -357,6 +423,7 @@ final class BooksUITests: UITestCase {
     func testParallelPauseAndResumeKeepBothEveningSessions() {
         openBooks()
         XCTAssertTrue(app.switches["books.evening"].firstMatch.waitForExistence(timeout: Self.timeout))
+        action("adjust", book: "Alpenlicht").tap()
         action("pause", book: "Alpenlicht").tap()
         action("resume", book: "Alpenlicht").tap()
         app.navigationBars["Bücher"].buttons.firstMatch.tap()

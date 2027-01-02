@@ -23,7 +23,7 @@ final class DecisionReviewUITests: UITestCase {
     private func openModule() {
         tab("Plugins")
         tapRow("plugins.decisions")
-        XCTAssertTrue(app.buttons["decision.create"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(app.buttons["decision.create"].firstMatch, towardsTopWhileAbsent: false, what: "New decision")
     }
 
     private func tapRow(_ id: String) {
@@ -65,6 +65,7 @@ final class DecisionReviewUITests: UITestCase {
         let due = app.buttons["decision.due"].firstMatch
         XCTAssertTrue(due.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(due.label.contains("Testweg"))
+        XCTAssertFalse(app.buttons["decision.example"].exists)
         tapRow("decision.due")
         tapRow("decision.review")
         tapRow("decision.miss")
@@ -85,7 +86,20 @@ final class DecisionReviewUITests: UITestCase {
         XCTAssertFalse(app.buttons["decision.review"].exists)
         tapRow("decision.delete")
         tapButton("Endgültig löschen")
-        XCTAssertTrue(app.staticTexts["Noch keine Entscheidungen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["decision.example"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+    }
+
+    func testEmptyExampleIsCollapsedAndDoesNotCreateACard() throws {
+        openModule()
+        XCTAssertFalse(app.staticTexts["Rad oder Bus?"].exists)
+        XCTAssertFalse(app.staticTexts["Kalibrierung"].exists)
+        try Self.exportLayout(app, screen: "Decisions › Empty history")
+        tapRow("decision.example")
+        let result = app.staticTexts["Rückblick am Freitag"].firstMatch
+        scrollTo(result)
+        XCTAssertTrue(result.exists)
+        try AuditAllowlist.audit(app, screen: "Decision example", for: [.textClipped])
+        XCTAssertFalse(app.buttons["decision.history"].exists)
     }
 
     func testBackgroundAndFailedUnlockConcealDraftUntilSuccessfulCheck() {
@@ -111,6 +125,7 @@ final class DecisionReviewUITests: UITestCase {
         tapButton("decision.lock")
         XCTAssertTrue(unlock.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(field.exists)
+        XCTAssertFalse(app.buttons["decision.example"].exists)
     }
 
     func testFinanceSelectionNeverUsesSavedNamesOrAmounts() {

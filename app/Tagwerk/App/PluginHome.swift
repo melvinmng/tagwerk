@@ -3,6 +3,10 @@ import TagwerkCore
 
 struct PluginHome: View {
     @Environment(AppEnvironment.self) private var environment
+    private func manageModules() {
+        environment.openSettings(SettingsTarget(path: SettingsDestination.modules.path, anchor: nil))
+    }
+
     var body: some View {
         NavigationStack(path: Bindable(environment).pluginPath) {
             List {
@@ -12,19 +16,19 @@ struct PluginHome: View {
                 }
                 TasksEntrySection(plugins: true)
                 Section {
-                    Button {
-                        environment.openSettings(SettingsTarget(path: SettingsDestination.modules.path, anchor: nil))
-                    } label: {
+                    Button(action: manageModules) {
                         HStack(spacing: 12) {
                             Image(systemName: "slider.horizontal.3")
                                 .foregroundStyle(.tint)
                                 .accessibilityHidden(true)
-                            Text("Module verwalten")
-                                .foregroundStyle(.primary)
-                            Spacer(minLength: 0)
-                            Text(verbatim: String(localized: "\(environment.modules.enabledCount) von \(AppModule.allCases.count)"))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondaryText)
+                            AdaptiveValueRow {
+                                Text("Module verwalten").foregroundStyle(.primary)
+                            } value: {
+                                Text("\(environment.modules.enabledCount) von \(AppModule.allCases.count) Modulen aktiv")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         .contentShape(Rectangle())
                     }
@@ -38,7 +42,15 @@ struct PluginHome: View {
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
             .scrollEdgeEffectStyle(.hard, for: .top)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { SearchButton() } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Module verwalten", systemImage: "slider.horizontal.3", action: manageModules)
+                        .labelStyle(.iconOnly)
+                        .accessibilityShowsLargeContentViewer()
+                        .accessibilityIdentifier("plugins.modulesShortcut")
+                }
+                ToolbarItem(placement: .topBarTrailing) { SearchButton() }
+            }
             .navigationDestination(for: TasksDestination.self) { DestinationPage(destination: $0) }
             .task {
                 if environment.modules.isEnabled(.shopping) {

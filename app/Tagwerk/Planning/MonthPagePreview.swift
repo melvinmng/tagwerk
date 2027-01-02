@@ -45,9 +45,9 @@ struct MonthDateCell: View {
             VStack(spacing: 2) {
                 if let plan {
                     HStack(spacing: 3) {
-                        if hasDeadline { Image(systemName: "flag.fill").foregroundStyle(.redText) }
+                        if hasDeadline { MonthSymbol.deadline.icon }
                         if !plan.suggestions.isEmpty {
-                            Image(systemName: suggestionSymbol(plan)).foregroundStyle(.assistantAccent)
+                            MonthSymbol.suggestion(for: plan).icon
                         }
                     }
                     .font(.system(size: 10, weight: .semibold))
@@ -62,16 +62,47 @@ struct MonthDateCell: View {
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, minHeight: 48)
         .contentShape(Rectangle())
-        .background(selected ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 10))
-        .overlay {
-            if today { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 2) }
+        .modifier(MonthDateHighlight(today: today, selected: selected))
+    }
+}
+
+struct MonthDateHighlight: ViewModifier {
+    let today: Bool
+    let selected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .background(selected ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 10))
+            .overlay {
+                if today { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 2) }
+            }
+    }
+}
+
+enum MonthSymbol: String, CaseIterable {
+    case deadline = "flag.fill"
+    case dayChange = "clock.badge"
+    case move = "arrow.uturn.right"
+    case proposal = "sparkles"
+
+    var icon: some View {
+        Image(systemName: rawValue)
+            .foregroundStyle(self == .deadline ? Color.redText : Color.assistantAccent)
+    }
+
+    var caption: LocalizedStringKey {
+        switch self {
+        case .deadline: "Deadline"
+        case .dayChange: "Vorschlag für andere Arbeitszeiten"
+        case .move: "Vorschlag zum Verschieben"
+        case .proposal: "Planungsvorschlag"
         }
     }
 
-    private func suggestionSymbol(_ plan: DayPlan) -> String {
-        if plan.suggestions.contains(where: { $0.kind == .dayChange }) { return "clock.badge" }
-        if plan.suggestions.contains(where: { $0.kind == .move }) { return "arrow.uturn.right" }
-        return "sparkles"
+    static func suggestion(for plan: DayPlan) -> Self {
+        if plan.suggestions.contains(where: { $0.kind == .dayChange }) { return .dayChange }
+        if plan.suggestions.contains(where: { $0.kind == .move }) { return .move }
+        return .proposal
     }
 }
 
