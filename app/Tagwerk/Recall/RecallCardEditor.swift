@@ -107,7 +107,7 @@ private struct RecallDraftForm: View {
                         }
                         Button("Quelle öffnen") { opening = true }
                             .accessibilityIdentifier("recall.openSource")
-                        if source == nil && environment.recall.canDetach(reference) {
+                        if source == nil && card?.learning?.occlusion == nil && environment.recall.canDetach(reference) {
                             Button("Quelle entfernen") {
                                 guard environment.recall.canDetach(reference) else {
                                     failure = recallMessage(RecallStore.Failure.sourceUnavailable)

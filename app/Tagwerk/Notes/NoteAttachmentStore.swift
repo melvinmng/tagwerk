@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import Observation
 import OSLog
 import PDFKit
 import SwiftData
@@ -11,6 +12,7 @@ import UniformTypeIdentifiers
 /// device (`Application Support/NoteAttachments/<id>.<ext>`, written with complete file protection). The file operations are also used
 /// by backup and by the optional private iCloud sync.
 @MainActor
+@Observable
 final class NoteAttachmentStore {
     /// The largest file that can be attached.
     static let maximumFileBytes = 25 * 1024 * 1024
@@ -321,7 +323,7 @@ final class NoteAttachmentStore {
 
     private let thumbnails = NSCache<NSString, UIImage>()
     /// How often the bytes of an attachment were replaced in this session; it goes into the address of the picture on the page.
-    private var versions: [UUID: Int] = [:]
+    @ObservationIgnored private var versions: [UUID: Int] = [:]
 
     /// A small picture of an attachment for a list card; read through ImageIO, so the full picture is never decoded. For a
     /// PDF it is the first page.

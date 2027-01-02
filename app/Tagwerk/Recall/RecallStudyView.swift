@@ -67,6 +67,7 @@ struct RecallStudyView: View {
 }
 
 private struct RecallStudyCard: View {
+    @Environment(AppEnvironment.self) private var environment
     let card: RecallCard
     let session: RecallSession
     let rate: (RecallRating, Int) -> Void
@@ -76,6 +77,23 @@ private struct RecallStudyCard: View {
     @AccessibilityFocusState private var focused: Bool
 
     var body: some View {
+        if let value = card.learning?.occlusion {
+            if let source = card.source,
+               let image = RecallSources.Lookup(environment.recall.sources).image(
+                   LearningImage(source: source, attachmentID: value.attachmentID, digest: value.digest)) {
+                study {
+                    LearningMaskedImage(image: image, masks: value.masks, target: value.targetID,
+                                        hideAll: value.hideAll, revealed: flipped)
+                }
+            } else {
+                ContentUnavailableView("No accessible image", systemImage: "photo.badge.exclamationmark")
+            }
+        } else {
+            study { EmptyView() }
+        }
+    }
+
+    private func study<Media: View>(@ViewBuilder media: () -> Media) -> some View {
         List {
             if session.filter != .everything {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -87,6 +105,7 @@ private struct RecallStudyCard: View {
                 Text(verbatim: path.joined(separator: " › ")).font(.subheadline).foregroundStyle(.secondaryText)
             }
             Section {
+                media()
                 Text(verbatim: flipped ? card.back : card.front)
                     .font(.title2)
                     .fixedSize(horizontal: false, vertical: true)

@@ -43,6 +43,7 @@ struct NoteEditorView: View {
     @State var failureText: String?
     @State var isMovingNote = false
     @State var isAddingToShopping = false
+    @State var showsLearningMedia = false
     @State var showsLearningOutline = false
     @State var recallProposal: RecallNoteProposal?
     @State var translation: RecipeTranslationModel?
@@ -188,6 +189,9 @@ struct NoteEditorView: View {
                                                                 onTableFinished: finishTable, onEditTableAsText: { beginEditing(atLine: $0) }))
             .checkboxTask($checkboxTask, model: environment.taskList, isCurrent: isCurrentCheckboxTask, onCreated: markCheckboxAsTask)
             .alert(notice ?? "", isPresented: noticeBinding) { Button("OK", role: .cancel) {} }
+            .sheet(isPresented: $showsLearningMedia) {
+                LearningMediaEditor(noteID: noteID)
+            }
             .sheet(isPresented: $showsLearningOutline) {
                 LearningOutlineEditor(noteID: noteID)
             }
@@ -262,7 +266,8 @@ struct NoteEditorView: View {
                 guard isLoaded, !wasDeleted else { return }
                 let ready = synchronize(.save, leaving: true)
                 // A cover or picker can make the editor disappear briefly.
-                guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting, !isMovingNote, !showsLearningOutline, recallProposal == nil else { return }
+                guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting, !isMovingNote,
+                      !showsLearningOutline, !showsLearningMedia, recallProposal == nil else { return }
                 imports.cancelAll()
                 if ready { store.finishEditing(noteID) }
             }
@@ -309,6 +314,7 @@ struct NoteEditorView: View {
         isMovingNote = false
         isAddingToShopping = false
         translation = nil
+        showsLearningMedia = false
         showsLearningOutline = false
         recallProposal = nil
         checkboxTask = nil

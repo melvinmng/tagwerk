@@ -45,7 +45,7 @@ struct RecallSession {
         var sibling: RecallCard?
         for card in library.cards where inScope(card) && (filter == .everything || card.isDue(on: day)) && !reviewed.contains(card.id) {
             if filter == .unseen && !card.reviews.isEmpty || filter == .reviews && card.reviews.isEmpty { continue }
-            if let group = card.learning?.prompt?.blockID, recentGroups.contains(group) {
+            if let group = card.learning?.siblingGroupID, recentGroups.contains(group) {
                 if sibling == nil { sibling = card }
             } else {
                 return card
@@ -65,7 +65,7 @@ struct RecallSession {
         if event.rating == .again {
             retries.append(Retry(cardID: card.id, eventID: event.id, readyAfter: events.count + 3))
         }
-        recentGroups.append(card.learning?.prompt?.blockID)
+        recentGroups.append(card.learning?.siblingGroupID)
         if recentGroups.count > 3 { recentGroups.removeFirst() }
     }
 }

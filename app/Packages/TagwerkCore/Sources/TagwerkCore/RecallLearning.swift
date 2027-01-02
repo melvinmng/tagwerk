@@ -8,15 +8,19 @@ public struct RecallLearning: Codable, Equatable, Sendable {
     public var retentionPercent: Int
     public var suspended: Bool
     public var prompt: LearningPrompt?
+    public var occlusion: RecallOcclusion?
+    public var siblingGroupID: UUID? { prompt?.blockID ?? occlusion?.attachmentID }
     public var importBatchID: UUID?
     public var externalID: String?
 
     public init(scheduler: Scheduler = .fsrs6, retentionPercent: Int = 90, suspended: Bool = false,
-                prompt: LearningPrompt? = nil, importBatchID: UUID? = nil, externalID: String? = nil) {
+                prompt: LearningPrompt? = nil, occlusion: RecallOcclusion? = nil,
+                importBatchID: UUID? = nil, externalID: String? = nil) {
         self.scheduler = scheduler
         self.retentionPercent = retentionPercent
         self.suspended = suspended
         self.prompt = prompt
+        self.occlusion = occlusion
         self.importBatchID = importBatchID
         self.externalID = externalID
     }
@@ -24,6 +28,11 @@ public struct RecallLearning: Codable, Equatable, Sendable {
     func validate(front: String, back: String, source: RecallSource?) throws {
         guard (1...99).contains(retentionPercent), externalID?.isEmpty != true else {
             throw RecallLibraryError.invalidLearningData
+        }
+        if let occlusion {
+            guard prompt == nil, source?.kind == .note, source?.page == nil, occlusion.valid else {
+                throw RecallLibraryError.invalidLearningData
+            }
         }
         if let prompt {
             guard source?.kind == .note, source?.page == nil,

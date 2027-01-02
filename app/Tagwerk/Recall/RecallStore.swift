@@ -90,7 +90,7 @@ final class RecallStore {
             guard library.decks.contains(expected), library.cards.filter({ $0.deckID == expected.id }) == cards
             else { throw Failure.changed }
             let lookup = RecallSources.Lookup(sources)
-            for card in cards { try lookup.requireAccess(card.source) }
+            for card in cards { try lookup.requireAccess(to: card) }
             archive.decks.removeAll { $0.id == expected.id }
             archive.cards.removeAll { $0.deckID == expected.id }
         }
@@ -99,6 +99,7 @@ final class RecallStore {
     @discardableResult
     func createCard(deckID: UUID, front: String, back: String, source: RecallSource? = nil,
                     learning: RecallLearning = RecallLearning()) throws -> UUID {
+        guard learning.occlusion == nil else { throw RecallLibraryError.invalidLearningData }
         try RecallSources.Lookup(sources).requireAccess(source)
         return try change { archive, _ in
             let position = (archive.cards.map(\.position).max() ?? -1) + 1
@@ -106,6 +107,26 @@ final class RecallStore {
             archive.cards.append(try RecallCardBackup(id: id, position: position, deckID: deckID,
                                                        front: front, back: back, source: source, reviews: [], learning: learning))
             return id
+        }
+    }
+
+    /// All siblings enter the archive in one save, after a fresh check of the selected bytes.
+    func saveMasks(_ items: [LearningMask], on selection: LearningImage, deckID: UUID, hideAll: Bool) throws {
+        try change { archive, library in
+            guard library.decks.contains(where: { $0.id == deckID }) else { throw Failure.changed }
+            guard RecallSources.Lookup(sources).image(selection) != nil else { throw Failure.sourceUnavailable }
+            let masks = items.map(\.rect)
+            guard RecallOcclusion.accepts(masks) else { throw RecallLibraryError.invalidLearningData }
+            var position = archive.cards.map(\.position).max() ?? -1
+            for item in items {
+                guard position < Int.max - 1 else { throw RecallArchive.Failure.invalidPosition }
+                position += 1
+                let value = RecallOcclusion(attachmentID: selection.attachmentID, digest: selection.digest,
+                                            masks: masks, targetID: item.id, hideAll: hideAll)
+                archive.cards.append(try RecallCardBackup(id: UUID(), position: position, deckID: deckID,
+                    front: item.front, back: item.back, source: selection.source, reviews: [],
+                    learning: RecallLearning(occlusion: value)))
+            }
         }
     }
 
@@ -119,6 +140,7 @@ final class RecallStore {
             try check(expected, in: library)
             // Detaching or replacing a protected reference must not turn its text into a plain export.
             if expected.source != source {
+                guard expected.learning?.occlusion == nil else { throw Failure.sourceUnavailable }
                 try RecallSources.Lookup(sources, exporting: true).requireAccess(expected.source)
             }
             try RecallSources.Lookup(sources).requireAccess(source)
@@ -156,12 +178,19 @@ final class RecallStore {
     /// Preflight against the complete archive, including IDs hidden from the visible library.
     func validateAppend(_ incoming: RecallLibrary) throws {
         try requireEnabled()
+        try requireImages(in: incoming)
         var archive = try RecallStorage(context).archive
         try archive.append(incoming)
         _ = try archive.library()
     }
 
+    private func requireImages(in incoming: RecallLibrary) throws {
+        let lookup = RecallSources.Lookup(sources)
+        for card in incoming.cards where card.learning?.occlusion != nil { try lookup.requireAccess(to: card) }
+    }
+
     private func insert(_ incoming: RecallLibrary) throws {
+        try requireImages(in: incoming)
         try change { archive, _ in try archive.append(incoming) }
     }
 
@@ -177,7 +206,7 @@ final class RecallStore {
         try requireEnabled()
         let library = try RecallStorage(context).library
         let lookup = RecallSources.Lookup(sources, exporting: true)
-        for card in library.cards { try lookup.requireAccess(card.source) }
+        for card in library.cards { try lookup.requireAccess(to: card) }
         return try RecallExchange.encode(library, as: format)
     }
 
@@ -185,7 +214,7 @@ final class RecallStore {
         try requireEnabled()
         let library = try RecallStorage(context).library
         let lookup = RecallSources.Lookup(sources, exporting: true)
-        for card in library.cards where card.deckID == deckID { try lookup.requireAccess(card.source) }
+        for card in library.cards where card.deckID == deckID { try lookup.requireAccess(to: card) }
         return try format.exportSides(from: library, deckID: deckID)
     }
 }

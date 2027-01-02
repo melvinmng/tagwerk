@@ -45,6 +45,14 @@ extension NoteEditorView {
                     recallProposal = proposal
                 } label: { Label("Als Lernkarte sichern", systemImage: "rectangle.stack.badge.plus") }
                 .accessibilityIdentifier("recall.fromNote")
+                if store.attachments != nil, !MarkdownText.attachmentIDs(in: text).isEmpty {
+                    Button {
+                        guard saveIfCurrent(), environment.recall.canDetach(source) else { return }
+                        isTextFocused = false
+                        showsLearningMedia = true
+                    } label: { Label("Image occlusion", systemImage: "rectangle.dashed") }
+                    .accessibilityIdentifier("learning.occlusion")
+                }
                 if note.kind == .free {
                     Button {
                         guard saveIfCurrent(), environment.recall.canDetach(source) else { return }
