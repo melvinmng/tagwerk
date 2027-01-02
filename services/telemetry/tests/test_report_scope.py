@@ -53,3 +53,31 @@ def test_filter_before_monthly_totals_and_daily_findings(database, monkeypatch, 
     assert not settings.reporting_enabled()
     hidden = scoped.snapshot(enabled=False)
     assert not hidden.daily and not hidden.monthly
+
+
+@pytest.mark.parametrize("role", ["report", "maintenance"])
+def test_build_24_excludes_previous_policy_and_unreviewed_pairs(database, monkeypatch, role):
+    monkeypatch.setenv("DATASET", "approved-pilot")
+    monkeypatch.setenv("RELEASE_AGGREGATES", "approved")
+    monkeypatch.setattr(settings, "secret", lambda _: "unused")
+    with database() as db:
+        for version, build in [("1.0", 23), ("1.0", 24), ("1.0", 25), ("2.0", 24)]:
+            db.execute(
+                "INSERT INTO metrics.daily VALUES "
+                "(CURRENT_DATE - 1, %s, %s, 'usage', 'day_generated', 20, NULL)",
+                (version, build),
+            )
+            db.execute(
+                "INSERT INTO metrics.monthly VALUES "
+                "(date_trunc('month', CURRENT_DATE) - interval '1 month', %s, %s, "
+                "'usage', 'day_generated', 20, NULL)",
+                (version, build),
+            )
+    store = settings.store_for(role)
+    store.connect = lambda: database("tw_" + role)
+    assert settings.reporting_enabled()
+    report = store.snapshot(enabled=True)
+    assert [(r["version"], r["build"], r["n"]) for r in report.daily] == [("1.0", 24, 20)]
+    assert [r["n"] for r in report.monthly] == [20]
+    monkeypatch.setenv("RELEASE_AGGREGATES", "held")
+    assert not settings.reporting_enabled()

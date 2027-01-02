@@ -22,7 +22,7 @@ def admission_key() -> bytes:
 
 # Reviewed signed builds with mandatory fresh consent for both channels.
 # Never infer eligibility from the intake list or the event schema.
-BETA_AGGREGATES_V3: frozenset[tuple[str, int]] = frozenset()
+BETA_AGGREGATES_V3: frozenset[tuple[str, int]] = frozenset({("1.0", 24)})
 
 
 def report_scope() -> frozenset[tuple[str, int]] | None:
