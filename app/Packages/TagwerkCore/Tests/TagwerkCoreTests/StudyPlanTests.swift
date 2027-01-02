@@ -374,6 +374,8 @@ extension StudyPlanTests {
         #expect(result.goals.map(\.lastStudyDay) == [day(6), day(7)])
         #expect(result.goals.map { $0.cards?.visibleCount } == [1, 1])
         #expect(result.goals.map { $0.cards?.initialSeconds } == [45, 0])
+        #expect(result.goals.map { $0.cards?.dueNow } == [1, 1])
+        #expect(result.goals.map { $0.cards?.nextDueAfterExam } == [0, 0])
         #expect(result.goals.map { $0.cards?.reviewSeconds } == [20, 20])
         #expect(result.days.filter { $0.plannedMinutes > 0 }.map(\.day) == [today, day(1), day(7)])
         let blocks = result.days.flatMap(\.allocations)
@@ -386,6 +388,20 @@ extension StudyPlanTests {
         let reordered = try StudyPlan(goals: [first, second], today: today, capacities: free.reversed(),
                                       calendar: calendar, visibleCards: visible)
         #expect(reordered == result)
+    }
+
+    @Test func actualNextReviewCountsForEachExamWithoutBorrowingPlannedReviews() throws {
+        let scope = StudyGoalScope.note(id(21))
+        var first = goal(1, exam: 2, units: [])
+        var second = goal(2, exam: 6, units: [])
+        first.scopes = [scope]
+        second.scopes = [scope]
+        let state = try FSRS6.review(.easy, elapsedDays: 0, previous: nil)
+        let card = StudyPlan.Card(id: id(30), fsrsState: state, lastReviewDay: day(4 - state.intervalDays))
+        let plan = try StudyPlan(goals: [first, second], today: today, capacities: (0...6).map { capacity($0, 5) },
+                                 calendar: calendar, visibleCards: [scope: [card, card]])
+        #expect(plan.goals.map { $0.cards?.nextDueAfterExam } == [1, 0])
+        #expect(plan.goals.map { $0.cards?.dueNow } == [0, 0])
     }
 
     @Test func wholeCardsShareRoundingAndCompeteWithTasksAndManualAnswers() throws {

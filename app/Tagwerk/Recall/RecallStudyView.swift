@@ -8,10 +8,13 @@ struct RecallStudyView: View {
     var deckID: UUID?
     var fromWidget = false
     let scope: StudyGoalScope?
+    let exam: StudyGoalArchive?
     @State private var session: RecallSession
 
     init(deckID: UUID? = nil, fromWidget: Bool = false, minutes: Int = 2,
-         filter: RecallSession.Filter = .all, cardIDs: Set<UUID>? = nil, scope: StudyGoalScope? = nil, order: [UUID]? = nil) {
+         filter: RecallSession.Filter = .all, cardIDs: Set<UUID>? = nil, scope: StudyGoalScope? = nil, order: [UUID]? = nil,
+         exam: StudyGoalArchive? = nil) {
+        self.exam = exam
         self.deckID = deckID
         self.scope = scope
         self.fromWidget = fromWidget
@@ -22,17 +25,31 @@ struct RecallStudyView: View {
     @State private var finished = false
     @State private var failure: String?
 
+    private func eligibleIDs(in library: RecallLibrary) -> Set<UUID>? {
+        if let exam {
+            let sources = StudySources(environment: environment)
+            guard environment.modules.isEnabled(.studyGoals),
+                  (try? sources.store.load().contains(exam)) == true,
+                  let cards = try? environment.planning.studyCandidates.visibleCards(
+                    for: Set(exam.goal.scopes ?? []), settings: environment.settings)
+            else { return [] }
+            return Set(cards.values.joined().map(\.id))
+        }
+        return scope.map { scope in
+            (try? environment.recall.tree(in: library, day: environment.recallDay).ids(in: scope)) ?? []
+        }
+    }
+
     var body: some View {
         NavigationStack {
             RecallContent(fromWidget: fromWidget) { library in
-                let eligible = scope.map { scope in
-                    (try? environment.recall.tree(in: library, day: environment.recallDay).ids(in: scope)) ?? []
-                }
+                let eligible = eligibleIDs(in: library)
                 if !finished, let card = session.next(in: library, on: environment.recallDay, deckID: deckID, eligible: eligible) {
                     RecallStudyCard(card: card, session: session) { rating, elapsed in
                         guard !fromWidget || environment.recallWidget.isAllowed,
                               (!session.timed || session.remaining() > 0),
-                              session.next(in: library, on: environment.recallDay, deckID: deckID, eligible: eligible) == card else { return }
+                              session.next(in: library, on: environment.recallDay, deckID: deckID,
+                                           eligible: eligibleIDs(in: library)) == card else { return }
                         do {
                             let event = RecallReview(day: environment.recallDay, rating: rating,
                                                      reviewedAtMilliseconds: Int(Date.now.timeIntervalSince1970 * 1000),

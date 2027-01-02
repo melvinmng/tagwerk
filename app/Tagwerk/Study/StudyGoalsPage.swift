@@ -8,6 +8,7 @@ struct StudyGoalsPage: View {
     @Query private var records: [StudyGoalRecord]
     @State private var editor: StudyEditorTarget?
     @State private var review: StudyReviewTarget?
+    @State private var practice: StudyGoalArchive?
     @State private var sources: StudySourceTarget?
 
     @State private var schedule: StudySchedule?
@@ -32,6 +33,7 @@ struct StudyGoalsPage: View {
     }
 
     var body: some View {
+        let current = schedule.flatMap { $0.cardsAreCurrent(in: environment.planning) ? $0 : nil }
         LearningList {
             if let values = try? StudyGoalBackup.validate(records.map(StudyGoalBackup.init)) {
                 Section("Lernziele") {
@@ -53,7 +55,7 @@ struct StudyGoalsPage: View {
                         }
                     }
                     ForEach(values.sorted { ($0.goal.title, $0.id) < ($1.goal.title, $1.id) }) { value in
-                        section(value)
+                        section(value, schedule: current)
                     }
                 }
             } else {
@@ -62,12 +64,15 @@ struct StudyGoalsPage: View {
         }
         .task(id: revision) { await reload() }
         .refreshable { retry += 1 }
+        .sheet(item: $practice, onDismiss: { retry += 1 }) { goal in
+            RecallStudyView(minutes: 0, exam: goal)
+        }
         .sheet(item: $editor) { StudyEditor(target: $0, store: store) }
         .sheet(item: $sources) { StudySourcePicker(target: $0) }
         .sheet(item: $review) { StudyReview(target: $0, store: store) }
     }
 
-    private func section(_ value: StudyGoalArchive) -> some View {
+    private func section(_ value: StudyGoalArchive, schedule: StudySchedule?) -> some View {
         let goal = value.goal
         return Section {
             Button { editor = StudyEditorTarget(original: value) } label: {
@@ -89,6 +94,13 @@ struct StudyGoalsPage: View {
             if goal.hasStudyMaterial, let schedule {
                 if let load = schedule.plan.goals.first(where: { $0.goalID == goal.id }) {
                     demand(load, goal: goal)
+                    if let due = load.cards?.dueNow, due > 0 {
+                        Button { practice = value } label: {
+                            Label("Für diese Prüfung üben (\(due))", systemImage: "play.fill")
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("study.practiceCards")
+                    }
                 } else if schedule.excludedGoalIDs.contains(goal.id) {
                     Text("Dieses Ziel fehlt in der Berechnung. Prüfe das Prüfungsdatum oder versuche es später erneut.")
                         .foregroundStyle(.orangeText)
@@ -206,6 +218,14 @@ struct StudyGoalsPage: View {
             }
             if let cards = load.cards {
                 Text("Lernkarten: \(cards.visibleCount)")
+                if let after = cards.nextDueAfterExam, cards.visibleCount > 0, load.examDay >= environment.recallDay {
+                    let share = Double(after) / Double(cards.visibleCount)
+                    ProgressView(value: share) {
+                        Text("Erst nach der Prüfung wieder fällig: \(after) von \(cards.visibleCount)")
+                    } currentValueLabel: {
+                        Text(share, format: .percent.precision(.fractionLength(0)))
+                    }
+                }
                 Text("Neue Karten: \(cards.initialSeconds) Sek. · Wiederholungen: \(cards.reviewSeconds) Sek.")
             }
             if !goal.units.isEmpty {

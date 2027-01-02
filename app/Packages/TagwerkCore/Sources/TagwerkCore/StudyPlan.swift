@@ -47,6 +47,10 @@ public struct StudyPlan: Codable, Equatable, Sendable {
     public struct CardLoad: Codable, Equatable, Sendable {
         /// Includes shared cards even when another goal already accounts for all their work.
         public let visibleCount: Int
+        /// Measured against actual reviews only, even when a previous exam has already
+        /// advanced the shared workload projection. Older plan snapshots omit both values.
+        public fileprivate(set) var dueNow: Int?
+        public fileprivate(set) var nextDueAfterExam: Int?
         public fileprivate(set) var initialSeconds = 0
         public fileprivate(set) var reviewSeconds = 0
         public fileprivate(set) var shortfallSeconds = 0
@@ -422,7 +426,15 @@ extension StudyPlan {
             let ids = try cards(for: goal, today: today)
             guard !ids.isEmpty else { return nil }
             let pace = goal.cardPace ?? StudyCardPace()
-            var load = CardLoad(visibleCount: ids.count)
+            var dueNow = 0
+            var afterExam = 0
+            for id in ids {
+                guard let original = projections[id]?.original else { continue }
+                let actual = try CardProjection(original, today: today)
+                if actual.isNew || actual.due == today { dueNow += 1 }
+                if !actual.isNew, let due = actual.due, window.exam >= today, due > window.exam { afterExam += 1 }
+            }
+            var load = CardLoad(visibleCount: ids.count, dueNow: dueNow, nextDueAfterExam: afterExam)
             var blocks: [Int: CardBlock] = [:]
             let booked = bookedCardMinutes[goal.id]
             for id in ids {

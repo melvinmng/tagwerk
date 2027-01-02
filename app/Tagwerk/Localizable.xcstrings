@@ -25785,6 +25785,16 @@
         }
       }
     },
+    "Erst nach der Prüfung wieder fällig: %lld von %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next due after the exam: %lld of %lld"
+          }
+        }
+      }
+    },
     "Erst „Übernehmen“ legt den Block im Plan-Kalender an.": {
       "localizations": {
         "en": {
@@ -29162,6 +29172,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For this amount"
+          }
+        }
+      }
+    },
+    "Für diese Prüfung üben (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Practice for this exam (%lld)"
           }
         }
       }

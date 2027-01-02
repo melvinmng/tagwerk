@@ -6775,5 +6775,7 @@
   "Pfad oder Kartentext": "Path or card text",
   "Pfade und Karten": "Paths and cards",
   "Text aktualisieren · Eigener Verlauf bleibt erhalten": "Update text · Keep local review history",
-  "Wird übersprungen": "Will be skipped"
+  "Wird übersprungen": "Will be skipped",
+  "Erst nach der Prüfung wieder fällig: %lld von %lld": "Next due after the exam: %lld of %lld",
+  "Für diese Prüfung üben (%lld)": "Practice for this exam (%lld)"
 }
