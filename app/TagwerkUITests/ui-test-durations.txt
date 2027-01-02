@@ -223,3 +223,6 @@ StudyFocusUITests 170
 
 # Initial estimate for study schedule scenarios.
 StudyScheduleUITests 180
+
+# Initial estimate for learning entry, permissions, empty states and practice.
+LearningUITests 200

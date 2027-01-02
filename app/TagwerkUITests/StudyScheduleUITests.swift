@@ -11,10 +11,10 @@ final class StudyScheduleUITests: DayPlannerUITestCase {
 
     private func openGoals() {
         tab("Plugins")
-        let tile = app.buttons["plugins.studyGoals"].firstMatch
+        let tile = app.buttons["plugins.learning"].firstMatch
         scrollTo(tile)
         tile.tap()
-        let title = name.contains("English") ? "Study goals" : "Lernziele"
+        let title = name.contains("English") ? "Learning" : "Lernen"
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: Self.timeout))
         let result = name.contains("InvalidDate") ? "study.incomplete" : "study.summary"
         XCTAssertTrue(element(result).waitForExistence(timeout: Self.timeout))

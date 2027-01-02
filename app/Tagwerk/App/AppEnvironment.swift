@@ -806,6 +806,9 @@ final class AppEnvironment {
             hasFinanceData: { financeStore.hasData },
             onChanged: { [weak self] module, enabled in
                 guard let self else { return }
+                if module.group == .learning && !enabled && !self.modules.learningEnabled {
+                    self.pluginPath.removeAll { $0 == .learning }
+                }
                 if module == .recall && !enabled {
                     self.recallWidget.setEnabled(false)
                     if self.routines.sheet == .recallStudy { self.routines.closeSheet() }

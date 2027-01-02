@@ -32,7 +32,7 @@ struct StudyGoalsPage: View {
     }
 
     var body: some View {
-        List {
+        LearningList {
             if let values = try? StudyGoalBackup.validate(records.map(StudyGoalBackup.init)) {
                 Section("Lernziele") {
                     Button { editor = StudyEditorTarget() } label: {
@@ -62,9 +62,6 @@ struct StudyGoalsPage: View {
         }
         .task(id: revision) { await reload() }
         .refreshable { retry += 1 }
-        .navigationTitle("Lernziele")
-        .navigationBarTitleDisplayMode(.inline)
-        .opaqueNavigationBar()
         .sheet(item: $editor) { StudyEditor(target: $0, store: store) }
         .sheet(item: $sources) { StudySourcePicker(target: $0) }
         .sheet(item: $review) { StudyReview(target: $0, store: store) }

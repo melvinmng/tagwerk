@@ -23,8 +23,8 @@ final class StudyFocusUITests: UITestCase {
 
     private func openStart() {
         tab("Plugins")
-        scrollTo(app.buttons["plugins.studyGoals"])
-        tapButton("plugins.studyGoals")
+        scrollTo(app.buttons["plugins.learning"])
+        tapButton("plugins.learning")
         XCTAssertTrue(app.buttons["study.addGoal"].fastWaitForExistence(timeout: Self.timeout))
         create("study.addGoal", title: "Exam")
         create("study.addUnit", title: "Sample")

@@ -27,7 +27,7 @@ final class RecallUITests: UITestCase {
 
     private func createDeck() {
         tab("Plugins")
-        tapRow("plugins.recall")
+        tapRow("plugins.learning")
         tapRow("recall.newDeck")
         typeIn("recall.name", text: "Orbit")
         tapRow("recall.saveDeck")
@@ -37,7 +37,7 @@ final class RecallUITests: UITestCase {
 
     func testOptInCreateFlipAndRate() {
         tab("Plugins")
-        XCTAssertFalse(app.buttons["plugins.recall"].exists)
+        XCTAssertFalse(app.buttons["plugins.learning"].exists)
         tapRow("plugins.manageModules")
         let toggle = app.switches["settings.module.recall"].firstMatch
         dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Flashcards switch")
@@ -93,6 +93,7 @@ final class RecallUITests: UITestCase {
         XCTAssertTrue(side.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(side.value as? String, "Red planet")
         tapButton("recall.close")
+        XCTAssertTrue(app.navigationBars["Lernen"].fastWaitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["recall.study"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
@@ -111,7 +112,7 @@ final class RecallUITests: UITestCase {
 
     func testTransferRequiresExplicitExportAfterPreview() {
         tab("Plugins")
-        tapRow("plugins.recall")
+        tapRow("plugins.learning")
         tapRow("recall.transfer")
         tapRow("recall.direction")
         onScreen(label: "Export").tap()

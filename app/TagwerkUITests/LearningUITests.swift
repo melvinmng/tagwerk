@@ -17,9 +17,60 @@ final class LearningUITests: UITestCase {
         return button
     }
 
+    func testBothOffHidesLearningAndEnablingGoalsAloneDoesNotGrantWidgetAccess() {
+        openPlugins("none")
+        let manage = row("plugins.manageModules")
+        XCTAssertFalse(app.buttons["plugins.learning"].exists)
+        manage.tap()
+        let goals = app.switches["settings.module.studyGoals"].firstMatch
+        let cards = app.switches["settings.module.recall"].firstMatch
+        dragUntilClearOfBars(goals, towardsTopWhileAbsent: false, what: "Goals switch")
+        XCTAssertEqual(goals.value as? String, "0")
+        tapSettingsSwitch(goals)
+        eventually("Goals remained disabled") { goals.value as? String == "1" }
+        dragUntilClearOfBars(cards, towardsTopWhileAbsent: false, what: "Cards switch")
+        XCTAssertEqual(cards.value as? String, "0")
+        XCTAssertFalse(app.switches["recall.widget"].exists)
+        tapSettingsSwitch(cards)
+        let widget = app.switches["recall.widget"].firstMatch
+        dragUntilClearOfBars(widget, towardsTopWhileAbsent: false, what: "Widget consent")
+        XCTAssertEqual(widget.value as? String, "0")
+    }
+
+    func testBothOnShowOneLearningEntryAndOneQueueEnglishAX5() {
+        openPlugins("studyGoals,recall", extra: [
+            "-TagwerkUITestRecallDue", "-AppleLanguages", "(en)", "-AppleLocale", "en_GB",
+            "-TagwerkUITestTextSize", "accessibility5"
+        ])
+        let entry = row("plugins.learning")
+        XCTAssertEqual(entry.label, "Learning")
+        XCTAssertEqual(app.buttons.matching(identifier: "plugins.learning").count, 1)
+        XCTAssertFalse(app.buttons["plugins.recall"].exists)
+        XCTAssertFalse(app.buttons["plugins.studyGoals"].exists)
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Learning"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(row("recall.study").label, "Start practice")
+        XCTAssertEqual(app.buttons.matching(identifier: "recall.study").count, 1)
+        _ = row("study.addGoal")
+        XCTAssertEqual(row("study.example").label, "Example · Statistics on June 18")
+        _ = row("recall.deck")
+        _ = row("recall.transfer")
+        XCTAssertFalse(app.switches["recall.widget"].exists)
+    }
+
+    func testDisabledCardsWidgetLinkKeepsGoalsSeparate() {
+        launchApp(extraArguments: ["-TagwerkUITestModules", "studyGoals", "-TagwerkUITestRoute", "recall/study"])
+        XCTAssertTrue(app.navigationBars["Module verwalten"].fastWaitForExistence(timeout: Self.timeout))
+        let cards = app.switches["settings.module.recall"].firstMatch
+        dragUntilClearOfBars(cards, towardsTopWhileAbsent: false, what: "Disabled cards")
+        XCTAssertEqual(cards.value as? String, "0")
+        XCTAssertFalse(app.staticTexts["recall.side"].exists)
+        XCTAssertFalse(app.switches["recall.widget"].exists)
+    }
+
     func testGoalsOnlyExampleExplainsBookingAndRecallWithoutCreatingAUnit() {
         openPlugins("studyGoals")
-        row("plugins.studyGoals").tap()
+        row("plugins.learning").tap()
         let example = app.descendants(matching: .any)["study.example"].firstMatch
         dragUntilClearOfBars(example, towardsTopWhileAbsent: false, what: "Exam example")
         XCTAssertEqual(example.label, "Beispiel · Statistik am 18. Juni")
@@ -54,7 +105,7 @@ final class LearningUITests: UITestCase {
 
     func testCardsOnlyDistinguishesTheFirstDeckAndItsFirstCard() {
         openPlugins("recall")
-        row("plugins.recall").tap()
+        row("plugins.learning").tap()
         let addDeck = row("recall.newDeck")
         XCTAssertEqual(addDeck.label, "Lege deinen ersten Stapel an")
         XCTAssertEqual(app.buttons.matching(identifier: "recall.newDeck").count, 1)
@@ -76,7 +127,7 @@ final class LearningUITests: UITestCase {
 
     func testRatingTheLastDueCardFinishesTheQueueButKeepsTheDeck() {
         openPlugins("recall", extra: ["-TagwerkUITestRecallDue"])
-        row("plugins.recall").tap()
+        row("plugins.learning").tap()
         let study = row("recall.study")
         XCTAssertTrue(app.staticTexts["Heute fällig oder neu: 1"].exists)
         XCTAssertFalse(app.staticTexts["Keine Karten fällig"].exists)

@@ -13,7 +13,6 @@ extension AppEnvironment {
 struct RecallContent<Content: View>: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var retry = 0
-    @Environment(\.scenePhase) private var scenePhase
     var fromWidget = false
     @ViewBuilder let content: (RecallLibrary) -> Content
 
@@ -25,16 +24,7 @@ struct RecallContent<Content: View>: View {
             switch Result(catching: { try environment.recall.library(forWidget: fromWidget) }) {
             case .success(let library):
                 content(library)
-                    .privacySensitive()
-                    .autocorrectionDisabled()
-                    .opacity(scenePhase == .active ? 1 : 0)
-                    .accessibilityHidden(scenePhase != .active)
-                    .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-                        retry += 1
-                    }
-                    .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
-                        environment.noteLock.lockNow()
-                    }
+                    .learningPrivacy(retry: $retry)
             case .failure:
                 ContentUnavailableView {
                     Label("Lernkarten nicht lesbar", systemImage: "exclamationmark.triangle")
@@ -46,20 +36,42 @@ struct RecallContent<Content: View>: View {
     }
 }
 
+extension View {
+    func learningPrivacy(retry: Binding<Int>) -> some View {
+        modifier(LearningPrivacy(retry: retry))
+    }
+}
+
+private struct LearningPrivacy: ViewModifier {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
+    @Binding var retry: Int
+
+    func body(content: Content) -> some View {
+        content
+            .privacySensitive()
+            .autocorrectionDisabled()
+            .opacity(scenePhase == .active ? 1 : 0)
+            .accessibilityHidden(scenePhase != .active)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                retry += 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+                environment.noteLock.lockNow()
+            }
+    }
+}
+
 struct RecallPage: View {
     @Environment(\.dismiss) private var dismiss
-    var deckID: UUID?
+    let deckID: UUID
 
     var body: some View {
         RecallContent { library in
-            if let deckID {
-                if let deck = library.decks.first(where: { $0.id == deckID }) {
-                    RecallList(library: library, deck: deck)
-                } else {
-                    Text("Stapel nicht mehr verfügbar").onAppear { dismiss() }
-                }
+            if let deck = library.decks.first(where: { $0.id == deckID }) {
+                RecallList(library: library, deck: deck)
             } else {
-                RecallList(library: library, deck: nil)
+                Text("Stapel nicht mehr verfügbar").onAppear { dismiss() }
             }
         }
         .navigationTitle("Lernkarten")
@@ -69,13 +81,12 @@ struct RecallPage: View {
 
 private struct RecallList: View {
     private enum Sheet: Identifiable {
-        case deck, card(UUID?), study, transfer
+        case deck, card(UUID?), study
         var id: String {
             switch self {
             case .deck: "deck"
             case .card(let id): id?.uuidString ?? "new"
             case .study: "study"
-            case .transfer: "transfer"
             }
         }
     }
@@ -85,56 +96,25 @@ private struct RecallList: View {
     @State private var minutes = 2
     @State private var filter = RecallSession.Filter.all
     let library: RecallLibrary
-    let deck: RecallDeck?
+    let deck: RecallDeck
 
     var body: some View {
-        let visibleCards = deck.map { selected in library.cards.filter { $0.deckID == selected.id } } ?? library.cards
+        let visibleCards = library.cards.filter { $0.deckID == deck.id }
         List {
-            if let deck {
-                Text(verbatim: deck.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            }
+            Text(verbatim: deck.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             if !visibleCards.isEmpty {
-                RecallQueue(due: library.dueCards(on: environment.recallDay, deckID: deck?.id), minutes: $minutes, filter: $filter) {
+                RecallQueue(due: library.dueCards(on: environment.recallDay, deckID: deck.id),
+                            minutes: $minutes, filter: $filter) {
                     sheet = .study
                 }
             }
-            if deck != nil {
-                cards(visibleCards)
-            } else {
-                decks
-                Section {
-                    Button { sheet = .transfer } label: {
-                        FormActionLabel("Import und Export", systemImage: "arrow.up.arrow.down")
-                    }
-                    .accessibilityIdentifier("recall.transfer")
-                }
-                Section { RecallWidgetSetting() }
-            }
+            cards(visibleCards)
         }
         .sheet(item: $sheet) { item in
             switch item {
             case .deck: RecallDeckEditor(deck: deck)
-            case .card(let id): RecallCardEditor(deckID: deck?.id, cardID: id)
-            case .study: RecallStudyView(deckID: deck?.id, minutes: minutes, filter: filter)
-            case .transfer: RecallTransferView()
-            }
-        }
-    }
-
-    private var decks: some View {
-        Section("Stapel") {
-            Button { sheet = .deck } label: {
-                let title: LocalizedStringResource = library.decks.isEmpty ? "Lege deinen ersten Stapel an" : "Stapel anlegen"
-                FormActionLabel(title, systemImage: "plus")
-            }
-            .accessibilityIdentifier("recall.newDeck")
-            .groupedListRow()
-            ForEach(library.decks) { item in
-                NavigationLink { RecallPage(deckID: item.id) } label: {
-                    Text(verbatim: item.name).fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityIdentifier("recall.deck")
-                .groupedListRow()
+            case .card(let id): RecallCardEditor(deckID: deck.id, cardID: id)
+            case .study: RecallStudyView(deckID: deck.id, minutes: minutes, filter: filter)
             }
         }
     }

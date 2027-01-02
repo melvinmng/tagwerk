@@ -71,10 +71,11 @@ struct DestinationPage: View {
         case .decisions: DecisionsPage()
         case .counter:
             if environment.modules.isEnabled(.counter) { CounterPage() }
+        case .learning: LearningPage()
         case .studyGoals:
-            if environment.modules.isEnabled(.studyGoals) { StudyGoalsPage() }
+            if environment.modules.isEnabled(.studyGoals) { LearningPage() }
         case .recall:
-            if environment.modules.isEnabled(.recall) { RecallPage() }
+            if environment.modules.isEnabled(.recall) { LearningPage() }
         case .books: BooksPage()
         case .shopping: ShoppingListView(model: environment.shopping)
         case .shoppingSettings: ShoppingSettingsView()
