@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import TagwerkCore
 
@@ -211,5 +212,20 @@ struct LearningEdges: View {
         } onDecrement: {
             value.wrappedValue = max(range.lowerBound, value.wrappedValue - 100)
         }
+    }
+}
+
+@MainActor
+enum LearningImageInput {
+    static func jpeg(_ data: Data) -> Data? {
+        guard data.count <= NoteAttachmentStore.maximumFileBytes,
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: NoteAttachmentStore.maximumImageEdge
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image).jpegData(compressionQuality: NoteAttachmentStore.imageQuality)
     }
 }

@@ -72,6 +72,21 @@ struct LearningMediaTests {
         }
     }
 
+    @Test func stagedImageAppearsOnlyAfterTheOutlineIsCommitted() throws {
+        let f = try Fixture()
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        let id = UUID()
+        let bytes = try #require(f.files.data(for: f.record.id))
+        var draft = try f.store.outline(noteID: f.note.id)
+        draft.pendingImages[id] = try #require(LearningImageInput.jpeg(bytes))
+        draft.blocks.append(LearningBlock(depth: 0, text: MarkdownText.reference(for: id, name: "Image", isImage: true)))
+        #expect(f.files.record(id: id) == nil)
+        try f.store.saveOutline(draft)
+        let selected = try RecallSources.Lookup(f.store.sources).selectImage(noteID: f.note.id, attachmentID: id)
+        #expect(selected.attachmentID == id)
+        #expect(LearningImageInput.jpeg(Data([0, 1, 2])) == nil)
+    }
+
     @Test func reversedDragIsClampedAndScalesWithTheImage() throws {
         let size = CGSize(width: 200, height: 100)
         let rect = try #require(RecallOcclusion.Mask(drawing: CGRect(x: 150, y: 80, width: -180, height: -30), in: size))

@@ -52,6 +52,7 @@ struct LearningOutlineDraft {
     let mode: LearningOutline.Mode
     var blocks: [LearningBlock]
     var folded: Set<UUID>
+    var pendingImages: [UUID: Data] = [:]
     var decisions: [Int: Decision] = [:]
     var taskID: TaskID? = nil
 
@@ -210,11 +211,33 @@ extension RecallStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let data = try encoder.encode(document)
-        try current.save(next) {
-            if note.text != text { note.updatedAt = .now }
-            note.text = text
-            note.learningData = data
+        let files = sources?.notes.attachments
+        var staged: [NoteAttachmentRecord] = []
+        do {
+            if !draft.pendingImages.isEmpty {
+                guard let files, files.context === context else { throw Failure.sourceUnavailable }
+                let referenced = MarkdownText.attachmentIDs(in: text)
+                for (id, jpeg) in draft.pendingImages where referenced.contains(id) {
+                    let record = NoteAttachmentRecord(id: id, noteID: note.id, fileName: "Image.jpg",
+                                                      typeIdentifier: "public.jpeg", byteCount: jpeg.count)
+                    let url = files.fileURL(for: record)
+                    guard files.record(id: id) == nil, !FileManager.default.fileExists(atPath: url.path),
+                          (1...NoteAttachmentStore.maximumFileBytes).contains(jpeg.count) else { throw Failure.changed }
+                    try files.write(jpeg, for: record)
+                    staged.append(record)
+                }
+            }
+            try current.save(next) {
+                for record in staged { context.insert(record) }
+                if note.text != text { note.updatedAt = .now }
+                note.text = text
+                note.learningData = data
+            }
+        } catch {
+            if let files { files.removeFiles(at: staged.map { files.fileURL(for: $0) }) }
+            throw error
         }
+        if !staged.isEmpty { files?.cloudFilesDidChange() }
         sources?.notes.noteExternalInsert()
         noteExternalChange()
     }

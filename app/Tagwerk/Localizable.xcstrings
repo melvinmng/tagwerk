@@ -14104,6 +14104,26 @@
         }
       }
     },
+    "Bild einfügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert image"
+          }
+        }
+      }
+    },
+    "Bild nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image unavailable"
+          }
+        }
+      }
+    },
     "Bild wird geprüft …": {
       "localizations": {
         "en": {
@@ -53462,6 +53482,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save"
+          }
+        }
+      }
+    },
+    "Sichern und Bild abdecken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save and mask image"
           }
         }
       }

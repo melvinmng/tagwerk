@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import TagwerkCore
 
@@ -6,6 +7,7 @@ struct LearningOutlineEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     let noteID: UUID
+    @State private var masking = false
     @State private var draft: LearningOutlineDraft?
     @State private var failure: String?
 
@@ -13,12 +15,12 @@ struct LearningOutlineEditor: View {
         NavigationStack {
             Group {
                 if let value = draft, environment.recall.canDetach(value.source), phase == .active {
-                    LearningLines(draft: Binding(get: { draft ?? value }, set: { draft = $0 })) { updated in
+                    LearningLines(draft: Binding(get: { draft ?? value }, set: { draft = $0 })) { updated, cover in
                         do {
                             try environment.recall.saveOutline(updated) { id in
                                 environment.modules.isEnabled(.studyGoals) && StudySources(environment: environment).task(id) != nil
                             }
-                            dismiss()
+                            if cover { masking = true } else { dismiss() }
                         } catch { failure = recallMessage(error) }
                     }
                     .privacySensitive()
@@ -46,6 +48,9 @@ struct LearningOutlineEditor: View {
             }
             catch { failure = recallMessage(error) }
         }
+        .sheet(isPresented: $masking, onDismiss: { dismiss() }) {
+            LearningMediaEditor(noteID: noteID)
+        }
         .interactiveDismissDisabled()
     }
 }
@@ -54,7 +59,9 @@ private struct LearningLines: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var selectedPassage: LearningLinkEntry?
     @Binding var draft: LearningOutlineDraft
-    let save: (LearningOutlineDraft) -> Void
+    let save: (LearningOutlineDraft, Bool) -> Void
+    @State private var photo: PhotosPickerItem?
+    @State private var failedImage = false
     @FocusState private var focus: UUID?
     @State private var link: LearningLinkEntry?
     @State private var selections: [UUID: TextSelection] = [:]
@@ -94,6 +101,19 @@ private struct LearningLines: View {
                     Label("Zeile hinzufügen", systemImage: "plus")
                 }
                 .keyboardShortcut(.return, modifiers: .command)
+            }
+            if environment.notes.attachments != nil {
+                Section {
+                    PhotosPicker(selection: $photo, matching: .images) {
+                        Label("Bild einfügen", systemImage: "photo.badge.plus")
+                    }
+                    .accessibilityIdentifier("learning.addImage")
+                    if draft.blocks.contains(where: { !MarkdownText.attachmentIDs(in: $0.text).isEmpty }) {
+                        Button("Sichern und Bild abdecken") { save(draft, true) }
+                            .disabled(photo != nil || (try? draft.resolved()) == nil)
+                            .accessibilityIdentifier("learning.coverImage")
+                    }
+                }
             }
             if !match.unresolved.isEmpty {
                 Section("Zuordnung prüfen") {
@@ -141,6 +161,23 @@ private struct LearningLines: View {
                 }
             }
         }
+        .task(id: photo) {
+            guard let item = photo else { return }
+            defer { if photo == item { photo = nil } }
+            do {
+                guard let data = try await item.loadTransferable(type: Data.self),
+                      !Task.isCancelled, photo == item, environment.recall.canDetach(draft.source),
+                      let image = LearningImageInput.jpeg(data) else { throw NoteAttachmentStore.Failure.notAnImage }
+                let id = UUID()
+                let text = MarkdownText.reference(for: id, name: String(localized: "Bild"), isImage: true)
+                draft.pendingImages[id] = image
+                draft.decisions.removeAll()
+                if draft.blocks.count == 1, draft.blocks[0].text.isEmpty { draft.blocks[0].text = text }
+                else { draft.blocks.append(LearningBlock(depth: 0, text: text)) }
+                focus = nil
+            } catch { if !Task.isCancelled { failedImage = true } }
+        }
+        .alert("Bild nicht verfügbar", isPresented: $failedImage) { Button("OK") {} }
         .sheet(item: $selectedPassage) { entry in
             LearningDrafts(passage: entry.selected.isEmpty ? entry.original : entry.selected, available: {
                 guard let note = environment.recall.availableDocument(draft.source.id),
@@ -178,8 +215,8 @@ private struct LearningLines: View {
                 .accessibilityIdentifier("learning.preview")
             }
             ToolbarItem(placement: .confirmationAction) {
-                SheetToolbarButton(.save) { save(draft) }
-                    .disabled(!draft.hasContent || (try? draft.resolved()) == nil)
+                SheetToolbarButton(.save) { save(draft, false) }
+                    .disabled(photo != nil || !draft.hasContent || (try? draft.resolved()) == nil)
                     .accessibilityIdentifier("learning.save")
             }
             ToolbarItemGroup(placement: .keyboard) {
@@ -224,7 +261,10 @@ private struct LearningLines: View {
                     .frame(minWidth: 44, minHeight: 44)
             }
             .accessibilityLabel("Zeilenaktionen")
-            if preview {
+            if let id = MarkdownText.attachmentReferences(in: block.text).first,
+               let data = draft.pendingImages[id], let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("Bild")
+            } else if preview {
                 LearningText(block.text).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             } else {
                 field(block, index: index)
