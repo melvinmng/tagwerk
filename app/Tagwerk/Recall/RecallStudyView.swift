@@ -106,7 +106,7 @@ private struct RecallStudyCard: View {
             }
             Section {
                 media()
-                Text(verbatim: flipped ? card.back : card.front)
+                LearningText(flipped ? card.back : card.front)
                     .font(.title2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(flipped ? Text("Rückseite") : Text("Vorderseite"))

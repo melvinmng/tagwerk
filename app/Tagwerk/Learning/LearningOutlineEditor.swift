@@ -52,6 +52,9 @@ private struct LearningLines: View {
     @Binding var draft: LearningOutlineDraft
     let save: (LearningOutlineDraft) -> Void
     @FocusState private var focus: UUID?
+    @State private var link: LearningLinkEntry?
+    @State private var selections: [UUID: TextSelection] = [:]
+    @State private var preview = false
 
     private struct Row: Identifiable {
         let index: Int
@@ -120,9 +123,18 @@ private struct LearningLines: View {
                 ForEach(match.active.indices, id: \.self) { index in
                     let prompt = match.active[index].prompt
                     VStack(alignment: .leading) {
-                        Text(verbatim: prompt.front).font(.headline)
-                        Text(verbatim: prompt.back)
+                        LearningText(prompt.front).font(.headline)
+                        LearningText(prompt.back)
                     }
+                }
+            }
+        }
+        .sheet(item: $link) { entry in
+            LearningLinkPicker(source: draft.source, entry: entry) { text in
+                if entry.inserting(text, into: &draft.blocks) {
+                    draft.decisions.removeAll()
+                    selections[entry.id] = nil
+                    focus = entry.id
                 }
             }
         }
@@ -130,6 +142,16 @@ private struct LearningLines: View {
             if draft.original.isEmpty { focus = draft.blocks.first?.id }
         }
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    focus = nil
+                    preview.toggle()
+                } label: {
+                    if preview { Label("Bearbeiten", systemImage: "pencil") }
+                    else { Label("Vorschau", systemImage: "eye") }
+                }
+                .accessibilityIdentifier("learning.preview")
+            }
             ToolbarItem(placement: .confirmationAction) {
                 SheetToolbarButton(.save) { save(draft) }
                     .disabled(!draft.hasContent || (try? draft.resolved()) == nil)
@@ -137,6 +159,9 @@ private struct LearningLines: View {
             }
             ToolbarItemGroup(placement: .keyboard) {
                 if let focus, let index = draft.blocks.firstIndex(where: { $0.id == focus }) {
+                    Button("Link einfügen", systemImage: "link") { showLinks(draft.blocks[index]) }
+                        .keyboardShortcut("k", modifiers: .command)
+                        .accessibilityIdentifier("learning.link")
                     Button("Ausrücken", systemImage: "decrease.indent") { adjust(index, by: -1) }
                         .keyboardShortcut("[", modifiers: .command)
                     Button("Einrücken", systemImage: "increase.indent") { adjust(index, by: 1) }
@@ -150,6 +175,7 @@ private struct LearningLines: View {
     private func row(_ block: LearningBlock, index: Int) -> some View {
         HStack(alignment: .top) {
             Menu {
+                Button("Link einfügen", systemImage: "link") { showLinks(block) }
                 Button("Einrücken", systemImage: "increase.indent") { adjust(index, by: 1) }
                 Button("Ausrücken", systemImage: "decrease.indent") { adjust(index, by: -1) }
                 Button("Zeile hinzufügen", systemImage: "plus") { add(after: index) }
@@ -167,7 +193,22 @@ private struct LearningLines: View {
                     .frame(minWidth: 44, minHeight: 44)
             }
             .accessibilityLabel("Zeilenaktionen")
-            TextField("Text", text: Binding(get: {
+            if preview {
+                LearningText(block.text).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            } else {
+                field(block, index: index)
+            }
+        }
+        .padding(.leading, CGFloat(min(block.depth, 6)) * 10)
+    }
+
+    private func showLinks(_ block: LearningBlock) {
+        link = LearningLinkEntry(block: block, selection: selections[block.id])
+        focus = nil
+    }
+
+    private func field(_ block: LearningBlock, index: Int) -> some View {
+        TextField("Text", text: Binding(get: {
                 guard draft.blocks.indices.contains(index), draft.blocks[index].id == block.id else { return block.text }
                 return draft.blocks[index].text
             }, set: { newValue in
@@ -183,12 +224,10 @@ private struct LearningLines: View {
                 } else {
                     draft.blocks[index].text = newValue
                 }
-            }), axis: .vertical)
+            }), selection: Binding(get: { selections[block.id] }, set: { selections[block.id] = $0 }), axis: .vertical)
             .focused($focus, equals: block.id)
             .frame(minHeight: 44)
             .accessibilityIdentifier("learning.line.\(index)")
-        }
-        .padding(.leading, CGFloat(min(block.depth, 6)) * 10)
     }
 
     private func add(after index: Int?) {

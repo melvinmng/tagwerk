@@ -21838,6 +21838,16 @@
         }
       }
     },
+    "Dokument": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Document"
+          }
+        }
+      }
+    },
     "Dokument erstellen": {
       "localizations": {
         "en": {
@@ -21854,6 +21864,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scan document"
+          }
+        }
+      }
+    },
+    "Dokument suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search documents"
+          }
+        }
+      }
+    },
+    "Dokument verknüpfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link a document"
           }
         }
       }
@@ -32731,6 +32761,16 @@
         }
       }
     },
+    "Im Browser öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in browser"
+          }
+        }
+      }
+    },
     "Im Buch lesen": {
       "localizations": {
         "en": {
@@ -39919,6 +39959,16 @@
         }
       }
     },
+    "Link einfügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert link"
+          }
+        }
+      }
+    },
     "Link konnte nicht geöffnet werden. Öffne diese Adresse im Browser.": {
       "localizations": {
         "en": {
@@ -40015,6 +40065,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The count on the left is on this iPhone. The count on the right is in the backup."
+          }
+        }
+      }
+    },
+    "Linktext": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link text"
           }
         }
       }
@@ -61045,6 +61105,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Water goal reached"
+          }
+        }
+      }
+    },
+    "Webadresse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web address"
+          }
+        }
+      }
+    },
+    "Weblink": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web link"
+          }
+        }
+      }
+    },
+    "Weblink öffnen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open web link?"
           }
         }
       }
