@@ -342,3 +342,41 @@ extension LearningImport {
                             reviewedAtMilliseconds: milliseconds, durationMilliseconds: duration)
     }
 }
+
+extension LearningImport {
+    static func preview(_ data: Data, filename: String, timeZone: TimeZone = .current) throws -> LearningImportPreview {
+        guard data.count <= LearningArchive.Limits().maximumInputBytes else { throw LearningArchive.ReadError.limitExceeded }
+        guard validPath(filename) else { throw LearningArchive.ReadError.unsafePath }
+        let lower = filename.lowercased()
+        if isMarkdown(lower) { return try markdown([filename: data]) }
+        if lower.hasSuffix(".apkg") {
+            guard data.starts(with: [80, 75, 3, 4]) else { throw Failure.invalidData }
+            return try AnkiReader.read(entries: LearningArchive.read(data), timeZone: timeZone)
+        }
+        let rem = lower.hasSuffix(".rem") || lower.hasSuffix(".json")
+        if rem, let first = data.first(where: { ![9, 10, 13, 32].contains($0) }), first == 123 || first == 91 {
+            return try RemNoteReader.read(data, timeZone: timeZone)
+        }
+        guard rem || [".zip", ".tar", ".gz", ".tgz"].contains(where: { lower.hasSuffix($0) }) else {
+            throw Failure.unsupportedFormat
+        }
+        let entries = try LearningArchive.read(data)
+        if rem, entries.count == 1, let content = entries["content"] {
+            return try RemNoteReader.read(content, timeZone: timeZone)
+        }
+        if rem { return try RemNoteReader.read(entries: entries, timeZone: timeZone) }
+        return try preview(entries: entries, timeZone: timeZone)
+    }
+
+    /// The caller supplies only regular files from an authorized selection, keyed by relative path.
+    static func preview(entries: [String: Data], timeZone: TimeZone = .current) throws -> LearningImportPreview {
+        let files = try validated(entries)
+        let anki = files.keys.contains { ["collection.anki2", "collection.anki21", "collection.anki21b"].contains($0) }
+        let rem = files.keys.contains { ["rem.json", "docs.json"].contains(components($0).last ?? "") }
+        let notes = files.keys.contains(where: isMarkdown)
+        guard [anki, rem, notes].count(where: { $0 }) <= 1 else { throw Failure.ambiguousPackage }
+        if anki { return try AnkiReader.read(entries: files, timeZone: timeZone) }
+        if rem { return try RemNoteReader.read(entries: files, timeZone: timeZone) }
+        return try markdown(files)
+    }
+}

@@ -1,0 +1,339 @@
+import CoreFoundation
+import Foundation
+import SQLite3
+import TagwerkCore
+
+/// Legacy packaged decks only. Format references:
+/// https://docs.ankiweb.net/manual/exporting
+/// https://github.com/ankidroid/Anki-Android/wiki/Database-Structure
+/// https://github.com/ankitects/anki/tree/main/rslib/src/import_export/package
+enum AnkiReader {
+    private typealias Failure = LearningImport.Failure
+    private typealias Object = [String: Any]
+
+    static func read(entries: [String: Data], timeZone: TimeZone = .current) throws -> LearningImportPreview {
+        var files = try LearningImport.validated(entries)
+        // Newer packages include a dummy .anki2 with an upgrade message.
+        guard files["collection.anki21b"] == nil else { throw Failure.unsupportedVersion }
+        let name = files["collection.anki21"] == nil ? "collection.anki2" : "collection.anki21"
+        // PackageMetadata.version is protobuf field 1, varint 1 or 2 for the two schema 11 layouts.
+        if let meta = files.removeValue(forKey: "meta") {
+            let version: UInt8 = name == "collection.anki21" ? 2 : 1
+            guard meta == Data([8, version]) else { throw Failure.unsupportedVersion }
+        }
+        guard let data = files.removeValue(forKey: name) else { throw Failure.unsupportedFormat }
+        files.removeValue(forKey: "collection.anki2")
+        var result = LearningPreviewBuilder(format: .anki)
+        var media: [String: Data] = [:]
+        if let manifest = files.removeValue(forKey: "media") {
+            guard let map = try LearningImport.json(manifest) as? [String: String],
+                  map.count <= LearningArchive.Limits().maximumEntries else { throw Failure.invalidData }
+            for (index, filename) in map {
+                guard let number = Int(index), number >= 0, String(number) == index else { throw Failure.invalidData }
+                guard LearningImport.validPath(filename), !filename.utf8.contains(47) else {
+                    throw LearningArchive.ReadError.unsafePath
+                }
+                guard media[filename] == nil else { throw LearningArchive.ReadError.duplicatePath }
+                media[filename] = files.removeValue(forKey: index) ?? Data()
+            }
+            media = try LearningImport.validated(media)
+        }
+        result.reportUnused(Array(files.keys))
+        try AnkiDatabase.withReader(data) { db in
+            try readCollection(db, media: media, timeZone: timeZone, result: &result)
+        }
+        result.reportUnused(Array(media.keys))
+        return try result.finish()
+    }
+
+    private struct Note {
+        let guid: String
+        let model: Int
+        let fields: [String]
+    }
+
+    private static func readCollection(_ db: AnkiDatabase, media: [String: Data], timeZone: TimeZone,
+                                       result: inout LearningPreviewBuilder) throws {
+        var tables: Set<String> = []
+        try db.rows("SELECT name, type, rootpage FROM main.sqlite_schema", limit: 256) { row in
+            let type = try row.text(1)
+            guard type == "index" || type == "table", try row.integer(2) > 0 else { throw Failure.invalidDatabase }
+            if type == "table" { tables.insert(try row.text(0)) }
+        }
+        guard tables.isSuperset(of: ["col", "notes", "cards"]) else { throw Failure.invalidDatabase }
+        var decks: [String: Object] = [:]
+        var models: [String: Object] = [:]
+        try db.rows("SELECT ver, decks, models FROM main.col", limit: 1) { row in
+            guard try row.integer(0) == 11 else { throw Failure.unsupportedVersion }
+            guard let metadata = try LearningImport.json(Data(row.text(1).utf8)) as? [String: Object],
+                  let types = try LearningImport.json(Data(row.text(2).utf8)) as? [String: Object] else {
+                throw Failure.invalidData
+            }
+            decks = metadata
+            models = types
+        }
+        guard !decks.isEmpty, !models.isEmpty else { throw Failure.invalidData }
+
+        var notes: [Int: Note] = [:]
+        var guids: Set<String> = []
+        var duplicates: Set<String> = []
+        var remaining = 32 * 1024 * 1024
+        try db.rows("SELECT id, guid, mid, flds FROM main.notes", limit: 100_000) { row in
+            let id = try row.integer(0)
+            let guid = try row.text(1)
+            let text = try row.text(3)
+            remaining -= text.utf8.count + guid.utf8.count
+            guard remaining >= 0, text.utf8.count <= 131_072, guid.utf8.count <= 256,
+                  text.utf8.count(where: { $0 == 31 }) < 128 else { throw LearningArchive.ReadError.limitExceeded }
+            guard id > 0, notes[id] == nil, !guid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw Failure.invalidData
+            }
+            if !guids.insert(guid).inserted { duplicates.insert(guid) }
+            notes[id] = Note(guid: guid, model: try row.integer(2), fields: text.components(separatedBy: "\u{1f}"))
+        }
+
+        var history: [Int: [RecallReview]] = [:]
+        var invalid: Set<Int> = []
+        var stamps: Set<Int> = []
+        if tables.contains("revlog") {
+            try db.rows("SELECT id, cid, ease, time, type FROM main.revlog", limit: 250_000) { row in
+                let stamp = try row.integer(0)
+                let cid = try row.integer(1)
+                let grade = try row.integer(2)
+                let duration = try row.integer(3)
+                let type = try row.integer(4)
+                guard stamps.insert(stamp).inserted else { throw Failure.invalidData }
+                // Learning/relearning buttons differ across scheduler versions. Never guess.
+                let ratings: [RecallRating] = [.again, .hard, .good, .easy]
+                guard type == 1, (1...4).contains(grade),
+                      let event = LearningImport.review(key: "anki", milliseconds: stamp,
+                                                        rating: ratings[grade - 1], duration: duration, timeZone: timeZone)
+                else { invalid.insert(cid); return }
+                history[cid, default: []].append(event)
+            }
+        }
+
+        var seen: Set<Int> = []
+        var renderBudget = 32 * 1024 * 1024
+        try db.rows("SELECT id, nid, did, ord, type, queue, due, reps FROM main.cards", limit: 100_000) { row in
+            let cid = try row.integer(0)
+            let nid = try row.integer(1)
+            let did = try row.integer(2)
+            let ord = try row.integer(3)
+            let type = try row.integer(4)
+            let queue = try row.integer(5)
+            _ = try row.integer(6)
+            let reps = try row.integer(7)
+            guard cid > 0, seen.insert(cid).inserted, (0...65_535).contains(ord) else { throw Failure.invalidData }
+            guard let note = notes[nid], let model = models[String(note.model)],
+                  let name = decks[String(did)]?["name"] as? String else {
+                result.issue(.missingParent, LearningImport.identity("anki-row", [String(cid)]))
+                return
+            }
+            let key = LearningImport.identity("anki", [note.guid, String(ord)])
+            guard !duplicates.contains(note.guid) else { result.issue(.duplicateIdentity, key); return }
+            guard (0...3).contains(type), (-3...4).contains(queue), reps >= 0 else {
+                result.issue(.invalidRecord, key)
+                return
+            }
+            renderBudget -= name.utf8.count + note.fields.reduce(0) { $0 + $1.utf8.count }
+            guard renderBudget >= 0, name.utf8.count <= 4096 else { throw LearningArchive.ReadError.limitExceeded }
+            let path = name.components(separatedBy: "::")
+            guard path.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+                result.issue(.invalidRecord, key)
+                return
+            }
+            if (model["name"] as? String)?.lowercased() == "image occlusion" {
+                result.issue(.unsupportedMask, key)
+                return
+            }
+            guard let sides = try render(note, model: model, ord: ord) else {
+                result.issue(.unsupportedTemplate, key)
+                return
+            }
+            let deck = try result.deck(key: LearningImport.identity("anki-deck", path), path: path)
+            try result.scanMedia(sides.front + "\n" + sides.back, source: key, base: [], files: media)
+            var card = LearningPreviewBuilder.Card(key: key, deck: deck, front: sides.front, back: sides.back,
+                                                  kind: sides.kind, suspended: queue == -1)
+            if invalid.contains(cid) {
+                result.issue(.invalidHistory, key)
+            } else if let events = history[cid] {
+                card.reviews = events.sorted { ($0.reviewedAtMilliseconds ?? 0) < ($1.reviewedAtMilliseconds ?? 0) }
+            }
+            // Anki's due field is overloaded. Only the local scheduler can derive a Tagwerk due day.
+            if type != 0 || reps != 0 || queue < -1 { result.issue(.scheduleNotImported, key) }
+            try result.add(card)
+        }
+        for cid in Set(history.keys).union(invalid).subtracting(seen).sorted() {
+            result.issue(.orphanReview, LearningImport.identity("anki-orphan", [String(cid)]))
+        }
+    }
+
+    private struct Sides {
+        let front: String
+        let back: String
+        var kind: LearningPrompt.Kind = .basic
+    }
+
+    private static func integer(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        return Int(exactly: number.doubleValue)
+    }
+
+    /// Match a small grammar of exact field substitutions. No HTML renderer, script or template engine.
+    private static func render(_ note: Note, model: Object, ord: Int) throws -> Sides? {
+        guard let type = integer(model["type"]), let fields = model["flds"] as? [Object],
+              let templates = model["tmpls"] as? [Object], fields.count == note.fields.count,
+              templates.count <= 128 else { return nil }
+        var values: [String: String] = [:]
+        for (index, field) in fields.enumerated() {
+            guard integer(field["ord"]) == index, let name = field["name"] as? String,
+                  !name.isEmpty, name.utf8.count <= 256, name.rangeOfCharacter(from: CharacterSet(charactersIn: "{}:#/^")) == nil,
+                  values[name] == nil, name != "FrontSide" else { return nil }
+            values[name] = note.fields[index]
+        }
+        let matching = templates.filter { integer($0["ord"]) == (type == 1 ? 0 : ord) }
+        guard matching.count == 1, let q = matching.first?["qfmt"] as? String,
+              let a = matching.first?["afmt"] as? String, q.utf8.count <= 1024, a.utf8.count <= 2048 else { return nil }
+        let question = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        var answer = a.trimmingCharacters(in: .whitespacesAndNewlines)
+        if type == 0 {
+            if answer.hasPrefix("{{FrontSide}}") {
+                answer = String(answer.dropFirst("{{FrontSide}}".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let rule = ["<hr id=answer>", "<hr id=\"answer\">", "<hr>"].first(where: { answer.hasPrefix($0) })
+                else { return nil }
+                answer = String(answer.dropFirst(rule.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard let front = values.first(where: { question == "{{\($0.key)}}" })?.value,
+                  let back = values.first(where: { answer == "{{\($0.key)}}" })?.value else { return nil }
+            return Sides(front: front, back: back)
+        }
+        guard type == 1, let raw = values.first(where: { question == "{{cloze:\($0.key)}}" })?.value,
+              answer.hasPrefix(question) else { return nil }
+        var suffix = String(answer.dropFirst(question.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        if suffix.hasPrefix("<br>") { suffix = String(suffix.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines) }
+        var extra = ""
+        if !suffix.isEmpty {
+            guard let field = values.first(where: { suffix == "{{\($0.key)}}" })?.value else { return nil }
+            if !field.isEmpty { extra = "\n" + field }
+        }
+        return try cloze(raw, target: ord + 1, extra: extra)
+    }
+
+    private static func cloze(_ text: String, target: Int, extra: String) throws -> Sides? {
+        let regex = try NSRegularExpression(pattern: #"\{\{c([1-9][0-9]*)::([^{}]+)\}\}"#)
+        let raw = text as NSString
+        var offset = 0
+        var front = ""
+        var back = ""
+        var found = false
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: raw.length)) {
+            let prefix = raw.substring(with: NSRange(location: offset, length: match.range.location - offset))
+            let parts = raw.substring(with: match.range(at: 2)).components(separatedBy: "::")
+            guard let index = Int(raw.substring(with: match.range(at: 1))), parts.count <= 2,
+                  !parts[0].isEmpty, !prefix.contains("{{"), !prefix.contains("}}") else { return nil }
+            let hint = parts.count == 2 ? parts[1] : "…"
+            found = found || index == target
+            front += prefix + (index == target ? "[\(hint)]" : parts[0])
+            back += prefix + parts[0]
+            offset = NSMaxRange(match.range)
+        }
+        let tail = raw.substring(from: offset)
+        guard found, !tail.contains("{{"), !tail.contains("}}") else { return nil }
+        return Sides(front: front + tail, back: back + tail + extra, kind: .cloze)
+    }
+}
+
+/// https://www.sqlite.org/security.html and https://www.sqlite.org/c3ref/deserialize.html
+/// The schema and all rows are untrusted. No filename is ever passed to SQLite.
+private struct AnkiDatabase {
+    private static let invalid = LearningImport.Failure.invalidDatabase
+    private let handle: OpaquePointer
+
+    static func withReader(_ data: Data, read: (Self) throws -> Void) throws {
+        guard data.count <= 64 * 1024 * 1024 else { throw LearningArchive.ReadError.limitExceeded }
+        guard data.count >= 512, data.starts(with: "SQLite format 3\0".utf8),
+              data.dropFirst(18).starts(with: [1, 1]) else { throw invalid }
+        var copy = data
+        try copy.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+            var connection: OpaquePointer?
+            let status = sqlite3_open_v2(":memory:", &connection,
+                                         SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_PRIVATECACHE, nil)
+            defer { sqlite3_close(connection) }
+            guard status == SQLITE_OK, let db = connection else { throw invalid }
+            let length = Int64(bytes.count)
+            guard sqlite3_deserialize(db, "main", bytes.bindMemory(to: UInt8.self).baseAddress, length, length,
+                                      UInt32(SQLITE_DESERIALIZE_READONLY)) == SQLITE_OK else { throw invalid }
+            sqlite3_limit(db, SQLITE_LIMIT_ATTACHED, 0)
+            sqlite3_limit(db, SQLITE_LIMIT_LENGTH, 4_194_304)
+            sqlite3_limit(db, SQLITE_LIMIT_SQL_LENGTH, 65_536)
+            sqlite3_limit(db, SQLITE_LIMIT_COLUMN, 64)
+            sqlite3_limit(db, SQLITE_LIMIT_EXPR_DEPTH, 16)
+            sqlite3_limit(db, SQLITE_LIMIT_TRIGGER_DEPTH, 0)
+            sqlite3_limit(db, SQLITE_LIMIT_VDBE_OP, 25_000)
+            let settings = """
+                PRAGMA trusted_schema=OFF;
+                PRAGMA temp_store=MEMORY;
+                PRAGMA cell_size_check=ON;
+                PRAGMA query_only=ON;
+                """
+            guard sqlite3_exec(db, settings, nil, nil, nil) == SQLITE_OK else { throw invalid }
+            let authorization = sqlite3_set_authorizer(db, { _, action, table, _, database, source in
+                guard source == nil else { return SQLITE_DENY }
+                if action == SQLITE_SELECT { return SQLITE_OK }
+                guard action == SQLITE_READ, let database, String(cString: database) == "main",
+                      let table, ["sqlite_master", "sqlite_schema", "col", "notes", "cards", "revlog"]
+                        .contains(String(cString: table)) else { return SQLITE_DENY }
+                return SQLITE_OK
+            }, nil)
+            guard authorization == SQLITE_OK else { throw invalid }
+            var budget = 20_000
+            try withUnsafeMutablePointer(to: &budget) { pointer in
+                sqlite3_progress_handler(db, 1000, { context in
+                    guard let context else { return 1 }
+                    let remaining = context.assumingMemoryBound(to: Int.self)
+                    remaining.pointee -= 1
+                    return remaining.pointee > 0 ? 0 : 1
+                }, pointer)
+                defer { sqlite3_progress_handler(db, 0, nil, nil) }
+                try read(Self(handle: db))
+            }
+        }
+    }
+
+    func rows(_ sql: StaticString, limit: Int, visit: (Row) throws -> Void) throws {
+        var statement: OpaquePointer?
+        let status = sqlite3_prepare_v3(handle, sql.description, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil)
+        defer { sqlite3_finalize(statement) }
+        guard status == SQLITE_OK, let statement, sqlite3_stmt_readonly(statement) != 0 else { throw Self.invalid }
+        var count = 0
+        while true {
+            switch sqlite3_step(statement) {
+            case SQLITE_DONE: return
+            case SQLITE_ROW:
+                count += 1
+                guard count <= limit else { throw LearningArchive.ReadError.limitExceeded }
+                try visit(Row(statement: statement))
+            default: throw Self.invalid
+            }
+        }
+    }
+
+    struct Row {
+        let statement: OpaquePointer
+
+        func integer(_ index: Int32) throws -> Int {
+            guard sqlite3_column_type(statement, index) == SQLITE_INTEGER,
+                  let value = Int(exactly: sqlite3_column_int64(statement, index)) else { throw AnkiDatabase.invalid }
+            return value
+        }
+
+        func text(_ index: Int32) throws -> String {
+            guard sqlite3_column_type(statement, index) == SQLITE_TEXT,
+                  let bytes = sqlite3_column_text(statement, index) else { throw AnkiDatabase.invalid }
+            let buffer = UnsafeBufferPointer(start: bytes, count: Int(sqlite3_column_bytes(statement, index)))
+            guard !buffer.contains(0), let value = String(bytes: buffer, encoding: .utf8) else { throw AnkiDatabase.invalid }
+            return value
+        }
+    }
+}

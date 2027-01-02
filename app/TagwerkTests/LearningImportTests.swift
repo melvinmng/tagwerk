@@ -1,4 +1,6 @@
 import Foundation
+import SQLite3
+import zlib
 import TagwerkCore
 import Testing
 @testable import Tagwerk
@@ -124,5 +126,156 @@ extension LearningImportTests {
         #expect(throws: LearningImport.Failure.ambiguousPackage) {
             try RemNoteReader.read(entries: ["rem.json": Data(), "other/rem.json": Data()])
         }
+    }
+}
+
+extension LearningImportTests {
+    @Test func legacyAnkiPackageMapsReviewsIndependentOfMedia() throws {
+        let database = try collection("""
+            CREATE TABLE revlog(id INTEGER PRIMARY KEY, cid, ease, time, type);
+            INSERT INTO revlog VALUES (1700000000002,10,4,300,1),(1700000000001,10,3,200,1);
+            UPDATE cards SET type=2,queue=2,due=500,reps=2;
+            """)
+        let bytes = zip(["collection.anki21": database, "collection.anki2": Data([0]), "meta": Data([8, 2]),
+                         "media": Data(#"{"0":"fig.png"}"#.utf8), "0": Data([42])])
+        let preview = try LearningImport.preview(bytes, filename: "Study.apkg", timeZone: .gmt)
+        #expect(preview.format == .anki)
+        let card = try #require(preview.library.cards.first)
+        #expect(preview.deckPaths[card.deckID] == ["Term", "Topic"])
+        #expect(card.reviews.map(\.rating) == [.good, .easy])
+        #expect(card.reviews.first?.durationMilliseconds == 200)
+        #expect(card.reviews.first?.day == PlanDay(year: 2023, month: 11, day: 14))
+        #expect(preview.issueCounts[.missingHistory] == nil)
+        #expect(preview.issueCounts[.scheduleNotImported] == 1)
+        #expect(preview.media["fig.png"] == Data([42]))
+        let bare = try AnkiReader.read(entries: ["collection.anki21": database], timeZone: .gmt)
+        #expect(preview.library == bare.library)
+        #expect(bare.issueCounts[.missingMedia] == 1)
+    }
+
+    @Test func legacyAnkiWithoutReviewsDoesNotInferProgressFromDueOrReps() throws {
+        let database = try collection("UPDATE cards SET reps=8,due=500,queue=-1,type=2;")
+        let preview = try AnkiReader.read(entries: ["collection.anki2": database])
+        #expect(preview.newCards == 1)
+        #expect(preview.issueCounts[.missingHistory] == 1)
+        #expect(preview.library.cards.first?.schedule == nil)
+        #expect(preview.library.cards.first?.suspended == true)
+    }
+
+    @Test func ankiRejectsUnsupportedTemplatesMasksAndDuplicateGuids() throws {
+        let database = try collection("""
+            INSERT INTO cards VALUES (11,1,1,1,0,0,0,0),(12,2,1,0,0,0,0,0);
+            INSERT INTO notes VALUES (2,'mask',2,'image');
+            """)
+        let preview = try AnkiReader.read(entries: ["collection.anki2": database])
+        #expect(preview.library.cards.count == 1)
+        #expect(preview.issueCounts[.unsupportedTemplate] == 1)
+        #expect(preview.issueCounts[.unsupportedMask] == 1)
+        let duplicate = try collection("""
+            INSERT INTO notes SELECT 2,guid,mid,flds FROM notes;
+            INSERT INTO cards VALUES (11,2,1,0,0,0,0,0);
+            """)
+        let conflict = try AnkiReader.read(entries: ["collection.anki2": duplicate])
+        #expect(conflict.library.cards.isEmpty)
+        #expect(conflict.issueCounts[.duplicateIdentity] == 2)
+    }
+
+    @Test func ankiClozeUsesCardOrdinalAndSkipsAmbiguousReviews() throws {
+        let database = try collection("""
+            UPDATE notes SET mid=3,flds='{{c1::One}} and {{c2::Two::hint}}';
+            UPDATE cards SET ord=1;
+            CREATE TABLE revlog(id INTEGER PRIMARY KEY, cid, ease, time, type);
+            INSERT INTO revlog VALUES (1700000000001,10,2,100,0);
+            """)
+        let preview = try AnkiReader.read(entries: ["collection.anki2": database])
+        #expect(preview.library.cards.first?.front == "One and [hint]")
+        #expect(preview.library.cards.first?.back == "One and Two")
+        #expect(preview.kindCounts[.cloze] == 1)
+        #expect(preview.issueCounts[.invalidHistory] == 1)
+        #expect(preview.cardsWithHistory == 0)
+    }
+
+    @Test func ankiRejectsViewsUnsafeMediaAndCompressedVersionPlaceholders() throws {
+        let database = try collection("ALTER TABLE notes RENAME TO originals; CREATE VIEW notes AS SELECT * FROM originals;")
+        #expect(throws: LearningImport.Failure.invalidDatabase) {
+            try AnkiReader.read(entries: ["collection.anki2": database])
+        }
+        #expect(throws: LearningImport.Failure.unsupportedVersion) {
+            try AnkiReader.read(entries: ["collection.anki21b": Data(), "collection.anki2": database])
+        }
+        #expect(throws: LearningImport.Failure.unsupportedVersion) {
+            try AnkiReader.read(entries: ["collection.anki2": database, "meta": Data([8, 3])])
+        }
+        #expect(throws: LearningArchive.ReadError.duplicatePath) {
+            let manifest = Data(#"{"0":"Fig.png","1":"fig.png"}"#.utf8)
+            try AnkiReader.read(entries: ["collection.anki2": database, "media": manifest])
+        }
+        #expect(throws: LearningArchive.ReadError.unsafePath) {
+            try AnkiReader.read(entries: ["collection.anki2": database, "media": Data(#"{"0":"../a"}"#.utf8)])
+        }
+        #expect(throws: LearningImport.Failure.invalidDatabase) {
+            try AnkiReader.read(entries: ["collection.anki2": Data([1])])
+        }
+    }
+
+    @Test func archiveRoutingNeverSelectsOneOfSeveralCandidateFormats() throws {
+        let data = Data(#"{"docs":[{"_id":"a","key":["Title"]}]}"#.utf8)
+        let raw = try LearningImport.preview(data, filename: "Deck.json")
+        let wrapped = try LearningImport.preview(zip(["Folder/rem.json": data]), filename: "Deck.rem")
+        #expect(raw.documents.first?.externalID == wrapped.documents.first?.externalID)
+        #expect(throws: LearningImport.Failure.ambiguousPackage) {
+            try LearningImport.preview(entries: ["rem.json": data, "Quiz.md": Data()])
+        }
+    }
+
+    // Only literal synthetic DDL and data are supplied here. No database or archive is written.
+    private func collection(_ additionalSQL: String) throws -> Data {
+        var handle: OpaquePointer?
+        let status = sqlite3_open(":memory:", &handle)
+        defer { sqlite3_close(handle) }
+        try #require(status == SQLITE_OK)
+        let schema = """
+        CREATE TABLE col(ver, decks, models);
+        CREATE TABLE notes(id INTEGER PRIMARY KEY, guid, mid, flds);
+        CREATE TABLE cards(id INTEGER PRIMARY KEY, nid, did, ord, type, queue, due, reps);
+        INSERT INTO col VALUES(11,'{"1":{"name":"Term::Topic"}}',
+          '{"1":{"type":0,"flds":[{"name":"Front","ord":0},{"name":"Back","ord":1}],
+          "tmpls":[{"ord":0,"qfmt":"{{Front}}","afmt":"{{FrontSide}}<hr id=answer>{{Back}}"},
+                   {"ord":1,"qfmt":"<script>{{Back}}</script>","afmt":"{{Front}}"}]},
+          "2":{"type":1,"name":"Image Occlusion","flds":[],"tmpls":[]},
+          "3":{"type":1,"flds":[{"name":"Text","ord":0}],
+          "tmpls":[{"ord":0,"qfmt":"{{cloze:Text}}","afmt":"{{cloze:Text}}"}]}}');
+        INSERT INTO notes VALUES(1,'stable',1,'Question <img src="fig.png">' || char(31) || 'Answer');
+        INSERT INTO cards VALUES(10,1,1,0,0,0,1,0);
+        """
+        try #require(sqlite3_exec(handle, schema + "\n" + additionalSQL, nil, nil, nil) == SQLITE_OK)
+        var size: Int64 = 0
+        let buffer = try #require(sqlite3_serialize(handle, "main", &size, 0))
+        defer { sqlite3_free(buffer) }
+        return Data(bytes: buffer, count: Int(size))
+    }
+
+    private func zip(_ files: [String: Data]) -> Data {
+        func le(_ number: Int, _ length: Int = 4) -> Data {
+            Data((0..<length).map { UInt8(truncatingIfNeeded: number >> (8 * $0)) })
+        }
+        var result = Data()
+        var directory = Data()
+        for name in files.keys.sorted() {
+            guard let body = files[name] else { continue }
+            let filename = Data(name.utf8)
+            let crc = body.withUnsafeBytes { bytes in
+                crc32(0, bytes.bindMemory(to: UInt8.self).baseAddress, UInt32(bytes.count))
+            }
+            var header = le(20, 2) + Data(repeating: 0, count: 8)
+            header += le(Int(crc)) + le(body.count) + le(body.count)
+            header += le(filename.count, 2) + le(0, 2)
+            directory += le(0x02014b50) + le(20, 2) + header
+            directory += Data(repeating: 0, count: 10) + le(result.count) + filename
+            result += le(0x04034b50) + header + filename + body
+        }
+        var end = le(0x06054b50) + le(0) + le(files.count, 2) + le(files.count, 2)
+        end += le(directory.count) + le(result.count) + le(0, 2)
+        return result + directory + end
     }
 }
