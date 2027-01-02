@@ -400,6 +400,24 @@ extension LearningImportTests {
         #expect(disguised.issueCounts[.unsupportedMask] == 1)
     }
 
+    @Test func exactEnglishFieldRolesWorkWithoutTagsButConflictingRolesDoNot() throws {
+        let named = """
+            UPDATE col SET models='{"2":{"type":1,"name":"Image Occlusion",
+                "flds":[{"ord":0,"name":"Image"},{"ord":1,"name":"Occlusion"},
+                        {"ord":2,"name":"Header"},{"ord":3,"name":"Back Extra"},
+                        {"ord":4,"name":"Comments"}]}}';
+            """
+        let accepted = try AnkiReader.read(entries: imageEntries(additionalSQL: named))
+        #expect(accepted.library.cards.first?.learning?.occlusion != nil)
+        let conflict = named.replacingOccurrences(of: #""Image""#, with: #""Image","tag":0"#)
+        let rejected = try AnkiReader.read(entries: imageEntries(additionalSQL: conflict))
+        #expect(rejected.library.cards.isEmpty)
+        #expect(rejected.issueCounts[.unsupportedMask] == 1)
+        let previewOnly = try AnkiReader.read(entries: imageEntries(additionalSQL: "UPDATE cards SET queue=4;"))
+        #expect(previewOnly.library.cards.isEmpty)
+        #expect(previewOnly.issueCounts[.unsupportedRecord] == 1)
+    }
+
     @Test func unsupportedGeometryRejectsTheWholeMaskSet() throws {
         let third = Self.thirdMask
         for masks in [Self.firstMask, third + third, third + "<script>x</script>",
@@ -421,7 +439,9 @@ extension LearningImportTests {
 
     @Test func occlusionRequiresOneExactLocalStaticRaster() throws {
         for (image, code) in [
-            (#"<img src="secret.png">"#, LearningImportPreview.Code.missingMedia),
+            ("", LearningImportPreview.Code.missingMedia),
+            (#"<img src="">"#, .missingMedia),
+            (#"<img src="secret.png">"#, .missingMedia),
             (#"<img src="https://example.invalid/secret.png">"#, .remoteMedia),
             (#"<img src="..%2Fdiagram.png">"#, .unsafeMedia),
             (#"<img src="diagram.png" onload="secret()">"#, .unsupportedMask),

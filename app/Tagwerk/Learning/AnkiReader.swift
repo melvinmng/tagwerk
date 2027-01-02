@@ -161,6 +161,8 @@ enum AnkiReader {
             if integer(model["originalStockKind"]) == 6 ||
                 (model["name"] as? String)?.localizedCaseInsensitiveContains("image occlusion") == true ||
                 note.fields.contains(where: { $0.contains("::image-occlusion:") }) {
+                // Preview-only cards do not establish an active study direction.
+                guard queue != 4 else { result.issue(.unsupportedRecord, key); return }
                 if images[nid] == nil, !invalidImages.contains(nid) {
                     images[nid] = imageNote(note, model: model)
                     if images[nid] == nil { invalidImages.insert(nid) }
@@ -169,6 +171,7 @@ enum AnkiReader {
                     result.issue(.unsupportedMask, key)
                     return
                 }
+                guard !image.image.isEmpty else { result.issue(.missingMedia, key); return }
                 guard let file = try result.occlusionImage(image.image, owner: image.owner, files: media) else { return }
                 owner = image.owner
                 occlusion = RecallOcclusion(attachmentID: file.id, digest: file.digest, masks: image.masks,
@@ -309,9 +312,15 @@ private extension AnkiReader {
             values[role] = note.fields[index]
         }
         guard let raw = values[0], let tag = values[1],
-              let header = values[2].flatMap(plainLabel), let extra = values[3].flatMap(plainLabel),
-              let match = tag.trimmingCharacters(in: .whitespacesAndNewlines)
-                .wholeMatch(of: #/<img\s+src="([^"<>]+)"\s*/?>/#) else { return nil }
+              let header = values[2].flatMap(plainLabel), let extra = values[3].flatMap(plainLabel) else { return nil }
+        let markup = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+        let image: String
+        if markup.isEmpty {
+            image = ""
+        } else {
+            guard let match = markup.wholeMatch(of: #/<img\s+src="([^"<>]*)"\s*/?>/#) else { return nil }
+            image = String(match.1)
+        }
 
         let owner = LearningImport.identity("anki-image", [note.guid])
         let pieces = raw.components(separatedBy: "}}")
@@ -345,7 +354,7 @@ private extension AnkiReader {
         }
         let masks = targets.keys.sorted().compactMap { targets[$0] }
         guard let hideAll, RecallOcclusion.accepts(masks) else { return nil }
-        return ImageNote(owner: owner, image: String(match.1),
+        return ImageNote(owner: owner, image: image,
                          front: header.isEmpty ? "Identify the hidden area." : header,
                          back: extra.isEmpty ? "See the revealed area." : extra,
                          targets: targets, masks: masks, hideAll: hideAll)
