@@ -37,6 +37,7 @@ struct RecallSources {
         private var checkedBooks = Set<UUID>()
         private var readableBooks: [UUID: ReadingBook] = [:]
         private var visibleNotes: [UUID: Bool] = [:]
+        private var prompts: [UUID: [UUID: [LearningPrompt]]] = [:]
 
         init(_ sources: RecallSources?, exporting: Bool = false) {
             self.sources = sources
@@ -109,6 +110,28 @@ struct RecallSources {
             else { return false }
             return !exporting || NoteFolderRules.mayLeaveDevice(kind: kind, folderID: note.folderID,
                                                                 privateFolderIDs: privateIDs, isLocked: note.isLocked)
+        }
+
+        /// A regular Markdown edit or an independent sync can leave an older card snapshot behind.
+        /// Hide stale prompts until the note owner reconciles them in the outline editor.
+        func isCurrent(_ card: RecallCard) throws -> Bool {
+            guard let source = card.source else { return true }
+            guard try target(source) != nil else { return false }
+            guard let prompt = card.learning?.prompt else { return true }
+            guard let sources else { return false }
+            if card.suspended {
+                guard let note = sources.notes.note(id: source.id) else { return false }
+                return !exporting && !note.isLocked && !sources.notes.isPrivate(note)
+            }
+            if prompts[source.id] == nil {
+                guard let note = sources.notes.note(id: source.id), let data = note.learningData,
+                      !note.isLocked, !sources.notes.isPrivate(note) else { return false }
+                let document = try JSONDecoder().decode(LearningDocument.self, from: data)
+                var blocks = LearningOutline.blocks(markdown: note.text)
+                guard try document.restore(in: &blocks, text: note.text) else { return false }
+                prompts[source.id] = Dictionary(grouping: LearningOutline.parse(blocks), by: \.blockID)
+            }
+            return prompts[source.id]?[prompt.blockID]?.contains(prompt) == true
         }
 
         func requireAccess(_ source: RecallSource?) throws {

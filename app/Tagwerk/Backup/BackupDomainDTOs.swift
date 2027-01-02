@@ -185,6 +185,7 @@ struct ShoppingAssignmentBackup: BackupEntity {
 struct NoteBackup: BackupEntity {
     static let modelName = "NoteRecord"
     var id: UUID
+    var learningData: Data?
     var text: String
     var createdAt: Date
     var updatedAt: Date
@@ -203,6 +204,7 @@ struct NoteBackup: BackupEntity {
 
     init(_ record: NoteRecord) {
         id = record.id
+        learningData = record.learningData
         text = record.text
         createdAt = record.createdAt
         updatedAt = record.updatedAt
@@ -222,6 +224,7 @@ struct NoteBackup: BackupEntity {
     func makeRecord() -> NoteRecord {
         let record = NoteRecord(text: text, now: createdAt)
         record.id = id
+        record.learningData = learningData
         record.text = text
         record.createdAt = createdAt
         record.updatedAt = updatedAt
@@ -243,6 +246,7 @@ struct NoteBackup: BackupEntity {
 struct NoteFolderBackup: BackupEntity {
     static let modelName = "NoteFolderRecord"
     var id: UUID
+    var learningData: Data?
     var name: String
     var parentID: UUID?
     var order: Int
@@ -256,6 +260,7 @@ struct NoteFolderBackup: BackupEntity {
 
     init(_ record: NoteFolderRecord) {
         id = record.id
+        learningData = record.learningData
         name = record.name
         parentID = record.parentID
         order = record.order
@@ -266,6 +271,7 @@ struct NoteFolderBackup: BackupEntity {
     func makeRecord() -> NoteFolderRecord {
         let record = NoteFolderRecord(name: name, now: createdAt)
         record.id = id
+        record.learningData = learningData
         record.name = name
         record.parentID = parentID
         record.order = order

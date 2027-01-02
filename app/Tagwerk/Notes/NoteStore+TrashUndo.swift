@@ -7,6 +7,7 @@ extension NoteStore {
     private struct RemovedFolder {
         let info: NoteFolderInfo
         let createdAt: Date
+        let learningData: Data?
     }
 
     /// A note remains in the trash with its attachments and lock. The capsule can outlive
@@ -15,7 +16,7 @@ extension NoteStore {
         guard !notes.isEmpty || !folders.isEmpty else { return }
         let date = now()
         let pins = Dictionary(notes.map { ($0.id, $0.isPinned) }, uniquingKeysWith: { first, _ in first })
-        let removed = folders.map { RemovedFolder(info: $0.info, createdAt: $0.createdAt) }
+        let removed = folders.map { RemovedFolder(info: $0.info, createdAt: $0.createdAt, learningData: $0.learningData) }
         for note in notes {
             note.deletedAt = date
             note.isPinned = false
@@ -53,6 +54,7 @@ extension NoteStore {
             let folder = NoteFolderRecord(name: info.name, parentID: info.parentID, order: info.order,
                                           role: info.role, now: item.createdAt)
             folder.id = info.id
+            folder.learningData = item.learningData
             context.insert(folder)
             changed = true
         }

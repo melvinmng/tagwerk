@@ -12,8 +12,8 @@ final class RecallStore {
         case sourceUnavailable
     }
 
-    private let context: ModelContext
-    private let sources: RecallSources?
+    let context: ModelContext
+    let sources: RecallSources?
     private(set) var revision = 0
 
     init(context: ModelContext, sources: RecallSources? = nil) {
@@ -44,7 +44,7 @@ final class RecallStore {
         let lookup = RecallSources.Lookup(sources, exporting: forWidget)
         var hidden = Set<UUID>()
         for card in current.library.cards {
-            if let source = card.source, try lookup.target(source) == nil { hidden.insert(card.id) }
+            if try !lookup.isCurrent(card) { hidden.insert(card.id) }
         }
         guard !hidden.isEmpty else { return current.library }
         var visible = current.archive
@@ -109,7 +109,7 @@ final class RecallStore {
 
     private func check(_ expected: RecallCard, in library: RecallLibrary) throws {
         guard library.card(id: expected.id) == expected else { throw Failure.changed }
-        try RecallSources.Lookup(sources).requireAccess(expected.source)
+        guard try RecallSources.Lookup(sources).isCurrent(expected) else { throw Failure.sourceUnavailable }
     }
 
     func editCard(_ expected: RecallCard, deckID: UUID, front: String, back: String, source: RecallSource?) throws {

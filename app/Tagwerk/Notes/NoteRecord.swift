@@ -8,6 +8,7 @@ import TagwerkCore
 @Model
 final class NoteRecord {
     var id: UUID = UUID()
+    var learningData: Data? = nil
     var text: String = ""
     var createdAt: Date = Date.now
     var updatedAt: Date = Date.now

@@ -182,7 +182,7 @@ struct RecallStorage {
         library = try archive.library()
     }
 
-    func save(_ next: RecallArchive) throws {
+    func save(_ next: RecallArchive, alongside edit: () -> Void = {}) throws {
         _ = try next.library()
         if context.hasChanges { try context.save() }
         var pendingDecks = Dictionary(uniqueKeysWithValues: next.decks.map { ($0.id, $0) })
@@ -206,6 +206,7 @@ struct RecallStorage {
         }
         for deck in pendingDecks.values { context.insert(deck.makeRecord()) }
         for card in pendingCards.values { context.insert(card.makeRecord()) }
+        edit()
         do { try context.save() }
         catch {
             context.rollback()

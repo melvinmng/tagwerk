@@ -7,6 +7,7 @@ import TagwerkCore
 @Model
 final class NoteFolderRecord {
     var id: UUID = UUID()
+    var learningData: Data? = nil
     var name: String = ""
     /// `nil` for a top-level folder.
     var parentID: UUID? = nil

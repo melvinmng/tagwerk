@@ -2,7 +2,7 @@ import Foundation
 
 /// One physical line. Keep the ID for an edit or move, issue a fresh one for a paste.
 public struct LearningBlock: Identifiable, Codable, Equatable, Sendable {
-    public let id: UUID
+    public private(set) var id: UUID
     public var depth: Int
     public var text: String {
         didSet { gapIDsByUTF16Offset.removeAll() }
@@ -14,6 +14,12 @@ public struct LearningBlock: Identifiable, Codable, Equatable, Sendable {
     fileprivate var prefix: String?
     fileprivate var originalDepth: Int?
     fileprivate var ending: String?
+
+    /// Reapply saved identities only after verifying the complete document revision.
+    public mutating func restoreIdentity(_ id: UUID, gaps: [Int: UUID]) {
+        self.id = id
+        gapIDsByUTF16Offset = gaps
+    }
 
     public init(id: UUID = UUID(), depth: Int, text: String) {
         self.id = id
@@ -62,6 +68,12 @@ public struct LearningReconciliation: Codable, Equatable, Sendable {
     public let suspended: [LearningBinding]
     /// No card has been assigned to these prompts. Present them for manual review.
     public let unresolved: [LearningPrompt]
+
+    public init(active: [LearningBinding], suspended: [LearningBinding], unresolved: [LearningPrompt]) {
+        self.active = active
+        self.suspended = suspended
+        self.unresolved = unresolved
+    }
 }
 
 public enum LearningOutline {
