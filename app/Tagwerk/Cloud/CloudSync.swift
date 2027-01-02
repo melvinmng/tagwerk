@@ -320,7 +320,7 @@ final class CloudSync {
         }
 
         _ = try CounterCloud.decode(merged)
-        _ = try RecallCloud.library(in: merged)
+        try CloudLocalStore.validateLearning(in: merged)
         // An older installation with a newer checkpoint could otherwise mistake unsupported rows for local deletions.
         // Each decision is independent and both inputs were validated before the merge.
         _ = try local.requiresDecisionProtection(for: merged)
@@ -339,6 +339,7 @@ final class CloudSync {
                     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                     let url = folder.appending(path: id.uuidString)
                     try await database.download(id, to: url)
+                    _ = try CloudLocalStore.checkedAttachment(key, metadata: value, at: url)
                     downloads[key] = url
                 }
             } else {
@@ -356,7 +357,7 @@ final class CloudSync {
         }
         try Task.checkCancellation()
         // Downloads may have suspended this attempt since the reviewed rows were read.
-        if resolution != nil, snapshot != remote, !downloads.isEmpty {
+        if snapshot != remote, !downloads.isEmpty, resolution != nil || snapshot.learningVersion != nil {
             flush()
             guard try local.read(forceFullRefresh: true) == original else { throw CloudFailure.changed }
         }
@@ -371,7 +372,9 @@ final class CloudSync {
             guard try await database.account() == account else { throw CloudFailure.accountChanged }
             try Task.checkCancellation()
             flush()
-            guard try local.read(forceFullRefresh: checkingConflicts) == original else { throw CloudFailure.changed }
+            guard try local.read(forceFullRefresh: checkingConflicts || snapshot.learningVersion != nil) == original else {
+                throw CloudFailure.changed
+            }
             try local.apply(merged, downloads: downloads)
         }
         do {

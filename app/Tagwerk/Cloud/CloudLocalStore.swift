@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import TagwerkCore
+import UniformTypeIdentifiers
 
 /// Builds a consistent view of the local store. A failed fetch must never look like a deletion.
 /// Incoming changes are applied in one save, leaving unrelated models and their identities alone.
@@ -487,6 +488,61 @@ final class CloudLocalStore {
         return attachments.fileURL(for: record)
     }
 
+    /// Keep a detached history hidden when its source is deleted. A surviving image can never
+    /// be reassigned to another note or substituted underneath an existing mask.
+    static func validateLearning(in rows: CloudRows) throws {
+        let library = try RecallCloud.library(in: rows)
+        let decoder = JSONDecoder()
+        var files: [UUID: NoteAttachmentBackup] = [:]
+        for (key, data) in rows {
+            if key.hasPrefix(NoteAttachmentBackup.modelName + "/") {
+                let file = try decoder.decode(NoteAttachmentBackup.self, from: data)
+                guard key == NoteAttachmentBackup.modelName + "/" + file.id.uuidString, file.data.count == 32
+                else { throw CloudFailure.invalidData }
+                files[file.id] = file
+            } else if key.hasPrefix(NoteBackup.modelName + "/") {
+                let note = try decoder.decode(NoteBackup.self, from: data)
+                guard key == NoteBackup.modelName + "/" + note.id.uuidString else { throw CloudFailure.invalidData }
+                if let metadata = note.learningData {
+                    let document = try decoder.decode(LearningDocument.self, from: metadata)
+                    guard document.version == 1 else { throw CloudFailure.newerVersion }
+                    guard document.digest.count == 32, Set(document.lines.map(\.id)).count == document.lines.count
+                    else { throw CloudFailure.invalidData }
+                }
+            } else if key.hasPrefix(NoteFolderBackup.modelName + "/") {
+                let folder = try decoder.decode(NoteFolderBackup.self, from: data)
+                let suffix = folder.roleRaw.map { "role/" + $0 } ?? folder.id.uuidString
+                guard key == NoteFolderBackup.modelName + "/" + suffix else { throw CloudFailure.invalidData }
+                if let metadata = folder.learningData {
+                    guard try decoder.decode(LearningFolder.self, from: metadata).version == 1
+                    else { throw CloudFailure.newerVersion }
+                }
+            }
+        }
+        for card in library.cards {
+            guard let media = card.learning?.occlusion else { continue }
+            guard let owner = card.source?.id else { throw CloudFailure.invalidData }
+            if rows[NoteBackup.modelName + "/" + owner.uuidString] == nil && files[media.attachmentID] == nil {
+                continue
+            }
+            guard let file = files[media.attachmentID], file.noteID == owner, file.data == media.digest,
+                  file.companionOfID == nil, (file.roleRaw ?? "").isEmpty || file.roleRaw == NoteAttachmentStore.Role.drawing.rawValue,
+                  UTType(file.typeIdentifier)?.conforms(to: .image) == true else { throw CloudFailure.invalidData }
+        }
+    }
+
+    /// Check downloads before conditional publication, and again at the local transaction boundary.
+    static func checkedAttachment(_ key: String, metadata: Data, at url: URL) throws -> NoteAttachmentBackup {
+        var value = try JSONDecoder().decode(NoteAttachmentBackup.self, from: metadata)
+        guard key == NoteAttachmentBackup.modelName + "/" + value.id.uuidString,
+              let count = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              count <= NoteAttachmentStore.maximumFileBytes else { throw CloudFailure.invalidData }
+        let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
+        guard bytes.count == count, CloudSnapshot.digest(bytes) == value.data else { throw CloudFailure.invalidData }
+        value.data = bytes
+        return value
+    }
+
     /// SwiftData would upsert an imported history record over an open session with the same UUID.
     func checkFocusHistory(in incoming: CloudRows) throws {
         let prefix = FocusSessionBackup.modelName + "/"
@@ -507,7 +563,9 @@ final class CloudLocalStore {
         let previousProfiles = lastProfiles ?? FocusProfileCatalog()
         let profiles = try FocusProfileCloud.catalog(in: merged, keepingOrderOf: previousProfiles)
         try checkFocusHistory(in: merged)
-        _ = try RecallCloud.library(in: merged)
+        try Self.validateLearning(in: merged)
+        let required = merged.keys.filter { CloudSnapshot.isFile($0) && merged[$0] != rows[$0] }
+        guard Set(required) == Set(downloads.keys) else { throw CloudFailure.invalidData }
         let protectDecisions = try requiresDecisionProtection(for: merged)
         let changedDecisions = rows[DecisionCloud.preference] != merged[DecisionCloud.preference]
             || protectDecisions || rows.keys.contains { $0.hasPrefix(DecisionCloud.prefix) && merged[$0] == nil }
@@ -543,12 +601,7 @@ final class CloudLocalStore {
             }
             for (key, url) in downloads {
                 guard let metadata = merged[key] else { throw CloudFailure.invalidData }
-                var value = try JSONDecoder().decode(NoteAttachmentBackup.self, from: metadata)
-                let data = try Data(contentsOf: url, options: .mappedIfSafe)
-                guard CloudSnapshot.digest(data) == value.data, "NoteAttachmentRecord/" + value.id.uuidString == key else {
-                    throw CloudFailure.invalidData
-                }
-                value.data = data
+                let value = try Self.checkedAttachment(key, metadata: metadata, at: url)
                 let record = value.makeRecord()
                 let destination = attachments.fileURL(for: record)
                 if FileManager.default.fileExists(atPath: destination.path) {
@@ -556,7 +609,7 @@ final class CloudLocalStore {
                 } else {
                     created.insert(destination)
                 }
-                try attachments.write(data, for: record)
+                try attachments.write(value.data, for: record)
                 obsolete.remove(destination)
                 context.insert(record)
             }

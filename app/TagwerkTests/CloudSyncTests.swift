@@ -2021,3 +2021,66 @@ extension CloudSyncTests {
         #expect(db.snapshot?.learningAssets != nil)
     }
 }
+
+extension CloudSyncTests {
+    @Test func changedManifestDuringLearningDownloadCannotAdvanceTheCheckpoint() async throws {
+        let db = Database()
+        let writer = try Device(db)
+        let reader = try Device(db)
+        defer { writer.cleanUp(); reader.cleanUp() }
+        writer.settings.bufferMinutes = 21
+        await writer.sync.sync()
+        await reader.sync.sync()
+        let url = reader.directory.appending(path: "checkpoint")
+        let baseline = try Data(contentsOf: url)
+        try seedLearning(writer, count: 1)
+        await writer.sync.sync()
+        let previous = try #require(db.snapshot)
+        let changed = try JSONEncoder().encode(23)
+        db.afterNextDownload = { db.snapshot?.rows["settings/bufferMinutes"] = changed }
+        await reader.sync.sync()
+        #expect(try Data(contentsOf: url) == baseline)
+        #expect(try reader.context.fetchCount(FetchDescriptor<RecallCardRecord>()) == 0)
+        #expect(db.snapshot != previous)
+        await reader.sync.sync()
+        #expect(reader.sync.failure == nil && reader.settings.bufferMinutes == 23)
+        #expect(try reader.context.fetchCount(FetchDescriptor<RecallCardRecord>()) == 1)
+    }
+
+    @Test func changedAttachmentOwnerCannotRebindAnImageCard() async throws {
+        let db = Database()
+        let writer = try Device(db)
+        let reader = try Device(db)
+        defer { writer.cleanUp(); reader.cleanUp() }
+        let note = NoteRecord(text: "Diagram")
+        writer.context.insert(note)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { canvas in
+            UIColor.blue.setFill()
+            canvas.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }
+        let attachment = try writer.files.addImage(image, to: note.id)
+        let data = try #require(writer.files.data(for: attachment.id))
+        note.text = "![Diagram](attachment:\(attachment.id))"
+        let mask = RecallOcclusion.Mask(left: 0, top: 0, right: 100, bottom: 100)
+        let media = RecallOcclusion(attachmentID: attachment.id, digest: CloudSnapshot.digest(data),
+                                    masks: [mask], targetID: mask.id, hideAll: false)
+        let deck = RecallDeckBackup(id: UUID(), position: 0, name: "Synthetic")
+        writer.context.insert(deck.makeRecord())
+        let card = try RecallCardBackup(id: UUID(), position: 0, deckID: deck.id, front: "Question", back: "Answer",
+                                        source: RecallSource(kind: .note, id: note.id), reviews: [],
+                                        learning: RecallLearning(occlusion: media))
+        writer.context.insert(card.makeRecord())
+        await writer.sync.sync()
+        let key = NoteAttachmentBackup.modelName + "/" + attachment.id.uuidString
+        let metadata = try #require(db.snapshot?.rows[key])
+        var replacement = try JSONDecoder().decode(NoteAttachmentBackup.self, from: metadata)
+        replacement.noteID = UUID()
+        db.snapshot?.rows[key] = try JSONEncoder().encode(replacement)
+        reader.settings.bufferMinutes = 24
+        let attempts = db.publishAttempts
+        await reader.sync.sync()
+        #expect(reader.sync.failure == .invalidData && db.publishAttempts == attempts)
+        #expect(reader.files.records().isEmpty)
+        #expect(try reader.context.fetchCount(FetchDescriptor<RecallCardRecord>()) == 0)
+    }
+}
