@@ -20,7 +20,7 @@ struct RecallCloudTests {
         let two = try a.createCard(deckID: deck, front: "Second", back: "Answer")
         await first.sync.sync()
         let snapshot = try #require(db.snapshot)
-        #expect(snapshot.version == 2)
+        #expect(snapshot.version == 7)
         #expect(snapshot.rows["RecallDeckRecord/" + deck.uuidString] != nil)
         #expect(snapshot.rows["RecallCardRecord/" + one.uuidString] != nil)
         await second.sync.sync()
@@ -83,7 +83,7 @@ struct RecallCloudTests {
         #expect(first.sync.failure == nil && second.sync.failure == nil)
         #expect(try a.library() == b.library())
         #expect(try a.library() == (keep ? expected : RecallLibrary()))
-        #expect(db.snapshot?.version == (keep ? 2 : 1))
+        #expect(db.snapshot?.version == 7)
     }
 
     @Test func savedVoteInvalidatesTheCloudCacheBeforeAnImmediateSync() async throws {
@@ -187,7 +187,7 @@ struct RecallCloudTests {
         db.snapshot = initial
         let data = try #require(initial.rows[key])
         var record = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        record["version"] = 2
+        record["version"] = 3
         db.snapshot?.rows[key] = try JSONSerialization.data(withJSONObject: record)
         await device.sync.sync()
         #expect(device.sync.failure == .newerVersion && db.writes == writes)

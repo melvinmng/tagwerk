@@ -9,6 +9,35 @@ import UIKit
 struct RecallStoreTests {
     let day = PlanDay(year: 2028, month: 2, day: 29)
 
+    @Test func mixedVersionsSurviveEditsAndInvalidMetadataCannotReplaceCards() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let context = container.mainContext
+        let store = RecallStore(context: context)
+        var legacy = RecallLibrary()
+        let deck = try legacy.addDeck(name: "Existing")
+        let old = try legacy.addCard(deckID: deck, front: "A", back: "B")
+        try store.importArchive(RecallExchange.encode(legacy, as: .json), as: .json)
+        let new = try store.createCard(deckID: deck, front: "C", back: "D")
+        let initial = try store.library()
+        let first = try #require(initial.card(id: old))
+        let second = try #require(initial.card(id: new))
+        #expect(first.learning == nil)
+        #expect(second.learning?.scheduler == .fsrs6)
+        try store.review(first, event: .init(day: day, rating: .easy))
+        try store.review(second, event: .init(day: day, rating: .good))
+        let updated = try #require(try store.library().card(id: new))
+        try store.editCard(updated, deckID: deck, front: "Updated", back: "D", source: nil)
+        let saved = try RecallStorage(context)
+        #expect(saved.archive.version == 2)
+        #expect(saved.library.card(id: old)?.schedule?.intervalDays == 1)
+        #expect(saved.library.card(id: new)?.fsrsState == updated.fsrsState)
+        #expect(saved.library.card(id: new)?.reviews == updated.reviews)
+        var damaged = saved.archive
+        damaged.version = 1
+        #expect(throws: RecallLibraryError.invalidLearningData) { try saved.save(damaged) }
+        #expect(try store.library() == saved.library)
+    }
+
     @Test func upgradeAndReopenPreserveTasksDecksAndReviewIdentity() throws {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

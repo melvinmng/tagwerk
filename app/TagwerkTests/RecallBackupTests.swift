@@ -97,11 +97,11 @@ struct RecallBackupTests {
         #expect(throws: BackupService.BackupError.damaged) { try service.inspect(plain) }
         var envelope = try JSONDecoder().decode(BackupService.Envelope.self, from: plain)
         var archive = try #require(envelope.entities.recall)
-        archive.version = 2
+        archive.version = 3
         envelope.entities.recall = archive
         let newer = try BackupCrypto.encrypt(JSONEncoder().encode(envelope), with: material)
-        #expect(throws: BackupService.BackupError.newerVersion(2)) { try service.inspectFile(newer) }
-        archive.version = 1
+        #expect(throws: BackupService.BackupError.newerVersion(3)) { try service.inspectFile(newer) }
+        archive.version = 2
         archive.decks = []
         envelope.entities.recall = archive
         let broken = try BackupCrypto.encrypt(JSONEncoder().encode(envelope), with: material)

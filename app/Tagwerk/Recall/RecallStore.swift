@@ -95,13 +95,14 @@ final class RecallStore {
     }
 
     @discardableResult
-    func createCard(deckID: UUID, front: String, back: String, source: RecallSource? = nil) throws -> UUID {
+    func createCard(deckID: UUID, front: String, back: String, source: RecallSource? = nil,
+                    learning: RecallLearning = RecallLearning()) throws -> UUID {
         try RecallSources.Lookup(sources).requireAccess(source)
         return try change { archive, _ in
             let position = (archive.cards.map(\.position).max() ?? -1) + 1
             let id = UUID()
             archive.cards.append(try RecallCardBackup(id: id, position: position, deckID: deckID,
-                                                       front: front, back: back, source: source, reviews: []))
+                                                       front: front, back: back, source: source, reviews: [], learning: learning))
             return id
         }
     }
@@ -119,7 +120,7 @@ final class RecallStore {
                 try RecallSources.Lookup(sources, exporting: true).requireAccess(expected.source)
             }
             try RecallSources.Lookup(sources).requireAccess(source)
-            try archive.replace(expected.id, deckID: deckID, front: front, back: back, source: source, reviews: expected.reviews)
+            try archive.replace(expected.id, deckID: deckID, front: front, back: back, source: source, reviews: expected.reviews, learning: expected.learning)
         }
     }
 
@@ -136,10 +137,11 @@ final class RecallStore {
     func review(_ expected: RecallCard, event: RecallReview) throws -> RecallSchedule {
         try change { archive, library in
             try check(expected, in: library)
+            guard !expected.suspended else { throw Failure.changed }
             var updated = library
             let schedule = try updated.review(cardID: expected.id, event: event)
             try archive.replace(expected.id, deckID: expected.deckID, front: expected.front, back: expected.back,
-                                source: expected.source, reviews: expected.reviews + [event])
+                                source: expected.source, reviews: expected.reviews + [event], learning: expected.learning)
             return schedule
         }
     }
@@ -186,11 +188,11 @@ final class RecallStore {
     }
 }
 
-private extension RecallArchive {
+extension RecallArchive {
     mutating func replace(_ id: UUID, deckID: UUID, front: String, back: String,
-                          source: RecallSource?, reviews: [RecallReview]) throws {
+                          source: RecallSource?, reviews: [RecallReview], learning: RecallLearning?) throws {
         guard let index = cards.firstIndex(where: { $0.id == id }) else { throw RecallLibraryError.missingCard(id) }
         cards[index] = try RecallCardBackup(id: id, position: cards[index].position, deckID: deckID,
-                                            front: front, back: back, source: source, reviews: reviews)
+                                            front: front, back: back, source: source, reviews: reviews, learning: learning)
     }
 }
