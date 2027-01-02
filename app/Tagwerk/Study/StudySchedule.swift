@@ -77,7 +77,17 @@ struct StudySchedule {
     let recurringOverflowMinutes: Int
     let sessions: [StudySession]
     let booked: Set<String>
+    private let scopes: Set<StudyGoalScope>
+    private let cardSnapshot: StudyPlan.VisibleCards
     private let focusSessions: [String: (event: CalendarEvent, session: StudySession)]
+
+    /// Access can change while the detail list is open, including after a note relocks.
+    @MainActor
+    func cardsAreCurrent(in planning: PlanningModel) -> Bool {
+        guard !scopes.isEmpty else { return true }
+        let current = try? planning.studyCandidates.visibleCards(for: scopes, settings: planning.settings)
+        return current == cardSnapshot
+    }
 
     /// Reuse the planner's local week boundaries. Every day belongs to exactly one slice,
     /// including partial weeks and weeks in which the local clock changes.
@@ -114,6 +124,8 @@ struct StudySchedule {
         today = first
         hasCalendarAccess = snapshot.hasCalendarAccess
         excludedGoalIDs = excluded
+        scopes = Set(archives.flatMap { $0.goal.scopes ?? [] })
+        cardSnapshot = visibleCards
         let goals = archives.filter { !excluded.contains($0.id) }.map(\.goal)
         let occurrences = snapshot.deadlineOccurrences
         let calendars = Set(occurrences.map(\.calendarID))

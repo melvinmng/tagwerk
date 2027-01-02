@@ -417,6 +417,7 @@ extension DayPlannerFlowTests {
         planning.studyCandidates.resolveCards = { _ in [scope: cards] }
         let schedule = try await goals.schedule(using: service)
         let session = try #require(schedule.sessions.first)
+        #expect(schedule.cardsAreCurrent(in: planning))
         try await dayPlanner.selectStudy(session, using: service)
         #expect(calendarStore.writes.isEmpty)
         await dayPlanner.propose(day: today, trigger: .simulatedForTests)
@@ -437,6 +438,7 @@ extension DayPlannerFlowTests {
         #expect(try goals.load().first?.answers.isEmpty == true)
         opened = []
         planning.studyCandidates.resolveCards = { _ in [:] }
+        #expect(!schedule.cardsAreCurrent(in: planning))
         await selection.start(using: service, focus: timer)
         #expect(opened.isEmpty && timer.studyStartFailed)
     }

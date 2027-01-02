@@ -11850,16 +11850,6 @@
         }
       }
     },
-    "Aus Tagesplanung entfernen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove from day planner"
-          }
-        }
-      }
-    },
     "Aus deinem Kalender": {
       "localizations": {
         "en": {
@@ -11990,6 +11980,16 @@
         }
       }
     },
+    "Ausgewählt · noch nicht gebucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected · not scheduled yet"
+          }
+        }
+      }
+    },
     "Ausgewählt: %lld von %lld": {
       "localizations": {
         "de": {
@@ -12082,6 +12082,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Customize choices"
+          }
+        }
+      }
+    },
+    "Auswahl aufheben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deselect"
           }
         }
       }
@@ -18661,16 +18671,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your choice replaces the other version of all entries listed above."
-          }
-        }
-      }
-    },
-    "Die Auswahl gilt heute in dieser Sitzung. Tippe unter „Planen“ auf „Tag planen“. Erst nach Bestätigung steht „Lernzeit“ im Kalender. Lerninhalte bleiben privat.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your selection applies to today in this session. Tap “Plan day” under “Plan”. Only after you confirm will “Study time” appear in your calendar. Study content stays private."
           }
         }
       }
@@ -38599,16 +38599,6 @@
         }
       }
     },
-    "Lernzeit: %lld von %lld Min.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Study time: %lld of %lld min"
-          }
-        }
-      }
-    },
     "Lernziel": {
       "localizations": {
         "en": {
@@ -54646,6 +54636,16 @@
         }
       }
     },
+    "Tageslast: %lld von %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day total: %lld of %lld min"
+          }
+        }
+      }
+    },
     "Tageslicht": {
       "localizations": {
         "en": {
@@ -60430,6 +60430,16 @@
         }
       }
     },
+    "Weiter in „Planen“ → „Tag planen“. Die Auswahl gilt für heute und nur in dieser Sitzung. Erst nach Bestätigung steht „Lernzeit“ im Kalender. Lerninhalte bleiben privat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue in “Plan” → “Plan day”. Your selection applies to today in this session only. “Study time” appears in your calendar once you confirm. Study content stays private."
+          }
+        }
+      }
+    },
     "Weiter nach %@ vom %@": {
       "localizations": {
         "de": {
@@ -61907,6 +61917,16 @@
         }
       }
     },
+    "Woche vom %@ bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week of %@ to %@"
+          }
+        }
+      }
+    },
     "Woche wählen": {
       "localizations": {
         "en": {
@@ -62013,6 +62033,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weekly review"
+          }
+        }
+      }
+    },
+    "Wochensumme: %lld von %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week total: %lld of %lld min"
           }
         }
       }
@@ -68271,6 +68301,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opens AI settings."
+          }
+        }
+      }
+    },
+    "Öffnet die Lernkarten für diesen Block.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the flashcards for this block."
           }
         }
       }

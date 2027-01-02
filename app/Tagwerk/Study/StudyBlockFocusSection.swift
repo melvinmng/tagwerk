@@ -58,7 +58,9 @@ struct StudyBlockFocusSection: View {
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Lernfokus starten")
-            .accessibilityHint("Nach dem Fokus kannst du den Abruf für diese Lerneinheit bewerten.")
+            .accessibilityHint(selection.session.allocation.cards == nil
+                ? Text("Nach dem Fokus kannst du den Abruf für diese Lerneinheit bewerten.")
+                : Text("Öffnet die Lernkarten für diesen Block."))
             .accessibilityIdentifier("study.block.startFocus")
         } else if failed {
             Text("Bitte prüfe den Lernplan erneut.")
