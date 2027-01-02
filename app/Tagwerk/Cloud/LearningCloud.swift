@@ -133,7 +133,8 @@ enum LearningCloud {
             var group: [Row] = []
             var size = 0
             for key in (buckets[bucket] ?? []).sorted() {
-                guard let value = snapshot.rows.removeValue(forKey: key) else { throw CloudFailure.invalidData }
+                guard let value = snapshot.rows.removeValue(forKey: key), value.count <= maximumAssetBytes
+                else { throw CloudFailure.invalidData }
                 if size + value.count > inlineLimit {
                     try stageGroup(group)
                     group.removeAll(keepingCapacity: true)

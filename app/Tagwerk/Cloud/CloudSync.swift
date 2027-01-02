@@ -241,15 +241,6 @@ final class CloudSync {
         }
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
-        if FileManager.default.fileExists(atPath: resetMarker.path) {
-            if let remote { _ = try CounterCloud.decode(remote.rows) }
-            state?.hashes = nil
-            state?.date = nil
-            if let state { try save(state) }
-            try FileManager.default.removeItem(at: resetMarker)
-        }
-        if remote == nil, state?.hashes != nil { throw CloudFailure.missingSnapshot }
-        if state == nil { try save(Checkpoint(account: account)) }
         flush()
         let checkingConflicts = review != nil || resolution != nil
         if !checkingConflicts, !local.hasPendingLocalChanges, let remote, remote == lastSyncedRemote, state?.hashes != nil {
@@ -262,6 +253,15 @@ final class CloudSync {
             try Task.checkCancellation()
             flush()
         }
+        if FileManager.default.fileExists(atPath: resetMarker.path) {
+            if let remote { _ = try CounterCloud.decode(remote.rows) }
+            state?.hashes = nil
+            state?.date = nil
+            if let state { try save(state) }
+            try FileManager.default.removeItem(at: resetMarker)
+        }
+        if remote == nil, state?.hashes != nil { throw CloudFailure.missingSnapshot }
+        if state == nil { try save(Checkpoint(account: account)) }
         // Reading consumes dirty flags. A failed publish must retry even when the remote did not change.
         lastSyncedRemote = nil
         let original = try local.read(forceFullRefresh: checkingConflicts)

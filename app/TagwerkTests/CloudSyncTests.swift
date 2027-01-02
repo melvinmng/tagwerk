@@ -2092,3 +2092,32 @@ extension CloudSyncTests {
         #expect(try reader.context.fetchCount(FetchDescriptor<RecallCardRecord>()) == 0)
     }
 }
+
+extension CloudSyncTests {
+    @Test func learningManifestRejectsAliasesForeignRowsAndDuplicateKeys() async throws {
+        let db = Database()
+        let device = try Device(db)
+        defer { device.cleanUp() }
+        var snapshot = CloudSnapshot.forSync(rows: try device.store.defaults(), tracksPlaybooks: false,
+                                             tracksProfiles: true, tracksLearning: true)
+        snapshot.learningVersion = LearningCloud.marker
+        let key = RecallDeckBackup.modelName + "/" + UUID().uuidString
+        let row = LearningCloud.Row(key: key, value: Data())
+        let settings = LearningCloud.Row(key: "settings/bufferMinutes", value: Data())
+        for entries in [[settings], [row, row]] {
+            let bytes = try JSONEncoder().encode(entries)
+            let asset = LearningCloud.Asset(id: UUID(), byteCount: bytes.count, digest: CloudSnapshot.digest(bytes))
+            db.files[asset.id] = bytes
+            snapshot.learningAssets = try LearningCloud.Manifest(assets: [asset, asset])
+            #expect(throws: CloudFailure.invalidData) { try snapshot.validateLearningVersion() }
+            snapshot.learningAssets = try LearningCloud.Manifest(assets: [asset])
+            snapshot.rows[key] = row.value
+            #expect(throws: CloudFailure.invalidData) { try snapshot.validateLearningVersion() }
+            snapshot.rows[key] = nil
+            db.snapshot = snapshot
+            await device.sync.sync()
+            #expect(device.sync.failure == .invalidData && db.publishAttempts == 0)
+            #expect(!FileManager.default.fileExists(atPath: device.directory.appending(path: "checkpoint").path))
+        }
+    }
+}

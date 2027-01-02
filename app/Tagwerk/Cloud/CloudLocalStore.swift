@@ -493,6 +493,8 @@ final class CloudLocalStore {
     static func validateLearning(in rows: CloudRows) throws {
         let library = try RecallCloud.library(in: rows)
         let decoder = JSONDecoder()
+        let imageOwners = Set(library.cards.compactMap { $0.learning?.occlusion == nil ? nil : $0.source?.id })
+        var linkedImages: [UUID: Set<UUID>] = [:]
         var files: [UUID: NoteAttachmentBackup] = [:]
         for (key, data) in rows {
             if key.hasPrefix(NoteAttachmentBackup.modelName + "/") {
@@ -503,6 +505,7 @@ final class CloudLocalStore {
             } else if key.hasPrefix(NoteBackup.modelName + "/") {
                 let note = try decoder.decode(NoteBackup.self, from: data)
                 guard key == NoteBackup.modelName + "/" + note.id.uuidString else { throw CloudFailure.invalidData }
+                if imageOwners.contains(note.id) { linkedImages[note.id] = MarkdownText.attachmentIDs(in: note.text) }
                 if let metadata = note.learningData {
                     let document = try decoder.decode(LearningDocument.self, from: metadata)
                     guard document.version == 1 else { throw CloudFailure.newerVersion }
@@ -522,11 +525,14 @@ final class CloudLocalStore {
         for card in library.cards {
             guard let media = card.learning?.occlusion else { continue }
             guard let owner = card.source?.id else { throw CloudFailure.invalidData }
-            if rows[NoteBackup.modelName + "/" + owner.uuidString] == nil && files[media.attachmentID] == nil {
+            guard let file = files[media.attachmentID] else {
+                // Removing a link and its bytes is valid. A surviving reference must resolve.
+                if linkedImages[owner]?.contains(media.attachmentID) == true { throw CloudFailure.invalidData }
                 continue
             }
-            guard let file = files[media.attachmentID], file.noteID == owner, file.data == media.digest,
-                  file.companionOfID == nil, (file.roleRaw ?? "").isEmpty || file.roleRaw == NoteAttachmentStore.Role.drawing.rawValue,
+            guard linkedImages[owner] != nil, file.noteID == owner, file.data == media.digest,
+                  file.companionOfID == nil,
+                  (file.roleRaw ?? "").isEmpty || file.roleRaw == NoteAttachmentStore.Role.drawing.rawValue,
                   UTType(file.typeIdentifier)?.conforms(to: .image) == true else { throw CloudFailure.invalidData }
         }
     }
