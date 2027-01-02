@@ -70,4 +70,124 @@ struct LearningOutlineTests {
         #expect(cards.map(\.back) == ["a|b", "$x|y$"])
     }
 
+    @Test func editedAndReorderedBlocksKeepOnlyTheirOwnCardIDs() throws {
+        let first = block("Q <> A")
+        let second = block("Q <> A")
+        let old = LearningOutline.reconcile([first, second], previous: []).active
+        let changed = block("Question <> Answer", id: first.id)
+        let result = LearningOutline.reconcile([second, changed], previous: old)
+        #expect(result.active.map(\.cardID) == Array(old.suffix(2) + old.prefix(2)).map(\.cardID))
+        #expect(result.active.map(\.prompt.back) == ["A", "Q", "Answer", "Question"])
+        #expect(result.unresolved.isEmpty)
+        #expect(result.suspended.isEmpty)
+        let data = try JSONEncoder().encode(result)
+        #expect(try JSONDecoder().decode(LearningReconciliation.self, from: data) == result)
+    }
+
+    @Test func removalAndPasteNeverReassignTheOriginal() {
+        let first = block("Q >> A")
+        let second = block("R == B")
+        let old = LearningOutline.reconcile([first, second], previous: []).active
+        let result = LearningOutline.reconcile([block("Q A", id: first.id), block(second.text)], previous: old)
+        #expect(result.suspended == old)
+        #expect(result.active.count == 1)
+        #expect(Set(result.active.map(\.cardID)).isDisjoint(with: old.map(\.cardID)))
+        let collision = LearningOutline.reconcile([first, first], previous: old)
+        #expect(collision.active.isEmpty)
+        #expect(collision.unresolved.count == 2)
+        #expect(collision.suspended == old)
+    }
+
+    @Test func externalReplacementRequiresUniqueExactEvidenceInBothSnapshots() {
+        let old = LearningOutline.reconcile([block("Q >> A"), block("R >> B")], previous: []).active
+        let replacement = LearningOutline.blocks(markdown: "- R >> B\n- Q >> A!")
+        let result = LearningOutline.reconcile(replacement, previous: old, mode: .external)
+        #expect(result.active.map(\.cardID) == old.suffix(1).map(\.cardID))
+        #expect(result.unresolved.map(\.front) == ["Q"])
+        #expect(result.suspended == Array(old.prefix(1)))
+        let copies = [block("Q >> A"), block("Q >> A")]
+        let duplicate = LearningOutline.reconcile(copies, previous: old, mode: .external)
+        #expect(duplicate.active.isEmpty)
+        #expect(duplicate.unresolved.count == 2)
+        #expect(duplicate.suspended == old)
+        let priorCopies = LearningOutline.reconcile(copies, previous: []).active
+        let reduced = LearningOutline.reconcile([copies[0]], previous: priorCopies, mode: .external)
+        #expect(reduced.active.isEmpty)
+        #expect(reduced.unresolved.count == 1)
+        #expect(reduced.suspended == priorCopies)
+    }
+
+    @Test func repeatedMovedAndChangedGapsAreNeverMatchedByOrdinal() {
+        for (before, after) in [
+            ("{{a}} {{b}}", "{{b}} {{a}}"),
+            ("{{a}} {{a}}", "{{a}} {{a}}"),
+            ("{{a}} {{a}}", "{{a}}"),
+            ("{{a}}", "prefix {{a}}"),
+            ("{{a}}", "{{b}}")
+        ] {
+            let item = block(before)
+            let old = LearningOutline.reconcile([item], previous: []).active
+            #expect(!old.isEmpty)
+            let edited = block(after, id: item.id)
+            let result = LearningOutline.reconcile([edited], previous: old)
+            #expect(result.active.isEmpty)
+            #expect(result.suspended == old)
+            #expect(result.unresolved == LearningOutline.parse([edited]))
+        }
+    }
+
+    @Test func exactDistinctGapsOrEditorAnchorsCanPreserveHistory() {
+        let item = block("{{a}} {{b}}")
+        let old = LearningOutline.reconcile([item], previous: []).active
+        #expect(LearningOutline.reconcile([item], previous: old).active == old)
+        let first = UUID()
+        let second = UUID()
+        var line = block("{{a}} {{a}}")
+        line.gapIDsByUTF16Offset = [0: first, 6: second]
+        let anchored = LearningOutline.reconcile([line], previous: []).active
+        line.text = "{{b}} {{a}}"
+        #expect(line.gapIDsByUTF16Offset.isEmpty)
+        line.gapIDsByUTF16Offset = [0: second, 6: first]
+        let edited = LearningOutline.reconcile([line], previous: anchored)
+        #expect(edited.active.map(\.cardID) == anchored.reversed().map(\.cardID))
+        line.gapIDsByUTF16Offset = [0: first, 6: first]
+        let collision = LearningOutline.reconcile([line], previous: anchored)
+        #expect(collision.active.isEmpty)
+        #expect(collision.unresolved.count == 2)
+        #expect(collision.suspended == anchored)
+    }
+
+    @Test func duplicatePriorCardIDsAndForeignAnchorsCannotTransferHistory() {
+        let pair = block("Q <> A")
+        let prompts = LearningOutline.parse([pair])
+        let id = UUID()
+        let corrupt = prompts.map { LearningBinding(cardID: id, prompt: $0) }
+        let result = LearningOutline.reconcile([pair], previous: corrupt)
+        #expect(result.suspended == corrupt)
+        #expect(result.unresolved == prompts)
+        #expect(result.active.isEmpty)
+
+        var original = block("{{answer}}")
+        original.gapIDsByUTF16Offset = [0: UUID()]
+        var paste = block(original.text)
+        paste.gapIDsByUTF16Offset = original.gapIDsByUTF16Offset
+        let prior = LearningOutline.reconcile([original], previous: []).active
+        let moved = LearningOutline.reconcile([paste], previous: prior)
+        #expect(moved.suspended == prior)
+        #expect(moved.active.isEmpty)
+        #expect(moved.unresolved == LearningOutline.parse([paste]))
+    }
+
+    @Test func externalMatchRequiresUnchangedContextAndCompleteAnswer() {
+        let lines = [block("Chapter"), block("Q >>>", depth: 1), block("A", depth: 2)]
+        let previous = LearningOutline.reconcile(lines, previous: []).active
+        for index in [0, 2] {
+            var changed = lines
+            changed[index].text += "!"
+            let result = LearningOutline.reconcile(changed, previous: previous, mode: .external)
+            #expect(result.suspended == previous)
+            #expect(result.active.isEmpty)
+            #expect(result.unresolved.count == 1)
+        }
+    }
 }

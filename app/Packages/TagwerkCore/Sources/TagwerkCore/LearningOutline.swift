@@ -72,6 +72,66 @@ public enum LearningOutline {
         case external
     }
 
+    private enum Identity: Hashable {
+        case side(UUID, LearningPrompt.Direction)
+        case anchor(UUID, UUID)
+        case gap(UUID, String, String?)
+        case exact(String, LearningPrompt.Kind, LearningPrompt.Direction, [String], String, String, String?)
+    }
+
+    /// Keep a one-to-one binding or suspend it. Never break ties by document order.
+    public static func reconcile(_ blocks: [LearningBlock], previous: [LearningBinding],
+                                 mode: Mode = .identified) -> LearningReconciliation {
+        let prompts = parse(blocks)
+        func identity(_ prompt: LearningPrompt) -> Identity {
+            if mode == .external {
+                return .exact(prompt.source, prompt.kind, prompt.direction, prompt.breadcrumb,
+                              prompt.kind == .cloze ? "" : prompt.front, prompt.back, prompt.gapToken)
+            }
+            if prompt.kind != .cloze { return .side(prompt.blockID, prompt.direction) }
+            if let anchor = prompt.gapID { return .anchor(prompt.blockID, anchor) }
+            return .gap(prompt.blockID, prompt.source, prompt.gapToken)
+        }
+
+        func counts<Key: Hashable>(_ keys: [Key]) -> [Key: Int] {
+            keys.reduce(into: [:]) { $0[$1, default: 0] += 1 }
+        }
+        let old = Dictionary(grouping: previous) { identity($0.prompt) }
+        let occurrences = counts(prompts.map(identity))
+        let blockCounts = counts(blocks.map(\.id))
+        let cardCounts = counts(previous.map(\.cardID))
+        let anchorCounts = counts(prompts.compactMap(\.gapID))
+        let priorAnchors = counts(previous.compactMap(\.prompt.gapID))
+        let priorGapBlocks = Set(previous.filter { $0.prompt.kind == .cloze }.map(\.prompt.blockID))
+        var reused = Set<UUID>()
+        var active: [LearningBinding] = []
+        var unresolved: [LearningPrompt] = []
+        for prompt in prompts {
+            let key = identity(prompt)
+            let candidates = old[key] ?? []
+            let anchorCollision = prompt.gapID.map {
+                anchorCounts[$0] != 1 || (priorAnchors[$0] ?? 0) != candidates.count
+            } ?? false
+            if mode == .identified && (blockCounts[prompt.blockID] != 1 || anchorCollision) {
+                unresolved.append(prompt)
+            } else if let match = candidates.first {
+                guard candidates.count == 1, occurrences[key] == 1, cardCounts[match.cardID] == 1 else {
+                    unresolved.append(prompt)
+                    continue
+                }
+                reused.insert(match.cardID)
+                active.append(LearningBinding(cardID: match.cardID, prompt: prompt))
+            } else if mode == .external && !previous.isEmpty ||
+                        mode == .identified && prompt.kind == .cloze && priorGapBlocks.contains(prompt.blockID) {
+                unresolved.append(prompt)
+            } else {
+                active.append(LearningBinding(prompt: prompt))
+            }
+        }
+        return LearningReconciliation(active: active, suspended: previous.filter { !reused.contains($0.cardID) },
+                                      unresolved: unresolved)
+    }
+
     /// Imported Markdown has no identity. Keep the original line endings and list prefixes
     /// on the blocks so that editing a single line does not rewrite the rest of the note.
     public static func blocks(markdown: String) -> [LearningBlock] {
