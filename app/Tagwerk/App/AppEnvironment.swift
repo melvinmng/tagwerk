@@ -841,7 +841,9 @@ final class AppEnvironment {
         )
         planning.studyCandidates.resolveCards = { [weak self] scopes in
             guard let self, self.modules.isEnabled(.studyGoals), self.modules.isEnabled(.recall) else { return [:] }
-            return try self.recall.projectedCards(scopes, day: self.recallDay)
+            return try self.recall.projectedCards(scopes, day: self.recallDay) { id in
+                StudySources(environment: self).task(id) != nil
+            }
         }
         planning.studyCandidates.openCardQueue = { [weak self] ids, minutes in
             guard let self, self.routines.sheet == nil, !ids.isEmpty, minutes > 0,

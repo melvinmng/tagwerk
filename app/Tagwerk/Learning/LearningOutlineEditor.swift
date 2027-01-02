@@ -15,7 +15,9 @@ struct LearningOutlineEditor: View {
                 if let value = draft, environment.recall.canDetach(value.source), phase == .active {
                     LearningLines(draft: Binding(get: { draft ?? value }, set: { draft = $0 })) { updated in
                         do {
-                            try environment.recall.saveOutline(updated)
+                            try environment.recall.saveOutline(updated) { id in
+                                environment.modules.isEnabled(.studyGoals) && StudySources(environment: environment).task(id) != nil
+                            }
                             dismiss()
                         } catch { failure = recallMessage(error) }
                     }
@@ -119,6 +121,14 @@ private struct LearningLines: View {
                             Text(verbatim: old.prompt.front + " → " + old.prompt.back)
                         }
                     }
+                }
+            }
+            if environment.modules.isEnabled(.studyGoals) {
+                NavigationLink {
+                    LearningTaskPicker(taskID: $draft.taskID)
+                } label: {
+                    if let id = draft.taskID { StudySourceLabel(source: .task(id)) }
+                    else { Label("Übungsaufgabe verknüpfen", systemImage: "checkmark.circle") }
                 }
             }
             DisclosureGroup("Kartenvorschau") {

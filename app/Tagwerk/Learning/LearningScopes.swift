@@ -85,10 +85,26 @@ extension RecallStore {
                             marked: marked, paused: paused, documents: documents, library: library, day: day)
     }
 
+    /// Resolve explicit links only. The note never stores a task title.
+    func taskDocuments(in tree: LearningTree) -> [TaskID: Set<UUID>] {
+        guard let sources, sources.settings.notesModuleEnabled != false else { return [:] }
+        var result: [TaskID: Set<UUID>] = [:]
+        for note in sources.notes.notes() {
+            let cards = tree.ids(in: .note(note.id))
+            guard !cards.isEmpty, let data = note.learningData,
+                  let value = try? JSONDecoder().decode(LearningDocument.self, from: data),
+                  value.version == 1, let id = value.taskID, !id.rawValue.isEmpty else { continue }
+            result[id, default: []].formUnion(cards)
+        }
+        return result
+    }
+
     /// The dashboard and exam scheduler share exactly the same membership checks.
-    func projectedCards(_ scopes: Set<StudyGoalScope>, day: PlanDay) throws -> StudyPlan.VisibleCards {
+    func projectedCards(_ scopes: Set<StudyGoalScope>, day: PlanDay,
+                        taskAvailable: (TaskID) -> Bool = { _ in false }) throws -> StudyPlan.VisibleCards {
         let library = try library(forWidget: true)
         let tree = try tree(in: library, day: day)
+        var taskCards: [TaskID: Set<UUID>]?
         var result: StudyPlan.VisibleCards = [:]
         for scope in scopes {
             let ids: Set<UUID>
@@ -112,7 +128,10 @@ extension RecallStore {
                     }
                     return card.id
                 })
-            case .task: continue
+            case .task(let id):
+                guard taskAvailable(id) else { continue }
+                if taskCards == nil { taskCards = taskDocuments(in: tree) }
+                ids = taskCards?[id] ?? []
             default: ids = tree.ids(in: scope)
             }
             result[scope] = ids.sorted().compactMap { id in

@@ -15,6 +15,7 @@ struct LearningDocument: Codable {
     let lines: [Line]
     let folded: [UUID]
     var pdfSource: RecallSource? = nil
+    var taskID: TaskID? = nil
 
     static func needsReview(_ metadata: Data?, text: String) -> Bool {
         guard let metadata else { return false }
@@ -52,6 +53,7 @@ struct LearningOutlineDraft {
     var blocks: [LearningBlock]
     var folded: Set<UUID>
     var decisions: [Int: Decision] = [:]
+    var taskID: TaskID? = nil
 
     var hasContent: Bool {
         blocks.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -109,7 +111,7 @@ extension RecallStore {
         let identified = try document?.restore(in: &blocks, text: note.text) ?? previous.isEmpty
         return LearningOutlineDraft(source: source, original: note.text, metadata: note.learningData,
             previous: previous, paused: Set(cards.filter(\.suspended).map(\.id)), deckID: document?.deckID ?? cards.first?.deckID ?? UUID(),
-            mode: identified ? .identified : .external, blocks: blocks, folded: Set(document?.folded ?? []))
+            mode: identified ? .identified : .external, blocks: blocks, folded: Set(document?.folded ?? []), taskID: document?.taskID)
     }
 
     /// Only run after an explicit edit in Notes, once the final text is committed.
@@ -134,7 +136,7 @@ extension RecallStore {
         try saveOutline(draft)
     }
 
-    func saveOutline(_ draft: LearningOutlineDraft) throws {
+    func saveOutline(_ draft: LearningOutlineDraft, taskAvailable: (TaskID) -> Bool = { _ in false }) throws {
         let note = try outlineNote(draft.source)
         let text = LearningOutline.markdown(draft.blocks)
         guard draft.hasContent, note.text.utf8.elementsEqual(draft.original.utf8), note.learningData == draft.metadata,
@@ -200,10 +202,11 @@ extension RecallStore {
             try apply(prompt, id: id, suspended: false)
         }
         for item in resolved.suspended { try apply(item.prompt, id: item.cardID, suspended: true) }
-        let page = try draft.metadata.map { try JSONDecoder().decode(LearningDocument.self, from: $0) }?.pdfSource
+        let stored = try draft.metadata.map { try JSONDecoder().decode(LearningDocument.self, from: $0) }
+        if let id = draft.taskID, id != stored?.taskID, !taskAvailable(id) { throw Failure.sourceUnavailable }
         let document = LearningDocument(digest: CloudSnapshot.digest(Data(text.utf8)), deckID: draft.deckID,
             lines: lines.map { .init(id: $0.id, gaps: $0.gapIDsByUTF16Offset) },
-            folded: draft.folded.filter { positions[$0] != nil }.sorted { $0.uuidString < $1.uuidString }, pdfSource: page)
+            folded: draft.folded.filter { positions[$0] != nil }.sorted { $0.uuidString < $1.uuidString }, pdfSource: stored?.pdfSource, taskID: draft.taskID)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let data = try encoder.encode(document)

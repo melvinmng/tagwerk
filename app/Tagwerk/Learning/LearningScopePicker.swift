@@ -34,6 +34,15 @@ struct LearningScopePicker: View {
                             }
                         }
                     }
+                    if environment.modules.isEnabled(.studyGoals) {
+                        let linked = environment.recall.taskDocuments(in: tree)
+                        let tasks = StudySources(environment: environment).availableTasks.filter { linked[$0.id] != nil }
+                        if !tasks.isEmpty {
+                            Section("Übungsaufgaben") {
+                                ForEach(tasks, id: \.id) { task in toggle(.task(task.id), title: task.title) }
+                            }
+                        }
+                    }
                     if !selected.isEmpty {
                         Button("Auswahl zurücksetzen") { selected.removeAll() }
                     }
@@ -50,5 +59,35 @@ struct LearningScopePicker: View {
             selected.removeAll { $0 == scope }
             if enabled { selected.append(scope) }
         })) { Text(verbatim: title) }
+    }
+}
+
+struct LearningTaskPicker: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @Binding var taskID: TaskID?
+    @State private var search = ""
+
+    var body: some View {
+        List {
+            if taskID != nil {
+                Button("Verknüpfung entfernen", role: .destructive) {
+                    taskID = nil
+                    dismiss()
+                }
+            }
+            if environment.modules.isEnabled(.studyGoals) {
+                let sources = StudySources(environment: environment)
+                ForEach(sources.availableTasks.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }, id: \.id) { task in
+                    Button {
+                        guard sources.task(task.id) == task else { return }
+                        taskID = task.id
+                        dismiss()
+                    } label: { Text(verbatim: task.title) }
+                }
+            }
+        }
+        .searchable(text: $search)
+        .navigationTitle("Übungsaufgaben")
     }
 }

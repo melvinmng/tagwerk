@@ -48,8 +48,16 @@ struct LearningOutlineStoreTests {
         ModuleController(settings: settings, context: context).setEnabled(true, for: .recall)
         let recall = RecallStore(context: context, sources: .init(notes: notes, lock: lock, books: books, settings: settings))
         let note = try #require(notes.create(text: "- Biology\n  - Cell <> Unit"))
-        let draft = try recall.outline(noteID: note.id)
-        try recall.saveOutline(draft)
+        var draft = try recall.outline(noteID: note.id)
+        let task = TaskID(source: .local, rawValue: UUID().uuidString)
+        draft.taskID = task
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try recall.saveOutline(draft) }
+        try recall.saveOutline(draft) { $0 == task }
+        let day = PlanDay(year: 2028, month: 1, day: 1)
+        #expect(try recall.projectedCards([.task(task)], day: day).isEmpty)
+        let resolved = try recall.projectedCards([.task(task), .note(note.id)], day: day) { $0 == task }
+        #expect(resolved[.task(task)]?.count == 2)
+        #expect(resolved[.task(task)] == resolved[.note(note.id)])
         let initial = try recall.library()
         #expect(initial.cards.count == 2)
         let card = try #require(initial.cards.first)

@@ -70570,6 +70570,16 @@
         }
       }
     },
+    "Übungsaufgabe verknüpfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link a practice task"
+          }
+        }
+      }
+    },
     "Übungsaufgaben": {
       "localizations": {
         "en": {
