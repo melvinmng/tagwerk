@@ -12,6 +12,20 @@ enum LearningTransferFiles {
         return data
     }
 
+    enum Selection: Sendable {
+        case external(Source)
+        case standalone(LearningPackage, digest: Data)
+    }
+
+    static func selection(_ url: URL, folder: Bool) throws -> Selection {
+        if folder { return .external(try preview(url, folder: true)) }
+        let bytes = try single(url)
+        if LearningPackage.recognizes(bytes) {
+            return .standalone(try LearningPackage.decode(bytes), digest: Source.fingerprint([url.lastPathComponent: bytes]))
+        }
+        return .external(try Source(data: bytes, filename: url.lastPathComponent))
+    }
+
     static func preview(_ url: URL, folder: Bool) throws -> Source {
         let entries = try read(url, folder: folder)
         if folder { return try Source(entries: entries) }

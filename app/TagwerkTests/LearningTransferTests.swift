@@ -299,6 +299,65 @@ struct LearningTransferTests {
         #expect(try Data(contentsOf: file) == Data([3, 2, 1]))
         #expect(f.notes.note(id: note.id) != nil)
     }
+    @Test(arguments: LearningPackage.Format.allCases)
+    func standaloneReturnPreservesOutlineMasksHistoryAndExamAnswers(format: LearningPackage.Format) throws {
+        let origin = try Fixture()
+        let target = try Fixture()
+        defer { origin.cleanup(); target.cleanup() }
+        origin.settings.studyGoalsModuleEnabled = true
+        target.settings.studyGoalsModuleEnabled = true
+        let input = try origin.markdown()
+        try origin.transfer.commit(origin.transfer.preview(input), digest: input.digest)
+        let deck = try #require(try origin.store.library().decks.first)
+        let folder = try #require(origin.notes.folders().first)
+        let note = try #require(origin.notes.create(text: "Diagram", folderID: folder.id))
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 20)).image { canvas in
+            UIColor.blue.setFill()
+            canvas.fill(CGRect(x: 0, y: 0, width: 40, height: 20))
+        }
+        let file = try origin.attachments.addImage(image, to: note.id)
+        note.text += "\n" + MarkdownText.reference(for: file.id, name: "Figure", isImage: true)
+        let lookup = RecallSources.Lookup(origin.store.sources)
+        let selection = try lookup.selectImage(noteID: note.id, attachmentID: file.id)
+        let mask = LearningMask(rect: .init(left: 500, top: 50, right: 900, bottom: 200), front: "What?", back: "Blue")
+        try origin.store.saveMasks([mask], on: selection, deckID: deck.id, hideAll: true)
+        let card = try #require(try origin.store.library().cards.last)
+        let day = PlanDay(year: 2028, month: 1, day: 1)
+        try origin.store.review(card, event: RecallReview(day: day, rating: .good, durationMilliseconds: 1_200))
+        let unit = StudyUnit(title: "Unit", sources: [.note(note.id)], initialMinutes: 5, reviewMinutes: 2)
+        var goal = try StudyGoalArchive(goal: StudyGoal(title: "Exam", exam: .manual(day), units: [unit],
+            scopes: [.folder(folder.id), .deck(deck.id)], cardPace: StudyCardPace()))
+        try goal.record(.init(unitID: unit.id, day: day, rating: .good))
+        origin.store.context.insert(try StudyGoalBackup(goal).makeRecord())
+        try origin.store.context.save()
+        let package = try origin.transfer.package()
+        let bytes = try package.encode(as: format)
+        let url = origin.root.appending(path: "Transfer." + format.rawValue)
+        try bytes.write(to: url)
+        guard case .standalone(let restored, let digest) = try LearningTransferFiles.selection(url, folder: false) else {
+            Issue.record("Expected a complete learning archive")
+            return
+        }
+        #expect(try LearningTransferFiles.digest(url, folder: false) == digest)
+        let plan = try target.transfer.preview(restored, digest: digest)
+        #expect(plan.batch.media.count == 2)
+        #expect(plan.batch.goals?.count == 1)
+        #expect(try target.store.library().cards.isEmpty)
+        target.failCopy = true
+        #expect(throws: (any Error).self) { try target.transfer.commit(plan, digest: digest) }
+        #expect(try StudyGoalBackup.collect(in: target.store.context).isEmpty)
+        target.failCopy = false
+        try target.transfer.commit(plan, digest: digest)
+        #expect(try target.store.library() == origin.store.library())
+        #expect(try target.transfer.package() == package)
+        #expect(try target.transfer.preview(restored, digest: digest).isEmpty)
+        #expect(try target.transfer.undo(plan.id).preserved == 0)
+        #expect(try StudyGoalBackup.collect(in: target.store.context).isEmpty)
+        #expect(try target.store.library().cards.isEmpty)
+        #expect(target.notes.notes().isEmpty)
+        #expect(plan.mediaURLs.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
+    }
+
     @Test func standaloneFiltersProtectedDependenciesAndRejectsStaleExport() throws {
         let f = try Fixture()
         defer { f.cleanup() }
@@ -321,6 +380,65 @@ struct LearningTransferTests {
         folder.roleRaw = NoteFolderRole.journal.rawValue
         try f.store.context.save()
         #expect(try f.transfer.package().notes.isEmpty)
+    }
+
+    @Test func standaloneRejectsCorruptFilesInvalidBindingsAndConflictingDestinations() throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let input = try f.markdown()
+        try f.transfer.commit(f.transfer.preview(input), digest: input.digest)
+        let package = try f.transfer.package()
+        for format in LearningPackage.Format.allCases {
+            var bytes = try package.encode(as: format)
+            bytes[bytes.count / 2] ^= 1
+            #expect(throws: (any Error).self) { try LearningPackage.decode(bytes) }
+        }
+        var invalid = package
+        invalid.folders[0].parentID = invalid.folders[0].id
+        #expect(throws: (any Error).self) { try invalid.validate() }
+        invalid = package
+        invalid.notes[0].isLocked = true
+        #expect(throws: (any Error).self) { try invalid.validate() }
+        invalid = package
+        invalid.attachments[0].noteID = UUID()
+        #expect(throws: (any Error).self) { try invalid.validate() }
+        invalid = package
+        invalid.recall.version = 3
+        #expect(throws: (any Error).self) { try invalid.validate() }
+        invalid = package
+        invalid.notes[0].text += " changed"
+        #expect(throws: (any Error).self) { try invalid.validate() }
+        let note = try #require(f.notes.notes().first)
+        note.text += " local"
+        try f.store.context.save()
+        #expect(throws: (any Error).self) { try f.transfer.preview(package, digest: Data()) }
+        #expect(note.text.hasSuffix(" local"))
+    }
+    @Test func laterExamAnswerProtectsImportedMaterialAndDisabledGoalsRejectCommit() throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        f.settings.studyGoalsModuleEnabled = true
+        let day = PlanDay(year: 2028, month: 1, day: 1)
+        let unit = StudyUnit(title: "Unit", initialMinutes: 5, reviewMinutes: 2)
+        let deck = RecallDeckBackup(id: UUID(), position: 0, name: "Study")
+        let goal = try StudyGoalArchive(goal: StudyGoal(title: "Exam", exam: .manual(day), units: [unit],
+                                                        scopes: [.deck(deck.id)]))
+        var package = LearningPackage()
+        package.recall.decks = [deck]
+        package.recall.cards = [try RecallCardBackup(id: UUID(), position: 0, deckID: deck.id, front: "A", back: "B",
+                                                      source: nil, reviews: [])]
+        package.goals = [try StudyGoalBackup(goal)]
+        let digest = CloudSnapshot.digest(try package.encode(as: .json))
+        let plan = try f.transfer.preview(package, digest: digest)
+        f.settings.studyGoalsModuleEnabled = false
+        #expect(throws: RecallStore.Failure.changed) { try f.transfer.commit(plan, digest: digest) }
+        f.settings.studyGoalsModuleEnabled = true
+        try f.transfer.commit(plan, digest: digest)
+        let goals = StudyGoalStore(context: f.store.context, settings: f.settings)
+        _ = try goals.record(.init(unitID: unit.id, day: day, rating: .good), in: goal)
+        #expect(try f.transfer.undo(plan.id).preserved == 3)
+        #expect(try goals.load().first?.answers.count == 1)
+        #expect(try f.store.library().cards.count == 1)
     }
 
 }

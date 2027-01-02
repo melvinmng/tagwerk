@@ -34,6 +34,12 @@ struct LearningPackage: Codable, Equatable, Sendable {
     private static let markdownMarker = "\n\n    tagwerk.learning:"
     private static let csvMarker = "\r\nArchive,,,tagwerk.learning:"
 
+    static func recognizes(_ data: Data) -> Bool {
+        data.starts(with: markdown.utf8) || data.starts(with: csv.utf8)
+            || data.prefix(128).range(of: Data(#""format":"tagwerk.learning""#.utf8)) != nil
+            || data.range(of: Data(markdownMarker.utf8)) != nil
+    }
+
     /// Check the version before decoding rows. Require the exact wire representation, including
     /// the human-readable portion, so editing just one representation cannot silently lose edits.
     static func decode(_ data: Data) throws -> Self {

@@ -77,6 +77,7 @@ enum LearningImport {
         for name in names {
             guard let data = files[name], data.count <= remaining else { throw LearningArchive.ReadError.limitExceeded }
             remaining -= data.count
+            guard !LearningPackage.recognizes(data) else { throw Failure.ambiguousPackage }
             guard let body = String(data: data, encoding: .utf8), !body.utf8.contains(0) else { throw Failure.invalidData }
             var path = components(name)
             let title = (path.removeLast() as NSString).deletingPathExtension

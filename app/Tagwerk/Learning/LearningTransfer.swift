@@ -54,8 +54,9 @@ struct LearningTransfer {
         var priorNotes: [NoteBackup] = []
         var folders: [NoteFolderBackup] = []
         var media: [Media] = []
+        var goals: [StudyGoalBackup]?
 
-        var count: Int { decks.count + cards.count + notes.count + folders.count + media.count }
+        var count: Int { decks.count + cards.count + notes.count + folders.count + media.count + (goals?.count ?? 0) }
     }
 
     struct Plan {
@@ -114,9 +115,13 @@ struct LearningTransfer {
             folders = try index(rows, by: \.id)
             allowed = Set(LearningFolders.choices(rows).map(\.id))
             media = try index(context.fetch(FetchDescriptor<NoteAttachmentRecord>()), by: \.id)
-            var references = Set<StudyGoalScope>()
             goals = try StudyGoalBackup.collect(in: context)
             goalsEnabled = sources.settings.studyGoalsModuleEnabled
+            scopes = try Self.references(in: goals)
+        }
+
+        static func references(in goals: [StudyGoalBackup]) throws -> Set<StudyGoalScope> {
+            var references = Set<StudyGoalScope>()
             for value in goals {
                 let goal = try value.archive().goal
                 references.formUnion(goal.scopes ?? [])
@@ -124,7 +129,7 @@ struct LearningTransfer {
                     for case .note(let id) in unit.sources { references.insert(.note(id)) }
                 }
             }
-            scopes = references
+            return references
         }
 
         func requireFolder(_ id: UUID?) throws {

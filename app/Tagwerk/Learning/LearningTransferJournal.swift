@@ -94,6 +94,7 @@ extension LearningTransfer {
             guard try Data(contentsOf: path) == encrypted else { throw Failure.invalidJournal }
             let next = batch.applying(to: state.storage.archive)
             try state.storage.save(next) {
+                for value in batch.goals ?? [] { context.insert(value.makeRecord()) }
                 for value in batch.folders { context.insert(value.makeRecord()) }
                 for value in batch.notes {
                     if let row = state.notes[value.id] { replaceText(row, with: value) }
@@ -137,7 +138,7 @@ extension LearningTransfer {
         let path = receipt(id)
         let bytes = try Data(contentsOf: path)
         let batch = try JSONDecoder().decode(Batch.self, from: BackupCrypto.decrypt(bytes, key: material.key))
-        guard batch.version == 1, batch.id == id else { throw Failure.invalidJournal }
+        guard (batch.version == 1 && batch.goals == nil) || batch.version == 2, batch.id == id else { throw Failure.invalidJournal }
         let state = try refreshed()
         let undo = try Reversal(batch, state: state)
         guard undo.removed > 0 else { return UndoResult(preserved: batch.count, cleanupFailed: false) }
@@ -145,6 +146,7 @@ extension LearningTransfer {
         if context.hasChanges { try context.save() }
         try protect(material)
         try state.storage.save(undo.next) {
+            for row in undo.goals { context.delete(row) }
             for row in undo.notes {
                 if let prior = undo.prior[row.id] { replaceText(row, with: prior) }
                 else { context.delete(row) }
@@ -182,6 +184,7 @@ extension LearningTransfer {
     @MainActor
     private struct Reversal {
         var next: RecallArchive
+        var goals: [StudyGoalRecord] = []
         var notes: [NoteRecord] = []
         var folders: [NoteFolderRecord] = []
         var files: [(NoteAttachmentRecord, URL, Media)] = []
@@ -194,6 +197,21 @@ extension LearningTransfer {
             let oldCards = Dictionary(uniqueKeysWithValues: batch.priorCards.map { ($0.id, $0) })
             let cards = Dictionary(uniqueKeysWithValues: next.cards.map { ($0.id, $0) })
             let decks = Dictionary(uniqueKeysWithValues: next.decks.map { ($0.id, $0) })
+            var scopes = state.scopes
+            if let imported = batch.goals, !imported.isEmpty {
+                guard state.goalsEnabled else { throw RecallStore.Failure.sourceUnavailable }
+                let expected = Dictionary(uniqueKeysWithValues: imported.map { ($0.id, $0) })
+                let current = try state.owner.context.fetch(FetchDescriptor<StudyGoalRecord>())
+                goals = current.filter { expected[$0.id] == StudyGoalBackup($0) }
+                let deleting = Set(goals.map(\.id))
+                scopes = try State.references(in: state.goals.filter { !deleting.contains($0.id) })
+                removed += goals.count
+            }
+            let roots = scopes.compactMap { scope -> UUID? in
+                if case .folder(let id) = scope { return id }
+                return nil
+            }
+            let scopedFolders = NoteFolderRules.subtreeIDs(of: roots, in: state.folders.values.map(\.info))
             var keep = Set<UUID>()
             var candidates = Set<UUID>()
             var owners: [UUID: UUID] = [:]
@@ -201,18 +219,21 @@ extension LearningTransfer {
             for value in batch.notes {
                 guard let row = state.notes[value.id] else { keep.insert(value.id); continue }
                 try state.requireNote(row)
-                if NoteBackup(row) != value || state.scopes.contains(.note(row.id)) { keep.insert(row.id) }
+                if NoteBackup(row) != value || scopes.contains(.note(row.id)) || row.folderID.map(scopedFolders.contains) == true {
+                    keep.insert(row.id)
+                }
             }
             for value in batch.cards {
                 let source = try JSONDecoder().decode(RecallCardBackup.Content.self, from: value.content).source
-                if let source {
+                if let source, source.kind == .note {
                     owners[value.id] = source.id
                     if let row = state.notes[source.id] { try state.requireNote(row) }
                     else { keep.insert(source.id) }
                 }
                 try state.requireFolder(decks[value.deckID]?.folderID)
-                if cards[value.id] == value { candidates.insert(value.id) }
-                else if let source { keep.insert(source.id) }
+                let used = scopes.contains(.deck(value.deckID)) || decks[value.deckID]?.folderID.map(scopedFolders.contains) == true
+                if cards[value.id] == value, !used { candidates.insert(value.id) }
+                else if let source, source.kind == .note { keep.insert(source.id) }
             }
             let importedFiles = Dictionary(uniqueKeysWithValues: batch.media.map { ($0.metadata.id, $0) })
             for row in state.media.values where importedFiles[row.id] == nil {
@@ -265,7 +286,8 @@ extension LearningTransfer {
             var emptyDecks = Set<UUID>()
             for value in batch.decks where decks[value.id] == value {
                 try state.requireFolder(value.folderID)
-                if !usedDecks.contains(value.id), !state.scopes.contains(.deck(value.id)) { emptyDecks.insert(value.id) }
+                if !usedDecks.contains(value.id), !scopes.contains(.deck(value.id)),
+                   value.folderID.map(scopedFolders.contains) != true { emptyDecks.insert(value.id) }
             }
             next.decks.removeAll { emptyDecks.contains($0.id) }
             removed += emptyDecks.count
@@ -277,7 +299,7 @@ extension LearningTransfer {
             for value in batch.folders.reversed() {
                 guard let row = state.folders[value.id] else { continue }
                 try state.requireFolder(row.id)
-                if NoteFolderBackup(row) == value, !usedFolders.contains(row.id), !state.scopes.contains(.folder(row.id)) {
+                if NoteFolderBackup(row) == value, !usedFolders.contains(row.id), !scopedFolders.contains(row.id) {
                     folders.append(row)
                 } else if let parent = row.parentID { usedFolders.insert(parent) }
             }
