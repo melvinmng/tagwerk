@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// second copy of unrelated or protected notes in view state.
 @MainActor
 struct LearningTransfer {
-    enum Policy { case skip, addNew, updateText }
+    enum Policy: Hashable { case skip, addNew, updateText }
     enum Failure: Error { case encryption, safetyCopy, invalidJournal, collision, cleanup }
 
     struct Source: Sendable {
@@ -66,6 +66,7 @@ struct LearningTransfer {
         let skippedCards: Int
         let skippedNotes: Int
         let targets: Set<UUID>
+        let reusedMedia: [Media]
         var id: UUID { batch.id }
         var mediaURLs: [URL] { Array(files.keys) }
         var isEmpty: Bool { batch.count == 0 }
@@ -88,6 +89,7 @@ struct LearningTransfer {
         let owner: NoteStore
         let attachments: NoteAttachmentStore
         let scopes: Set<StudyGoalScope>
+        let goalDigests: [Data]
 
         @MainActor
         init(_ store: RecallStore) throws {
@@ -112,7 +114,9 @@ struct LearningTransfer {
             allowed = Set(LearningFolders.choices(rows).map(\.id))
             media = try index(context.fetch(FetchDescriptor<NoteAttachmentRecord>()), by: \.id)
             var references = Set<StudyGoalScope>()
-            for value in try StudyGoalBackup.collect(in: context) {
+            let goals = try StudyGoalBackup.collect(in: context)
+            goalDigests = goals.map { CloudSnapshot.digest($0.payload) }
+            for value in goals {
                 let goal = try value.archive().goal
                 references.formUnion(goal.scopes ?? [])
                 for unit in goal.units {
@@ -141,6 +145,7 @@ struct LearningTransfer {
             func add<Value: Encodable>(_ value: Value) throws {
                 data.append(CloudSnapshot.digest(try encoder.encode(value)))
             }
+            try add(goalDigests)
             for row in storage.archive.decks.sorted(by: { $0.id < $1.id }) { try add(row) }
             for row in storage.archive.cards.sorted(by: { $0.id < $1.id }) { try add(row) }
             for id in notes.keys.sorted() { if let row = notes[id] { try add(NoteBackup(row)) } }
@@ -185,6 +190,8 @@ extension LearningTransfer {
         let noteNames: Set<Location>
         var importedNames = Set<Location>()
         var targets = Set<UUID>()
+        var reusedMedia: [Media] = []
+        let referencedNotes: Set<UUID>
         let notesWithMedia: Set<UUID>
         var documents: [String: UUID] = [:]
         var prompts: [String: LearningPrompt] = [:]
@@ -199,6 +206,10 @@ extension LearningTransfer {
             batch = Batch(id: UUID(), created: Date(), format: source.input.format.rawValue, digest: source.digest)
             folders = Dictionary(grouping: state.folders.values.map(NoteFolderBackup.init)) { Location($0.parentID, $0.name) }
             notesWithMedia = Set(state.media.values.compactMap(\.noteID))
+            referencedNotes = Set(state.storage.library.cards.compactMap { card in
+                guard let source = card.source, source.kind == .note else { return nil }
+                return source.id
+            })
             deckNames = Set(state.storage.archive.decks.map { Location($0.folderID, $0.name) })
             noteNames = Set(state.notes.values.compactMap { note in
                 guard !note.isLocked, note.deletedAt == nil, note.kindRaw == NoteKind.free.rawValue,
@@ -237,8 +248,10 @@ extension LearningTransfer {
             let cards = Dictionary(uniqueKeysWithValues: old.cards.map { ($0.id, $0) })
             let identities = Dictionary(grouping: state.storage.library.cards) { $0.learning?.externalID }
             let incoming = Set(input.library.cards.compactMap(\.learning?.externalID))
+            let incomingIDs = Set(input.library.cards.map(\.id))
             for prior in state.storage.library.cards {
-                guard let external = prior.learning?.externalID, incoming.contains(external) else { continue }
+                guard incomingIDs.contains(prior.id) || prior.learning?.externalID.map(incoming.contains) == true
+                else { continue }
                 try state.requireFolder(decks[prior.deckID]?.folderID)
                 if let source = prior.source {
                     guard source.kind == .note, let row = state.notes[source.id] else { throw RecallStore.Failure.sourceUnavailable }
@@ -279,13 +292,6 @@ extension LearningTransfer {
                 guard let external = card.learning?.externalID, var learning = card.learning,
                       let path = input.deckPaths[card.deckID] else { throw LearningImport.Failure.invalidData }
                 let previous = state.storage.library.card(id: card.id)
-                if let previous, previous.learning?.externalID != external {
-                    if let source = previous.source {
-                        guard source.kind == .note, let row = state.notes[source.id] else { throw RecallStore.Failure.sourceUnavailable }
-                        try state.requireNote(row)
-                    }
-                    try state.requireFolder(decks[previous.deckID]?.folderID)
-                }
                 if previous != nil || identities[external] != nil { conflicts += 1 }
                 guard acceptedDecks.contains(card.deckID) else { continue }
                 var link = input.documentIDByCard[card.id]
@@ -335,7 +341,8 @@ extension LearningTransfer {
             batch.folders.removeAll { !usedFolders.contains($0.id) }
             _ = try batch.applying(to: old).library()
             return Plan(batch: batch, destination: try state.fingerprint(), files: files, conflicts: conflicts,
-                        skippedCards: input.library.cards.count - batch.cards.count, skippedNotes: skippedNotes, targets: targets)
+                        skippedCards: input.library.cards.count - batch.cards.count, skippedNotes: skippedNotes,
+                        targets: targets, reusedMedia: reusedMedia)
         }
 
         func note(_ external: String, text: String, title: String, folderID: UUID?, deckID: UUID?) throws -> Bool {
@@ -350,9 +357,10 @@ extension LearningTransfer {
             var text = text
             for path in paths {
                 let mediaID = mediaID(external, path)
-                let name = (path as NSString).lastPathComponent
-                let type = UTType(filenameExtension: (name as NSString).pathExtension) ?? .data
-                text += "\n\n" + MarkdownText.reference(for: mediaID, name: name, isImage: type.conforms(to: .image))
+                let ext = (path as NSString).pathExtension
+                let type = UTType(filenameExtension: ext) ?? .data
+                // A filename must not inject outline syntax or create extra prompts.
+                text += "\n\n" + MarkdownText.reference(for: mediaID, name: ext.uppercased(), isImage: type.conforms(to: .image))
             }
             if let existing = state.notes[id] {
                 try state.requireNote(existing)
@@ -361,8 +369,12 @@ extension LearningTransfer {
                       existing.importSourceID?.hasPrefix(marker) == true else { return false }
                 for path in paths {
                     guard let row = state.media[mediaID(external, path)], row.noteID == id,
-                          let bytes = input.media[path], row.byteCount == bytes.count,
-                          (try? Data(contentsOf: state.attachments.fileURL(for: row))) == bytes else { return false }
+                          let bytes = input.media[path], row.byteCount == bytes.count else { return false }
+                    guard bytes.count <= remaining else { throw LearningArchive.ReadError.limitExceeded }
+                    remaining -= bytes.count
+                    let media = Media(metadata: NoteAttachmentBackup(row), digest: CloudSnapshot.digest(bytes), size: bytes.count)
+                    guard media.matches(state.attachments.fileURL(for: row)) else { return false }
+                    reusedMedia.append(media)
                 }
                 targets.insert(id)
                 if existing.text != text {
@@ -387,7 +399,10 @@ extension LearningTransfer {
                     conflicts += 1
                     return false
                 }
-                guard state.owner.editorDrafts.canPrune(id) else { throw RecallStore.Failure.sourceUnavailable }
+                // Recreating a missing note must not expose a previously hidden card or
+                // adopt detached attachments, drafts or exam references.
+                guard !referencedNotes.contains(id), !notesWithMedia.contains(id), !state.scopes.contains(.note(id)),
+                      state.owner.editorDrafts.canPrune(id) else { throw RecallStore.Failure.sourceUnavailable }
                 importedNames.insert(location)
                 let row = NoteRecord(text: text, now: batch.created)
                 row.id = id

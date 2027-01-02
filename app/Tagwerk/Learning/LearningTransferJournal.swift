@@ -66,6 +66,10 @@ extension LearningTransfer {
             if let note = state.notes[id] { try state.requireNote(note) }
             else if !state.owner.editorDrafts.canPrune(id) { throw RecallStore.Failure.sourceUnavailable }
         }
+        for file in plan.reusedMedia {
+            guard let row = state.media[file.metadata.id], file.matches(state.attachments.fileURL(for: row))
+            else { throw RecallStore.Failure.changed }
+        }
         let material = try material()
         let manager = FileManager.default
         guard !plan.mediaURLs.contains(where: { manager.fileExists(atPath: $0.path) }) else { throw Failure.collision }
@@ -163,7 +167,7 @@ extension LearningTransfer {
     }
 }
 
-private extension LearningTransfer.Media {
+extension LearningTransfer.Media {
     func matches(_ url: URL) -> Bool {
         guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
               values.isRegularFile == true, values.isSymbolicLink == false, values.fileSize == size,
@@ -210,9 +214,17 @@ extension LearningTransfer {
                 if cards[value.id] == value { candidates.insert(value.id) }
                 else if let source { keep.insert(source.id) }
             }
-            let importedFiles = Set(batch.media.map(\.metadata.id))
-            for row in state.media.values where !importedFiles.contains(row.id) {
-                if let owner = row.noteID { keep.insert(owner) }
+            let importedFiles = Dictionary(uniqueKeysWithValues: batch.media.map { ($0.metadata.id, $0) })
+            for row in state.media.values where importedFiles[row.id] == nil {
+                if let owner = row.noteID, changedNotes.contains(owner) { keep.insert(owner) }
+                if let parent = row.companionOfID, let owner = importedFiles[parent]?.metadata.noteID { keep.insert(owner) }
+            }
+            if !importedFiles.isEmpty {
+                for note in state.notes.values {
+                    for id in MarkdownText.attachmentIDs(in: note.text) {
+                        if let owner = importedFiles[id]?.metadata.noteID, owner != note.id { keep.insert(owner) }
+                    }
+                }
             }
             var verified: [(NoteAttachmentRecord, URL, Media)] = []
             for item in batch.media {
@@ -224,7 +236,9 @@ extension LearningTransfer {
                 verified.append((row, url, item))
             }
             for card in state.storage.library.cards where !candidates.contains(card.id) {
-                if let source = card.source, source.kind == .note, prior[source.id] == nil { keep.insert(source.id) }
+                if let source = card.source, source.kind == .note, changedNotes.contains(source.id) {
+                    keep.insert(source.id)
+                }
             }
             let reverting = candidates.filter { id in
                 guard let owner = owners[id] else { return true }

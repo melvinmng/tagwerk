@@ -114,6 +114,26 @@ struct LearningTransferTests {
         #expect(f.notes.note(id: owner) != nil)
     }
 
+    @Test func undoingAnAddedDirectionKeepsTheOriginalNoteAndCard() throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let first = try f.rem("Original")
+        try f.transfer.commit(f.transfer.preview(first), digest: first.digest)
+        let before = try f.store.library()
+        let json = """
+        {"docs":[{"_id":"a","key":"Class"},{"_id":"b","key":"Question","value":"Original","parent":"a"}],
+         "cards":[{"_id":"c","remId":"b","cardType":"f"},{"_id":"reverse","remId":"b","cardType":"b"}]}
+        """
+        let extended = try LearningTransfer.Source(data: Data(json.utf8), filename: "example.json")
+        let plan = try f.transfer.preview(extended, policy: .addNew)
+        #expect(plan.addedCards == 1)
+        #expect(plan.batch.notes.isEmpty)
+        try f.transfer.commit(plan, digest: extended.digest)
+        #expect(try f.store.library().cards.count == 2)
+        #expect(try f.transfer.undo(plan.id).preserved == 0)
+        #expect(try f.store.library() == before)
+    }
+
     @Test func markdownBindsPromptsAndRemovesOnlyUnchangedRowsAndFiles() throws {
         let f = try Fixture()
         defer { f.cleanup() }
@@ -138,6 +158,44 @@ struct LearningTransferTests {
         #expect(f.notes.notes().map(\.id) == [other.id])
         #expect(f.notes.folder(id: folder.id) != nil)
         #expect(try f.transfer.history().isEmpty)
+    }
+
+    @Test func existingMediaChangedAfterPreviewBlocksAnOtherwiseValidAddition() throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let input = try f.markdown()
+        let plan = try f.transfer.preview(input)
+        try f.transfer.commit(plan, digest: input.digest)
+        let extended = try LearningTransfer.Source(entries: [
+            "Term/Quiz.md": Data("- A <> B\n![figure](chart.png)".utf8),
+            "Term/chart.png": Data([1, 2, 3]),
+            "Term/More.md": Data("C >> D".utf8)
+        ])
+        let more = try f.transfer.preview(extended, policy: .addNew)
+        #expect(more.addedCards == 1)
+        let url = try #require(plan.mediaURLs.first)
+        try Data([3, 2, 1]).write(to: url)
+        #expect(throws: RecallStore.Failure.changed) { try f.transfer.commit(more, digest: extended.digest) }
+        #expect(f.copies == 1)
+        #expect(try f.store.library().cards.count == 2)
+        #expect(try Data(contentsOf: url) == Data([3, 2, 1]))
+    }
+
+    @Test func missingNoteIdentityCannotReactivateAnUnrelatedHiddenCard() throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let input = try f.markdown()
+        let plan = try f.transfer.preview(input)
+        let id = try #require(plan.batch.notes.first?.id)
+        let deck = try f.store.createDeck(name: "Other")
+        let storage = try RecallStorage(f.store.context)
+        var archive = storage.archive
+        archive.cards.append(try RecallCardBackup(id: UUID(), position: 0, deckID: deck, front: "Hidden", back: "Hidden",
+                                                   source: RecallSource(kind: .note, id: id), reviews: []))
+        try storage.save(archive)
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try f.transfer.preview(input, policy: .addNew) }
+        #expect(try f.store.library().cards.isEmpty)
+        #expect(f.notes.notes().isEmpty)
     }
 
     @Test func staleInputDestinationAndDisabledModuleCannotCommit() throws {
