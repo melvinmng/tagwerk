@@ -509,8 +509,7 @@ final class CloudLocalStore {
                 if let metadata = note.learningData {
                     let document = try decoder.decode(LearningDocument.self, from: metadata)
                     guard document.version == 1 else { throw CloudFailure.newerVersion }
-                    guard document.digest.count == 32, Set(document.lines.map(\.id)).count == document.lines.count
-                    else { throw CloudFailure.invalidData }
+                    guard document.validIdentity(for: note.text) else { throw CloudFailure.invalidData }
                 }
             } else if key.hasPrefix(NoteFolderBackup.modelName + "/") {
                 let folder = try decoder.decode(NoteFolderBackup.self, from: data)

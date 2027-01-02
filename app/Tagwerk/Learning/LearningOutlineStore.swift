@@ -17,6 +17,28 @@ struct LearningDocument: Codable {
     var pdfSource: RecallSource? = nil
     var taskID: TaskID? = nil
 
+    /// Stale text is a supported state. Never apply the old offsets to a new revision.
+    func validIdentity(for text: String) -> Bool {
+        let ids = Set(lines.map(\.id))
+        guard version == 1, digest.count == 32, ids.count == lines.count,
+              Set(folded).count == folded.count, ids.isSuperset(of: folded),
+              taskID?.rawValue.isEmpty != true else { return false }
+        if let source = pdfSource, source.kind != .book || source.page == nil { return false }
+        var anchors = Set<UUID>()
+        for line in lines {
+            for (position, id) in line.gaps {
+                guard position >= 0, anchors.insert(id).inserted else { return false }
+            }
+        }
+        guard CloudSnapshot.digest(Data(text.utf8)) == digest else { return true }
+        let blocks = LearningOutline.blocks(markdown: text)
+        guard blocks.count == lines.count else { return false }
+        return zip(blocks, lines).allSatisfy { block, line in
+            let length = block.text.utf16.count
+            return line.gaps.keys.allSatisfy { $0 < length }
+        }
+    }
+
     static func needsReview(_ metadata: Data?, text: String) -> Bool {
         guard let metadata else { return false }
         guard let value = try? JSONDecoder().decode(Self.self, from: metadata), value.version == 1 else { return true }
@@ -211,6 +233,7 @@ extension RecallStore {
         let document = LearningDocument(digest: CloudSnapshot.digest(Data(text.utf8)), deckID: draft.deckID,
             lines: lines.map { .init(id: $0.id, gaps: $0.gapIDsByUTF16Offset) },
             folded: draft.folded.filter { positions[$0] != nil }.sorted { $0.uuidString < $1.uuidString }, pdfSource: stored?.pdfSource, taskID: draft.taskID)
+        guard document.validIdentity(for: text) else { throw Failure.changed }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let data = try encoder.encode(document)

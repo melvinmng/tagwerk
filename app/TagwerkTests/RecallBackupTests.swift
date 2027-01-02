@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import TagwerkCore
 import Testing
+import UIKit
 @testable import Tagwerk
 
 @MainActor
@@ -30,6 +31,72 @@ struct RecallBackupTests {
         try store.review(card, event: RecallReview(day: day, rating: .again))
         try store.createDeck(name: "Empty")
         return try store.library()
+    }
+
+    @Test func encryptedLearningBackupRestoresMasksBindingsAndReviewsAfterReopeningDiskStore() throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let context = container.mainContext
+        let settings = try AppSettings.current(in: context)
+        settings.notesModuleEnabled = true
+        settings.recallModuleEnabled = true
+        let files = NoteAttachmentStore(context: context, directory: root.appending(path: "source"))
+        let notes = NoteStore(context: context, attachments: files)
+        let sources = RecallSources(notes: notes,
+            lock: NoteLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator()),
+            books: BookLibrary(folder: root.appending(path: "books")), settings: settings)
+        let recall = RecallStore(context: context, sources: sources)
+        let folder = try notes.createFolder(name: "Science")
+        try notes.setLearningFolder(folder.id, paused: false)
+        let note = notes.createBlank(folderID: folder.id)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { canvas in
+            UIColor.blue.setFill()
+            canvas.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+        }
+        let file = try files.addImage(image, to: note.id)
+        let ref = MarkdownText.reference(for: file.id, name: "Color", isImage: true)
+        notes.updateText(note.id, text: "Planet == Mars\nSky {{blue}}\n" + ref)
+        try recall.saveOutline(recall.outline(noteID: note.id))
+        let selection = try RecallSources.Lookup(sources).selectImage(noteID: note.id, attachmentID: file.id)
+        let mask = LearningMask(rect: .init(left: 500, top: 500, right: 3_000, bottom: 3_000),
+                                front: "Color?", back: "Blue")
+        try recall.saveMasks([mask], on: selection, deckID: nil, hideAll: true)
+        let card = try #require(try recall.library().cards.first)
+        try recall.review(card, event: .init(day: day, rating: .good))
+        let expected = try recall.library()
+        #expect(expected.cards.count == 3)
+        let writer = BackupService(context: context, settings: settings, attachments: files, keyStore: .inMemory())
+        try writer.enableEncryption(with: material)
+        let data = try writer.makeBackupFile().data
+        #expect(BackupCrypto.isEncrypted(data))
+
+        let url = root.appending(path: "restored.store")
+        let destination = root.appending(path: "images")
+        do {
+            let disk = try ModelContainerFactory.make(url: url)
+            let target = disk.mainContext
+            let reader = BackupService(context: target, settings: try AppSettings.current(in: target),
+                attachments: NoteAttachmentStore(context: target, directory: destination), keyStore: .inMemory())
+            try reader.enableEncryption(with: material)
+            let inspection = try reader.inspectFile(data)
+            var damaged = inspection
+            let index = try #require(damaged.entities.notes.firstIndex { $0.id == note.id })
+            damaged.entities.notes[index].learningData = Data([0])
+            #expect(throws: BackupService.BackupError.damaged) { try reader.restore(damaged) }
+            #expect(try target.fetch(FetchDescriptor<NoteRecord>()).isEmpty)
+            try reader.restore(inspection)
+        }
+        let disk = try ModelContainerFactory.make(url: url)
+        let restored = disk.mainContext
+        let savedNote = try #require(try restored.fetch(FetchDescriptor<NoteRecord>()).first { $0.id == note.id })
+        let savedFolder = try #require(try restored.fetch(FetchDescriptor<NoteFolderRecord>()).first { $0.id == folder.id })
+        #expect(savedNote.learningData == note.learningData)
+        #expect(savedFolder.learningData == folder.learningData)
+        #expect(try RecallStorage(restored).library == expected)
+        let images = NoteAttachmentStore(context: restored, directory: destination)
+        let restoredBytes = try #require(images.data(for: file.id))
+        #expect(restoredBytes == files.data(for: file.id))
     }
 
     @Test func onlyEncryptedBackupsIncludeCardsAndMissingFieldsPreserveThem() throws {

@@ -363,6 +363,7 @@ final class BackupService {
             guard encrypted else { throw BackupError.damaged }
             try Self.validateDecisions(decisions)
         }
+        try Self.validateLearningMetadata(entities)
         if let archive = envelope.entities.recall {
             guard encrypted else { throw BackupError.damaged }
             try Self.validateRecall(archive)
@@ -380,6 +381,25 @@ final class BackupService {
         do { _ = try archive.validatedCards() }
         catch DecisionBackup.Failure.newerVersion(let version) { throw BackupError.newerVersion(version) }
         catch { throw BackupError.damaged }
+    }
+
+    private static func validateLearningMetadata(_ entities: BackupEntities) throws {
+        let decoder = JSONDecoder()
+        for folder in entities.noteFolders {
+            guard let data = folder.learningData else { continue }
+            guard let value = try? decoder.decode(LearningFolder.self, from: data), value.version > 0 else {
+                throw BackupError.damaged
+            }
+            guard value.version == 1 else { throw BackupError.newerVersion(value.version) }
+        }
+        for note in entities.notes {
+            guard let data = note.learningData else { continue }
+            guard let value = try? decoder.decode(LearningDocument.self, from: data), value.version > 0 else {
+                throw BackupError.damaged
+            }
+            guard value.version == 1 else { throw BackupError.newerVersion(value.version) }
+            guard value.validIdentity(for: note.text) else { throw BackupError.damaged }
+        }
     }
 
     private static func validateRecall(_ archive: RecallArchive) throws {
@@ -482,6 +502,7 @@ final class BackupService {
     /// A separately supplied copy must still cover the current state. Never discover an incomplete
     /// or unreadable copy after the first destructive save. Without one, keep the snapshot in memory.
     func restore(_ inspection: Inspection, recoveringFrom safetyCopy: Data? = nil) throws {
+        try Self.validateLearningMetadata(inspection.entities)
         let current = try collectBackup(includePrivate: true, encrypted: settings.backupEncryptionEnabled, includeFinance: true)
         if let safetyCopy {
             var comparable = current.entities
