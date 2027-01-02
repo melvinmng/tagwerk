@@ -3988,6 +3988,16 @@
         }
       }
     },
+    "%lld fällig in %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld due in %@"
+          }
+        }
+      }
+    },
     "%lld fällig in diesem Zeitraum": {
       "localizations": {
         "en": {
@@ -7397,6 +7407,16 @@
         }
       }
     },
+    "Aktionen für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actions for %@"
+          }
+        }
+      }
+    },
     "Aktionen für die Kopie vom %@": {
       "localizations": {
         "en": {
@@ -7639,6 +7659,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Current"
+          }
+        }
+      }
+    },
+    "Aktuell im Studium": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Currently studying"
           }
         }
       }
@@ -8000,6 +8030,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show all years"
+          }
+        }
+      }
+    },
+    "Alle Karten üben (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Practice all cards (%lld)"
           }
         }
       }
@@ -21670,12 +21710,32 @@
         }
       }
     },
+    "Dokument erstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create document"
+          }
+        }
+      }
+    },
     "Dokument scannen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Scan document"
+          }
+        }
+      }
+    },
+    "Dokument öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open document"
           }
         }
       }
@@ -31808,6 +31868,16 @@
         }
       }
     },
+    "Heute geübt: %lld · Noch etwa %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Studied today: %lld · About %lld min left"
+          }
+        }
+      }
+    },
     "Heute ist kein Lesetag · dieser Abschnitt ist für %@ geplant": {
       "localizations": {
         "en": {
@@ -31980,6 +32050,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Summarize today's section"
+          }
+        }
+      }
+    },
+    "Heutiger Fortschritt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today’s progress"
           }
         }
       }
@@ -38800,6 +38880,26 @@
         }
       }
     },
+    "Lernordner fortsetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume study folder"
+          }
+        }
+      }
+    },
+    "Lernordner pausieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause study folder"
+          }
+        }
+      }
+    },
     "Lernplan": {
       "localizations": {
         "en": {
@@ -38846,6 +38946,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose material (%lld)"
+          }
+        }
+      }
+    },
+    "Lernstoff hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add study material"
           }
         }
       }
@@ -47203,6 +47313,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move folder"
+          }
+        }
+      }
+    },
+    "Ordner erstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create folder"
           }
         }
       }

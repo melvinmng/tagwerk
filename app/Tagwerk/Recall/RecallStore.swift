@@ -43,7 +43,9 @@ final class RecallStore {
         // Even a temporarily unlocked private note must never contribute to a persisted count.
         let lookup = RecallSources.Lookup(sources, exporting: forWidget)
         var hidden = Set<UUID>()
+        let paused = try pausedCards(in: current.library)
         for card in current.library.cards {
+            if paused.contains(card.id) { hidden.insert(card.id); continue }
             if try !lookup.isCurrent(card) { hidden.insert(card.id) }
         }
         guard !hidden.isEmpty else { return current.library }
@@ -137,7 +139,7 @@ final class RecallStore {
     func review(_ expected: RecallCard, event: RecallReview) throws -> RecallSchedule {
         try change { archive, library in
             try check(expected, in: library)
-            guard !expected.suspended else { throw Failure.changed }
+            guard !expected.suspended, try !pausedCards(in: library).contains(expected.id) else { throw Failure.changed }
             var updated = library
             let schedule = try updated.review(cardID: expected.id, event: event)
             try archive.replace(expected.id, deckID: expected.deckID, front: expected.front, back: expected.back,

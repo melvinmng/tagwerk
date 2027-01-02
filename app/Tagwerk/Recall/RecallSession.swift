@@ -3,7 +3,7 @@ import TagwerkCore
 
 /// Queue identifiers only. Re-read access, scope and the last event before displaying a retry.
 struct RecallSession {
-    enum Filter: String, CaseIterable { case all, unseen, reviews }
+    enum Filter: String, CaseIterable { case all, unseen, reviews, everything }
 
     private struct Retry {
         let cardID: UUID
@@ -31,9 +31,9 @@ struct RecallSession {
         return max(0, Int(duration.seconds) + (duration.attoseconds > 0 ? 1 : 0))
     }
 
-    func next(in library: RecallLibrary, on day: PlanDay, deckID: UUID?) -> RecallCard? {
+    func next(in library: RecallLibrary, on day: PlanDay, deckID: UUID?, eligible: Set<UUID>? = nil) -> RecallCard? {
         func inScope(_ card: RecallCard) -> Bool {
-            !card.suspended && (deckID == nil || deckID == card.deckID) && (cardIDs?.contains(card.id) ?? true)
+            !card.suspended && (eligible?.contains(card.id) ?? true) && (deckID == nil || deckID == card.deckID) && (cardIDs?.contains(card.id) ?? true)
         }
         var waiting: RecallCard?
         for retry in retries {
@@ -43,7 +43,7 @@ struct RecallSession {
             if waiting == nil { waiting = card }
         }
         var sibling: RecallCard?
-        for card in library.cards where inScope(card) && card.isDue(on: day) && !reviewed.contains(card.id) {
+        for card in library.cards where inScope(card) && (filter == .everything || card.isDue(on: day)) && !reviewed.contains(card.id) {
             if filter == .unseen && !card.reviews.isEmpty || filter == .reviews && card.reviews.isEmpty { continue }
             if let group = card.learning?.prompt?.blockID, recentGroups.contains(group) {
                 if sibling == nil { sibling = card }

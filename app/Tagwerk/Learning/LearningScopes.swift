@@ -9,11 +9,20 @@ struct LearningFolder: Codable {
 
 extension NoteStore {
     func setLearningFolder(_ id: UUID, paused: Bool?) throws {
-        guard let folder = folder(id: id), folder.roleRaw == nil,
-              !privateFolderIDs().contains(id) else { throw RecallStore.Failure.sourceUnavailable }
+        let items = try context.fetch(FetchDescriptor<NoteFolderRecord>())
+        let byID = Dictionary(grouping: items, by: \.id)
+        var next: UUID? = id
+        var visited = Set<UUID>()
+        while let current = next {
+            guard visited.insert(current).inserted, let matches = byID[current], matches.count == 1,
+                  let item = matches.first, item.roleRaw == nil else { throw RecallStore.Failure.sourceUnavailable }
+            next = item.parentID
+        }
+        guard let folder = byID[id]?.first else { throw RecallStore.Failure.sourceUnavailable }
         let previous = folder.learningData
         if let previous {
-            guard try JSONDecoder().decode(LearningFolder.self, from: previous).version == 1
+            guard try JSONDecoder().decode(LearningFolder.self, from: previous).version == 1,
+                  let fields = try JSONSerialization.jsonObject(with: previous) as? [String: Any], fields.count == 2
             else { throw RecallStore.Failure.changed }
         }
         let encoder = JSONEncoder()
@@ -27,6 +36,28 @@ extension NoteStore {
 }
 
 extension RecallStore {
+    func pausedCards(in library: RecallLibrary) throws -> Set<UUID> {
+        guard let notes = sources?.notes else { return [] }
+        _ = notes.revision
+        let folders = notes.folders()
+        let roots = try folders.compactMap { folder -> UUID? in
+            guard let data = folder.learningData else { return nil }
+            let state = try JSONDecoder().decode(LearningFolder.self, from: data)
+            guard state.version == 1 else { throw Failure.changed }
+            return state.paused ? folder.id : nil
+        }
+        guard !roots.isEmpty else { return [] }
+        let paused = NoteFolderRules.subtreeIDs(of: roots, in: folders.map(\.info))
+        let documents = Set(notes.allNotes().filter { $0.folderID.map(paused.contains) == true }.map(\.id))
+        let decks = Set(library.decks.filter { $0.folderID.map(paused.contains) == true }.map(\.id))
+        return Set(library.cards.compactMap { card in
+            if let source = card.source, source.kind == .note {
+                return documents.contains(source.id) ? card.id : nil
+            }
+            return decks.contains(card.deckID) ? card.id : nil
+        })
+    }
+
     func tree(in library: RecallLibrary, day: PlanDay) throws -> LearningTree {
         guard let sources, sources.settings.notesModuleEnabled != false else {
             return LearningTree(folders: [], marked: [], paused: [], documents: [], library: library, day: day)

@@ -5,10 +5,7 @@ import TagwerkCore
 /// Store the selection with the shared folder, never in a second folder hierarchy.
 @MainActor
 enum LearningFolders {
-    struct Marker: Codable {
-        let version: Int
-        let paused: Bool
-    }
+    typealias Marker = LearningFolder
 
     struct Choice: Identifiable {
         let node: NoteFolderNode
@@ -46,21 +43,11 @@ extension NoteStore {
     func markLearningFolder(_ choice: LearningFolders.Choice, marked: Bool) -> Bool {
         guard let rows = try? context.fetch(FetchDescriptor<NoteFolderRecord>()),
               let current = LearningFolders.choices(rows).first(where: { $0.id == choice.id }),
-              current.metadata == choice.metadata, current.path == choice.path,
-              let folder = rows.first(where: { $0.id == choice.id }) else { return false }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        if marked {
-            guard let data = try? encoder.encode(LearningFolders.Marker(version: 1, paused: false)) else { return false }
-            folder.learningData = data
-        } else {
-            folder.learningData = nil
-        }
-        guard save(affectsHabits: false) else {
-            folder.learningData = current.metadata
-            return false
-        }
-        return true
+              current.metadata == choice.metadata, current.path == choice.path else { return false }
+        do {
+            try setLearningFolder(choice.id, paused: marked ? false : nil)
+            return true
+        } catch { return false }
     }
 }
 

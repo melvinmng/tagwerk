@@ -29,6 +29,8 @@ struct LearningList<Exams: View>: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var sheet: Sheet?
     @State private var retry = 0
+    @State private var scope: StudyGoalScope?
+    @State private var includeEarly = false
     @State private var minutes = 2
     @State private var filter = RecallSession.Filter.all
     @ViewBuilder let exams: Exams
@@ -37,10 +39,14 @@ struct LearningList<Exams: View>: View {
         let _ = retry
         let enabled = environment.modules.isEnabled(.recall)
         let library = enabled ? (try? environment.recall.library()) : nil
+        let tree = library.flatMap { try? environment.recall.tree(in: $0, day: environment.recallDay) }
         List {
             if let library {
                 if !library.cards.isEmpty {
-                    RecallQueue(due: library.dueCards(on: environment.recallDay), minutes: $minutes, filter: $filter) {
+                    RecallQueue(due: library.dueCards(on: environment.recallDay), minutes: $minutes,
+                                filter: $filter, summary: tree?.summary) {
+                        scope = nil
+                        includeEarly = false
                         sheet = .study
                     }
                 } else if library.decks.isEmpty {
@@ -52,9 +58,17 @@ struct LearningList<Exams: View>: View {
                     Button("Erneut versuchen") { retry += 1 }
                 }
             }
+            if let tree, environment.modules.isEnabled(.notes) {
+                LearningOverview(tree: tree) { selected, all in
+                    scope = selected
+                    includeEarly = all
+                    sheet = .study
+                }
+            } else if !enabled {
+                LearningFolderSection()
+            }
             exams
             if let library, !library.decks.isEmpty { decks(library.decks) }
-            LearningFolderSection()
             if library != nil {
                 Section {
                     Button { sheet = .transfer } label: {
@@ -68,7 +82,9 @@ struct LearningList<Exams: View>: View {
         .sheet(item: $sheet) { item in
             switch item {
             case .deck: RecallDeckEditor(deck: nil)
-            case .study: RecallStudyView(minutes: minutes, filter: filter)
+            case .study:
+                RecallStudyView(minutes: minutes, filter: includeEarly ? .everything : (scope == nil ? filter : .all),
+                                scope: scope)
             case .transfer: RecallTransferView()
             }
         }

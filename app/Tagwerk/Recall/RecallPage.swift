@@ -160,6 +160,7 @@ struct RecallQueue: View {
     let due: [RecallCard]
     @Binding var minutes: Int
     @Binding var filter: RecallSession.Filter
+    var summary: LearningTree.Count? = nil
     let start: () -> Void
 
     var body: some View {
@@ -167,9 +168,19 @@ struct RecallQueue: View {
             if due.isEmpty {
                 Text("Keine Karten fällig")
             } else {
-                Text("Heute fällig oder neu: \(due.count)")
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let summary {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Heute fällig oder neu: \(due.count)")
+                            .font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                        ProgressView(value: Double(summary.studied), total: Double(max(1, summary.studied + due.count)))
+                            .accessibilityLabel("Heutiger Fortschritt")
+                        Text("Heute geübt: \(summary.studied) · Noch etwa \(summary.minutes) Min.")
+                            .foregroundStyle(.secondaryText)
+                    }
+                    .padding(.vertical, 8)
+                } else {
+                    Text("Heute fällig oder neu: \(due.count)").font(.headline)
+                }
                 Button(action: start) {
                     FormActionLabel("Übung starten", systemImage: "timer")
                 }

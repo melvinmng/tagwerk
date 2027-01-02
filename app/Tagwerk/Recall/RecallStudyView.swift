@@ -7,11 +7,13 @@ struct RecallStudyView: View {
     @Environment(\.dismiss) private var dismiss
     var deckID: UUID?
     var fromWidget = false
+    let scope: StudyGoalScope?
     @State private var session: RecallSession
 
     init(deckID: UUID? = nil, fromWidget: Bool = false, minutes: Int = 2,
-         filter: RecallSession.Filter = .all, cardIDs: Set<UUID>? = nil) {
+         filter: RecallSession.Filter = .all, cardIDs: Set<UUID>? = nil, scope: StudyGoalScope? = nil) {
         self.deckID = deckID
+        self.scope = scope
         self.fromWidget = fromWidget
         _session = State(initialValue: RecallSession(minutes: minutes, filter: filter, cardIDs: cardIDs))
     }
@@ -22,11 +24,14 @@ struct RecallStudyView: View {
     var body: some View {
         NavigationStack {
             RecallContent(fromWidget: fromWidget) { library in
-                if !finished, let card = session.next(in: library, on: environment.recallDay, deckID: deckID) {
+                let eligible = scope.map { scope in
+                    (try? environment.recall.tree(in: library, day: environment.recallDay).ids(in: scope)) ?? []
+                }
+                if !finished, let card = session.next(in: library, on: environment.recallDay, deckID: deckID, eligible: eligible) {
                     RecallStudyCard(card: card, session: session) { rating, elapsed in
                         guard !fromWidget || environment.recallWidget.isAllowed,
-                              session.remaining() > 0,
-                              session.next(in: library, on: environment.recallDay, deckID: deckID) == card else { return }
+                              (session.filter == .everything || session.remaining() > 0),
+                              session.next(in: library, on: environment.recallDay, deckID: deckID, eligible: eligible) == card else { return }
                         do {
                             let event = RecallReview(day: environment.recallDay, rating: rating,
                                                      reviewedAtMilliseconds: Int(Date.now.timeIntervalSince1970 * 1000),
@@ -51,6 +56,7 @@ struct RecallStudyView: View {
                 if revoked { dismiss() }
             }
             .task {
+                guard session.filter != .everything else { return }
                 do {
                     try await ContinuousClock().sleep(until: session.deadline)
                     finished = true
@@ -71,9 +77,11 @@ private struct RecallStudyCard: View {
 
     var body: some View {
         List {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                Text("Verbleibende Sekunden: \(session.remaining())")
-                    .monospacedDigit().foregroundStyle(.secondaryText)
+            if session.filter != .everything {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    Text("Verbleibende Sekunden: \(session.remaining())")
+                        .monospacedDigit().foregroundStyle(.secondaryText)
+                }
             }
             if let path = card.learning?.prompt?.breadcrumb, !path.isEmpty {
                 Text(verbatim: path.joined(separator: " › ")).font(.subheadline).foregroundStyle(.secondaryText)
