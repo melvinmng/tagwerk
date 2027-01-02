@@ -70,14 +70,14 @@ struct LearningOutlineDraft {
             suspended: match.suspended, unresolved: match.unresolved + new.map(\.prompt))
     }
 
-    var candidates: [LearningBinding] {
-        previous.filter { paused.contains($0.cardID) } + result.suspended
+    func candidates(for match: LearningReconciliation) -> [LearningBinding] {
+        previous.filter { paused.contains($0.cardID) } + match.suspended
     }
 
-    func resolved() throws -> (active: [LearningBinding], suspended: [LearningBinding]) {
-        let result = result
+    func resolved(using match: LearningReconciliation? = nil) throws -> (active: [LearningBinding], suspended: [LearningBinding]) {
+        let result = match ?? self.result
         var active = result.active
-        let candidates = candidates
+        let candidates = candidates(for: result)
         var available = Set(candidates.map(\.cardID))
         for (index, prompt) in result.unresolved.enumerated() {
             switch decisions[index] {

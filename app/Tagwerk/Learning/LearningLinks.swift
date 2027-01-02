@@ -19,12 +19,12 @@ struct LearningLinkEntry: Identifiable {
     init(referenceAtEndOf block: LearningBlock) {
         id = block.id
         original = block.text
-        range = block.text.dropLast(2).endIndex..<block.text.endIndex
+        range = block.text.dropLast(block.text.last == "@" ? 1 : 2).endIndex..<block.text.endIndex
     }
 
     var selected: String {
         let value = String(original[range])
-        return value == "[[" ? "" : value
+        return value == "[[" || value == "@" ? "" : value
     }
 
     func inserting(_ text: String, into blocks: inout [LearningBlock]) -> Bool {

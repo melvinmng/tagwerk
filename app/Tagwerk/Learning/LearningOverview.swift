@@ -51,7 +51,11 @@ struct LearningOverview: View {
             if environment.modules.isEnabled(.notes) {
                 Menu {
                     Button("Dokument erstellen", systemImage: "doc.badge.plus") { newDocument(in: nil) }
+                        .keyboardShortcut("n", modifiers: .option)
                     Button("Ordner erstellen", systemImage: "folder.badge.plus") { newFolder(in: nil) }
+                    NavigationLink {
+                        LearningTransferView()
+                    } label: { Label("Lerninhalte importieren", systemImage: "square.and.arrow.down") }
                     NavigationLink(value: TasksDestination.learningFolders) {
                         Label("Lernordner auswählen", systemImage: "folder.badge.gearshape")
                     }

@@ -66,6 +66,8 @@ private struct LearningLines: View {
     @State private var link: LearningLinkEntry?
     @State private var selections: [UUID: TextSelection] = [:]
     @State private var preview = false
+    @State private var commands: LearningBlock?
+    @State private var showBacklinks = false
 
     private struct Row: Identifiable {
         let index: Int
@@ -86,6 +88,8 @@ private struct LearningLines: View {
 
     var body: some View {
         let match = draft.result
+        let candidates = draft.candidates(for: match)
+        let ready = photo == nil && draft.hasContent && (try? draft.resolved(using: match)) != nil
         List {
             Section {
                 Text("Karten: \(match.active.count + match.unresolved.count)")
@@ -110,7 +114,7 @@ private struct LearningLines: View {
                     .accessibilityIdentifier("learning.addImage")
                     if draft.blocks.contains(where: { !MarkdownText.attachmentIDs(in: $0.text).isEmpty }) {
                         Button("Sichern und Bild abdecken") { save(draft, true) }
-                            .disabled(photo != nil || (try? draft.resolved()) == nil)
+                            .disabled(!ready)
                             .accessibilityIdentifier("learning.coverImage")
                     }
                 }
@@ -126,7 +130,7 @@ private struct LearningLines: View {
                         )) {
                             Text("Bitte auswählen").tag(nil as LearningOutlineDraft.Decision?)
                             Text("Als neue Karte anlegen").tag(Optional(LearningOutlineDraft.Decision.fresh))
-                            ForEach(draft.candidates, id: \.cardID) { old in
+                            ForEach(candidates, id: \.cardID) { old in
                                 Text(verbatim: old.prompt.front + " → " + old.prompt.back + " · " + String(old.cardID.uuidString.prefix(8)))
                                     .tag(Optional(LearningOutlineDraft.Decision.attach(old.cardID)))
                             }
@@ -134,9 +138,9 @@ private struct LearningLines: View {
                     }
                 }
             }
-            if !draft.candidates.isEmpty {
+            if !candidates.isEmpty {
                 Section("Pausiert · Verlauf gesichert") {
-                    ForEach(draft.candidates, id: \.cardID) { old in
+                    ForEach(candidates, id: \.cardID) { old in
                         if !draft.decisions.values.contains(.attach(old.cardID)) {
                             Text(verbatim: old.prompt.front + " → " + old.prompt.back)
                         }
@@ -151,9 +155,8 @@ private struct LearningLines: View {
                     else { Label("Übungsaufgabe verknüpfen", systemImage: "checkmark.circle") }
                 }
             }
-            NavigationLink {
-                LearningBacklinks(noteID: draft.source.id)
-            } label: { Label("Rückverweise", systemImage: "link") }
+            Button("Rückverweise", systemImage: "link") { showBacklinks = true }
+                .keyboardShortcut("r", modifiers: [.option, .shift, .command])
             DisclosureGroup("Kartenvorschau") {
                 ForEach(match.active.indices, id: \.self) { index in
                     let prompt = match.active[index].prompt
@@ -163,6 +166,17 @@ private struct LearningLines: View {
                     }
                 }
             }
+        }
+        .navigationDestination(isPresented: $showBacklinks) { LearningBacklinks(noteID: draft.source.id) }
+        .confirmationDialog("Befehle", isPresented: Binding(
+            get: { commands != nil }, set: { if !$0 { commands = nil } }
+        ), presenting: commands) { block in
+            Button("Link einfügen") { showLinks(block) }
+            Button("Frage und Antwort") { insert(" == ", in: block) }
+            Button("Beide Richtungen") { insert(" <> ", in: block) }
+            Button("Lückentext") { cloze(block) }
+            Button("In einer Zeile einfügen") { paste(block) }
+            Button("Rückverweise") { showBacklinks = true }
         }
         .task(id: photo) {
             guard let item = photo else { return }
@@ -219,13 +233,15 @@ private struct LearningLines: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 SheetToolbarButton(.save) { save(draft, false) }
-                    .disabled(photo != nil || !draft.hasContent || (try? draft.resolved()) == nil)
+                    .disabled(!ready)
                     .accessibilityIdentifier("learning.save")
             }
             ToolbarItemGroup(placement: .keyboard) {
                 if let focus, let index = draft.blocks.firstIndex(where: { $0.id == focus }) {
-                    Button("Link einfügen", systemImage: "link") { showLinks(draft.blocks[index]) }
+                    Button("Befehle", systemImage: "command") { commands = draft.blocks[index] }
                         .keyboardShortcut("k", modifiers: .command)
+                    Button("Link einfügen", systemImage: "link") { showLinks(draft.blocks[index]) }
+                        .keyboardShortcut("k", modifiers: [.option, .command])
                         .accessibilityIdentifier("learning.link")
                     Button("Ausrücken", systemImage: "decrease.indent") { adjust(index, by: -1) }
                         .keyboardShortcut("[", modifiers: .command)
@@ -245,10 +261,7 @@ private struct LearningLines: View {
                     Button("Frage und Antwort") { insert(" == ", in: block) }
                     Button("Beide Richtungen") { insert(" <> ", in: block) }
                     Button("Rückwärts") { insert(" << ", in: block) }
-                    Button("Lückentext") {
-                        let entry = LearningLinkEntry(block: block, selection: selections[block.id])
-                        insert("{{" + entry.selected + "}}", in: block)
-                    }
+                    Button("Lückentext") { cloze(block) }
                     Button("Mehrzeilige Antwort") {
                         guard draft.blocks.indices.contains(index), draft.blocks[index].id == block.id else { return }
                         draft.decisions.removeAll()
@@ -266,10 +279,8 @@ private struct LearningLines: View {
                         insert("\u{60}" + entry.selected + "\u{60}", in: block)
                     }
                 }
-                Button("In einer Zeile einfügen", systemImage: "doc.on.clipboard") {
-                    guard let text = UIPasteboard.general.string else { return }
-                    insert(text.split(whereSeparator: \.isNewline).joined(separator: " "), in: block)
-                }
+                Button("In einer Zeile einfügen", systemImage: "doc.on.clipboard") { paste(block) }
+                    .keyboardShortcut(focus == block.id ? KeyboardShortcut("v", modifiers: [.option, .shift, .command]) : nil)
                 Button("Kartenentwürfe", systemImage: "sparkles") {
                     selectedPassage = LearningLinkEntry(block: block, selection: selections[block.id])
                     focus = nil
@@ -303,6 +314,16 @@ private struct LearningLines: View {
             }
         }
         .padding(.leading, CGFloat(min(block.depth, 6)) * 10)
+    }
+
+    private func cloze(_ block: LearningBlock) {
+        let entry = LearningLinkEntry(block: block, selection: selections[block.id])
+        insert("{{" + entry.selected + "}}", in: block)
+    }
+
+    private func paste(_ block: LearningBlock) {
+        guard let text = UIPasteboard.general.string else { return }
+        insert(text.split(whereSeparator: \.isNewline).joined(separator: " "), in: block)
     }
 
     private func insert(_ text: String, in block: LearningBlock) {
@@ -348,7 +369,9 @@ private struct LearningLines: View {
                     draft.blocks.replaceSubrange(index...index, with: lines)
                 } else {
                     draft.blocks[index].text = newValue
-                    if newValue.hasSuffix("[["), newValue == block.text + "[", !newValue.hasSuffix("\\[[") {
+                    let reference = newValue.hasSuffix("[[") && newValue == block.text + "[" && !newValue.hasSuffix("\\[[")
+                    let mention = newValue == block.text + "@" && (block.text.isEmpty || block.text.last?.isWhitespace == true)
+                    if reference || mention {
                         link = LearningLinkEntry(referenceAtEndOf: draft.blocks[index])
                         focus = nil
                     }

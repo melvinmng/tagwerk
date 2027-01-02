@@ -12878,6 +12878,16 @@
         }
       }
     },
+    "Befehle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commands"
+          }
+        }
+      }
+    },
     "Beginn": {
       "localizations": {
         "en": {
