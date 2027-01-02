@@ -182,7 +182,7 @@ public enum LearningOutline {
             output += block.text
             if let ending = block.ending, !ending.isEmpty {
                 output += ending
-            } else if index + 1 < blocks.count {
+            } else if index + 1 < blocks.count || (block.text.isEmpty && block.prefix == "" && block.depth == block.originalDepth) {
                 output += "\n"
             }
         }

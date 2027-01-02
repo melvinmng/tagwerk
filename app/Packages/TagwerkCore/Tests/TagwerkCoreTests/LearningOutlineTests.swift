@@ -74,6 +74,14 @@ struct LearningOutlineTests {
         #expect(real.map(\.back) == ["`a :: b` and $a == b$"])
     }
 
+    @Test func clearingLastPlainLineKeepsItsBlockAfterReopening() {
+        var lines = LearningOutline.blocks(markdown: "One == 1\nTwo")
+        lines[1].text = ""
+        let text = LearningOutline.markdown(lines)
+        #expect(text == "One == 1\n\n")
+        #expect(LearningOutline.blocks(markdown: text).map(\.text) == ["One == 1", ""])
+    }
+
     @Test func markdownPreservesSourceAndNestedAnswers() throws {
         let source = "- Parent\r\n  * List >>>\n\t  + First  \r    - Second\n      - Detail\n  2. Q == A\n\nPlain\n"
         let blocks = LearningOutline.blocks(markdown: source)
