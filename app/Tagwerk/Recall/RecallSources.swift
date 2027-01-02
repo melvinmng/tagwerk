@@ -144,7 +144,10 @@ struct RecallSources {
                       !note.isLocked, !sources.notes.isPrivate(note) else { return false }
                 let document = try JSONDecoder().decode(LearningDocument.self, from: data)
                 var blocks = LearningOutline.blocks(markdown: note.text)
-                guard try document.restore(in: &blocks, text: note.text) else { return false }
+                guard try document.restore(in: &blocks, text: note.text), LearningOutline.canExpand(blocks) else {
+                    prompts[source.id] = [:]
+                    return false
+                }
                 prompts[source.id] = Dictionary(grouping: LearningOutline.parse(blocks), by: \.blockID)
             }
             return prompts[source.id]?[prompt.blockID]?.contains(prompt) == true

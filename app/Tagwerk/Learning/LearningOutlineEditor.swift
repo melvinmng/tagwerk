@@ -87,13 +87,18 @@ private struct LearningLines: View {
     }
 
     var body: some View {
-        let match = draft.result
+        let withinBudget = LearningOutline.canExpand(draft.blocks)
+        let match = withinBudget ? draft.result : LearningReconciliation(active: [], suspended: [], unresolved: [])
         let candidates = draft.candidates(for: match)
-        let ready = photo == nil && draft.hasContent && (try? draft.resolved(using: match)) != nil
+        let ready = withinBudget && photo == nil && draft.hasContent && (try? draft.resolved(using: match)) != nil
         List {
             Section {
-                Text("Karten: \(match.active.count + match.unresolved.count)")
-                    .font(.headline).accessibilityIdentifier("learning.count")
+                if withinBudget {
+                    Text("Karten: \(match.active.count + match.unresolved.count)")
+                        .font(.headline).accessibilityIdentifier("learning.count")
+                } else {
+                    Text("Zu viele Kartendaten. Teile den Text auf. Der bisherige Lernstand bleibt erhalten.")
+                }
                 Text("Frage == Antwort, Begriff <> Erklärung oder {{Lücke|Hinweis}}")
                     .font(.subheadline).foregroundStyle(.secondaryText)
             }

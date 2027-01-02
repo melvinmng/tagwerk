@@ -129,6 +129,7 @@ extension RecallStore {
             guard enrolled.contains(folderID) else { return }
         } else if !LearningDocument.needsReview(note.learningData, text: note.text) { return }
         var draft = try outline(noteID: id)
+        guard LearningOutline.canExpand(draft.blocks) else { throw LearningArchive.ReadError.limitExceeded }
         let result = draft.result
         guard draft.hasContent, draft.paused.isEmpty, result.suspended.isEmpty,
               !result.active.isEmpty || !result.unresolved.isEmpty else { return }
@@ -139,6 +140,7 @@ extension RecallStore {
 
     func saveOutline(_ draft: LearningOutlineDraft, taskAvailable: (TaskID) -> Bool = { _ in false }) throws {
         let note = try outlineNote(draft.source)
+        guard LearningOutline.canExpand(draft.blocks) else { throw LearningArchive.ReadError.limitExceeded }
         let text = LearningOutline.markdown(draft.blocks)
         guard draft.hasContent, note.text.utf8.elementsEqual(draft.original.utf8), note.learningData == draft.metadata,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

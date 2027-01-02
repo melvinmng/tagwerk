@@ -88,15 +88,7 @@ enum LearningImport {
             lineBudget -= body.unicodeScalars.count { CharacterSet.newlines.contains($0) } + 1
             guard lineBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
             let blocks = LearningOutline.blocks(markdown: body)
-            // Bound the cost of expanding one prompt per cloze and copying nested breadcrumbs.
-            var expansion = 0
-            for block in blocks {
-                let length = block.text.utf8.count
-                guard length <= 32_768 else { throw LearningArchive.ReadError.limitExceeded }
-                let prompts = 2 + block.text.utf8.count { $0 == 123 }
-                expansion += (length + block.depth * 16) * prompts
-                guard expansion <= 16 * 1024 * 1024 else { throw LearningArchive.ReadError.limitExceeded }
-            }
+            guard LearningOutline.canExpand(blocks) else { throw LearningArchive.ReadError.limitExceeded }
             try result.scanMedia(body, source: documentID, base: Array(path.dropLast()), files: files)
             let prompts = LearningOutline.parse(blocks)
             guard !prompts.isEmpty else { continue }

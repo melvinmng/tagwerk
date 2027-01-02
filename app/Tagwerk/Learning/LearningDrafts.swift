@@ -13,7 +13,9 @@ struct LearningProposal: Identifiable {
         let text = front + " == " + back
         guard !text.contains(where: \.isNewline), !text.contains("]("), !text.contains("attachment:"),
               !StudyPrivacy.sensitive(text), !ChatRegistry.containsCredential(text) else { return nil }
-        let cards = LearningOutline.parse([LearningBlock(depth: 0, text: text)])
+        let blocks = [LearningBlock(depth: 0, text: text)]
+        guard LearningOutline.canExpand(blocks) else { return nil }
+        let cards = LearningOutline.parse(blocks)
         guard cards.count == 1, cards.first?.front == front, cards.first?.back == back else { return nil }
         return text
     }

@@ -189,6 +189,36 @@ public enum LearningOutline {
         return output
     }
 
+    /// Bound duplicated cloze text, breadcrumbs and nested multiline answers before materializing
+    /// any cards. A rejected document is still editable. Callers must never persist a partial parse.
+    public static func canExpand(_ blocks: [LearningBlock]) -> Bool {
+        var remaining = 32 * 1024 * 1024
+        var context = 0
+        var answers = 0
+        var stack: [(depth: Int, bytes: Int, multiline: Bool)] = []
+        for block in blocks {
+            let bytes = block.text.utf8.count
+            guard bytes <= 32_768, block.depth >= 0, block.depth <= remaining / 2 else { return false }
+            while let last = stack.last, last.depth >= block.depth {
+                stack.removeLast()
+                context -= last.bytes
+                if last.multiline { answers -= 1 }
+            }
+            let size = bytes + 32 + block.depth * 2
+            let gaps = block.text.utf8.count { $0 == 123 } / 2
+            let possible = gaps > 0 ? max(gaps, 2) : (
+                [">>", "<<", "<>", "==", "::", ";;"].contains(where: block.text.contains) ? 2 : 0
+            )
+            remaining -= size * (1 + answers) + (context + bytes * 2 + 192) * possible
+            guard remaining >= 0 else { return false }
+            let multiline = block.text.contains(">>>")
+            stack.append((block.depth, bytes + 24, multiline))
+            context += bytes + 24
+            if multiline { answers += 1 }
+        }
+        return true
+    }
+
     public static func parse(_ blocks: [LearningBlock]) -> [LearningPrompt] {
         var prompts: [LearningPrompt] = []
         var parents: [(depth: Int, label: String)] = []

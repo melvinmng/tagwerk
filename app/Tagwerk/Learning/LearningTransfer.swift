@@ -456,6 +456,7 @@ extension LearningTransfer {
         @discardableResult
         func bind(_ text: String, external: String, deck: UUID, existing: Data?) throws -> Data {
             var blocks = LearningOutline.blocks(markdown: text)
+            guard LearningOutline.canExpand(blocks) else { throw LearningArchive.ReadError.limitExceeded }
             if let existing {
                 let document = try JSONDecoder().decode(LearningDocument.self, from: existing)
                 guard document.deckID == deck, try document.restore(in: &blocks, text: text) else { throw Failure.collision }

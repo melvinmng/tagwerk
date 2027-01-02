@@ -133,13 +133,7 @@ extension LearningPackage {
                       Set(document.folded).count == document.folded.count,
                       try document.restore(in: &blocks, text: note.text) else { throw Failure.invalid }
                 lineIDs.formUnion(ids)
-                var budget = 16 * 1024 * 1024
-                for block in blocks {
-                    let size = block.text.utf8.count
-                    guard size <= 32_768 else { throw LearningArchive.ReadError.limitExceeded }
-                    budget -= (size + block.depth * 16) * (2 + block.text.utf8.count { $0 == 123 })
-                    guard budget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
-                }
+                guard LearningOutline.canExpand(blocks) else { throw LearningArchive.ReadError.limitExceeded }
                 prompts[note.id] = Dictionary(grouping: LearningOutline.parse(blocks), by: \.blockID)
             }
         }

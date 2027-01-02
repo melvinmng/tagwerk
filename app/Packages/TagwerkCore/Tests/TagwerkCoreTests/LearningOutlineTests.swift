@@ -24,6 +24,16 @@ struct LearningOutlineTests {
         }
     }
 
+    @Test func expansionBudgetAccountsForRepeatedAnswersAndBreadcrumbsBeforeParsing() {
+        let repeated = String(repeating: "{{abc}} ", count: 3_900)
+        #expect(!LearningOutline.canExpand([block(repeated)]))
+        let parent = block(String(repeating: "a", count: 32_000))
+        let children = (0..<800).map { block("Q == " + String($0), depth: 1) }
+        #expect(!LearningOutline.canExpand([parent] + children))
+        #expect(LearningOutline.canExpand((0..<250).map { block("Heading", depth: $0) }))
+        #expect(!LearningOutline.canExpand([block("Invalid", depth: Int.max)]))
+    }
+
     @Test func delimitersProduceDirectedSiblings() {
         for separator in ["==", ">>", ";;"] {
             let item = block("  Front \(separator) Back ")

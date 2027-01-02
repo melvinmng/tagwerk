@@ -82,6 +82,8 @@ extension RecallStore {
 
 func recallMessage(_ error: Error) -> String {
     switch error {
+    case LearningArchive.ReadError.limitExceeded:
+        String(localized: "Zu viele Kartendaten. Teile den Text auf. Der bisherige Lernstand bleibt erhalten.")
     case RecallStore.Failure.sourceUnavailable:
         String(localized: "Quelle gesperrt, nicht verfügbar oder nicht für den Export freigegeben. Prüfe Module und Zugriffsrechte.")
     case RecallStore.Failure.changed:

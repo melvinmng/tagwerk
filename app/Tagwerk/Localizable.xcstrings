@@ -65523,6 +65523,16 @@
         }
       }
     },
+    "Zu viele Kartendaten. Teile den Text auf. Der bisherige Lernstand bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too much flashcard data. Split the text into smaller sections. Existing study progress is preserved."
+          }
+        }
+      }
+    },
     "Zu viele oder zu große Dateien. Teile den Export auf.": {
       "localizations": {
         "en": {
