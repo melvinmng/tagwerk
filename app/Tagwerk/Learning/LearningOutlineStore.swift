@@ -183,9 +183,10 @@ extension RecallStore {
         }
         var position = next.cards.map(\.position).max() ?? -1
         let indices = Dictionary(uniqueKeysWithValues: next.cards.indices.map { (next.cards[$0].id, $0) })
+        let defaults = LearningPreferences()
         func apply(_ prompt: LearningPrompt, id: UUID, suspended: Bool) throws {
             let old = current.library.card(id: id)
-            var learning = old?.learning ?? RecallLearning()
+            var learning = old?.learning ?? defaults.newCard
             learning.prompt = prompt
             learning.suspended = suspended
             if let index = indices[id], let old {

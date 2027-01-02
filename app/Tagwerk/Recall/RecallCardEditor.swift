@@ -160,6 +160,9 @@ private struct RecallDraftForm: View {
             }
             .onAppear {
                 guard !initialized else { return }
+                let defaults = LearningPreferences()
+                scheduler = defaults.scheduler
+                retention = defaults.retention
                 expected = card
                 deck = card?.deckID ?? deckID ?? library.decks.first?.id
                 reference = card?.source ?? source

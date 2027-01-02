@@ -113,7 +113,7 @@ final class RecallStore {
 
     @discardableResult
     func createCard(deckID: UUID, front: String, back: String, source: RecallSource? = nil,
-                    learning: RecallLearning = RecallLearning()) throws -> UUID {
+                    learning: RecallLearning = LearningPreferences().newCard) throws -> UUID {
         guard learning.occlusion == nil else { throw RecallLibraryError.invalidLearningData }
         try RecallSources.Lookup(sources).requireAccess(source)
         return try change { archive, _ in
@@ -143,6 +143,7 @@ final class RecallStore {
                     try archive.append(incoming)
                 }
             }
+            let defaults = LearningPreferences()
             let masks = items.map(\.rect)
             guard RecallOcclusion.accepts(masks) else { throw RecallLibraryError.invalidLearningData }
             var position = archive.cards.map(\.position).max() ?? -1
@@ -153,7 +154,8 @@ final class RecallStore {
                                             masks: masks, targetID: item.id, hideAll: hideAll)
                 archive.cards.append(try RecallCardBackup(id: UUID(), position: position, deckID: deckID,
                     front: item.front, back: item.back, source: selection.source, reviews: [],
-                    learning: RecallLearning(occlusion: value)))
+                    learning: RecallLearning(scheduler: defaults.scheduler, retentionPercent: defaults.retention,
+                                             occlusion: value)))
             }
         }
     }

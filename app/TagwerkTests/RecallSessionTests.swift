@@ -17,6 +17,22 @@ struct RecallSessionTests {
         #expect(session.next(in: library, on: day, deckID: nil, eligible: [first])?.id == first)
     }
 
+    @Test func changingDefaultsNeverReinterpretsAnExistingCard() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = LearningPreferences(defaults: defaults)
+        #expect(first.newCard.scheduler == .fsrs6 && first.newCard.retentionPercent == 90 && first.spaceSiblings)
+        defaults.set(95, forKey: LearningPreferences.retentionKey)
+        let retained = LearningPreferences(defaults: defaults).newCard
+        defaults.set("classic", forKey: LearningPreferences.schedulerKey)
+        defaults.set(110, forKey: LearningPreferences.retentionKey)
+        defaults.set(false, forKey: LearningPreferences.siblingKey)
+        let next = LearningPreferences(defaults: defaults)
+        #expect(next.newCard.scheduler == .classic && next.retention == 90 && !next.spaceSiblings)
+        #expect(retained.scheduler == .fsrs6 && retained.retentionPercent == 95)
+    }
+
     @Test func unlimitedPracticeStillFiltersByDueStatus() throws {
         let session = RecallSession(minutes: 0)
         #expect(!session.timed)
@@ -91,6 +107,10 @@ extension RecallSessionTests {
                                 learning: .init(prompt: prompt))
         }
         for index in 1...4 { try library.addCard(deckID: deck, front: String(index), back: "A") }
+        var together = RecallSession(spaceSiblings: false)
+        let first = try #require(library.cards.first)
+        together.record(first, event: .init(day: day, rating: .good))
+        #expect(together.next(in: library, on: day, deckID: deck)?.front == "A")
         var session = RecallSession()
         for front in ["Q", "1", "2", "3", "Q"] {
             let card = try #require(session.next(in: library, on: day, deckID: deck))

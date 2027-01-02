@@ -15,7 +15,8 @@ struct RecallStudyView: View {
         self.deckID = deckID
         self.scope = scope
         self.fromWidget = fromWidget
-        _session = State(initialValue: RecallSession(minutes: minutes, filter: filter, cardIDs: cardIDs, order: order))
+        _session = State(initialValue: RecallSession(minutes: minutes, filter: filter, cardIDs: cardIDs, order: order,
+                                                      spaceSiblings: LearningPreferences().spaceSiblings))
     }
 
     @State private var finished = false

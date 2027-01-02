@@ -11,6 +11,7 @@ struct RecallSession {
         let readyAfter: Int
     }
 
+    let spaceSiblings: Bool
     let order: [UUID]?
     let timed: Bool
     let deadline: ContinuousClock.Instant
@@ -22,7 +23,9 @@ struct RecallSession {
     private var recentGroups: [UUID?] = []
 
     init(start: ContinuousClock.Instant = .now, minutes: Int = 2,
-         filter: Filter = .all, cardIDs: Set<UUID>? = nil, order: [UUID]? = nil) {
+         filter: Filter = .all, cardIDs: Set<UUID>? = nil, order: [UUID]? = nil,
+         spaceSiblings: Bool = true) {
+        self.spaceSiblings = spaceSiblings
         self.order = order
         timed = minutes > 0 && filter != .everything
         deadline = start.advanced(by: .seconds(60 * min(1_440, max(1, minutes))))
@@ -56,7 +59,7 @@ struct RecallSession {
         var sibling: RecallCard?
         for card in library.cards where inScope(card) && (filter == .everything || card.isDue(on: day)) && !reviewed.contains(card.id) {
             if filter == .unseen && !card.reviews.isEmpty || filter == .reviews && card.reviews.isEmpty { continue }
-            if let group = card.learning?.siblingGroupID, recentGroups.contains(group) {
+            if spaceSiblings, let group = card.learning?.siblingGroupID, recentGroups.contains(group) {
                 if sibling == nil { sibling = card }
             } else {
                 return card

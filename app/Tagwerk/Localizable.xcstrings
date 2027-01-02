@@ -20657,6 +20657,16 @@
         }
       }
     },
+    "Die Vorgaben auf diesem Gerät gelten für neue Karten. Bisherige Lernstände bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These device defaults apply to new cards. Existing progress is preserved."
+          }
+        }
+      }
+    },
     "Die Vorgaben sind Platzhalter, keine Empfehlung. Trag deine eigenen Ziele ein. Eine Änderung gilt ab heute; frühere Tage behalten ihr Ziel. Das Kalorienziel ist das Grundziel für einen Tag ohne angerechnete Aktivität. Zur Trainingszeit zählen Trainings aus Tagwerk und aus Health. Schritte liest Tagwerk aus Health; 0 blendet ein Ziel aus.": {
       "localizations": {
         "en": {
@@ -30339,6 +30349,16 @@
         }
       }
     },
+    "Geschwisterkarten trennen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space sibling cards apart"
+          }
+        }
+      }
+    },
     "Geschätzt": {
       "localizations": {
         "en": {
@@ -36158,6 +36178,16 @@
         }
       }
     },
+    "Karten aus Notizen erstellen und nach Ordner, Dokument oder Stapel üben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make cards from notes and practice by folder, document, or deck."
+          }
+        }
+      }
+    },
     "Karten mit Quellen bleiben bei fehlendem Zugriff verborgen.": {
       "localizations": {
         "en": {
@@ -39614,6 +39644,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Study unit"
+          }
+        }
+      }
+    },
+    "Lerneinstellungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study settings"
           }
         }
       }

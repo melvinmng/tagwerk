@@ -77,6 +77,8 @@ struct LearningList<Exams: View>: View {
             }
             if library != nil {
                 Section {
+                    DisclosureGroup("Lerneinstellungen") { LearningDefaultsForm() }
+                        .accessibilityIdentifier("learning.preferences")
                     Button { sheet = .transfer } label: {
                         FormActionLabel("Import und Export", systemImage: "arrow.up.arrow.down")
                     }
@@ -121,5 +123,24 @@ struct LearningList<Exams: View>: View {
                 .groupedListRow()
             }
         }
+    }
+}
+
+private struct LearningDefaultsForm: View {
+    @AppStorage(LearningPreferences.schedulerKey) private var scheduler = RecallLearning.Scheduler.fsrs6
+    @AppStorage(LearningPreferences.retentionKey) private var retention = 90
+    @AppStorage(LearningPreferences.siblingKey) private var separate = true
+
+    var body: some View {
+        Picker("Lernalgorithmus", selection: $scheduler) {
+            Text(verbatim: "FSRS-6").tag(RecallLearning.Scheduler.fsrs6)
+            Text("Klassisch (SM-2)").tag(RecallLearning.Scheduler.classic)
+        }
+        if scheduler == .fsrs6 {
+            Stepper("Ziel-Behaltensquote: \(retention) %", value: $retention, in: 1...99)
+        }
+        Text("Die Vorgaben auf diesem Gerät gelten für neue Karten. Bisherige Lernstände bleiben erhalten.")
+            .font(.footnote).foregroundStyle(.secondaryText)
+        Toggle("Geschwisterkarten trennen", isOn: $separate)
     }
 }

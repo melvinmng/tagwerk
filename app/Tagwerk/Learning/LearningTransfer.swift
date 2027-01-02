@@ -204,6 +204,7 @@ extension LearningTransfer {
         var documents: [String: UUID] = [:]
         var prompts: [String: LearningPrompt] = [:]
         var conflicts = 0
+        let defaults = LearningPreferences()
         var acceptedDecks = Set<UUID>()
         var skippedNotes = 0
 
@@ -355,6 +356,10 @@ extension LearningTransfer {
                     guard cardPosition < Int.max - 1 else { throw RecallArchive.Failure.invalidPosition }
                     cardPosition += 1
                     position = cardPosition
+                    if card.reviews.isEmpty {
+                        learning.scheduler = defaults.scheduler
+                        learning.retentionPercent = defaults.retention
+                    }
                     learning.importBatchID = batch.id
                     if input.format == .markdown {
                         guard let prompt = prompts[external] else { continue }

@@ -115,7 +115,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .experiments: "Zwei Varianten im Alltag vergleichen."
         case .counter: "Mit einem Tipp zählen und Jahreswerte ansehen."
         case .studyGoals: "Plane Lernzeit bis zur Prüfung und finde heraus, wann du wiederholen solltest."
-        case .recall: "Eigene Stapel anlegen und fällige Karten in zwei Minuten üben."
+        case .recall: "Karten aus Notizen erstellen und nach Ordner, Dokument oder Stapel üben."
         case .books: "PDF-Bücher in tägliche Leseabschnitte einteilen."
         case .decisions: "Entscheidungen festhalten und Prognosen später prüfen."
         case .journal: "Dein persönliches Tagebuch mit Gott führen."

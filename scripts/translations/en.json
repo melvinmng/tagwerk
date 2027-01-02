@@ -6762,5 +6762,9 @@
   "Der ausgewählte PDF-Text ist nicht verfügbar.": "The selected PDF text is unavailable.",
   "Kartenentwürfe aus Auswahl": "Draft cards from selection",
   "Kartenentwürfe aus diesem Kapitel": "Draft cards from this chapter",
-  "PDF ab Seite %lld · Nur auf diesem Gerät": "PDF from page %lld · On this device only"
+  "PDF ab Seite %lld · Nur auf diesem Gerät": "PDF from page %lld · On this device only",
+  "Die Vorgaben auf diesem Gerät gelten für neue Karten. Bisherige Lernstände bleiben erhalten.": "These device defaults apply to new cards. Existing progress is preserved.",
+  "Geschwisterkarten trennen": "Space sibling cards apart",
+  "Karten aus Notizen erstellen und nach Ordner, Dokument oder Stapel üben.": "Make cards from notes and practice by folder, document, or deck.",
+  "Lerneinstellungen": "Study settings"
 }
