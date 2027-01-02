@@ -25115,6 +25115,16 @@
         }
       }
     },
+    "Erste Lernkarte anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create your first flashcard"
+          }
+        }
+      }
+    },
     "Erstellen": {
       "localizations": {
         "en": {
@@ -38438,6 +38448,16 @@
     },
     "Leeren": {
       "shouldTranslate": false
+    },
+    "Lege deinen ersten Stapel an": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create your first deck"
+          }
+        }
+      }
     },
     "Lege die Grenze vor dem Vergleich fest. Der Startwert ist frei änderbar und keine Empfehlung.": {
       "localizations": {

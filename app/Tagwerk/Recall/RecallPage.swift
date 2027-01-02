@@ -88,35 +88,18 @@ private struct RecallList: View {
     let deck: RecallDeck?
 
     var body: some View {
-        let due = library.dueCards(on: environment.recallDay, deckID: deck?.id)
+        let visibleCards = deck.map { selected in library.cards.filter { $0.deckID == selected.id } } ?? library.cards
         List {
-            Section {
-                if let deck {
-                    Text(verbatim: deck.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                }
-                if due.isEmpty {
-                    Text("Keine Karten fällig")
-                } else {
-                    Text("Heute fällig oder neu: \(due.count)")
-                    Button { sheet = .study } label: {
-                        FormActionLabel("Übung starten", systemImage: "timer")
-                    }
-                    .disabled(!due.contains { card in
-                        filter == .all || (filter == .unseen) == card.reviews.isEmpty
-                    })
-                    .accessibilityIdentifier("recall.study")
-                    DisclosureGroup("Übungsdauer und Karten") {
-                        Stepper("Dauer: \(minutes) Min.", value: $minutes, in: 1...1_440)
-                        Picker("Karten", selection: $filter) {
-                            Text("Alle fälligen Karten").tag(RecallSession.Filter.all)
-                            Text("Nur neue Karten").tag(RecallSession.Filter.unseen)
-                            Text("Nur Wiederholungen").tag(RecallSession.Filter.reviews)
-                        }
-                    }
+            if let deck {
+                Text(verbatim: deck.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            }
+            if !visibleCards.isEmpty {
+                RecallQueue(due: library.dueCards(on: environment.recallDay, deckID: deck?.id), minutes: $minutes, filter: $filter) {
+                    sheet = .study
                 }
             }
-            if let deck {
-                cards(in: deck)
+            if deck != nil {
+                cards(visibleCards)
             } else {
                 decks
                 Section {
@@ -141,7 +124,8 @@ private struct RecallList: View {
     private var decks: some View {
         Section("Stapel") {
             Button { sheet = .deck } label: {
-                FormActionLabel("Stapel anlegen", systemImage: "plus")
+                let title: LocalizedStringResource = library.decks.isEmpty ? "Lege deinen ersten Stapel an" : "Stapel anlegen"
+                FormActionLabel(title, systemImage: "plus")
             }
             .accessibilityIdentifier("recall.newDeck")
             .groupedListRow()
@@ -155,14 +139,15 @@ private struct RecallList: View {
         }
     }
 
-    private func cards(in deck: RecallDeck) -> some View {
+    private func cards(_ visibleCards: [RecallCard]) -> some View {
         Section("Karten") {
             Button { sheet = .card(nil) } label: {
-                FormActionLabel("Lernkarte anlegen", systemImage: "plus")
+                let title: LocalizedStringResource = visibleCards.isEmpty ? "Erste Lernkarte anlegen" : "Lernkarte anlegen"
+                FormActionLabel(title, systemImage: "plus")
             }
             .accessibilityIdentifier("recall.newCard")
             .groupedListRow()
-            ForEach(library.cards.filter { $0.deckID == deck.id }) { card in
+            ForEach(visibleCards) { card in
                 Button { sheet = .card(card.id) } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: card.front).font(.headline)
@@ -187,6 +172,40 @@ private struct RecallList: View {
             }
             .accessibilityIdentifier("recall.editDeck")
             .groupedListRow()
+        }
+    }
+}
+
+struct RecallQueue: View {
+    let due: [RecallCard]
+    @Binding var minutes: Int
+    @Binding var filter: RecallSession.Filter
+    let start: () -> Void
+
+    var body: some View {
+        Section("Lernkarten") {
+            if due.isEmpty {
+                Text("Keine Karten fällig")
+            } else {
+                Text("Heute fällig oder neu: \(due.count)")
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(action: start) {
+                    FormActionLabel("Übung starten", systemImage: "timer")
+                }
+                .disabled(!due.contains { card in
+                    filter == .all || (filter == .unseen) == card.reviews.isEmpty
+                })
+                .accessibilityIdentifier("recall.study")
+                DisclosureGroup("Übungsdauer und Karten") {
+                    Stepper("Dauer: \(minutes) Min.", value: $minutes, in: 1...1_440)
+                    Picker("Karten", selection: $filter) {
+                        Text("Alle fälligen Karten").tag(RecallSession.Filter.all)
+                        Text("Nur neue Karten").tag(RecallSession.Filter.unseen)
+                        Text("Nur Wiederholungen").tag(RecallSession.Filter.reviews)
+                    }
+                }
+            }
         }
     }
 }
