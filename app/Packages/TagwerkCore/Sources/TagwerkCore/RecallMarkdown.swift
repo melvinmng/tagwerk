@@ -5,7 +5,10 @@ enum RecallMarkdown {
     private static let title = "# Tagwerk Recall v1"
     private static let indent = "    "
 
-    static func write(_ rows: [RecallRow]) -> String {
+    private static let extendedTitle = "# Tagwerk Recall v2"
+
+    static func write(_ rows: [RecallRow], extended: Bool = false) -> String {
+        let title = extended ? extendedTitle : Self.title
         var output = title + "\n"
 
         func field(_ label: String, _ value: String) {
@@ -29,6 +32,7 @@ enum RecallMarkdown {
                 field("Source", row.source.isEmpty ? "-" : row.source)
                 field("Reviews", row.reviews)
             }
+            if extended { field("Metadata", row.metadata.isEmpty ? "-" : row.metadata) }
         }
         return output
     }
@@ -37,7 +41,9 @@ enum RecallMarkdown {
         let normalized = text.replacingOccurrences(of: "\r\n", with: "\n", options: .literal)
         var lines = normalized.split(separator: "\n", omittingEmptySubsequences: false)[...]
         if lines.last == "" { lines.removeLast() }
-        guard lines.popFirst() == Substring(title) else { throw RecallExchangeError.invalidHeader }
+        let heading = lines.popFirst()
+        let extended = heading == Substring(extendedTitle)
+        guard extended || heading == Substring(title) else { throw RecallExchangeError.invalidHeader }
         var rows: [RecallRow] = []
         while !lines.isEmpty {
             let error = RecallExchangeError.invalidRecord(rows.count + 1)

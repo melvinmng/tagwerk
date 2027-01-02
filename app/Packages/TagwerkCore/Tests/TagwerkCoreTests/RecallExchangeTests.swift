@@ -51,8 +51,8 @@ struct RecallExchangeTests {
         let duplicate = valid.replacingOccurrences(of: original.cards[2].id.uuidString, with: first.id.uuidString)
         let collision = valid.replacingOccurrences(of: first.reviews[2].id.uuidString, with: first.reviews[0].id.uuidString)
         let broken = valid.replacingOccurrences(of: "again", with: "unknown")
-        let future = valid.replacingOccurrences(of: "v1", with: "v2")
-            .replacingOccurrences(of: "\"version\":1", with: "\"version\":2")
+        let future = valid.replacingOccurrences(of: "v1", with: "v3")
+            .replacingOccurrences(of: "\"version\":1", with: "\"version\":3")
         for input in [duplicate, collision, broken, future, valid + "garbage", ""] {
             #expect(throws: (any Error).self) {
                 target = try RecallExchange.decode(Data(input.utf8), as: format)
@@ -254,5 +254,23 @@ extension RecallExchangeTests {
         let restored = try RecallExchange.decode(data, as: format)
         #expect(restored == library)
         #expect(try RecallExchange.encode(restored, as: format) == data)
+    }
+}
+
+extension RecallExchangeTests {
+    @Test(arguments: RecallExchange.Format.allCases)
+    func extendedArchiveKeepsBindingsAndScheduling(format: RecallExchange.Format) throws {
+        var library = RecallLibrary()
+        let batch = UUID()
+        let deck = try library.addDeck(name: "Biology", folderID: UUID(), importBatchID: batch)
+        let prompt = try #require(LearningOutline.parse([LearningBlock(depth: 0, text: "Q >> A")]).first)
+        let metadata = RecallLearning(retentionPercent: 95, suspended: true, prompt: prompt,
+                                      importBatchID: batch, externalID: "source/item")
+        let card = try library.addCard(deckID: deck, front: "Q", back: "A", source: RecallSource(kind: .note, id: UUID()),
+                                       learning: metadata)
+        try library.review(cardID: card, event: .init(day: PlanDay(year: 2028, month: 3, day: 1), rating: .good,
+                                                      reviewedAtMilliseconds: 1000, durationMilliseconds: 500))
+        let data = try RecallExchange.encode(library, as: format)
+        #expect(try RecallExchange.decode(data, as: format) == library)
     }
 }

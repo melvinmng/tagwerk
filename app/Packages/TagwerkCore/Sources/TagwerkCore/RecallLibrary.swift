@@ -50,6 +50,9 @@ public struct RecallReview: Identifiable, Codable, Equatable, Sendable {
     public let rating: RecallRating
     public let reviewedAtMilliseconds: Int?
     public let durationMilliseconds: Int?
+    public var requiresLearningVersion: Bool {
+        rating == .good || reviewedAtMilliseconds != nil || durationMilliseconds != nil
+    }
 
     public init(id: UUID = UUID(), day: PlanDay, rating: RecallRating,
                 reviewedAtMilliseconds: Int? = nil, durationMilliseconds: Int? = nil) {

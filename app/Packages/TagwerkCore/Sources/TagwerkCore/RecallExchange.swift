@@ -11,7 +11,7 @@ public enum RecallExchangeError: Error, Equatable, Sendable {
     case emptyDeck
 }
 
-/// Version 1 archives preserve all user decks, cards and ordered review histories.
+/// Keep the v1 representation until a deck, card or review needs extended metadata.
 /// Decode into a separate value so an invalid record can never install a partial library.
 public enum RecallExchange {
     public enum Format: CaseIterable, Sendable {
@@ -26,6 +26,7 @@ public enum RecallExchange {
         struct Deck: Codable {
             let id: String
             let name: String
+            let placement: Placement?
         }
 
         struct Card: Codable {
@@ -35,27 +36,45 @@ public enum RecallExchange {
             let back: String
             let source: RecallSource?
             let reviews: [RecallReview]
+            let learning: RecallLearning?
+        }
+    }
+
+    private struct Placement: Codable {
+        let folderID: UUID?
+        let importBatchID: UUID?
+
+        init?(_ deck: RecallDeck) {
+            guard deck.folderID != nil || deck.importBatchID != nil else { return nil }
+            folderID = deck.folderID
+            importBatchID = deck.importBatchID
         }
     }
 
     public static func encode(_ library: RecallLibrary, as format: Format) throws -> Data {
+        let extended = library.decks.contains { Placement($0) != nil } ||
+            library.cards.contains { $0.learning != nil || $0.reviews.contains(where: \.requiresLearningVersion) }
         if format == .json {
-            let decks = library.decks.map { Archive.Deck(id: $0.id.uuidString, name: $0.name) }
+            let decks = library.decks.map { Archive.Deck(id: $0.id.uuidString, name: $0.name, placement: Placement($0)) }
             let cards = library.cards.map {
                 Archive.Card(id: $0.id.uuidString, deckID: $0.deckID.uuidString, front: $0.front, back: $0.back,
-                             source: $0.source, reviews: $0.reviews)
+                             source: $0.source, reviews: $0.reviews, learning: $0.learning)
             }
-            return try json(Archive(version: 1, decks: decks, cards: cards))
+            return try json(Archive(version: extended ? 2 : 1, decks: decks, cards: cards))
         }
 
-        var rows = library.decks.map { RecallRow(kind: "deck", id: $0.id.uuidString, nameOrFront: $0.name) }
+        var rows = try library.decks.map { deck in
+            let metadata = try Placement(deck).map { String(decoding: try json($0), as: UTF8.self) } ?? ""
+            return RecallRow(kind: "deck", id: deck.id.uuidString, nameOrFront: deck.name, metadata: metadata)
+        }
         for card in library.cards {
             let source = try card.source.map { String(decoding: try json($0), as: UTF8.self) } ?? ""
             let reviews = String(decoding: try json(card.reviews), as: UTF8.self)
+            let metadata = try card.learning.map { String(decoding: try json($0), as: UTF8.self) } ?? ""
             rows.append(RecallRow(kind: "card", id: card.id.uuidString, deckID: card.deckID.uuidString,
-                                  nameOrFront: card.front, back: card.back, source: source, reviews: reviews))
+                                  nameOrFront: card.front, back: card.back, source: source, reviews: reviews, metadata: metadata))
         }
-        let text = format == .csv ? RecallCSV.write(rows) : RecallMarkdown.write(rows)
+        let text = format == .csv ? RecallCSV.write(rows, extended: extended) : RecallMarkdown.write(rows, extended: extended)
         return Data(text.utf8)
     }
 
@@ -69,12 +88,17 @@ public enum RecallExchange {
             case "deck":
                 guard row.deckID.isEmpty, row.back.isEmpty, row.source.isEmpty,
                       row.reviews.isEmpty else { throw error }
-                try library.addDeck(id: id, name: row.nameOrFront)
+                let placement = row.metadata.isEmpty ? nil : try parseJSON(Placement.self, row.metadata)
+                try library.addDeck(id: id, name: row.nameOrFront, folderID: placement?.folderID,
+                                    importBatchID: placement?.importBatchID)
             case "card":
                 let deckID = try identifier(row.deckID)
                 let source = row.source.isEmpty ? nil : try parseJSON(RecallSource.self, row.source)
                 let reviews = try parseJSON([RecallReview].self, row.reviews)
-                try library.addCard(id: id, deckID: deckID, front: row.nameOrFront, back: row.back, source: source)
+                let metadata = row.metadata.isEmpty ? nil : try parseJSON(RecallLearning.self, row.metadata)
+                guard row.extended || !reviews.contains(where: \.requiresLearningVersion) else { throw error }
+                try library.addCard(id: id, deckID: deckID, front: row.nameOrFront, back: row.back, source: source,
+                                    learning: metadata)
                 for event in reviews { try library.review(cardID: id, event: event) }
             default:
                 throw error
@@ -84,14 +108,18 @@ public enum RecallExchange {
         switch format {
         case .json:
             let archive = try parseJSON(Archive.self, utf8(data))
-            guard archive.version == 1 else { throw RecallExchangeError.unsupportedVersion(archive.version) }
+            guard archive.version == 1 || archive.version == 2 else { throw RecallExchangeError.unsupportedVersion(archive.version) }
             for deck in archive.decks {
-                try library.addDeck(id: identifier(deck.id), name: deck.name)
+                guard archive.version == 2 || deck.placement == nil else { throw RecallExchangeError.invalidJSON }
+                try library.addDeck(id: identifier(deck.id), name: deck.name, folderID: deck.placement?.folderID,
+                                    importBatchID: deck.placement?.importBatchID)
             }
             for card in archive.cards {
+                guard archive.version == 2 || (card.learning == nil && !card.reviews.contains(where: \.requiresLearningVersion))
+                else { throw RecallExchangeError.invalidJSON }
                 let id = try identifier(card.id)
                 try library.addCard(id: id, deckID: identifier(card.deckID), front: card.front,
-                                    back: card.back, source: card.source)
+                                    back: card.back, source: card.source, learning: card.learning)
                 for event in card.reviews { try library.review(cardID: id, event: event) }
             }
         case .csv:
@@ -144,4 +172,6 @@ struct RecallRow {
     var back = ""
     var source = ""
     var reviews = ""
+    var metadata = ""
+    var extended = false
 }

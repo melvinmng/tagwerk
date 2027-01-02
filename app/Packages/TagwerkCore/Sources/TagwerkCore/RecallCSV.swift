@@ -4,10 +4,14 @@ import Foundation
 enum RecallCSV {
     private static let header = ["tagwerk-recall-v1", "id", "deckID", "nameOrFront", "back", "source", "reviews"]
 
-    static func write(_ rows: [RecallRow]) -> String {
+    private static let extendedHeader = ["tagwerk-recall-v2"] + Array(header.dropFirst()) + ["metadata"]
+
+    static func write(_ rows: [RecallRow], extended: Bool = false) -> String {
+        let header = extended ? extendedHeader : Self.header
         var result = header.joined(separator: ",") + "\r\n"
         for row in rows {
-            let fields = [row.kind, row.id, row.deckID, row.nameOrFront, row.back, row.source, row.reviews]
+            var fields = [row.kind, row.id, row.deckID, row.nameOrFront, row.back, row.source, row.reviews]
+            if extended { fields.append(row.metadata) }
             result += fields.map { field in
                 "\"" + field.replacingOccurrences(of: "\"", with: "\"\"", options: .literal) + "\""
             }.joined(separator: ",") + "\r\n"
@@ -19,6 +23,7 @@ enum RecallCSV {
         enum State { case start, plain, quoted, closed }
         var state = State.start
         var record = 0
+        var header = Self.header
         var malformed: RecallExchangeError { record == 0 ? .invalidHeader : .invalidRecord(record) }
         var row: [String] = []
         var field: [UInt8] = []
@@ -34,6 +39,7 @@ enum RecallCSV {
             guard let value = String(validating: field, as: UTF8.self) else {
                 throw RecallExchangeError.invalidUTF8
             }
+            if record == 0, row.isEmpty, value == extendedHeader[0] { header = extendedHeader }
             if record == 0, value != header[row.count] { throw RecallExchangeError.invalidHeader }
             row.append(value)
             field.removeAll(keepingCapacity: true)
@@ -47,7 +53,8 @@ enum RecallCSV {
             }
             if record > 0 {
                 let value = RecallRow(kind: row[0], id: row[1], deckID: row[2], nameOrFront: row[3],
-                                      back: row[4], source: row[5], reviews: row[6])
+                                      back: row[4], source: row[5], reviews: row[6],
+                                      metadata: row.count == 8 ? row[7] : "", extended: row.count == 8)
                 try consume(value, record)
             }
             record += 1
