@@ -28,35 +28,51 @@ struct BookSearchTests {
         active.change { $0.read = 10 }
         let books = [active, book("b", read: 21), book("c", read: 32)]
         let before = books
-        let results = BookSearchResult.matches(in: books, activeID: active.id, query: "  DIE \n")
+        let results = BookSearchResult.matches(in: books, activeIDs: [active.id], query: "  DIE \n")
         #expect(results.map(\.id) == books.map(\.id))
         #expect(results.map(\.status) == [.active, .paused, .finished])
-        #expect(results.allSatisfy { $0.titlePages == 5...32 && $0.chapters.isEmpty })
+        #expect(results.allSatisfy { $0.titleHit?.pages == 5...32 && $0.chapters.isEmpty })
         #expect(books == before)
     }
 
     @Test func chapterHitsUseInclusiveScheduleEvenForReadAndSinglePages() throws {
         let finished = book("a", read: 32)
-        let hits = BookSearchResult.matches(in: [finished], activeID: finished.id, query: "kunft")
+        let hits = BookSearchResult.matches(in: [finished], activeIDs: [finished.id], query: "kunft")
         let result = try #require(hits.first)
         #expect(result.status == .finished)
-        #expect(result.titlePages == nil)
+        #expect(result.titleHit?.pages == nil)
         #expect(result.chapters.map(\.pages) == [5...11, 32...32])
     }
 
     @Test func groupsOverlappingTitleAndChapterHits() throws {
-        let hits = BookSearchResult.matches(in: [book("a", read: 10)], activeID: nil, query: "KÜSTE")
+        let hits = BookSearchResult.matches(in: [book("a", read: 10)], activeIDs: [], query: "KÜSTE")
         #expect(hits.count == 1)
         let result = try #require(hits.first)
-        #expect(result.titlePages == 5...32)
+        #expect(result.titleHit?.pages == 5...32)
         #expect(result.chapters.map(\.title) == ["Küste bei Nacht"])
         #expect(result.chapters.map(\.pages) == [12...30])
+    }
+
+    @Test func repeatedLibraryChapterHitsTargetTheCorrectBookAndExpireAfterEdits() throws {
+        let first = book("a", read: 8)
+        var second = book("b", read: 21)
+        let activeIDs: Set<String> = [first.id]
+        let matches = BookSearchResult.matches(in: [first, second], activeIDs: activeIDs, query: "Ankunft")
+        #expect(matches.map(\.status) == [.active, .paused])
+        let target = try #require(matches.last?.chapters.last)
+        #expect(target.pages == 32...32 && target.bookID == second.id)
+        #expect(second.searchItems.contains(target))
+        #expect(!first.searchItems.contains(target))
+        second.chapters.removeLast()
+        #expect(!second.searchItems.contains(target))
+        let updated = BookSearchResult.matches(in: [second], activeIDs: activeIDs, query: "Ankunft")
+        #expect(updated.first?.chapters.count == 1)
     }
 
     @Test func ignoresBlankQueriesAndUnrelatedMetadata() {
         let books = [book("a", read: 10)]
         for term in ["", " \n", "2026", "aaaaaaaa", "Atlantis"] {
-            #expect(BookSearchResult.matches(in: books, activeID: nil, query: term).isEmpty)
+            #expect(BookSearchResult.matches(in: books, activeIDs: [], query: term).isEmpty)
         }
     }
 }

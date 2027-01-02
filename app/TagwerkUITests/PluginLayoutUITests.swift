@@ -3,6 +3,9 @@ import XCTest
 /// Enter every plugin through its actual tile, including modules hidden in a new installation.
 final class PluginLayoutUITests: UITestCase {
     override var extraLaunchArguments: [String] {
+        if name.contains("ModuleShortcut") {
+            return Self.morningClockArguments + ["-TagwerkUITestModules", "none", "-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
+        }
         if name.contains("SleepHistoryAX5") {
             return Self.morningClockArguments + ["-TagwerkUITestTextSize", "accessibility5"]
         }
@@ -28,6 +31,21 @@ final class PluginLayoutUITests: UITestCase {
             return
         }
         try AuditAllowlist.audit(app, screen: "Plugins › \(destination)", for: [.textClipped])
+    }
+
+    func testModuleShortcutWithOnlyFixedRoutines() throws {
+        tab("Plugins")
+        let button = app.navigationBars.buttons["plugins.manageShortcut"].firstMatch
+        XCTAssertTrue(button.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(button.label, "Module verwalten")
+        let row = app.buttons["plugins.manageModules"].firstMatch
+        dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: "Module count")
+        XCTAssertTrue(row.label.contains("0 von ") && row.label.contains("Modulen aktiv"), row.label)
+        try AuditAllowlist.audit(app, screen: "Modules AX5 dark", for: [.textClipped])
+        button.tap()
+        let toggle = app.switches["settings.module.decisions"].firstMatch
+        dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Decision module")
+        XCTAssertEqual(toggle.value as? String, "0")
     }
 
     func testAlarmAndSleep() throws {

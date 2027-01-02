@@ -18,7 +18,8 @@ struct JiraInboxView: View {
         let workflow: Bool
     }
     @State private var issue: Destination?
-    @State private var claiming = false
+    private enum ClaimPhase { case assigning, refreshing }
+    @State private var claimPhase: ClaimPhase?
     @State private var claimFailure: String?
     @State private var actionFailure: String?
     private var inbox: JiraInbox { source.inbox }
@@ -63,12 +64,10 @@ struct JiraInboxView: View {
                     Text(verbatim: failure.message)
                     retry
                 }
-                if inbox.isLoading || claiming {
-                    if claiming {
-                        ProgressView("Vorgang wird übernommen …")
-                    } else {
-                        ProgressView("Vorgänge werden aktualisiert …")
-                    }
+                if claimPhase == .assigning {
+                    ProgressView("Vorgang wird übernommen …").frame(maxWidth: .infinity)
+                } else if inbox.isLoading || claimPhase == .refreshing {
+                    ProgressView("Vorgänge werden aktualisiert …").frame(maxWidth: .infinity)
                 } else if inbox.failure == nil && !offline && inbox.rows.isEmpty && !inbox.hasMore {
                     if inbox.fetchedAt != nil {
                         Text("Keine unzugewiesenen Vorgänge")
@@ -94,7 +93,7 @@ struct JiraInboxView: View {
                             .buttonStyle(.plain)
                             .groupedListRow()
                             .contextMenu {
-                                if source.account.site.canWrite && !offline && !claiming && inbox.contains(row) {
+                                if source.account.site.canWrite && !offline && claimPhase == nil && inbox.contains(row) {
                                     Button("Mir zuweisen", systemImage: "person.badge.plus") { claim(row) }
                                     Button("Zuweisen", systemImage: "person.2") { issue = Destination(id: row.id, workflow: false) }
                                     Button("Status ändern", systemImage: "arrow.triangle.2.circlepath") {
@@ -158,16 +157,18 @@ struct JiraInboxView: View {
     }
 
     private func claim(_ row: JiraRecord) {
-        guard !claiming, !offline, environment.activeJiraInboxSource === source else { return }
-        claiming = true
+        guard claimPhase == nil, !offline, environment.activeJiraInboxSource === source else { return }
+        claimPhase = .assigning
         Task {
-            defer { claiming = false }
+            defer { claimPhase = nil }
             do {
                 try await source.assignFromInbox(row, to: source.account.accountID)
+                claimPhase = .refreshing
                 // A read started before the claim cannot confirm the write.
                 await environment.taskList.reload(only: [.jira])
                 await reload()
             } catch {
+                claimPhase = .refreshing
                 claimFailure = (error as? JiraFailure)?.message ?? TaskListModel.message(for: error, from: .jira)
                 await reload()
             }
@@ -199,7 +200,8 @@ private struct JiraInboxDetail: View {
     @State private var person: JiraChoice?
     @State private var canAssign = false
     @State private var checking = false
-    @State private var saving = false
+    private enum SavePhase { case claim, assign, transition, refresh }
+    @State private var saving: SavePhase?
 
     var body: some View {
         Form {
@@ -208,8 +210,15 @@ private struct JiraInboxDetail: View {
                 Link("In Jira öffnen", destination: source.account.site.url.appending(path: "browse/\(row.key)"))
             }
             if let failure { Text(verbatim: failure) }
-            if checking || saving {
-                ProgressView()
+            if let saving {
+                switch saving {
+                case .claim: ProgressView("Vorgang wird übernommen …")
+                case .assign: ProgressView("Zuweisung wird gespeichert …")
+                case .transition: ProgressView("Status wird geändert …")
+                case .refresh: ProgressView("Vorgänge werden aktualisiert …")
+                }
+            } else if checking {
+                ProgressView("Vorgang wird geladen …")
             } else if workflow && !offline && failure == nil {
                 if transitions.isEmpty {
                     Text(verbatim: JiraFailure.noTransition.message)
@@ -260,12 +269,13 @@ private struct JiraInboxDetail: View {
     }
 
     private func transition(_ action: JiraTransition) {
-        guard !saving, !offline, transitions.contains(action) else { return }
-        saving = true
+        guard saving == nil, !offline, transitions.contains(action) else { return }
+        saving = .transition
         Task {
-            defer { saving = false }
+            defer { saving = nil }
             do {
                 try await source.transitionFromInbox(row, action: action, inputs: inputs)
+                saving = .refresh
                 await finish()
             } catch {
                 failure = (error as? JiraFailure)?.message ?? TaskListModel.message(for: error, from: .jira)
@@ -274,13 +284,14 @@ private struct JiraInboxDetail: View {
     }
 
     private func assign(_ id: String) {
-        guard !saving, canAssign, !offline else { return }
+        guard saving == nil, canAssign, !offline else { return }
         AppTelemetry.client.record(.remoteJira)
-        saving = true
+        saving = id == source.account.accountID ? .claim : .assign
         Task {
-            defer { saving = false }
+            defer { saving = nil }
             do {
                 try await source.assignFromInbox(row, to: id)
+                saving = .refresh
                 await finish()
             } catch {
                 canAssign = false

@@ -75,7 +75,7 @@ struct PlaybookPreview: View {
             }
         }
         .sheet(item: $review, onDismiss: reload) { proposal in
-            PlaybookRunSheet(review: proposal)
+            PlaybookRunSheet(review: proposal).formSheetPresentation(requiresFullHeight: true)
         }
         .sheet(item: $saved, onDismiss: reload) { run in PlaybookRunSheet(run: run) }
     }

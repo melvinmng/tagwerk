@@ -129,6 +129,9 @@ final class DayPlanner {
         if excluded.contains(MovementRule.key(for: day)) { request.input.days[0].hasMovement = true }
         let waiting = planning.taskList.separateWaitingTasks(from: &request.input)
         let extras = waiting.isEmpty ? Set<String>() : addUnassigned(to: &request, plan: plan, excluding: keys)
+        // Capture the source data before the asynchronous calculation. Hand edits only change the proposal.
+        let basis = excluded.isEmpty ? signature(of: plan, request: request, fixedTasks: [:])
+                                     : currentSignature(of: plan, excluding: [])
         runCount += 1
         let work = request
         let capacity = planning.localCapacity(plan)
@@ -205,7 +208,7 @@ final class DayPlanner {
             batch.warnings = warnings(of: batch, request: all, inheriting: proposal.warnings)
         }
         batch.waitingKeys = waiting
-        batch.basis = signature(of: plan, request: request, fixedTasks: fixedTasks)
+        batch.basis = basis
         store.replace(with: batch)
         if !proposal.placements.isEmpty { outcome = .dayGenerated }
         await planning.reload()
@@ -370,11 +373,8 @@ final class DayPlanner {
         return "\(due.year)-\(due.month)-\(due.day)@\(due.hour ?? -1):\(due.minute ?? -1)"
     }
 
-    /// The signature of the day as it is now, for the keys of `batch`. `nil` when the day is not shown.
-    private func currentSignature(of batch: SuggestionBatch) -> String? {
-        guard let day = batch.days.first, let plan = planning.days.first(where: { $0.day == day }) else { return nil }
-        let excluded = Set(batch.suggestions.filter(\.isMovedByUser).map(\.taskKey)
-                           + batch.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }.map(\.taskKey))
+    /// Rebuild the comparison key from the available planning inputs.
+    private func currentSignature(of plan: DayPlan, excluding excluded: Set<String>) -> String? {
         let keys = candidateKeys(in: plan).union(excluded)
         guard var request = makeRequest(plan: plan, keys: keys, pinned: []) else { return nil }
         let fixedTasks = extractFixedTasks(excluded, from: &request)
@@ -388,15 +388,21 @@ final class DayPlanner {
     /// Whether the data changed since the proposal. A stale preview stays as it is; this only shows the hint and the button
     /// "Neu berechnen". A batch without a stored basis (older data) is never stale.
     func isOutdated(_ batch: SuggestionBatch) -> Bool {
-        guard batch.origin == .rules, let basis = batch.basis, let now = currentSignature(of: batch) else { return false }
-        return basis != now
+        guard batch.origin == .rules, let basis = batch.basis, let day = batch.days.first,
+              let plan = planning.days.first(where: { $0.day == day }) else { return false }
+        guard let initial = currentSignature(of: plan, excluding: []) else { return false }
+        if basis == initial { return false }
+        // Older recomputed previews described fixed tasks separately from other source tasks.
+        let fixed = Set(batch.suggestions.filter(\.isMovedByUser).map(\.taskKey)
+                        + batch.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }.map(\.taskKey))
+        return fixed.isEmpty || currentSignature(of: plan, excluding: fixed) != basis
     }
 
     /// Whether "Neu berechnen" is offered: after a rejection, a move by hand or changed data.
-    func offersRecompute(_ batch: SuggestionBatch) -> Bool {
+    func offersRecompute(_ batch: SuggestionBatch, outdated: Bool? = nil) -> Bool {
         guard batch.origin == .rules else { return false }
         return batch.unscheduled.contains { $0.code == UnscheduledCode.rejectedByUser }
-            || batch.suggestions.contains(where: \.isMovedByUser) || isOutdated(batch)
+            || batch.suggestions.contains(where: \.isMovedByUser) || (outdated ?? isOutdated(batch))
     }
 
     // MARK: Reading

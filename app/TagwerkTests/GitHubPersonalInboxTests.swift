@@ -22,6 +22,19 @@ struct GitHubPersonalInboxTests {
         #expect(Placeholder(state: .loaded, loading: false, refreshing: false, hasMatches: true, hasWarning: false) == .none)
     }
 
+    @Test func plannedFilterExplainsOnlyHiddenMatchesFromAValidSnapshot() {
+        #expect(Placeholder(state: .loaded, loading: false, refreshing: false,
+                            hasMatches: false, hasWarning: false, excludesUnplanned: true) == .noPlannedMatches)
+        #expect(Placeholder(state: .loaded, loading: false, refreshing: false,
+                            hasMatches: true, hasWarning: false, excludesUnplanned: true) == .none)
+        #expect(Placeholder(state: .loaded, loading: false, refreshing: false,
+                            hasMatches: false, hasWarning: true, excludesUnplanned: true) == .none)
+        for state: SourceState in [.offline(since: .distantPast), .failed("Unavailable"), .noAccess, .signedOut] {
+            #expect(Placeholder(state: state, loading: false, refreshing: false,
+                                hasMatches: false, hasWarning: false, excludesUnplanned: true) == .none)
+        }
+    }
+
     @Test func warningsNeverCompeteWithLoadingOrEmptyMessages() {
         let states: [SourceState] = [.offline(since: .distantPast), .failed("Unavailable"), .noAccess, .signedOut, .loaded]
         for state in states {

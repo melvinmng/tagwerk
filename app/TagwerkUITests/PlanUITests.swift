@@ -4,6 +4,10 @@ final class PlanUITests: UITestCase {
     // A new time block starts at the next full hour of "now", and the hour grid scrolls to "now". A fixed morning time keeps the
     // test independent of the hour of the run; the late-evening rounding is covered by `BlockStartTests`.
     override var extraLaunchArguments: [String] {
+        if name.contains("MonthLegend") {
+            return ["-TagwerkUITestNow", "2026-12-14T09:30", "-AppleLanguages", "(en)", "-AppleLocale", "en_GB",
+                    "-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
+        }
         if name.contains("DeadlineForecast") {
             let clock = ["-TagwerkUITestNow", "2026-12-14T09:30"]
             if name.contains("OptIn") { return clock }
@@ -372,6 +376,31 @@ final class PlanUITests: UITestCase {
         eventually("The drawer stayed collapsed") { search.isHittable }
         eventually("The week is not selected") { app.buttons["Woche"].firstMatch.isSelected }
         try Self.exportLayout(app, screen: "Planen › Ungeplant")
+    }
+
+    func testMonthLegendExplainsSelectedTodayAtLargestTextSize() throws {
+        tapButton("Month")
+        let today = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "14 December 2026")).firstMatch
+        XCTAssertTrue(today.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(today.isSelected)
+        let spokenDate = today.label
+        let legend = app.buttons["Calendar symbols"].firstMatch
+        scrollTo(legend)
+        XCTAssertFalse(app.staticTexts["Today · outline"].exists)
+        legend.tap()
+        for caption in ["Today · outline", "Selected day · shaded background", "Deadline", "Suggested change to working hours",
+                        "Suggested move", "Planning suggestion", "Time used by scheduled blocks", "Overbooked · red bar"] {
+            let item = app.staticTexts[caption].firstMatch
+            scrollTo(item)
+            XCTAssertGreaterThanOrEqual(item.frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(item.frame.maxX, app.frame.maxX)
+        }
+        try Self.exportLayout(app, screen: "Plan › Month legend AX5")
+        dragUntilClearOfBars(legend, towardsTopWhileAbsent: true, what: "Calendar symbols")
+        legend.tap()
+        waitUntilGone(app.staticTexts["Today · outline"].firstMatch)
+        XCTAssertTrue(today.isSelected)
+        XCTAssertEqual(today.label, spokenDate)
     }
 
     /// The month pages by dragging sideways over the grid (PL7b): the title moves on to the next month.

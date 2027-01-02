@@ -12056,6 +12056,26 @@
         }
       }
     },
+    "Ausgewählter Tag · farbige Fläche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected day · shaded background"
+          }
+        }
+      }
+    },
+    "Auslastung durch Zeitblöcke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time used by scheduled blocks"
+          }
+        }
+      }
+    },
     "Ausplanen": {
       "localizations": {
         "en": {
@@ -20166,6 +20186,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The defaults are placeholders, not a recommendation. Enter your own goals. Workouts from Tagwerk and from Health count toward training time. Tagwerk reads steps from Health; 0 hides a goal."
+          }
+        }
+      }
+    },
+    "Die Vorschau enthält diese Änderung noch nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The preview does not include this change yet."
           }
         }
       }
@@ -31864,6 +31894,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Called today"
+          }
+        }
+      }
+    },
+    "Heute · Rahmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today · outline"
           }
         }
       }
@@ -47861,6 +47901,16 @@
         }
       }
     },
+    "Plan für „%@“ anpassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust plan for “%@”"
+          }
+        }
+      }
+    },
     "Plan löschen": {
       "localizations": {
         "en": {
@@ -53783,6 +53833,16 @@
         }
       }
     },
+    "Status wird geändert …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating status…"
+          }
+        }
+      }
+    },
     "Status · %@": {
       "localizations": {
         "en": {
@@ -59150,6 +59210,16 @@
         }
       }
     },
+    "Vorgang wird geladen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading issue…"
+          }
+        }
+      }
+    },
     "Vorgang wird übernommen …": {
       "localizations": {
         "en": {
@@ -59529,6 +59599,16 @@
         }
       }
     },
+    "Vorschlag für andere Arbeitszeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested change to working hours"
+          }
+        }
+      }
+    },
     "Vorschlag für diesen Tag": {
       "localizations": {
         "en": {
@@ -59616,6 +59696,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suggestion from ChatGPT. Amounts stay unchanged; please check them briefly. Remarks and attachments of the note are kept."
+          }
+        }
+      }
+    },
+    "Vorschlag zum Verschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested move"
           }
         }
       }
@@ -64859,6 +64949,16 @@
         }
       }
     },
+    "Zuweisung wird gespeichert …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving assignment…"
+          }
+        }
+      }
+    },
     "Zuweisung ändern: %@": {
       "localizations": {
         "en": {
@@ -64955,6 +65055,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save checkpoint"
+          }
+        }
+      }
+    },
+    "Zwischenstand: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snapshot: %@"
           }
         }
       }
@@ -68696,6 +68806,16 @@
         }
       }
     },
+    "Überbucht · roter Balken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overbooked · red bar"
+          }
+        }
+      }
+    },
     "Überfällig": {
       "localizations": {
         "en": {
@@ -69306,6 +69426,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete “%@” permanently?"
+          }
+        }
+      }
+    },
+    "„%@“ erledigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete “%@”"
           }
         }
       }

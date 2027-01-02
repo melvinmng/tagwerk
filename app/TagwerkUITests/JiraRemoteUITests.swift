@@ -250,6 +250,21 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         try Self.exportLayout(app, screen: "Remote › Jira › Zeitblock")
     }
 
+    func testJiraOnlyWorkflowActionDoesNotSelectTask() {
+        openRemote()
+        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
+        app.navigationBars["Aufgaben"].buttons["Auswählen"].firstMatch.tap()
+        let count = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
+        XCTAssertTrue(count.fastWaitForExistence(timeout: Self.timeout))
+        let action = app.descendants(matching: .any)[AccessibilityID.Tasks.completion("Beispielvorgang")].firstMatch
+        scrollClearOfTabBar(action).tap()
+        let workflow = app.descendants(matching: .any)["jira.workflow"].firstMatch
+        scrollTo(workflow)
+        tapButton("Abbrechen")
+        XCTAssertTrue(count.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(count.label.hasPrefix("0 ausgewählt"), count.label)
+    }
+
     func testJiraOnlyWorkflowPickerClosesTheIssueAndKeepsUndoAvailable() throws {
         openRemote()
         XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))

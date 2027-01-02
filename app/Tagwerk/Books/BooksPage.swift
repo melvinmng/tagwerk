@@ -15,15 +15,14 @@ struct BooksPage: View {
     @State private var previewURL: URL?
     @State private var choosing = false
     @State private var draft: Draft?
-    @State private var work: Task<Void, Never>?
+    @State private var work = BookFileWork()
+    @State private var searchTarget: BookSearchItem?
+    @State private var expandedPlans: Set<String> = []
     @State private var removing: ReadingBook?
     @State private var excerpt: BookExcerpt?
     @State private var editing: ReadingBook?
     @State private var shift = false
     @State private var exporting: URL?
-    @State private var searchItem: BookSearchItem?
-    @State private var expandedPlans: Set<String> = []
-    @State private var downloadingID: String?
     @State private var query = ""
     @State private var duplicate = false
 
@@ -46,11 +45,14 @@ struct BooksPage: View {
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.pdf]) { result in
             do { scan(try result.get()) } catch { library.error = error.localizedDescription }
         }
-        .sheet(item: $searchItem) { item in
+        .onChange(of: library.books) {
+            if let item = searchTarget, library.book(item.bookID)?.searchItems.contains(item) != true {
+                searchTarget = nil
+            }
+        }
+        .sheet(item: $searchTarget) { item in
             if let book = library.book(item.bookID), book.searchItems.contains(item) {
                 SearchBookDetail(book: book, item: item)
-            } else {
-                ContentUnavailableView("Treffer nicht mehr verfügbar", systemImage: "book.closed")
             }
         }
         .sheet(item: $reading) { BookReader(book: $0, day: day) }
@@ -82,49 +84,51 @@ struct BooksPage: View {
         } message: { detail in
             Text(verbatim: detail)
         }
-        .onDisappear { work?.cancel() }
+        .onDisappear { work.cancel() }
     }
 
     @ViewBuilder private func searchResults(_ term: String) -> some View {
-        let results = BookSearchResult.matches(in: library.books, activeID: nil, query: term)
+        let results = BookSearchResult.matches(in: library.books, activeIDs: library.activeIDs, query: term)
         if results.isEmpty {
             Text("Keine Treffer für „\(term)“.").foregroundStyle(.secondaryText)
         }
         ForEach(results) { result in
-            if let book = library.book(result.id) {
-                let items = book.searchItems
-                Section {
-                    if result.titlePages != nil, let title = items.first {
-                        resultButton(title)
-                    } else {
-                        Text(result.title).font(.headline)
-                    }
-                    if result.status == .finished {
-                        Text("Buch beendet").foregroundStyle(.secondaryText)
-                    } else if library.activeIDs.contains(result.id) {
-                        Text("Aktiv").foregroundStyle(.secondaryText)
-                    } else {
-                        Text("Pausiert").foregroundStyle(.secondaryText)
-                    }
-                    ForEach(result.chapters) { chapter in
-                        if let item = items.first(where: { $0.chapterID != nil && $0.pages == chapter.pages }) {
-                            resultButton(item)
-                        }
+            Section {
+                if let title = result.titleHit {
+                    searchRow(title, term: term)
+                }
+                ForEach(result.chapters) { searchRow($0, term: term) }
+            } header: {
+                VStack(alignment: .leading) {
+                    if result.titleHit == nil { Text(verbatim: result.title).font(.headline) }
+                    switch result.status {
+                    case .finished: Text("Buch beendet")
+                    case .active: Text("Aktiv")
+                    case .paused: Text("Pausiert")
                     }
                 }
+                .textCase(nil)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    private func resultButton(_ item: BookSearchItem) -> some View {
-        Button { searchItem = item } label: {
+    private func searchRow(_ item: BookSearchItem, term: String) -> some View {
+        Button {
+            if library.book(item.bookID)?.searchItems.contains(item) == true { searchTarget = item }
+        } label: {
             HStack {
-                SearchBookLabel(item: item)
-                Image(systemName: "chevron.right").foregroundStyle(.secondaryText).accessibilityHidden(true)
+                SearchBookLabel(item: item, ranges: SearchText.ranges(of: SearchText.fold(term), in: item.title),
+                                showsContext: false)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("books.searchResult")
+        .accessibilityIdentifier("books.search." + item.id)
     }
 
     @ViewBuilder private var libraryContent: some View {
@@ -144,20 +148,19 @@ struct BooksPage: View {
             BookSession(book: book, day: day, reading: $reading, showsProgress: true, excerpt: $excerpt)
             Section {
                 if book.position.read < book.last {
-                    Button {
-                        if !expandedPlans.insert(book.id).inserted { expandedPlans.remove(book.id) }
-                    } label: {
-                        Label("Plan anpassen", systemImage: expandedPlans.contains(book.id) ? "chevron.down" : "chevron.right")
-                    }
-                    .bookAction("adjust", for: book)
-                    .accessibilityHint(expandedPlans.contains(book.id) ? Text("Geöffnet") : Text("Geschlossen"))
-                    if expandedPlans.contains(book.id) {
+                    DisclosureGroup(isExpanded: planExpansion(for: book.id)) {
                         Button("Plan verschieben") { shift = true; editing = book }
                             .bookAction("shift", for: book)
                         Button("Neu verteilen") { shift = false; editing = book }
                             .bookAction("redistribute", for: book)
                         Button("Pausieren") { library.update(book, activate: false) }
                             .bookAction("pause", for: book)
+                    } label: {
+                        Text("Plan anpassen")
+                            .frame(minHeight: 44)
+                            .accessibilityLabel("Plan für „\(book.title)“ anpassen")
+                            .accessibilityValue(expandedPlans.contains(book.id) ? Text("Aufgeklappt") : Text("Eingeklappt"))
+                            .accessibilityIdentifier("books.adjust.\(book.id)")
                     }
                 } else {
                     Button("Plan archivieren") { library.update(book, activate: false) }
@@ -186,15 +189,21 @@ struct BooksPage: View {
         cloudSection
     }
 
+    private func planExpansion(for id: String) -> Binding<Bool> {
+        Binding(get: { expandedPlans.contains(id) }, set: { expanded in
+            if expanded { expandedPlans.insert(id) } else { expandedPlans.remove(id) }
+        })
+    }
+
     private var importSection: some View {
         Section {
-            if work != nil && downloadingID == nil {
+            if work.operation == .scan {
                 ProgressView("PDF wird geprüft …")
-                Button("Abbrechen") { work?.cancel() }
+                Button("Abbrechen") { work.cancel() }
             } else {
                 Button { choosing = true } label: { Label("PDF aus Dateien wählen", systemImage: "doc.badge.plus") }
                     .accessibilityIdentifier("books.import")
-                    .disabled(work != nil)
+                    .disabled(work.operation != nil)
             }
         } footer: {
             Text("Tagwerk prüft ungeschützte PDFs auf diesem Gerät. Bei aktiviertem Abgleich werden Buchdatei, Kapitel, Plan und Lesestand in deiner privaten iCloud gespeichert.").foregroundStyle(.secondaryText)
@@ -249,7 +258,11 @@ struct BooksPage: View {
         }
         .accessibilityHint(Text(verbatim: book.title))
         DisclosureGroup("Buchdatei") {
-            if library.stored(book.id) {
+            if work.operation == .download(book.id) {
+                ProgressView("PDF wird geladen …")
+                Button("Abbrechen") { work.cancel() }
+                    .bookAction("cancelDownload", for: book)
+            } else if library.stored(book.id) {
                 Text("Offline verfügbar")
                 Button("PDF öffnen") { previewURL = library.file(book.id) }
                     .bookAction("open", for: book)
@@ -259,26 +272,19 @@ struct BooksPage: View {
                     Button("Download entfernen") { library.removeDownload(book.id) }
                         .bookAction("removeDownload", for: book)
                 }
-            } else if downloadingID == book.id {
-                ProgressView("PDF wird geladen …")
-                Button("Abbrechen") { work?.cancel() }
             } else if library.uploaded(book.id) {
                 Button("PDF laden") {
-                    downloadingID = book.id
-                    work = Task {
-                        defer {
-                            downloadingID = nil
-                            work = nil
-                        }
+                    work.start(.download(book.id)) {
                         do { try await library.download(book.id) }
                         catch {
-                            guard !Task.isCancelled else { return }
-                            library.error = String(localized: "Download fehlgeschlagen. Prüfe iCloud oder importiere das Original erneut.")
+                            if !Task.isCancelled {
+                                library.error = String(localized: "Download fehlgeschlagen. Prüfe iCloud oder importiere das Original erneut.")
+                            }
                         }
                     }
                 }
                 .bookAction("download", for: book)
-                .disabled(work != nil || !library.enabled)
+                .disabled(work.operation != nil || !library.enabled)
             } else {
                 Text("Importiere dieselbe PDF-Datei, um sie wieder mit diesem Leseplan zu verknüpfen.")
                     .foregroundStyle(.secondaryText)
@@ -300,8 +306,7 @@ struct BooksPage: View {
     private func scan(_ url: URL) {
         let copy = library.temporary()
         let today = day
-        work = Task {
-            defer { work = nil }
+        work.start(.scan) {
             let worker = Task.detached { try BookPDF.scan(url, to: copy, day: today) }
             do {
                 let item = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }

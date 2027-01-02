@@ -51,6 +51,9 @@ final class CounterUITests: UITestCase {
         tapButton("Zurücksetzen")
         count("0")
         tapButton("counter.history")
+        let checkpoint = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@", "Zwischenstand: Checkpoint")).firstMatch
+        XCTAssertTrue(checkpoint.fastWaitForExistence(timeout: Self.timeout))
         tapButton("Jahresübersicht")
         tapButton("counter.export")
         tapButton("Abbrechen")

@@ -30,7 +30,8 @@ final class BooksUITests: UITestCase {
 
     /// The value is also what identifies the book when navigating between buttons with VoiceOver.
     private func action(_ action: String, book: String, above: Bool = false) -> XCUIElement {
-        let predicate = NSPredicate(format: "identifier BEGINSWITH %@ AND value == %@", "books.\(action).", book)
+        let match = action == "adjust" ? "label CONTAINS %@" : "value == %@"
+        let predicate = NSPredicate(format: "identifier BEGINSWITH %@ AND " + match, "books.\(action).", book)
         let button = app.buttons.matching(predicate).firstMatch
         revealBookRow(button, above: above)
         XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTapTarget)
@@ -62,7 +63,7 @@ final class BooksUITests: UITestCase {
         XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
         field.tap()
         field.typeText("Alpenlicht\n")
-        let hit = app.buttons["books.searchResult"].firstMatch
+        let hit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'books.search.'")).firstMatch
         XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout))
         hit.tap()
         let target = app.descendants(matching: .any)["search.book.target"].firstMatch
@@ -73,6 +74,53 @@ final class BooksUITests: UITestCase {
         XCTAssertEqual(field.value as? String, "Alpenlicht")
         XCTAssertTrue(hit.exists)
         try Self.exportLayout(app, screen: "Bücher · Bibliothekssuche")
+    }
+
+    func testParallelLibraryChapterSearchPreservesQueryAndPausedPlanAX5() {
+        openBooks()
+        action("adjust", book: "Alpenlicht").tap()
+        action("pause", book: "Alpenlicht").tap()
+        let field = adaptiveListSearchField
+        field.tap()
+        field.typeText("Rückweg\n")
+        waitUntilGone(app.keyboards.firstMatch)
+        for (index, book) in ["Alpenlicht", "Blaue See"].enumerated() {
+            let label = "Kapitel · \(book), Rückweg, Seiten 3 bis 4"
+            let hit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'books.search.' AND label == %@", label)).firstMatch
+            revealBookRow(hit, above: false)
+            hit.tap()
+            let detail = app.descendants(matching: .any)["search.book.target"].firstMatch
+            XCTAssertTrue(detail.fastWaitForExistence(timeout: Self.timeout))
+            XCTAssertEqual(detail.label, label)
+            XCTAssertTrue(app.staticTexts[index == 0 ? "Pausiert" : "Aktiv"].exists)
+            XCTAssertFalse(app.buttons["books.reader.close"].exists)
+            tapButton("Schließen")
+            waitUntilGone(detail)
+            XCTAssertEqual(field.value as? String, "Rückweg")
+            XCTAssertTrue(hit.isHittable)
+        }
+        tapButton("Suche leeren")
+        _ = action("read", book: "Blaue See")
+        _ = action("resume", book: "Alpenlicht")
+    }
+
+    func testParallelPlanControlsExpandIndependently() {
+        openBooks()
+        let first = action("adjust", book: "Alpenlicht")
+        let firstID = String(first.identifier.dropFirst("books.adjust.".count))
+        XCTAssertFalse(app.buttons["books.shift." + firstID].exists)
+        XCTAssertEqual(first.value as? String, "Eingeklappt")
+        first.tap()
+        eventually("Expanded plan must expose its state") { first.value as? String == "Aufgeklappt" }
+        _ = action("shift", book: "Alpenlicht")
+        let second = action("adjust", book: "Blaue See")
+        let secondID = String(second.identifier.dropFirst("books.adjust.".count))
+        XCTAssertFalse(app.buttons["books.shift." + secondID].exists)
+        second.tap()
+        _ = action("redistribute", book: "Blaue See")
+        action("adjust", book: "Alpenlicht", above: true).tap()
+        XCTAssertFalse(app.buttons["books.shift." + firstID].exists)
+        _ = action("shift", book: "Blaue See")
     }
 
     func testParallelGlobalBookSearchOpensPlannedRange() {

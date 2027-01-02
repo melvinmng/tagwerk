@@ -20,6 +20,7 @@ struct AdaptiveValueRow<Detail: View, Value: View>: View {
 struct AdaptiveValueLayout: Layout {
     let typeSize: DynamicTypeSize
     var stackAtLargeType = true
+    var stackedAlignment: HorizontalAlignment = .leading
     private var vertical: Bool { stackAtLargeType && typeSize >= .xxLarge }
     private static let gap: CGFloat = 10
 
@@ -33,7 +34,7 @@ struct AdaptiveValueLayout: Layout {
     private func stack(for proposal: ProposedViewSize, subviews: Subviews) -> AnyLayout {
         let widths = vertical ? [] : subviews.map { $0.sizeThatFits(.unspecified).width }
         return requiresStack(width: proposal.width, idealWidths: widths)
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+            ? AnyLayout(VStackLayout(alignment: stackedAlignment, spacing: 5))
             : AnyLayout(HStackLayout(spacing: Self.gap))
     }
 

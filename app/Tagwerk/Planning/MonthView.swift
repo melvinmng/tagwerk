@@ -43,21 +43,10 @@ struct MonthView: View {
                 }
             }
 
-            DisclosureGroup("Kalenderzeichen") {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label("Heute", systemImage: "square").foregroundStyle(.tint)
-                    Label("Ausgewählter Tag", systemImage: "square.fill").foregroundStyle(.tint)
-                    Label("Deadline", systemImage: "flag.fill").foregroundStyle(.redText)
-                    Label("Vorschlag für einen anderen Tag", systemImage: "clock.badge")
-                    Label("Verschiebung vorgeschlagen", systemImage: "arrow.uturn.right")
-                    Label("Planungsvorschlag", systemImage: "sparkles")
-                    Text("Der Balken zeigt den Anteil der verplanten Zeit. Rot bedeutet Überlastung.")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .font(.subheadline)
-            .padding(.horizontal)
-            .frame(minHeight: 44)
+            MonthLegend()
+                .padding(.horizontal)
+                .padding(.top, 8)
+
             if let plan = model.days.first(where: { $0.day == model.monthSelection }) {
                 MonthDayDetail(model: model, plan: plan, onOpenDay: { onSelectDay(plan.day) },
                                onOpenEvent: onOpenEvent, onOpenTask: onOpenTask, deadlineActions: deadlineActions)
@@ -146,6 +135,45 @@ struct MonthView: View {
             .accessibilityLabel(plan.day.startDate(in: model.calendar).formatted(date: .complete, time: .omitted))
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityValue(details)
+    }
+}
+
+private struct MonthLegend: View {
+    @State private var expanded = false
+    @ScaledMetric(relativeTo: .subheadline) private var sampleWidth = 28.0
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 10) {
+                row("Heute · Rahmen") {
+                    Color.clear.frame(height: sampleWidth)
+                        .modifier(MonthDateHighlight(today: true, selected: false))
+                }
+                row("Ausgewählter Tag · farbige Fläche") {
+                    Color.clear.frame(height: sampleWidth)
+                        .modifier(MonthDateHighlight(today: false, selected: true))
+                }
+                ForEach(MonthSymbol.allCases, id: \.self) { mark in
+                    row(mark.caption) { mark.icon }
+                }
+                row("Auslastung durch Zeitblöcke") { CapacityTrack(ratio: 0.6, overbooked: false) }
+                row("Überbucht · roter Balken") { CapacityTrack(ratio: 1, overbooked: true) }
+            }
+            .padding(.vertical, 6)
+        } label: {
+            Text("Kalenderzeichen")
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: 44, alignment: .leading)
+        }
+    }
+
+    private func row(_ caption: LocalizedStringKey, @ViewBuilder sample: () -> some View) -> some View {
+        HStack(spacing: 12) {
+            sample().frame(width: sampleWidth).accessibilityHidden(true)
+            Text(caption).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

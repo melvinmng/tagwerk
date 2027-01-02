@@ -4,6 +4,7 @@ import XCTest
 final class PlaybookUITests: UITestCase {
     override var extraLaunchArguments: [String] {
         let clock = Self.morningClockArguments
+        if name.contains("JumpToFirstMissingApproval") { return clock + ["-TagwerkUITestTextSize", "accessibility5"] }
         if name.contains("Jira") {
             return clock + ["-TagwerkUITestJiraTasks"] + (name.contains("NoDue") ? ["-TagwerkUITestJiraNoDueField"] : [])
         }
@@ -84,6 +85,56 @@ final class PlaybookUITests: UITestCase {
         onScreen(label: "Jira").tap()
         tap("playbooks.jira.project")
         tap("playbooks.jira.type")
+    }
+
+    func testJumpToFirstMissingApprovalDoesNotApproveItAX5() throws {
+        createDraft()
+        addStep("Alpha")
+        addStep("Beta")
+        addStep("Local")
+        dragUntilClearOfBars(app.buttons["playbooks.preview"].firstMatch, towardsTopWhileAbsent: true, what: "Preview")
+        tap("playbooks.preview")
+        for title in ["Alpha", "Beta"] {
+            let destination = app.buttons.matching(NSPredicate(
+                format: "identifier == %@ AND label CONTAINS %@", "playbooks.destination", title)).firstMatch
+            scrollTo(destination)
+            destination.tap()
+            tap("playbooks.source")
+            onScreen(label: "Erinnerungen").tap()
+            let list = app.buttons.matching(NSPredicate(
+                format: "identifier == %@ AND label == %@", "playbooks.list", "Demo Aufgaben")).firstMatch
+            scrollTo(list)
+            list.tap()
+            waitUntilGone(list)
+        }
+        tap("playbooks.review")
+        let second = app.switches.matching(NSPredicate(format: "label CONTAINS %@", "Beta")).firstMatch
+        scrollTo(second, maxSwipes: 24)
+        setSwitchByDragging(second, to: true)
+        let count = app.staticTexts["playbooks.approvedCount"].firstMatch
+        scrollTo(count)
+        XCTAssertEqual(count.label, "1 von 2 Übertragungen freigegeben")
+        let confirm = app.buttons["playbooks.confirm"].firstMatch
+        scrollTo(confirm)
+        XCTAssertFalse(confirm.isEnabled)
+        try Self.exportLayout(app, screen: "Playbooks › Offene Freigabe")
+        dragUntilClearOfBars(app.buttons["playbooks.findApproval"].firstMatch, towardsTopWhileAbsent: true, what: "Find approval")
+        tap("playbooks.findApproval")
+        let first = app.switches.matching(NSPredicate(format: "label CONTAINS %@", "Alpha")).firstMatch
+        eventually("Jump did not reveal the first switch") { first.isHittable }
+        try Self.exportLayout(app, screen: "Playbooks › Freigabesprung")
+        XCTAssertEqual(first.value as? String, "0")
+        setSwitchByDragging(first, to: true)
+        scrollTo(confirm, maxSwipes: 24)
+        XCTAssertTrue(confirm.isEnabled)
+        XCTAssertFalse(app.buttons["playbooks.findApproval"].exists)
+    }
+
+    func testCancelUnsavedTemplate() {
+        createDraft()
+        tap("playbooks.cancel")
+        XCTAssertTrue(app.buttons["playbooks.new"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["playbooks.template"].exists)
     }
 
     func testJiraReleaseReopenDuplicateAndUndoOnlyLocalTasks() {
@@ -192,6 +243,7 @@ final class PlaybookUITests: UITestCase {
         let confirm = app.buttons["playbooks.confirm"].firstMatch
         dragUntilClearOfBars(confirm, towardsTopWhileAbsent: false, what: "Confirm creation")
         XCTAssertEqual(confirm.label, "Confirm and create tasks")
+        XCTAssertFalse(app.staticTexts["playbooks.approvedCount"].exists)
         try AuditAllowlist.audit(app, screen: "Playbook confirmation AX5", for: [.textClipped, .elementDetection])
         confirm.tap()
         let outcome = app.descendants(matching: .any)["playbooks.outcome"].firstMatch

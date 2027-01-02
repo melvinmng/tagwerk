@@ -7,14 +7,23 @@ struct CapacityBar: View {
     let capacity: DayCapacity
 
     var body: some View {
+        let ratio = capacity.availableMinutes > 0
+            ? min(1, Double(capacity.plannedMinutes) / Double(capacity.availableMinutes))
+            : (capacity.plannedMinutes > 0 ? 1 : 0)
+        CapacityTrack(ratio: ratio, overbooked: capacity.isOverbooked)
+    }
+}
+
+struct CapacityTrack: View {
+    let ratio: Double
+    let overbooked: Bool
+
+    var body: some View {
         GeometryReader { proxy in
-            let ratio = capacity.availableMinutes > 0
-                ? min(1, Double(capacity.plannedMinutes) / Double(capacity.availableMinutes))
-                : (capacity.plannedMinutes > 0 ? 1 : 0)
             ZStack(alignment: .leading) {
                 Capsule().fill(.quaternary)
                 Capsule()
-                    .fill(capacity.isOverbooked ? Color.red : Color.green)
+                    .fill(overbooked ? Color.red : Color.green)
                     .frame(width: proxy.size.width * ratio)
             }
         }

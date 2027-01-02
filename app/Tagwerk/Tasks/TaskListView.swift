@@ -428,6 +428,10 @@ struct TaskListView: View {
             if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
             return
         }
+        openTask(item)
+    }
+
+    private func openTask(_ item: TaskItem) {
         openingTaskID = item.id
         Task {
             let containers = item.editableFields.contains(.container)
@@ -445,9 +449,14 @@ struct TaskListView: View {
                 reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
                 waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), issueLink: TaskIssueLink(item),
                 onOpen: { openOrSelect(item) }) {
-            if model.isWritable(item) { AppTelemetry.client.record(.tasksComplete); Task { await model.complete(item.id) } }
-            else if item.id.source == .jira { openOrSelect(item) }
-            else { showsOfflineInfo = true }
+            if !model.isWritable(item) && item.id.source == .github {
+                showsOfflineInfo = true
+            } else if !model.isWritable(item) || !item.canToggleCompletion {
+                openTask(item)
+            } else {
+                AppTelemetry.client.record(.tasksComplete)
+                Task { await model.complete(item.id) }
+            }
         }
         .groupedListRow()
         .modifier(ListReadingRow(scope: model.filter, rowID: item.id, anchor: readingAnchor))

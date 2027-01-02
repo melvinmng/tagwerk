@@ -88,6 +88,22 @@ final class DecisionReviewUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Wie gut schätzt du Folgen ein?"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
+    func testEmptyExampleIsCollapsedAndDoesNotCreateACard() throws {
+        openModule()
+        let example = app.buttons["Beispiel · Arbeitsweg"].firstMatch
+        let result = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Rückblick am Freitag")).firstMatch
+        XCTAssertFalse(result.exists)
+        scrollTo(example)
+        example.tap()
+        scrollTo(result)
+        XCTAssertTrue(result.label.contains("Nur dreimal"))
+        try Self.exportLayout(app, screen: "Decisions › Example")
+        example.tap()
+        waitUntilGone(result)
+        XCTAssertFalse(app.buttons["decision.history"].exists)
+        XCTAssertTrue(app.staticTexts["Wie gut schätzt du Folgen ein?"].exists)
+    }
+
     func testBackgroundAndFailedUnlockConcealDraftUntilSuccessfulCheck() {
         openModule()
         tapSettingsSwitch(app.switches["decision.protection"].firstMatch)

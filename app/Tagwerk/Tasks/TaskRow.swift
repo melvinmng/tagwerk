@@ -70,14 +70,17 @@ struct TaskRow: View {
 
     private var stacked: Bool { typeSize >= .xxLarge }
 
+    private var rowLayout: AnyLayout {
+        if isSelecting {
+            return AnyLayout(AdaptiveValueLayout(typeSize: typeSize, stackedAlignment: .trailing))
+        }
+        return AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
+
     var body: some View {
         // In edit mode the list already draws a selection circle on the leading edge.
         // Keep the separate completion action on the other side of the title.
-        let separateAction = isSelecting && stacked && item.canToggleCompletion && !isReadOnly
-        let layout = separateAction
-            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        return layout {
+        rowLayout {
             if !isSelecting {
                 completionButton.touchTargetInset(horizontal: stacked ? 6 : 10, vertical: stacked ? 0 : 9)
             }
@@ -95,7 +98,7 @@ struct TaskRow: View {
             }
             .accessibilityLabel(TaskRowText.accessibilityLabel(item: item, isRecurring: isRecurring, now: now, calendar: calendar,
                                                                reminderMark: reminderMark, waiting: waiting?.spoken))
-            .accessibilityAction(named: completionActionName, item.canToggleCompletion ? onComplete : onOpen)
+            .accessibilityAction(named: completionActionName, completionAction)
             .waitingRowActions(waitingActions)
             .accessibilityActions {
                 if let issueLink { TaskIssueLinkButtons(link: issueLink) }
@@ -112,26 +115,35 @@ struct TaskRow: View {
     private var completionActionName: Text {
         if isReadOnly { return item.id.source == .jira ? Text("Nur lesbar, Jira offline") : Text("Nur lesbar, GitHub offline") }
         if !item.canToggleCompletion { return item.id.source == .github ? Text("Issue öffnen") : Text("Jira-Workflow anzeigen") }
-        return Text("Erledigt")
+        return isSelecting ? Text("Erledigen") : Text("Erledigt")
+    }
+
+    private var completionAction: () -> Void {
+        isSelecting || item.canToggleCompletion ? onComplete : onOpen
+    }
+
+    private var completionLabel: Text {
+        if isReadOnly || !item.canToggleCompletion { return completionActionName }
+        return isSelecting ? Text("„\(item.title)“ erledigen") : Text("„\(item.title)“ abhaken")
     }
 
     private var completionButton: some View {
-        Button(action: item.canToggleCompletion ? onComplete : onOpen) {
-            if isSelecting && item.canToggleCompletion && !isReadOnly {
-                Text("Erledigen")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: 32)
-                    .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
-                    .touchTargetLabel()
-            } else if isSelecting {
-                Image(systemName: isReadOnly ? "icloud.slash" : "arrow.triangle.branch")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(isReadOnly ? Color.secondaryText : Color.accentColor)
-                    .frame(minWidth: 32, minHeight: 32)
-                    .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
-                    .touchTargetLabel()
+        Button(action: completionAction) {
+            if isSelecting {
+                Group {
+                    if !isReadOnly && item.canToggleCompletion {
+                        Text("Erledigen")
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                    } else {
+                        Image(systemName: isReadOnly ? "icloud.slash" : "arrow.triangle.branch")
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isReadOnly ? Color.secondaryText : Color.accentColor)
+                .frame(minWidth: 32, minHeight: 32)
+                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                .touchTargetLabel()
             } else {
                 Image(systemName: isReadOnly ? "circle.dashed" : item.canToggleCompletion ? "circle" : "arrow.triangle.branch")
                     .font(.title3)
@@ -140,9 +152,8 @@ struct TaskRow: View {
                     .touchTargetLabel()
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .fixedSize()
-        .accessibilityLabel(isReadOnly || !item.canToggleCompletion ? completionActionName : Text("„\(item.title)“ abhaken"))
+        .accessibilityLabel(completionLabel)
         .accessibilityIdentifier(AccessibilityID.Tasks.completion(item.title))
     }
 
@@ -171,7 +182,6 @@ struct TaskRow: View {
             if item.isUnassignedGitHubIssue {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Image(systemName: "person.crop.circle.badge.questionmark")
-                        .imageScale(.small).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
                     WrappingTextLabel(text: String(localized: "Unzugewiesen"), style: .caption1,
                                       color: UIColor(Color.orangeText), compact: true)
                 }

@@ -265,7 +265,7 @@ struct CounterPage: View {
         VStack(alignment: .leading) {
             Text(verbatim: row.time).font(.caption).foregroundStyle(.secondaryText)
             if row.kind == .reset { Text("Zurückgesetzt") }
-            if row.kind == .snapshot { Text(verbatim: row.label).bold() }
+            if row.kind == .snapshot { Text("Zwischenstand: \(row.label)").bold() }
             if row.corrected { Text("Korrigiert").font(.caption) }
             Text(verbatim: (row.kind == .tap ? "+" : "") + CounterNumber.grouped(row.amount))
         }.frame(minHeight: 44).accessibilityElement(children: .combine)
