@@ -70,8 +70,8 @@ struct CloudSyncTests {
             guard account == owner, previous == snapshot else { throw CloudFailure.changed }
             stagedURLs = Array(uploads.values)
             let staged = try uploads.mapValues { try Data(contentsOf: $0) }
-            guard !rejectStagedPublish else { throw CloudFailure.unavailable }
             files.merge(staged) { _, uploaded in uploaded }
+            guard !rejectStagedPublish else { throw CloudFailure.unavailable }
             snapshot = try CloudSnapshot.decode(PropertyListEncoder().encode(value))
             writes += 1
             if losePublishResponse { throw CloudFailure.unavailable }
@@ -1909,10 +1909,12 @@ extension CloudSyncTests {
         #expect(Set(assets.map(\.id)).subtracting(replacements.map(\.id)).count == 1)
         let url = second.directory.appending(path: "checkpoint")
         let before = try Data(contentsOf: url)
+        let knownFiles = Set(db.files.keys)
         db.rejectStagedPublish = true
         await second.sync.sync()
         #expect(second.sync.failure == .unavailable && db.snapshot == remote)
-        #expect(db.stagedURLs.count == 1)
+        let abandoned = Set(db.files.keys).subtracting(knownFiles)
+        #expect(db.stagedURLs.count == 1 && abandoned.count == 1)
         #expect(db.stagedURLs.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
         #expect(try Data(contentsOf: url) == before)
         #expect(try b.library().card(id: card.id)?.reviews == [right])
@@ -1923,9 +1925,15 @@ extension CloudSyncTests {
         #expect(try Data(contentsOf: url) == before)
         db.losePublishResponse = false
         let writes = db.writes
-        await second.sync.sync()
+        // Recover using only the on-disk checkpoint and the new authoritative head.
+        let restarted = CloudSync(local: second.store, database: db, defaults: try #require(UserDefaults(suiteName: second.suite)),
+                                  checkpointURL: url, freshInstall: false)
+        await restarted.sync()
         await first.sync.sync()
-        #expect(first.sync.failure == nil && second.sync.failure == nil && db.writes == writes)
+        #expect(first.sync.failure == nil && restarted.failure == nil && db.writes == writes)
+        #expect(abandoned.isDisjoint(with: db.files.keys))
+        let live = try #require(db.snapshot?.assetIDs)
+        #expect(live.isSubset(of: db.files.keys))
         let expected = try a.library()
         #expect(expected.cards.count == 5_000 && expected.card(id: card.id)?.reviews == [left, right])
         #expect(try b.library() == expected)

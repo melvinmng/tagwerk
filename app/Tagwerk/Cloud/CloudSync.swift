@@ -361,9 +361,8 @@ final class CloudSync {
             flush()
             guard try local.read(forceFullRefresh: true) == original else { throw CloudFailure.changed }
         }
-        if snapshot != remote {
-            try await database.publish(snapshot, uploads: uploads, replacing: remote, account: account)
-        }
+        try await database.publishLearningIfNeeded(snapshot, uploads: uploads, replacing: remote, account: account,
+                                                   recoveryURL: checkpointURL.appendingPathExtension("learning"))
         if merged != original {
             // Pure imports have no conditional publish to detect changes during downloads or review.
             if resolution != nil || !downloads.isEmpty || expanded != nil, snapshot == remote {

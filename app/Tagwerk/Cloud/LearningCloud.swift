@@ -39,6 +39,25 @@ enum LearningCloud {
         }
     }
 
+    /// Separate from the deletion baseline. A crash or lost response can leave the old and new
+    /// immutable files on the server. Keep both until a different head proves the outcome.
+    struct Recovery: Codable {
+        let account: String
+        let previous: Set<UUID>
+        let candidates: Set<UUID>
+
+        static func load(from url: URL, account: String) throws -> Self? {
+            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+            let pending = try PropertyListDecoder().decode(Self.self, from: Data(contentsOf: url))
+            guard pending.account == account else { throw CloudFailure.accountChanged }
+            return pending
+        }
+
+        func save(to url: URL) throws {
+            try PropertyListEncoder().encode(self).write(to: url, options: [.atomic, .completeFileProtection])
+        }
+    }
+
     struct Row: Codable {
         let key: String
         let value: Data
@@ -133,6 +152,32 @@ enum LearningCloud {
 }
 
 extension CloudDatabase {
+    /// Only a confirmed conditional save or changed immutable references rule out a late commit
+    /// of the interrupted request. Never clean up merely because the same old head was reloaded.
+    func publishLearningIfNeeded(_ snapshot: CloudSnapshot, uploads: [UUID: URL], replacing previous: CloudSnapshot?,
+                                 account: String, recoveryURL: URL) async throws {
+        let pending = try LearningCloud.Recovery.load(from: recoveryURL, account: account)
+        let old = Set(previous?.learningAssets?.assets.map(\.id) ?? [])
+        let next = Set(snapshot.learningAssets?.assets.map(\.id) ?? [])
+        if snapshot != previous {
+            if old != next {
+                let candidates = (pending?.candidates ?? []).union(old.symmetricDifference(next))
+                try LearningCloud.Recovery(account: account, previous: old, candidates: candidates).save(to: recoveryURL)
+            }
+            try await publish(snapshot, uploads: uploads, replacing: previous, account: account)
+        } else if pending == nil || pending?.previous == next {
+            return
+        }
+        // Normal publication already retires obsolete files. Only retry earlier interrupted work.
+        if let pending {
+            for id in pending.candidates.subtracting(snapshot.assetIDs) {
+                do { try await removeAsset(id, account: account) }
+                catch { return } // Leave the journal for a later sync.
+            }
+        }
+        if pending != nil || old != next { try? FileManager.default.removeItem(at: recoveryURL) }
+    }
+
     /// Expand into a separate dictionary. Keep the exact downloaded head for conditional publication.
     func expandedRows(for snapshot: CloudSnapshot, using cache: LearningCloud.Cache, in folder: URL) async throws -> CloudRows {
         var rows = snapshot.rows
