@@ -296,7 +296,14 @@ final class BooksUITests: UITestCase {
         openSearch(typing: task + "\n")
         waitUntilGone(app.keyboards.firstMatch)
         let hit = app.buttons[AccessibilityID.Tasks.row(task)].firstMatch
-        scrollTo(hit)
+        // Search can expose the row before it has an activation point after keyboard dismissal.
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout), "Missing task from the selected page")
+        waitUntilScreenIsStable()
+        eventually("The task from the selected page is not reachable") {
+            guard let frame = try? hit.snapshot().frame, !frame.isEmpty,
+                  app.frame.contains(frame) else { return false }
+            return hit.isHittable
+        }
         hit.tap()
         let editor = app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch
         XCTAssertTrue(editor.fastWaitForExistence(timeout: Self.timeout))
