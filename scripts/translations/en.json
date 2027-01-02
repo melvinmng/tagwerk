@@ -6751,5 +6751,8 @@
   "Übungsaufgabe verknüpfen": "Link a practice task",
   "Übungsdauer und Karten": "Duration and cards",
   "In diesem Dokument": "In this document",
-  "Ohne Ordner": "No folder"
+  "Ohne Ordner": "No folder",
+  "Formel im Text": "Inline formula",
+  "Formel: %@": "Formula: %@",
+  "Formelblock": "Block formula"
 }
