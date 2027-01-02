@@ -39638,6 +39638,16 @@
         }
       }
     },
+    "Lernvorschau für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study preview for %@"
+          }
+        }
+      }
+    },
     "Lernzeit": {
       "localizations": {
         "en": {

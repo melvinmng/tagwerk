@@ -2,7 +2,20 @@ import SwiftUI
 import TagwerkCore
 import UniformTypeIdentifiers
 
+struct LearningFileRequest: Identifiable {
+    let id = UUID()
+    let url: URL
+
+    init?(_ url: URL) {
+        guard url.isFileURL, ["md", "markdown", "rem", "apkg", "zip", "tar", "tgz", "gz", "json"].contains(url.pathExtension.lowercased())
+        else { return nil }
+        self.url = url
+    }
+}
+
 struct LearningTransferView: View {
+    var initialFile: URL?
+    @State private var openedFile = false
     private enum PickerAction { case file, folder, report }
 
     private struct Selection {
@@ -48,7 +61,14 @@ struct LearningTransferView: View {
         }
         .navigationTitle("Lerninhalte importieren")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { reload() }
+        .onAppear {
+            guard enabled else { return }
+            reload()
+            if !openedFile, let initialFile, LearningFileRequest(initialFile) != nil {
+                openedFile = true
+                load(initialFile, folder: false)
+            }
+        }
         .onDisappear { request = nil }
         .onChange(of: enabled) { if !enabled { request = nil; selection = nil } }
         .fileImporter(isPresented: $picking, allowedContentTypes: action == .file ? [.data] : [.folder]) { result in

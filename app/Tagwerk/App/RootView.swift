@@ -9,6 +9,7 @@ struct RootView: View {
     }
 
     @Environment(AppEnvironment.self) private var environment
+    @State private var learningImport: LearningFileRequest?
     @State private var calendarImport: CalendarImport?
     @State private var selectedTab = 0
     @Environment(\.scenePhase) private var scenePhase
@@ -282,10 +283,22 @@ struct RootView: View {
             openNotificationTarget()
             openRouterTarget()
         }
+        .sheet(item: $learningImport) { request in
+            NavigationStack {
+                LearningTransferView(initialFile: request.url)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            SheetToolbarButton(.close) { learningImport = nil }
+                        }
+                    }
+            }
+        }
         .sheet(item: $calendarImport) { CalendarImportSheet(request: $0) }
         .onOpenURL { url in
             if url.isFileURL && url.pathExtension.lowercased() == "ics" {
                 calendarImport = CalendarImport(url: url)
+            } else if environment.settings.setupCompleted, learningImport == nil, let request = LearningFileRequest(url) {
+                learningImport = request
             } else {
                 environment.router.open(url)
             }

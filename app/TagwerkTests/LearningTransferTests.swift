@@ -60,6 +60,14 @@ struct LearningTransferTests {
         }
     }
 
+    @Test func openingLearningFilesRequiresLocalSupportedInput() {
+        for ext in ["rem", "apkg", "Md", "markdown", "ZIP"] {
+            #expect(LearningFileRequest(URL(fileURLWithPath: "/sample." + ext)) != nil)
+        }
+        #expect(LearningFileRequest(URL(fileURLWithPath: "/sample.ics")) == nil)
+        #expect(LearningFileRequest(URL(string: "https://example.invalid/sample.rem")!) == nil)
+    }
+
     @Test func fileSelectionRechecksEveryFileAndRejectsLinks() throws {
         let f = try Fixture()
         defer { f.cleanup() }

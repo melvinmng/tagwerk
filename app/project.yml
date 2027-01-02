@@ -87,6 +87,26 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [com.apple.ical.ics]
+          - CFBundleTypeName: Learning documents
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [net.daringfireball.markdown, de.tagwerk.remnote-import, de.tagwerk.anki-import, public.zip-archive]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: de.tagwerk.remnote-import
+            UTTypeDescription: RemNote export
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [rem]
+          - UTTypeIdentifier: de.tagwerk.anki-import
+            UTTypeDescription: Anki deck
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [apkg]
+          - UTTypeIdentifier: net.daringfireball.markdown
+            UTTypeDescription: Markdown
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification:
+              public.filename-extension: [md, markdown]
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         UTExportedTypeDeclarations:

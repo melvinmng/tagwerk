@@ -83,6 +83,18 @@ struct ShareNoteSheet: View {
                 } else {
                     status("Notiz gesichert", symbol: "checkmark.circle.fill", tint: .greenText)
                 }
+                if draft.destination.isDraft, environment.modules.isEnabled(.recall), environment.modules.isEnabled(.notes) {
+                    ForEach(remaining, id: \.relativePath) { file in
+                        if let url = environment.shareInbox.url(for: file, in: item), LearningFileRequest(url) != nil {
+                            NavigationLink {
+                                LearningTransferView(initialFile: url)
+                            } label: {
+                                Label("Lernvorschau für \(file.name)", systemImage: "rectangle.stack")
+                            }
+                            .accessibilityIdentifier("learning.share.preview")
+                        }
+                    }
+                }
                 if !remaining.isEmpty {
                     Section {
                         ForEach(remaining, id: \.relativePath) { file in
