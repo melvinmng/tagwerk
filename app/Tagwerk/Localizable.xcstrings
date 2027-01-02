@@ -33741,6 +33741,7 @@
       }
     },
     "Ist das Issue danach in allen beschreibbaren Projekten erledigt, wird es beim Sichern auch auf GitHub geschlossen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -50728,6 +50729,7 @@
       }
     },
     "Schließgrund": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
