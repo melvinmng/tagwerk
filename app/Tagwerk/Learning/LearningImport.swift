@@ -1,0 +1,280 @@
+import CryptoKit
+import Foundation
+import TagwerkCore
+
+/// In-memory values only. The caller owns source authorization, destination matching and staging.
+struct LearningImportPreview: Sendable {
+    enum Format: String, Sendable { case markdown, remNote, anki }
+    enum Code: String, Codable, Sendable {
+        case missingHistory, invalidHistory, scheduleNotImported, orphanReview
+        case duplicateIdentity, duplicatePath, missingParent, invalidRecord, unsupportedRecord
+        case unsupportedTemplate, unsupportedMask, portal, query, unsupportedFormatting
+        case missingMedia, remoteMedia, unsafeMedia, unusedEntry
+    }
+
+    struct Issue: Codable, Equatable, Sendable {
+        let code: Code
+        /// Opaque record identifier. Do not include note contents, URLs or local paths in reports.
+        let sourceID: String
+    }
+
+    struct Document: Sendable {
+        let externalID: String
+        let path: [String]
+        let text: String
+        let back: String?
+        let parentID: String?
+    }
+
+    let format: Format
+    let library: RecallLibrary
+    /// Includes the leaf deck name. No foreign folder or note IDs enter the library.
+    let deckPaths: [UUID: [String]]
+    let documents: [Document]
+    let kindCounts: [LearningPrompt.Kind: Int]
+    let media: [String: Data]
+    let mediaPathsBySource: [String: Set<String>]
+    let issues: [Issue]
+
+    var issueCounts: [Code: Int] {
+        issues.reduce(into: [:]) { $0[$1.code, default: 0] += 1 }
+    }
+    var cardsWithHistory: Int { library.cards.count { !$0.reviews.isEmpty } }
+    var newCards: Int { library.cards.count - cardsWithHistory }
+
+    /// Returns incoming IDs. Never select one of several target matches for an update.
+    func conflicts(in existing: RecallLibrary) -> Set<UUID> {
+        let known = Set(existing.cards.compactMap { $0.learning?.externalID })
+        return Set(library.cards.compactMap { card in
+            guard let key = card.learning?.externalID else { return nil }
+            return known.contains(key) || existing.card(id: card.id) != nil ? card.id : nil
+        })
+    }
+
+    func exportIssues() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+        return try encoder.encode(issues)
+    }
+}
+
+enum LearningImport {
+    enum Failure: Error, Equatable {
+        case unsupportedFormat, ambiguousPackage, invalidData, unsupportedVersion, invalidDatabase
+    }
+
+    static func markdown(_ entries: [String: Data]) throws -> LearningImportPreview {
+        let files = try validated(entries)
+        let names = files.keys.filter(isMarkdown).sorted()
+        guard !names.isEmpty else { throw Failure.unsupportedFormat }
+        var result = LearningPreviewBuilder(format: .markdown)
+        var remaining = 16 * 1024 * 1024
+        var lineBudget = 100_000
+        for name in names {
+            guard let data = files[name], data.count <= remaining else { throw LearningArchive.ReadError.limitExceeded }
+            remaining -= data.count
+            guard let body = String(data: data, encoding: .utf8), !body.utf8.contains(0) else { throw Failure.invalidData }
+            var path = components(name)
+            let title = (path.removeLast() as NSString).deletingPathExtension
+            guard !title.isEmpty else { throw Failure.invalidData }
+            let documentID = identity("markdown", [name])
+            try result.scanMedia(body, source: documentID, base: path, files: files)
+            path.append(title)
+            result.documents.append(.init(externalID: documentID, path: path, text: body, back: nil, parentID: nil))
+            lineBudget -= body.unicodeScalars.count { CharacterSet.newlines.contains($0) } + 1
+            guard lineBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
+            let blocks = LearningOutline.blocks(markdown: body)
+            // Bound the cost of expanding one prompt per cloze and copying nested breadcrumbs.
+            var expansion = 0
+            for block in blocks {
+                let length = block.text.utf8.count
+                guard block.depth <= 64, length <= 32_768 else { throw LearningArchive.ReadError.limitExceeded }
+                expansion += length * (1 + block.text.utf8.count { $0 == 123 })
+                guard expansion <= 16 * 1024 * 1024 else { throw LearningArchive.ReadError.limitExceeded }
+            }
+            let prompts = LearningOutline.parse(blocks)
+            guard !prompts.isEmpty else { continue }
+            let deck = try result.deck(key: documentID, path: path)
+            for prompt in prompts {
+                let key = identity("markdown", [documentID, prompt.kind.rawValue, prompt.direction.rawValue,
+                                                prompt.front, prompt.back] + prompt.breadcrumb)
+                try result.add(.init(key: key, deck: deck, front: prompt.front, back: prompt.back, kind: prompt.kind))
+            }
+        }
+        result.reportUnused(files.keys.filter { !isMarkdown($0) })
+        return try result.finish()
+    }
+
+    static func isMarkdown(_ path: String) -> Bool {
+        let lower = path.lowercased()
+        return lower.hasSuffix(".md") || lower.hasSuffix(".markdown")
+    }
+
+    // Length framing makes keys independent of delimiters in source IDs, paths and text.
+    static func identity(_ namespace: String, _ parts: [String]) -> String {
+        var hash = SHA256()
+        for part in parts {
+            let bytes = Data(part.precomposedStringWithCanonicalMapping.utf8)
+            hash.update(data: Data("\(bytes.count):".utf8))
+            hash.update(data: bytes)
+        }
+        return namespace + ":" + Data(hash.finalize()).base64EncodedString()
+    }
+
+    static func uuid(_ key: String) -> UUID {
+        var b = Array(SHA256.hash(data: Data(key.utf8)).prefix(16))
+        b[6] = (b[6] & 15) | 128
+        b[8] = (b[8] & 63) | 128
+        return UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+                            b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]))
+    }
+
+    static func components(_ path: String) -> [String] {
+        path.utf8.split(separator: 47, omittingEmptySubsequences: false).map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    static func validPath(_ name: String) -> Bool {
+        guard !name.isEmpty, name.utf8.count <= 4096, !name.utf8.contains(92), !name.utf8.contains(58),
+              name.rangeOfCharacter(from: .controlCharacters) == nil else { return false }
+        let parts = components(name)
+        return parts.count <= 128 && parts.allSatisfy { !$0.isEmpty && $0.utf8.last != 46 && $0.utf8.last != 32 }
+    }
+
+    /// Loose directory selections and the Anki media manifest bypass archive name checks.
+    static func validated(_ entries: [String: Data]) throws -> [String: Data] {
+        let limits = LearningArchive.Limits()
+        guard entries.count <= limits.maximumEntries else { throw LearningArchive.ReadError.limitExceeded }
+        var remaining = limits.maximumExpandedBytes
+        var files: [String: Data] = [:]
+        var folded: [String] = []
+        for (raw, bytes) in entries {
+            guard bytes.count <= remaining else { throw LearningArchive.ReadError.limitExceeded }
+            remaining -= bytes.count
+            let name = raw.precomposedStringWithCanonicalMapping
+            guard validPath(name) else { throw LearningArchive.ReadError.unsafePath }
+            folded.append(name.folding(options: .caseInsensitive, locale: Locale(identifier: "en_US_POSIX"))
+                .precomposedStringWithCanonicalMapping + "/")
+            files[name] = bytes
+        }
+        folded.sort { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+        for (a, b) in zip(folded, folded.dropFirst()) where b.utf8.starts(with: a.utf8) {
+            throw LearningArchive.ReadError.duplicatePath
+        }
+        return files
+    }
+}
+
+struct LearningPreviewBuilder {
+    struct Card {
+        let key: String
+        let deck: UUID
+        let front: String
+        let back: String
+        var kind: LearningPrompt.Kind = .basic
+        var suspended = false
+        var reviews: [RecallReview] = []
+    }
+
+    let format: LearningImportPreview.Format
+    var documents: [LearningImportPreview.Document] = []
+    private var library = RecallLibrary()
+    private var paths: [UUID: [String]] = [:]
+    private var usedPaths: Set<[String]> = []
+    private var cards: [Card] = []
+    private var issues: [LearningImportPreview.Issue] = []
+    private var media: [String: Data] = [:]
+    private var references: [String: Set<String>] = [:]
+    private var mediaBudget = 50_000
+    private var textBudget = 32 * 1024 * 1024
+
+    init(format: LearningImportPreview.Format) {
+        self.format = format
+    }
+
+    mutating func issue(_ code: LearningImportPreview.Code, _ key: String) {
+        issues.append(.init(code: code, sourceID: key))
+    }
+
+    mutating func deck(key: String, path: [String]) throws -> UUID {
+        guard let name = path.last, path.count <= 128 else { throw LearningImport.Failure.invalidData }
+        let id = LearningImport.uuid("deck:" + key)
+        if let prior = paths[id] {
+            guard prior == path else { throw LearningImport.Failure.ambiguousPackage }
+            return id
+        }
+        if !usedPaths.insert(path).inserted { issue(.duplicatePath, key) }
+        paths[id] = path
+        return try library.addDeck(id: id, name: name)
+    }
+
+    mutating func add(_ card: Card) throws {
+        textBudget -= card.front.utf8.count + card.back.utf8.count
+        guard textBudget >= 0, cards.count < 100_000 else { throw LearningArchive.ReadError.limitExceeded }
+        cards.append(card)
+    }
+
+    mutating func finish() throws -> LearningImportPreview {
+        let counts = cards.reduce(into: [String: Int]()) { $0[$1.key, default: 0] += 1 }
+        var kinds: [LearningPrompt.Kind: Int] = [:]
+        for card in cards {
+            guard counts[card.key] == 1 else { issue(.duplicateIdentity, card.key); continue }
+            let id = LearningImport.uuid("card:" + card.key)
+            let learning = RecallLearning(suspended: card.suspended, externalID: card.key)
+            do {
+                try library.addCard(id: id, deckID: card.deck, front: card.front, back: card.back, learning: learning)
+            } catch RecallLibraryError.emptySide {
+                issue(.invalidRecord, card.key)
+                continue
+            }
+            if card.reviews.isEmpty { issue(.missingHistory, card.key) }
+            for event in card.reviews { try library.review(cardID: id, event: event) }
+            kinds[card.kind, default: 0] += 1
+        }
+        return .init(format: format, library: library, deckPaths: paths, documents: documents,
+                     kindCounts: kinds, media: media, mediaPathsBySource: references, issues: issues)
+    }
+
+    mutating func reportUnused(_ entries: [String]) {
+        for name in entries.sorted() where media[name] == nil {
+            issue(.unusedEntry, LearningImport.identity(format.rawValue, [name]))
+        }
+    }
+
+    /// References are resolved against the in-memory manifest only. Media bytes remain opaque.
+    mutating func scanMedia(_ text: String, source: String, base: [String], files: [String: Data]) throws {
+        let pattern = #"(?i)!\[[^\]\r\n]*\]\(([^)\r\n]+)\)|\[sound:([^\]\r\n]+)\]|<img\s+[^>]*?\bsrc\s*=\s*["']([^"']+)["']"#
+        let regex = try NSRegularExpression(pattern: pattern)
+        let string = text as NSString
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: string.length)) {
+            mediaBudget -= 1
+            guard mediaBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
+            for index in 1..<match.numberOfRanges where match.range(at: index).location != NSNotFound {
+                let raw = string.substring(with: match.range(at: index))
+                guard raw.utf8.count <= 4096, let target = raw.removingPercentEncoding else {
+                    issue(.unsafeMedia, source)
+                    continue
+                }
+                if target.contains("://") || target.hasPrefix("//") {
+                    issue(.remoteMedia, source)
+                    continue
+                }
+                var path = base
+                var safe = true
+                for part in LearningImport.components(target) {
+                    if part == "." { continue }
+                    if part == ".." {
+                        if path.popLast() == nil { safe = false; break }
+                    } else { path.append(part) }
+                }
+                let name = path.joined(separator: "/").precomposedStringWithCanonicalMapping
+                guard safe, LearningImport.validPath(name) else { issue(.unsafeMedia, source); continue }
+                guard let bytes = files[name], !bytes.isEmpty, !LearningImport.isMarkdown(name) else {
+                    issue(.missingMedia, source)
+                    continue
+                }
+                media[name] = bytes
+                references[source, default: []].insert(name)
+            }
+        }
+    }
+}
