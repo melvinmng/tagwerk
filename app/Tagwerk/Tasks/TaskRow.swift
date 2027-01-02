@@ -73,7 +73,11 @@ struct TaskRow: View {
     var body: some View {
         // In edit mode the list already draws a selection circle on the leading edge.
         // Keep the separate completion action on the other side of the title.
-        HStack(alignment: .top, spacing: 12) {
+        let separateAction = isSelecting && stacked && item.canToggleCompletion && !isReadOnly
+        let layout = separateAction
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
             if !isSelecting {
                 completionButton.touchTargetInset(horizontal: stacked ? 6 : 10, vertical: stacked ? 0 : 9)
             }
@@ -113,8 +117,16 @@ struct TaskRow: View {
 
     private var completionButton: some View {
         Button(action: item.canToggleCompletion ? onComplete : onOpen) {
-            if isSelecting {
-                Image(systemName: isReadOnly ? "icloud.slash" : item.canToggleCompletion ? "checkmark" : "arrow.triangle.branch")
+            if isSelecting && item.canToggleCompletion && !isReadOnly {
+                Text("Erledigen")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 8)
+                    .frame(minHeight: 32)
+                    .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                    .touchTargetLabel()
+            } else if isSelecting {
+                Image(systemName: isReadOnly ? "icloud.slash" : "arrow.triangle.branch")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(isReadOnly ? Color.secondaryText : Color.accentColor)
                     .frame(minWidth: 32, minHeight: 32)

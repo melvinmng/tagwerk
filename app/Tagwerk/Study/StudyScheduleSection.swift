@@ -52,7 +52,7 @@ struct StudyScheduleSection: View {
             } header: {
                 Text("Heute lernen")
             } footer: {
-                Text("Die Auswahl gilt heute in dieser Sitzung. Tippe unter „Planen“ auf „Tag planen“. Erst nach Bestätigung steht „Lernzeit“ im Kalender. Lerninhalte bleiben privat.")
+                Text("Weiter in „Planen“ → „Tag planen“. Erst nach Bestätigung steht „Lernzeit“ im Kalender. Die Auswahl gilt heute in dieser Sitzung. Lerninhalte bleiben privat.")
             }
             .alert("Bitte prüfe den Lernplan erneut.", isPresented: $changed) {
                 Button("OK") { reload() }
@@ -64,9 +64,11 @@ struct StudyScheduleSection: View {
         VStack(alignment: .leading, spacing: 6) {
             if let today = plan.days.first {
                 Text("Heute: \(today.plannedMinutes) von \(today.capacityMinutes) Min. zum Lernen")
+                    .font(plan.shortfallMinutes == 0 ? .headline : .body)
             }
-            Text("Fehlende Lernzeit: \(plan.shortfallMinutes) Min.").font(.headline)
-                .foregroundStyle(plan.shortfallMinutes > 0 ? Color.orangeText : Color.primary)
+            Text("Fehlende Lernzeit: \(plan.shortfallMinutes) Min.")
+                .font(plan.shortfallMinutes > 0 || plan.days.isEmpty ? .headline : .subheadline)
+                .foregroundStyle(plan.shortfallMinutes > 0 ? Color.orangeText : Color.secondaryText)
             if schedule.tasks.missingEstimateCount > 0 {
                 Text("Aufgaben ohne Schätzung: \(schedule.tasks.missingEstimateCount). Ihr Aufwand ist nicht abgezogen.")
                     .foregroundStyle(.orangeText)
@@ -97,6 +99,10 @@ struct StudyScheduleSection: View {
                 if schedule.booked.contains(session.id) {
                     Text("Bereits im Kalender")
                 } else if schedule.hasCalendarAccess {
+                    if selected {
+                        Label("Ausgewählt · noch nicht gebucht", systemImage: "checkmark")
+                            .font(.subheadline.weight(.semibold))
+                    }
                     Button {
                         if selected {
                             if environment.dayPlanner.withdrawStudy(session.id) {
@@ -112,7 +118,7 @@ struct StudyScheduleSection: View {
                             }
                         }
                     } label: {
-                        let label: LocalizedStringResource = selected ? "Aus Tagesplanung entfernen" : "Für Tagesplanung auswählen"
+                        let label: LocalizedStringResource = selected ? "Auswahl aufheben" : "Für Tagesplanung auswählen"
                         Text(label).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                     }
@@ -149,16 +155,9 @@ private struct StudyLoadList: View {
             ForEach(schedule.weeklyLoads, id: \.week.start) { load in
                 let week = load.week
                 Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Woche ab \(studyDate(week.start))").font(.headline)
-                        Text("Lernzeit: \(week.plannedMinutes) von \(week.capacityMinutes) Min.")
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("study.week")
                     ForEach(load.days, id: \.day) { day in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: studyDate(day.day)).font(.headline)
+                            Text(day.day.startDate(in: .tagwerk).formatted(.dateTime.weekday(.wide).day().month(.wide).year())).font(.headline)
                             Text("Lernzeit: \(day.plannedMinutes) von \(day.capacityMinutes) Min.")
                             ForEach(day.allocations, id: \.unitID) { allocation in
                                 Text(verbatim: names[allocation.unitID] ?? "").fontWeight(.medium)
@@ -169,6 +168,16 @@ private struct StudyLoadList: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("study.day")
                     }
+                } header: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Woche ab \(studyDate(week.start))").font(.headline)
+                        Text("Lernzeit: \(week.plannedMinutes) von \(week.capacityMinutes) Min.")
+                    }
+                    .textCase(nil)
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("study.week")
                 }
             }
         }

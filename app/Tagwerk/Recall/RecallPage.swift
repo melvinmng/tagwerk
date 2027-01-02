@@ -92,7 +92,13 @@ private struct RecallList: View {
                 if let deck {
                     Text(verbatim: deck.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 }
-                if due.isEmpty {
+                if let deck, !library.cards.contains(where: { $0.deckID == deck.id }) {
+                    Text("Dieser Stapel ist noch leer.")
+                } else if deck == nil && library.decks.isEmpty {
+                    Text("Lege deinen ersten Stapel an.")
+                } else if library.cards.isEmpty {
+                    Text("Wähle einen Stapel für deine erste Lernkarte.")
+                } else if due.isEmpty {
                     Text("Keine Karten fällig")
                 } else {
                     Text("Heute fällig oder neu: \(due.count)")
@@ -145,7 +151,11 @@ private struct RecallList: View {
     private func cards(in deck: RecallDeck) -> some View {
         Section("Karten") {
             Button { sheet = .card(nil) } label: {
-                FormActionLabel("Lernkarte anlegen", systemImage: "plus")
+                if library.cards.contains(where: { $0.deckID == deck.id }) {
+                    FormActionLabel("Lernkarte anlegen", systemImage: "plus")
+                } else {
+                    FormActionLabel("Erste Lernkarte anlegen", systemImage: "plus")
+                }
             }
             .accessibilityIdentifier("recall.newCard")
             .groupedListRow()

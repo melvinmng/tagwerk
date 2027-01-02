@@ -166,6 +166,9 @@ final class RecallUITests: UITestCase {
     func testEnglishSourcePickerAndCardAtAX5() throws {
         tab("Plugins")
         tapRow("plugins.books")
+        let adjust = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND value == %@", "books.adjust.", "Island")).firstMatch
+        dragUntilClearOfBars(adjust, towardsTopWhileAbsent: false, what: "Adjust Island plan")
+        adjust.tap()
         let pause = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "books.pause.")).firstMatch
         scrollTo(pause, maxSwipes: 24)
         XCTAssertEqual(pause.value as? String, "Island")

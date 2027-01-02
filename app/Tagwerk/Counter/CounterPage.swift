@@ -146,15 +146,14 @@ struct CounterPage: View {
     }
 
     private func actions(_ counter: CounterRecord, total: String, last: CounterRow?) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: size.isAccessibilitySize ? 1 : 4)
-        return LazyVGrid(columns: columns, spacing: 4) {
+        ActionGridLayout(gap: 4, maximumColumns: size.isAccessibilitySize ? 1 : 4) {
             Button {
                 _ = perform { try store.undo(counter) }
             } label: { tool("Rückgängig", "arrow.uturn.backward") }
             .disabled(last == nil).accessibilityIdentifier("counter.undo")
             Button {
                 editor = Editor(.snapshot, row: CounterRow(.snapshot, owner: counter.id, amount: total))
-            } label: { tool("Speichern", "bookmark") }
+            } label: { tool("Zwischenstand", "bookmark") }
             .accessibilityIdentifier("counter.save")
             Button { panel = .history } label: { tool("Verlauf", "clock.arrow.circlepath") }
                 .accessibilityIdentifier("counter.history")
@@ -187,11 +186,18 @@ struct CounterPage: View {
                             selection = item.id.uuidString
                             panel = nil
                         } label: {
-                            VStack(alignment: .leading) {
-                                Text(verbatim: item.label).font(.headline)
-                                Text(verbatim: CounterNumber.grouped(CounterRow.sum(CounterRow.active(events(item.id)))))
-                                    .foregroundStyle(.secondaryText)
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(verbatim: item.label).font(.headline).foregroundStyle(.primary)
+                                    Text(verbatim: CounterNumber.grouped(CounterRow.sum(CounterRow.active(events(item.id)))))
+                                        .foregroundStyle(.secondaryText)
+                                }
+                                Spacer()
+                                if item.id == counter.id {
+                                    Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
+                                }
                             }
+                            .frame(minHeight: 44).contentShape(Rectangle())
                         }
                         .accessibilityAddTraits(item.id == counter.id ? .isSelected : [])
                     }
@@ -210,10 +216,16 @@ struct CounterPage: View {
             case .history:
                 List {
                     Button("Jahresübersicht", systemImage: "chart.bar") { panel = .year }
-                    ForEach(events(counter.id).reversed()) { row in
-                        if row.kind == .tap {
-                            Button { editor = Editor(.edit, row: row) } label: { entry(row) }
-                        } else { entry(row) }
+                    let groups = historyGroups(counter.id)
+                    if groups.isEmpty { Text("Noch keine Einträge").foregroundStyle(.secondaryText) }
+                    ForEach(groups) { group in
+                        Section {
+                            ForEach(group.rows) { row in
+                                if row.kind == .tap {
+                                    Button { editor = Editor(.edit, row: row) } label: { entry(row) }
+                                } else { entry(row) }
+                            }
+                        } header: { Text(verbatim: group.title) }
                     }
                 }.navigationTitle("Verlauf")
             case .year:
@@ -223,9 +235,35 @@ struct CounterPage: View {
         }
     }
 
+    private struct HistoryGroup: Identifiable {
+        let id: UUID
+        let title: String
+        var rows: [CounterRow]
+    }
+
+    private func historyGroups(_ owner: UUID) -> [HistoryGroup] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        let display = DateFormatter()
+        display.timeZone = formatter.timeZone
+        display.dateStyle = .long
+        var groups: [HistoryGroup] = []
+        for row in events(owner).reversed() {
+            if groups.last?.rows.last?.day == row.day {
+                groups[groups.count - 1].rows.append(row)
+            } else {
+                let title = formatter.date(from: row.day).map { display.string(from: $0) } ?? row.day
+                groups.append(HistoryGroup(id: row.id, title: title, rows: [row]))
+            }
+        }
+        return groups
+    }
+
     private func entry(_ row: CounterRow) -> some View {
         VStack(alignment: .leading) {
-            Text(verbatim: row.day + " · " + row.time).font(.caption).foregroundStyle(.secondaryText)
+            Text(verbatim: row.time).font(.caption).foregroundStyle(.secondaryText)
             if row.kind == .reset { Text("Zurückgesetzt") }
             if row.kind == .snapshot { Text(verbatim: row.label).bold() }
             if row.corrected { Text("Korrigiert").font(.caption) }
@@ -387,9 +425,9 @@ private struct CounterEditor: View {
             .navigationTitle(draft.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern") { submit() }.accessibilityIdentifier("counter.commit")
+                    SheetToolbarButton(.save) { submit() }.accessibilityIdentifier("counter.commit")
                 }
             }
             .onAppear {

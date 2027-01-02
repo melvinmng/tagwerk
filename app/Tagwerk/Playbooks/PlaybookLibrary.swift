@@ -161,9 +161,9 @@ private struct PlaybookEditor: View {
         .navigationBarBackButtonHidden()
         .interactiveDismissDisabled(draft != (original ?? PlaybookTemplate(id: draft.id)))
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Speichern") { save() }
+                SheetToolbarButton(.save) { save() }
                     .disabled(!draft.isValid || draft == original)
                     .accessibilityIdentifier("playbooks.save")
             }

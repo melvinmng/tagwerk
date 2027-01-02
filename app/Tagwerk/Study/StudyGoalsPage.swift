@@ -34,12 +34,23 @@ struct StudyGoalsPage: View {
     var body: some View {
         List {
             if let values = try? StudyGoalBackup.validate(records.map(StudyGoalBackup.init)) {
+                if values.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Was schaffe ich bis zur Prüfung?").font(.headline)
+                        Text("Teile den Stoff auf. Tagwerk zeigt, wie viel Lernzeit in deinen Tag passt und wo Zeit fehlt.")
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
                 Button { editor = StudyEditorTarget() } label: {
                     Label("Lernziel anlegen", systemImage: "plus")
                 }
                 .accessibilityIdentifier("study.addGoal")
                 if values.isEmpty {
-                    Text("Lege zuerst eine Prüfung mit Frist an. Teile den Stoff danach in Lerneinheiten auf.")
+                    DisclosureGroup("Beispiel · Statistik am 18. Juni") {
+                        Text("Lege die Prüfung mit Frist an. Plane für Konfidenzintervalle 30 Minuten zum Lernen und 5 Minuten zum Wiederholen ein.")
+                        Text("Wähle die Einheit aus. Erst wenn du in „Planen“ den Tagesplan bestätigst, erscheint „Lernzeit“ im Kalender.")
+                        Text("Kannst du das Intervall aus dem Kopf erklären? Bewerte, wie gut es ging. Danach siehst du den nächsten Wiederholungstermin.")
+                    }
                 } else {
                     if values.contains(where: { !$0.goal.units.isEmpty }) {
                         if let schedule {
@@ -132,6 +143,10 @@ struct StudyGoalsPage: View {
                 }
                 .buttonStyle(.borderless)
                 .fixedSize(horizontal: false, vertical: true)
+            }
+            if goal.units.isEmpty {
+                Text("Füge die erste Einheit hinzu, damit Tagwerk die Lernzeit berechnen kann.")
+                    .foregroundStyle(.secondaryText)
             }
             Button { editor = StudyEditorTarget(original: value, editsUnit: true) } label: {
                 Label("Einheit hinzufügen", systemImage: "plus")

@@ -4745,6 +4745,16 @@
         }
       }
     },
+    "%lld von %lld Modulen aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld modules enabled"
+          }
+        }
+      }
+    },
     "%lld von %lld Seiten": {
       "localizations": {
         "en": {
@@ -4885,6 +4895,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld of %2$lld min daylight"
+          }
+        }
+      }
+    },
+    "%lld von %lld Übertragungen freigegeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld transfers approved"
           }
         }
       }
@@ -10753,6 +10773,16 @@
         }
       }
     },
+    "Auch ungeplante anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include unplanned issues"
+          }
+        }
+      }
+    },
     "Auch ungesicherte Änderungen an der Aufgabe gehen verloren.": {
       "localizations": {
         "en": {
@@ -11840,16 +11870,6 @@
         }
       }
     },
-    "Aus Tagesplanung entfernen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove from day planner"
-          }
-        }
-      }
-    },
     "Aus deinem Kalender": {
       "localizations": {
         "en": {
@@ -11980,6 +12000,16 @@
         }
       }
     },
+    "Ausgewählt · noch nicht gebucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected · not scheduled yet"
+          }
+        }
+      }
+    },
     "Ausgewählt: %lld von %lld": {
       "localizations": {
         "de": {
@@ -12012,6 +12042,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selected data for goal planning"
+          }
+        }
+      }
+    },
+    "Ausgewählter Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected day"
           }
         }
       }
@@ -12072,6 +12112,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Customize choices"
+          }
+        }
+      }
+    },
+    "Auswahl aufheben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deselect"
           }
         }
       }
@@ -13201,6 +13251,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Example · %@ = ?"
+          }
+        }
+      }
+    },
+    "Beispiel · Arbeitsweg": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example · Getting to work"
+          }
+        }
+      }
+    },
+    "Beispiel · Statistik am 18. Juni": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example · Statistics on 18 June"
           }
         }
       }
@@ -17101,6 +17171,16 @@
         }
       }
     },
+    "Der Balken zeigt den Anteil der verplanten Zeit. Rot bedeutet Überlastung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bar shows how much time is scheduled. Red means you’re over capacity."
+          }
+        }
+      }
+    },
     "Der Baustein bleibt erhalten und wird als vorzeitig beendet markiert.": {
       "extractionState": "stale",
       "localizations": {
@@ -18641,16 +18721,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your choice replaces the other version of all entries listed above."
-          }
-        }
-      }
-    },
-    "Die Auswahl gilt heute in dieser Sitzung. Tippe unter „Planen“ auf „Tag planen“. Erst nach Bestätigung steht „Lernzeit“ im Kalender. Lerninhalte bleiben privat.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your selection applies to today in this session. Tap “Plan day” under “Plan”. Only after you confirm will “Study time” appear in your calendar. Study content stays private."
           }
         }
       }
@@ -21175,6 +21245,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This folder itself"
+          }
+        }
+      }
+    },
+    "Dieser Stapel ist noch leer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This deck is empty."
           }
         }
       }
@@ -23897,16 +23977,6 @@
         }
       }
     },
-    "Entscheidungen festhalten und Prognosen später prüfen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Record decisions and review predictions later."
-          }
-        }
-      }
-    },
     "Entscheidungen gesperrt": {
       "localizations": {
         "en": {
@@ -24595,6 +24665,16 @@
         }
       }
     },
+    "Erledigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete"
+          }
+        }
+      }
+    },
     "Erledigt": {
       "localizations": {
         "en": {
@@ -25021,6 +25101,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "First entry"
+          }
+        }
+      }
+    },
+    "Erste Lernkarte anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create first flashcard"
           }
         }
       }
@@ -27782,6 +27872,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Paste the ingredient list or the whole recipe. At most %lld characters are read."
+          }
+        }
+      }
+    },
+    "Füge die erste Einheit hinzu, damit Tagwerk die Lernzeit berechnen kann.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your first unit so Tagwerk can calculate study time."
           }
         }
       }
@@ -31217,6 +31317,16 @@
         }
       }
     },
+    "Grundlage geändert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planning inputs changed"
+          }
+        }
+      }
+    },
     "Gröber einteilen": {
       "localizations": {
         "en": {
@@ -31367,6 +31477,16 @@
         }
       }
     },
+    "Halte deine Wahl fest und prüfe später, ob du richtiglagst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record your choice and check later whether you were right."
+          }
+        }
+      }
+    },
     "Halte den Strichcode in den Rahmen, oder gib die Nummer von Hand ein.": {
       "localizations": {
         "en": {
@@ -31383,6 +31503,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hold the barcode inside the frame."
+          }
+        }
+      }
+    },
+    "Halte fest, was du wählst und warum. Prüfe später, ob deine Erwartung eingetroffen ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record what you chose and why. Come back later to see whether things turned out as expected."
           }
         }
       }
@@ -34713,6 +34843,16 @@
         }
       }
     },
+    "Kalenderzeichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar symbols"
+          }
+        }
+      }
+    },
     "Kalenderzugriff erlauben": {
       "localizations": {
         "en": {
@@ -34890,6 +35030,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can I concentrate better when studying in the morning than in the evening?"
+          }
+        }
+      }
+    },
+    "Kannst du das Intervall aus dem Kopf erklären? Bewerte, wie gut es ging. Danach siehst du den nächsten Wiederholungstermin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can you explain the interval from memory? Rate how it went to see when to review it next."
           }
         }
       }
@@ -36706,6 +36856,16 @@
         }
       }
     },
+    "Keine persönlich geplanten Treffer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No personally planned matches"
+          }
+        }
+      }
+    },
     "Keine ungeplanten Aufgaben": {
       "localizations": {
         "en": {
@@ -38269,6 +38429,16 @@
     "Leeren": {
       "shouldTranslate": false
     },
+    "Lege deinen ersten Stapel an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create your first deck."
+          }
+        }
+      }
+    },
     "Lege die Grenze vor dem Vergleich fest. Der Startwert ist frei änderbar und keine Empfehlung.": {
       "localizations": {
         "en": {
@@ -38279,12 +38449,12 @@
         }
       }
     },
-    "Lege zuerst eine Prüfung mit Frist an. Teile den Stoff danach in Lerneinheiten auf.": {
+    "Lege die Prüfung mit Frist an. Plane für Konfidenzintervalle 30 Minuten zum Lernen und 5 Minuten zum Wiederholen ein.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start with an exam and a deadline. Then divide the material into study units."
+            "value": "Set the exam deadline. Allow 30 minutes to learn about confidence intervals and 5 minutes to review them."
           }
         }
       }
@@ -40514,6 +40684,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "My folders"
+          }
+        }
+      }
+    },
+    "Meine Prognose: Mit 70 Prozent Wahrscheinlichkeit bin ich diese Woche an mindestens vier von fünf Tagen vor 8 Uhr da.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My prediction: There’s a 70 percent chance I’ll arrive before 8 on at least four of the five workdays this week."
           }
         }
       }
@@ -44276,16 +44456,6 @@
         }
       }
     },
-    "Noch keine Entscheidungen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No decisions yet"
-          }
-        }
-      }
-    },
     "Noch keine Freunde": {
       "localizations": {
         "en": {
@@ -47014,6 +47184,26 @@
         }
       }
     },
+    "PDF wird geladen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading PDF…"
+          }
+        }
+      }
+    },
+    "PDF wird geprüft …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking PDF…"
+          }
+        }
+      }
+    },
     "PDF öffnen": {
       "localizations": {
         "en": {
@@ -47611,6 +47801,16 @@
         }
       }
     },
+    "Plan anpassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust plan"
+          }
+        }
+      }
+    },
     "Plan archivieren": {
       "localizations": {
         "en": {
@@ -47727,6 +47927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create “Tagwerk” plan calendar"
+          }
+        }
+      }
+    },
+    "Plane Lernzeit bis zur Prüfung und finde heraus, wann du wiederholen solltest.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan study time before your exam and find out when to review."
           }
         }
       }
@@ -47853,6 +48063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planning preferences · %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Planungsvorschlag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planning suggestion"
           }
         }
       }
@@ -49301,6 +49521,16 @@
         }
       }
     },
+    "Quellen werden geladen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading sources…"
+          }
+        }
+      }
+    },
     "Quellen · %@": {
       "localizations": {
         "en": {
@@ -49327,6 +49557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sources, events, select calendars, add calendar, create calendar"
+          }
+        }
+      }
+    },
+    "Rad oder Bus? Ich nehme das Rad. Morgens steht der Bus oft im Stau.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bike or bus? I’ll cycle. The bus often gets stuck in morning traffic."
           }
         }
       }
@@ -50316,6 +50556,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Review"
+          }
+        }
+      }
+    },
+    "Rückblick am Freitag: Nur dreimal. Bei Regen brauche ich mehr Zeit. Dann fahre ich früher los.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friday review: Only three days. I need more time in the rain, so I’ll leave earlier on wet days."
           }
         }
       }
@@ -53904,16 +54154,6 @@
         }
       }
     },
-    "Stoff in Einheiten aufteilen und den Abruf vor einer Prüfung üben.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Divide material into units and practice recall before an exam."
-          }
-        }
-      }
-    },
     "Stopp": {
       "localizations": {
         "en": {
@@ -55326,6 +55566,16 @@
         }
       }
     },
+    "Teile den Stoff auf. Tagwerk zeigt, wie viel Lernzeit in deinen Tag passt und wo Zeit fehlt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break the material into units. Tagwerk shows how much study time fits into your day and where you’re short on time."
+          }
+        }
+      }
+    },
     "Teilen": {
       "localizations": {
         "en": {
@@ -56596,6 +56846,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirm match"
+          }
+        }
+      }
+    },
+    "Treffer nicht mehr verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Result no longer available"
           }
         }
       }
@@ -58052,6 +58312,16 @@
         }
       }
     },
+    "Verschiebung vorgeschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested move"
+          }
+        }
+      }
+    },
     "Verschiebungen %lld · Verlängerungen %lld · P1 ergänzt %lld": {
       "localizations": {
         "en": {
@@ -58880,6 +59150,16 @@
         }
       }
     },
+    "Vorgang wird übernommen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assigning issue to you…"
+          }
+        }
+      }
+    },
     "Vorgangsschlüssel, zum Beispiel APP-42": {
       "localizations": {
         "en": {
@@ -58937,6 +59217,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moved up from %@"
+          }
+        }
+      }
+    },
+    "Vorgänge werden aktualisiert …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating issues…"
           }
         }
       }
@@ -59245,6 +59535,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Proposal for this day"
+          }
+        }
+      }
+    },
+    "Vorschlag für einen anderen Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestion for another day"
           }
         }
       }
@@ -59943,6 +60243,16 @@
         }
       }
     },
+    "Was schaffe ich bis zur Prüfung?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can I fit it all in before the exam?"
+          }
+        }
+      }
+    },
     "Was seit dem %@ dazugekommen ist, steht danach nur noch in der Sicherheitskopie, die Tagwerk jetzt anlegt.": {
       "extractionState": "stale",
       "localizations": {
@@ -60346,6 +60656,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep editing"
+          }
+        }
+      }
+    },
+    "Weiter in „Planen“ → „Tag planen“. Erst nach Bestätigung steht „Lernzeit“ im Kalender. Die Auswahl gilt heute in dieser Sitzung. Lerninhalte bleiben privat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue in Plan → Plan day. Study time appears on your calendar only after confirmation. Your selection applies to this session today. Study content stays private."
           }
         }
       }
@@ -61058,6 +61378,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "How well did you recall the material?"
+          }
+        }
+      }
+    },
+    "Wie gut schätzt du Folgen ein?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How accurate are your predictions?"
           }
         }
       }
@@ -62067,6 +62397,16 @@
         }
       }
     },
+    "Wähle die Einheit aus. Erst wenn du in „Planen“ den Tagesplan bestätigst, erscheint „Lernzeit“ im Kalender.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select the unit. Study time appears on your calendar only after you confirm the day plan in the planning tab."
+          }
+        }
+      }
+    },
     "Wähle die Person in der Liste aus: Name, Bild und Geburtstag werden neu gelesen. Verlauf und Kreis bleiben.": {
       "localizations": {
         "en": {
@@ -62154,6 +62494,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a folder, for example in iCloud Drive. When the app moves to the background, Tagwerk backs up if the last backup is older than 24 hours. The last %lld files are kept; older ones named “Tagwerk-Sicherung-…” are deleted. Tagwerk doesn’t touch other files in the folder."
+          }
+        }
+      }
+    },
+    "Wähle einen Stapel für deine erste Lernkarte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a deck for your first flashcard."
           }
         }
       }
@@ -64156,6 +64506,16 @@
         }
       }
     },
+    "Zur offenen Freigabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to pending approval"
+          }
+        }
+      }
+    },
     "Zur Übersetzung etwas sagen …": {
       "localizations": {
         "en": {
@@ -64575,6 +64935,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cache (GitHub, Jira, planning suggestions)"
+          }
+        }
+      }
+    },
+    "Zwischenstand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snapshot"
           }
         }
       }

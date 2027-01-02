@@ -33,7 +33,9 @@ struct GitHubPersonalInboxView: View {
     var body: some View {
         let search = GitHubInboxSearch(query)
         let snapshot = TaskInboxSnapshot(environment: environment)
-        let issues = snapshot.outside.filter { (!plannedOnly || $0.personalPlan != nil) && search.matches($0.item) }
+        let matches = snapshot.outside.filter { search.matches($0.item) }
+        let issues = matches.filter { !plannedOnly || $0.personalPlan != nil }
+        let hiddenByPlan = plannedOnly && !matches.isEmpty && issues.isEmpty
         let groups = Dictionary(grouping: issues, by: { $0.item.container.id })
         let warning = snapshot.warning(.github)
         let placeholder = GitHubPersonalInboxPlaceholder(
@@ -50,8 +52,15 @@ struct GitHubPersonalInboxView: View {
             }
             if placeholder == .empty {
                 ContentUnavailableView {
-                    Label("Keine passenden Issues", systemImage: search.isEmpty ? "tray" : "magnifyingglass")
+                    if hiddenByPlan {
+                        Label("Keine persönlich geplanten Treffer", systemImage: "tray")
+                    } else {
+                        Label("Keine passenden Issues", systemImage: search.isEmpty ? "tray" : "magnifyingglass")
+                    }
                 } actions: {
+                    if hiddenByPlan {
+                        Button("Auch ungeplante anzeigen") { plannedOnly = false }
+                    }
                     if !search.isEmpty {
                         Button("Suche leeren") { query = "" }
                     }

@@ -43,6 +43,21 @@ struct MonthView: View {
                 }
             }
 
+            DisclosureGroup("Kalenderzeichen") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Heute", systemImage: "square").foregroundStyle(.tint)
+                    Label("Ausgewählter Tag", systemImage: "square.fill").foregroundStyle(.tint)
+                    Label("Deadline", systemImage: "flag.fill").foregroundStyle(.redText)
+                    Label("Vorschlag für einen anderen Tag", systemImage: "clock.badge")
+                    Label("Verschiebung vorgeschlagen", systemImage: "arrow.uturn.right")
+                    Label("Planungsvorschlag", systemImage: "sparkles")
+                    Text("Der Balken zeigt den Anteil der verplanten Zeit. Rot bedeutet Überlastung.")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.subheadline)
+            .padding(.horizontal)
+            .frame(minHeight: 44)
             if let plan = model.days.first(where: { $0.day == model.monthSelection }) {
                 MonthDayDetail(model: model, plan: plan, onOpenDay: { onSelectDay(plan.day) },
                                onOpenEvent: onOpenEvent, onOpenTask: onOpenTask, deadlineActions: deadlineActions)

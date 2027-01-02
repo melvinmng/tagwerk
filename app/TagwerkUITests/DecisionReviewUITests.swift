@@ -85,7 +85,7 @@ final class DecisionReviewUITests: UITestCase {
         XCTAssertFalse(app.buttons["decision.review"].exists)
         tapRow("decision.delete")
         tapButton("Endgültig löschen")
-        XCTAssertTrue(app.staticTexts["Noch keine Entscheidungen"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Wie gut schätzt du Folgen ein?"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
     }
 
     func testBackgroundAndFailedUnlockConcealDraftUntilSuccessfulCheck() {

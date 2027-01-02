@@ -175,8 +175,10 @@ struct DayPlanBar: View {
             .accessibilityIdentifier(AccessibilityID.DayPlanner.leftOut)
         }
         if dayPlanner.isOutdated(batch) {
-            Label(DayPlanText.outdatedHint, systemImage: "clock.arrow.circlepath")
-                .font(.caption).foregroundStyle(.secondaryText)
+            Label("Grundlage geändert", systemImage: "clock.arrow.circlepath")
+                .font(.headline).foregroundStyle(.orangeText)
+            Text(DayPlanText.outdatedHint)
+                .font(.subheadline).foregroundStyle(.secondaryText)
                 .accessibilityIdentifier(AccessibilityID.DayPlanner.outdated)
         }
         if environment.settings.aiLoadRatingEnabled {
@@ -197,13 +199,15 @@ struct DayPlanBar: View {
 
     @ViewBuilder
     private func previewButtons(_ batch: SuggestionBatch, blocks: Int) -> some View {
+        let outdated = dayPlanner.isOutdated(batch)
+        if outdated { recomputeButton(prominent: true) }
         ActionGridLayout {
             Button {
                 Task { await apply(batch) }
             } label: {
                 Text("Anwenden (\(blocks))")
             }
-            .buttonStyle(PlanningChoiceStyle(tone: .prominent))
+            .buttonStyle(PlanningChoiceStyle(tone: outdated ? .standard : .prominent))
             .disabled(blocks == 0)
             .accessibilityIdentifier(AccessibilityID.DayPlanner.apply)
             Button {
@@ -214,15 +218,17 @@ struct DayPlanBar: View {
             .buttonStyle(PlanningChoiceStyle())
             .accessibilityIdentifier(AccessibilityID.DayPlanner.discard)
         }
-        if dayPlanner.offersRecompute(batch) {
-            Button {
-                Task { await recompute() }
-            } label: {
-                Text("Neu berechnen")
-            }
-            .buttonStyle(PlanningChoiceStyle())
-            .accessibilityIdentifier(AccessibilityID.DayPlanner.recompute)
+        if !outdated && dayPlanner.offersRecompute(batch) { recomputeButton(prominent: false) }
+    }
+
+    private func recomputeButton(prominent: Bool) -> some View {
+        Button {
+            Task { await recompute() }
+        } label: {
+            Text("Neu berechnen")
         }
+        .buttonStyle(PlanningChoiceStyle(tone: prominent ? .prominent : .standard))
+        .accessibilityIdentifier(AccessibilityID.DayPlanner.recompute)
     }
 
     private func leftOutText(_ batch: SuggestionBatch) -> String {

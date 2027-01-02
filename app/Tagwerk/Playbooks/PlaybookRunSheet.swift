@@ -15,6 +15,7 @@ struct PlaybookRunSheet: View {
     @State private var locked = false
     @State private var undo: TaskBatchUndoPreview?
     @State private var matching: ConfirmedTaskBatch.Step?
+    @AccessibilityFocusState private var focusedRelease: UUID?
     @AccessibilityFocusState private var statusFocused: Bool
 
     init(review: PlaybookReview) {
@@ -50,6 +51,8 @@ struct PlaybookRunSheet: View {
                                     WrappingToggle("Übertragung freigeben", isOn: selected([step.id]))
                                         .accessibilityLabel("Übertragung von „\(step.title)“ freigeben")
                                         .accessibilityIdentifier("playbooks.release")
+                                        .id(step.id)
+                                        .accessibilityFocused($focusedRelease, equals: step.id)
                                 }
                             }
                         }
@@ -57,6 +60,16 @@ struct PlaybookRunSheet: View {
                             if let record {
                                 actions(record)
                             } else if let review {
+                                if !review.external.isEmpty {
+                                    let approved = selection.intersection(review.external).count
+                                    Text("\(approved) von \(review.external.count) Übertragungen freigegeben")
+                                    if let next = batch.steps.first(where: { review.external.contains($0.id) && !selection.contains($0.id) }) {
+                                        Button("Zur offenen Freigabe") {
+                                            reader.scrollTo(next.id, anchor: .center)
+                                            focusedRelease = next.id
+                                        }
+                                    }
+                                }
                                 Button { start(review) } label: {
                                     FormActionLabel("Aufgaben verbindlich anlegen", systemImage: "checkmark.circle")
                                 }

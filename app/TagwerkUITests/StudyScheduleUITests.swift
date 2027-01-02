@@ -3,6 +3,7 @@ import XCTest
 final class StudyScheduleUITests: DayPlannerUITestCase {
     override var extraLaunchArguments: [String] {
         var arguments = Self.plannerDayArguments + ["-TagwerkUITestModules", "studyGoals", "-TagwerkUITestStudySchedule"]
+        if name.contains("EmptyStudy") { arguments.removeAll { $0 == "-TagwerkUITestStudySchedule" } }
         if name.contains("English") { arguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"] }
         if name.contains("AX5") { arguments += ["-TagwerkUITestTextSize", "accessibility5"] }
         if name.contains("InvalidDate") { arguments.append("-TagwerkUITestInvalidStudyDate") }
@@ -18,6 +19,18 @@ final class StudyScheduleUITests: DayPlannerUITestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: Self.timeout))
         let result = name.contains("InvalidDate") ? "study.incomplete" : "study.summary"
         XCTAssertTrue(element(result).waitForExistence(timeout: Self.timeout))
+    }
+
+    func testEmptyStudyExample() throws {
+        tab("Plugins")
+        let tile = app.buttons["plugins.studyGoals"].firstMatch
+        scrollTo(tile)
+        tile.tap()
+        XCTAssertTrue(app.staticTexts["Was schaffe ich bis zur Prüfung?"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        tapButton("Beispiel · Statistik am 18. Juni")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Konfidenzintervalle")).firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["study.addUnit"].firstMatch.exists)
+        try Self.exportLayout(app, screen: "Lernziele · Beispiel")
     }
 
     func testInvalidDateAX5() throws {
@@ -66,6 +79,7 @@ final class StudyScheduleUITests: DayPlannerUITestCase {
         select.tap()
         let withdraw = app.buttons["study.withdraw"].firstMatch
         XCTAssertTrue(withdraw.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Ausgewählt · noch nicht gebucht"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         withdraw.tap()
         XCTAssertTrue(select.waitForExistence(timeout: Self.timeout))
         select.tap()

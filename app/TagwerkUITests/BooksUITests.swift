@@ -56,6 +56,25 @@ final class BooksUITests: UITestCase {
         XCTFail("Could not reveal the complete book row: \(element)")
     }
 
+    func testParallelLibrarySearchKeepsQuery() throws {
+        openBooks()
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("Alpenlicht\n")
+        let hit = app.buttons["books.searchResult"].firstMatch
+        XCTAssertTrue(hit.fastWaitForExistence(timeout: Self.timeout))
+        hit.tap()
+        let target = app.descendants(matching: .any)["search.book.target"].firstMatch
+        XCTAssertTrue(target.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(target.label, "Buch, Alpenlicht, Seiten 1 bis 4")
+        tapButton("Schließen")
+        waitUntilGone(target)
+        XCTAssertEqual(field.value as? String, "Alpenlicht")
+        XCTAssertTrue(hit.exists)
+        try Self.exportLayout(app, screen: "Bücher · Bibliothekssuche")
+    }
+
     func testParallelGlobalBookSearchOpensPlannedRange() {
         openSearch(typing: "Alpenlicht\n")
         let hit = app.buttons["search.book"].firstMatch
@@ -331,6 +350,7 @@ final class BooksUITests: UITestCase {
 
     func testMinuteGoalPreservesPagesAndSavesTheTypedBudget() {
         openBooks()
+        action("adjust", book: "Island").tap()
         action("redistribute", book: "Island").tap()
         let picker = app.buttons["books.goal"].firstMatch
         XCTAssertTrue(picker.fastWaitForExistence(timeout: Self.timeout))
@@ -357,6 +377,7 @@ final class BooksUITests: UITestCase {
     func testParallelPauseAndResumeKeepBothEveningSessions() {
         openBooks()
         XCTAssertTrue(app.switches["books.evening"].firstMatch.waitForExistence(timeout: Self.timeout))
+        action("adjust", book: "Alpenlicht").tap()
         action("pause", book: "Alpenlicht").tap()
         action("resume", book: "Alpenlicht").tap()
         app.navigationBars["Bücher"].buttons.firstMatch.tap()

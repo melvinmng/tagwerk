@@ -49,7 +49,7 @@ struct JiraInboxView: View {
                 }
             }
             if environment.taskList.loadingSources.contains(.jira) && scopes.isEmpty {
-                ProgressView()
+                ProgressView("Quellen werden geladen …")
             } else if case .failed(let reason) = environment.taskList.sourceStates[.jira] {
                 Text(verbatim: reason)
                 retry
@@ -64,7 +64,11 @@ struct JiraInboxView: View {
                     retry
                 }
                 if inbox.isLoading || claiming {
-                    ProgressView().frame(maxWidth: .infinity)
+                    if claiming {
+                        ProgressView("Vorgang wird übernommen …")
+                    } else {
+                        ProgressView("Vorgänge werden aktualisiert …")
+                    }
                 } else if inbox.failure == nil && !offline && inbox.rows.isEmpty && !inbox.hasMore {
                     if inbox.fetchedAt != nil {
                         Text("Keine unzugewiesenen Vorgänge")

@@ -23,11 +23,25 @@ struct DecisionHistory: View {
     var body: some View {
         List {
             Section {
+                if cards.isEmpty && !failed {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Wie gut schätzt du Folgen ein?").font(.headline)
+                        Text("Halte fest, was du wählst und warum. Prüfe später, ob deine Erwartung eingetroffen ist.")
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
                 Button(action: create) {
                     FormActionLabel("Neue Entscheidung", systemImage: "plus")
                 }
                 .disabled(failed)
                 .accessibilityIdentifier("decision.create")
+                if cards.isEmpty && !failed {
+                    DisclosureGroup("Beispiel · Arbeitsweg") {
+                        Text("Rad oder Bus? Ich nehme das Rad. Morgens steht der Bus oft im Stau.")
+                        Text("Meine Prognose: Mit 70 Prozent Wahrscheinlichkeit bin ich diese Woche an mindestens vier von fünf Tagen vor 8 Uhr da.")
+                        Text("Rückblick am Freitag: Nur dreimal. Bei Regen brauche ich mehr Zeit. Dann fahre ich früher los.")
+                    }
+                }
                 protection
             } footer: {
                 Text("Bei aktiviertem iCloud-Abgleich werden auch gesperrte Entscheidungen und Prüfungen privat synchronisiert. Lokale Sicherungen enthalten sie nur mit Backup-Passwort.")
@@ -44,13 +58,12 @@ struct DecisionHistory: View {
                         ForEach(due) { card in row(card, due: true).groupedListRow() }
                     }
                 }
-                Section("Chronik") {
-                    if cards.isEmpty {
-                        Text("Noch keine Entscheidungen").foregroundStyle(.secondaryText)
+                if !cards.isEmpty {
+                    Section("Chronik") {
+                        ForEach(cards) { card in row(card, due: false).groupedListRow() }
                     }
-                    ForEach(cards) { card in row(card, due: false).groupedListRow() }
+                    calibration
                 }
-                calibration
             }
             notificationSettings
         }

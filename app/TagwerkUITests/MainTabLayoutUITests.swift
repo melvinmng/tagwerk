@@ -67,7 +67,7 @@ final class MainTabLayoutUITests: UITestCase {
                 // At AX5 the title can still be tappable after its top-aligned checkmark has scrolled behind the bar.
                 guard reveal(row, bounds: { (bar.frame.maxY, footerTop) }) else { return }
                 eventually("Selection and completion need distinct, reachable targets") {
-                    row.exists && complete.exists && row.isHittable && complete.isHittable && row.frame.maxX <= complete.frame.minX
+                    row.exists && complete.exists && row.isHittable && complete.isHittable && (row.frame.maxX <= complete.frame.minX || row.frame.maxY <= complete.frame.minY)
                 }
                 XCTAssertGreaterThanOrEqual(complete.frame.minY, bar.frame.maxY)
                 XCTAssertLessThanOrEqual(complete.frame.maxY, footerTop)
