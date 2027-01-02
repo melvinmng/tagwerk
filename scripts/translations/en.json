@@ -6756,5 +6756,11 @@
   "Formel: %@": "Formula: %@",
   "Formelblock": "Block formula",
   "Zu viele Kartendaten. Teile den Text auf. Der bisherige Lernstand bleibt erhalten.": "Too much flashcard data. Split the text into smaller sections. Existing study progress is preserved.",
-  "Webadresse einfügen": "Paste web address"
+  "Webadresse einfügen": "Paste web address",
+  "Als Lernkarte prüfen": "Review as flashcard",
+  "Das lokale Sprachmodell ist in den Einstellungen deaktiviert.": "The on-device language model is disabled in Settings.",
+  "Der ausgewählte PDF-Text ist nicht verfügbar.": "The selected PDF text is unavailable.",
+  "Kartenentwürfe aus Auswahl": "Draft cards from selection",
+  "Kartenentwürfe aus diesem Kapitel": "Draft cards from this chapter",
+  "PDF ab Seite %lld · Nur auf diesem Gerät": "PDF from page %lld · On this device only"
 }

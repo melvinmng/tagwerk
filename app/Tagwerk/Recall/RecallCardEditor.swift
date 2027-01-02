@@ -10,6 +10,7 @@ struct RecallCardEditor: View {
     var source: RecallSource?
     var proposedSides: @MainActor () -> (front: String, back: String) = { ("", "") }
     var permitsProposal: @MainActor () -> Bool = { true }
+    var onCreated: @MainActor () -> Void = {}
     @State private var failure: String?
 
     var body: some View {
@@ -20,7 +21,7 @@ struct RecallCardEditor: View {
                     Text("Quelle oder Karte nicht verfügbar").onAppear { dismiss() }
                 } else {
                     RecallDraftForm(library: library, deckID: deckID, card: card,
-                                    source: source, proposedSides: proposedSides, permitsProposal: permitsProposal, failure: $failure)
+                                    source: source, proposedSides: proposedSides, permitsProposal: permitsProposal, onCreated: onCreated, failure: $failure)
                 }
             }
             .navigationTitle("Lernkarte")
@@ -43,6 +44,7 @@ private struct RecallDraftForm: View {
     let source: RecallSource?
     let proposedSides: @MainActor () -> (front: String, back: String)
     let permitsProposal: @MainActor () -> Bool
+    let onCreated: @MainActor () -> Void
     @State private var includePage = true
     @State private var scheduler = RecallLearning.Scheduler.fsrs6
     @State private var retention = 90
@@ -210,6 +212,7 @@ private struct RecallDraftForm: View {
                 let link = try reference.map { try RecallPrefill.reference($0, includePage: includePage) }
                 try environment.recall.createCard(deckID: deck, front: front, back: back, source: link,
                                                   learning: .init(scheduler: scheduler, retentionPercent: retention))
+                onCreated()
             }
             saved = true
             dismiss()

@@ -126,3 +126,56 @@ struct LearningPDF: View {
         } catch { failure = true }
     }
 }
+
+/// PDF text never inherits permission to send note selections to a cloud model.
+struct LearningBookDrafts: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    let excerpt: BookExcerpt
+    @State private var text: String?
+    @State private var failed = false
+
+    private var available: Bool {
+        guard phase == .active, environment.modules.isEnabled(.books), environment.modules.isEnabled(.recall),
+              let book = environment.books.book(excerpt.book.id), book.valid, environment.books.stored(book.id),
+              let source = try? book.recallSource(page: excerpt.pages.lowerBound),
+              excerpt.pages.upperBound <= book.pages, environment.recall.canDetach(source) else { return false }
+        if let selection = excerpt.selection { return selection.pages == excerpt.pages }
+        return book.chapters == excerpt.book.chapters && book.schedule?.chapters.contains(excerpt.pages) == true
+    }
+
+    var body: some View {
+        Group {
+            if available, let text, let source = try? excerpt.book.recallSource(page: excerpt.pages.lowerBound) {
+                LearningDrafts(passage: text, available: { available }, pdfSource: source)
+            } else if failed || !available {
+                VStack {
+                    Text("Der ausgewählte PDF-Text ist nicht verfügbar.")
+                    Button("Schließen") { dismiss() }
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .privacySensitive()
+        .task(id: phase) {
+            guard available, text == nil else { return }
+            if let selection = excerpt.selection {
+                text = selection.text
+                return
+            }
+            let id = excerpt.book.id
+            let url = environment.books.file(id)
+            let pages = excerpt.pages
+            let worker = Task.detached { try BookPDF.studyText(url, bookID: id, pages: pages) }
+            do {
+                let content = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
+                guard !Task.isCancelled, available else { return }
+                text = content
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
+    }
+}

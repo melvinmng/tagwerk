@@ -47,6 +47,16 @@ struct LearningDraftTests {
         }
     }
 
+    @Test func pdfSelectionNeverSelectsACloudModel() async throws {
+        let request = LearningDraftRequest(passage: "Mars", language: "en", localOnly: true) { true }
+        await #expect(throws: LearningDraftRequest.Failure.denied) {
+            try await request.cloud(select: { Issue.record("Unexpected model selection"); return "test" },
+                                    client: NeverSend())
+        }
+        let drafts = try await request.local(Local(availability: .available))
+        #expect(drafts.first?.answer == "Mars")
+    }
+
     @Test func rejectInvalidOrActiveContent() {
         for value in ["empty", "A == ", "A == B == C", "A == B\nA == C", "A == [click](https://example.org)",
                       "A == PIN: 1234", "A <> B == C"] {

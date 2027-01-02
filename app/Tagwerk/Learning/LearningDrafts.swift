@@ -26,6 +26,7 @@ struct LearningDraftRequest {
     enum Failure: Error, Equatable { case denied, invalid }
     let passage: String
     let language: String
+    var localOnly = false
     let permitsRead: @MainActor () -> Bool
 
     private func check() throws {
@@ -54,6 +55,7 @@ struct LearningDraftRequest {
 
     func cloud(select: () async throws -> String, client: any ResponseStreaming) async throws -> [LearningProposal] {
         try check()
+        guard !localOnly else { throw Failure.denied }
         let slug = try await select()
         try check()
         guard !slug.isEmpty, slug != FallbackResponder.localModelSlug else { throw Failure.denied }
@@ -102,7 +104,10 @@ struct LearningDrafts: View {
     @Environment(\.scenePhase) private var phase
     let passage: String
     let available: @MainActor () -> Bool
-    let accept: (String) -> Void
+    var accept: ((String) -> Void)?
+    var pdfSource: RecallSource?
+    @State private var editing: LearningProposal?
+    @State private var stored: UUID?
     @State private var proposals: [LearningProposal] = []
     @State private var confirmCloud = false
     @State private var running: Task<Void, Never>?
@@ -110,22 +115,29 @@ struct LearningDrafts: View {
     @State private var fromCloud = false
 
     private var cloudAllowed: Bool {
-        environment.settings.noteAssistantConsent && environment.ai.isSignedIn
+        pdfSource == nil && accept != nil && environment.settings.noteAssistantConsent && environment.ai.isSignedIn
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 if phase == .active, available() {
+                    if let page = pdfSource?.page {
+                        Text("PDF ab Seite \(page) · Nur auf diesem Gerät")
+                    }
                     Section("Ausgewählter Text") { Text(verbatim: passage) }
                     if proposals.isEmpty {
                         Button("Auf diesem Gerät entwerfen") { request(cloud: false) }
-                            .disabled(running != nil || environment.ai.localModel.availability != .available)
-                        if environment.ai.localModel.availability != .available {
+                            .disabled(running != nil || !environment.ai.hasLocalFallback)
+                            .accessibilityIdentifier("learning.drafts.local")
+                        if !environment.ai.appleModelFallbackEnabled {
+                            Text("Das lokale Sprachmodell ist in den Einstellungen deaktiviert.").foregroundStyle(.secondaryText)
+                        } else if environment.ai.localModel.availability != .available {
                             Text("Das lokale Sprachmodell ist nicht verfügbar.").foregroundStyle(.secondaryText)
                         }
                         if cloudAllowed {
                             Button("Mit ChatGPT entwerfen") { confirmCloud = true }.disabled(running != nil)
+                                .accessibilityIdentifier("learning.drafts.cloud")
                         }
                         if running != nil { ProgressView() }
                         if failed { Text("Keine sicheren Entwürfe verfügbar. Prüfe Auswahl und Freigabe.") }
@@ -134,11 +146,18 @@ struct LearningDrafts: View {
                             Section {
                                 TextField("Frage", text: $proposal.question, axis: .vertical)
                                 TextField("Antwort", text: $proposal.answer, axis: .vertical)
-                                Button("In Gliederung übernehmen") {
-                                    guard available(), !fromCloud || cloudAllowed, let line = proposal.line else { return }
-                                    accept(line)
-                                    remove(proposal.id)
-                                }.disabled(proposal.line == nil)
+                                if pdfSource != nil {
+                                    Button("Als Lernkarte prüfen") {
+                                        guard available(), !fromCloud, proposal.line != nil else { return }
+                                        editing = proposal
+                                    }.disabled(proposal.line == nil)
+                                } else if let accept {
+                                    Button("In Gliederung übernehmen") {
+                                        guard available(), !fromCloud || cloudAllowed, let line = proposal.line else { return }
+                                        accept(line)
+                                        remove(proposal.id)
+                                    }.disabled(proposal.line == nil)
+                                }
                                 Button("Verwerfen", role: .destructive) { remove(proposal.id) }
                             }
                         }
@@ -155,6 +174,17 @@ struct LearningDrafts: View {
             }
         }
         .privacySensitive()
+        .sheet(item: $editing, onDismiss: {
+            if let stored { remove(stored); self.stored = nil }
+        }) { proposal in
+            if let pdfSource, available(), !fromCloud {
+                RecallCardEditor(source: pdfSource, proposedSides: { (proposal.question, proposal.answer) },
+                                 permitsProposal: available, onCreated: { stored = proposal.id })
+            }
+        }
+        .onChange(of: environment.ai.hasLocalFallback) { _, available in
+            if !available && !fromCloud { cancel() }
+        }
         .onChange(of: cloudAllowed) { _, allowed in if fromCloud && !allowed { cancel() } }
         .onChange(of: phase) { _, state in if state != .active { cancel() } }
         .onDisappear { cancel() }
@@ -178,9 +208,9 @@ struct LearningDrafts: View {
         let ai = environment.ai
         let generation = ai.accountGeneration
         let permits = { @MainActor in
-            phase == .active && available() && (!cloud || (cloudAllowed && ai.accountGeneration == generation))
+            phase == .active && available() && (cloud ? (cloudAllowed && ai.accountGeneration == generation) : ai.hasLocalFallback)
         }
-        let request = LearningDraftRequest(passage: passage, language: locale.identifier, permitsRead: permits)
+        let request = LearningDraftRequest(passage: passage, language: locale.identifier, localOnly: pdfSource != nil, permitsRead: permits)
         running = Task { @MainActor in
             defer { if !Task.isCancelled { running = nil } }
             do {

@@ -23,6 +23,7 @@ struct BookReader: View {
         case note(UUID)
         case task(BookPassage, String)
         case summary(BookExcerpt)
+        case drafts(BookExcerpt)
         case excerpt(Int)
         case card(BookPassage, RecallSource)
 
@@ -31,6 +32,7 @@ struct BookReader: View {
             case .note: "note"
             case .task: "task"
             case .summary: "summary"
+            case .drafts: "drafts"
             case .excerpt: "excerpt"
             case .card: "card"
             }
@@ -118,6 +120,8 @@ struct BookReader: View {
                 RecallCardEditor(source: source, proposedSides: { ("", passage.text) }, permitsProposal: {
                     available && library.stored(book.id) && !ChatRegistry.containsCredential(passage.text)
                 })
+            case .drafts(let excerpt):
+                if available { LearningBookDrafts(excerpt: excerpt) }
             case .summary(let excerpt):
                 BookSummary(excerpt: excerpt)
             }
@@ -233,6 +237,19 @@ struct BookReader: View {
                 }
                 .disabled(selection == nil)
                 .accessibilityIdentifier("learning.pdf.card")
+                Button("Kartenentwürfe aus Auswahl") {
+                    guard available, let selection, selection.pages.contains(page) else { return }
+                    destination = .drafts(BookExcerpt(book: book, pages: selection.pages, selection: selection))
+                }
+                .disabled(selection == nil)
+                .accessibilityIdentifier("learning.pdf.drafts")
+                if let pages = book.schedule?.chapters.first(where: { $0.contains(page) }) {
+                    Button("Kartenentwürfe aus diesem Kapitel") {
+                        guard available else { return }
+                        destination = .drafts(BookExcerpt(book: book, pages: pages))
+                    }
+                    .accessibilityIdentifier("learning.pdf.chapterDrafts")
+                }
                 if notesEnabled {
                     Button("PDF-Ausschnitt erstellen") { destination = .excerpt(page) }
                         .accessibilityIdentifier("learning.pdf.crop")

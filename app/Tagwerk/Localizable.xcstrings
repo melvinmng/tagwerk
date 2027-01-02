@@ -8751,6 +8751,16 @@
         }
       }
     },
+    "Als Lernkarte prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review as flashcard"
+          }
+        }
+      }
+    },
     "Als Lernkarte sichern": {
       "localizations": {
         "en": {
@@ -16553,6 +16563,16 @@
         }
       }
     },
+    "Das lokale Sprachmodell ist in den Einstellungen deaktiviert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The on-device language model is disabled in Settings."
+          }
+        }
+      }
+    },
     "Das lokale Sprachmodell ist nicht verfügbar.": {
       "localizations": {
         "en": {
@@ -18533,6 +18553,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The displayed time slot is no longer available. Check the available time and try again."
+          }
+        }
+      }
+    },
+    "Der ausgewählte PDF-Text ist nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected PDF text is unavailable."
           }
         }
       }
@@ -36168,6 +36198,26 @@
         }
       }
     },
+    "Kartenentwürfe aus Auswahl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft cards from selection"
+          }
+        }
+      }
+    },
+    "Kartenentwürfe aus diesem Kapitel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft cards from this chapter"
+          }
+        }
+      }
+    },
     "Kartentyp": {
       "localizations": {
         "en": {
@@ -48675,6 +48725,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Location → %@"
+          }
+        }
+      }
+    },
+    "PDF ab Seite %lld · Nur auf diesem Gerät": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF from page %lld · On this device only"
           }
         }
       }
