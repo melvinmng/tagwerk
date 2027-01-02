@@ -72,6 +72,8 @@ struct DestinationPage: View {
         case .counter:
             if environment.modules.isEnabled(.counter) { CounterPage() }
         case .learning: LearningPage()
+        case .learningFolders: LearningFolderPage()
+        case .learningFolder(let id): LearningFolderPage(id: id)
         case .studyGoals:
             if environment.modules.isEnabled(.studyGoals) { LearningPage() }
         case .recall:

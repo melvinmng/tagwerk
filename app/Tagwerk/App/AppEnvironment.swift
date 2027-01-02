@@ -806,17 +806,18 @@ final class AppEnvironment {
             hasFinanceData: { financeStore.hasData },
             onChanged: { [weak self] module, enabled in
                 guard let self else { return }
-                if module.group == .learning && !enabled && !self.modules.learningEnabled {
-                    self.pluginPath.removeAll { $0 == .learning }
+                if !enabled, module.group == .learning || module == .notes,
+                   let index = self.pluginPath.firstIndex(where: {
+                       $0.closesLearningRoute(disabling: module, learningEnabled: self.modules.learningEnabled)
+                   }) {
+                    self.pluginPath.removeSubrange(index...)
                 }
                 if module == .recall && !enabled {
                     self.recallWidget.setEnabled(false)
                     if self.routines.sheet == .recallStudy { self.routines.closeSheet() }
-                    self.pluginPath.removeAll { $0 == .recall }
                 }
                 if module == .counter && !enabled { self.pluginPath.removeAll { $0 == .counter } }
                 if module == .studyGoals && !enabled {
-                    self.pluginPath.removeAll { $0 == .studyGoals }
                     if self.dayPlanner.withdrawStudy() { Task { await self.planning.reload() } }
                 }
                 if module == .decisions && !enabled {

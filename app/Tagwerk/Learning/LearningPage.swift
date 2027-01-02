@@ -53,8 +53,9 @@ struct LearningList<Exams: View>: View {
                 }
             }
             exams
-            if let library {
-                if !library.decks.isEmpty { decks(library.decks) }
+            if let library, !library.decks.isEmpty { decks(library.decks) }
+            LearningFolderSection()
+            if library != nil {
                 Section {
                     Button { sheet = .transfer } label: {
                         FormActionLabel("Import und Export", systemImage: "arrow.up.arrow.down")

@@ -7,6 +7,8 @@ enum TasksDestination: Hashable {
     case books
     case counter
     case learning
+    case learningFolders
+    case learningFolder(UUID)
     case studyGoals
     case recall
     case shopping
@@ -23,6 +25,17 @@ enum TasksDestination: Hashable {
     case gitHubPersonalInbox
     case undatedInbox
     case jiraInbox
+
+    /// Discard descendants together with a revoked link, including any open note editor.
+    func closesLearningRoute(disabling module: AppModule, learningEnabled: Bool) -> Bool {
+        switch self {
+        case .learning: !learningEnabled
+        case .learningFolders, .learningFolder: module == .notes || !learningEnabled
+        case .studyGoals: module == .studyGoals
+        case .recall: module == .recall
+        default: false
+        }
+    }
 
     static func inboxes(github: Bool, jira: Bool) -> [Self] {
         var entries: [Self] = []

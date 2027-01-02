@@ -6558,5 +6558,8 @@
   "Beispiel · Statistik am 18. Juni": "Example · Statistics on June 18",
   "Für die Einheit „Konfidenzintervalle“ planst du 30 Minuten zum Lernen und 5 Minuten pro Wiederholung ein.": "Allow 30 minutes to study confidence intervals and 5 minutes for each review.",
   "Wähle die Einheit für heute aus. Erst wenn du den Tagesplan bestätigst, wird die Lernzeit im Kalender gebucht.": "Select the unit for today. Study time is only booked on your calendar when you confirm the day plan.",
-  "Kannst du ein Konfidenzintervall aus dem Kopf erklären? Bewerte nach dem Lernen, wie gut das ging. Deine Bewertung bestimmt den Termin für die nächste Wiederholung.": "Can you explain a confidence interval from memory? After studying, rate how well you did. Your rating determines when you’ll review it next."
+  "Kannst du ein Konfidenzintervall aus dem Kopf erklären? Bewerte nach dem Lernen, wie gut das ging. Deine Bewertung bestimmt den Termin für die nächste Wiederholung.": "Can you explain a confidence interval from memory? After studying, rate how well you did. Your rating determines when you’ll review it next.",
+  "Lernordner": "Study folders",
+  "Lernordner auswählen": "Choose study folders",
+  "Die ausgewählten Ordner erscheinen auch unter „Lernen“. Deine Notizen bleiben an ihrem Platz.": "Selected folders also appear in Learning. Your notes stay where they are."
 }

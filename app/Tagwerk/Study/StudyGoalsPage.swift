@@ -138,12 +138,12 @@ struct StudyGoalsPage: View {
                     .accessibilityIdentifier("study.firstUnit")
             }
             Button { editor = StudyEditorTarget(original: value, editsUnit: true) } label: {
-                Label("Einheit hinzufügen", systemImage: "plus")
+                FormActionLabel("Einheit hinzufügen", systemImage: "plus")
             }
             .accessibilityIdentifier("study.addUnit")
             .accessibilityLabel("Einheit hinzufügen zu \(goal.title)")
             Button { sources = StudySourceTarget(original: value) } label: {
-                Label("Einheit aus Quelle", systemImage: "link")
+                FormActionLabel("Einheit aus Quelle", systemImage: "link")
             }
             .accessibilityLabel("Einheit aus Quelle hinzufügen zu \(goal.title)")
         }

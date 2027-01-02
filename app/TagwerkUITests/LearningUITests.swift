@@ -71,10 +71,8 @@ final class LearningUITests: UITestCase {
     func testGoalsOnlyExampleExplainsBookingAndRecallWithoutCreatingAUnit() {
         openPlugins("studyGoals")
         row("plugins.learning").tap()
-        let example = app.descendants(matching: .any)["study.example"].firstMatch
-        dragUntilClearOfBars(example, towardsTopWhileAbsent: false, what: "Exam example")
+        let example = row("study.example")
         XCTAssertEqual(example.label, "Beispiel · Statistik am 18. Juni")
-        XCTAssertGreaterThanOrEqual(example.frame.height, Self.minimumTapTarget)
         XCTAssertFalse(app.buttons["recall.newDeck"].exists)
         example.tap()
         let time = app.staticTexts["study.example.time"].firstMatch
@@ -103,6 +101,35 @@ final class LearningUITests: UITestCase {
         XCTAssertFalse(app.staticTexts["study.summary"].exists)
     }
 
+    func testMarkedFolderOpensTheSameNotesAndCanBeRemovedFromLearning() {
+        openPlugins("studyGoals,notes")
+        row("plugins.learning").tap()
+        XCTAssertFalse(app.buttons["learning.folder"].exists)
+        row("learning.folders").tap()
+        let choice = app.switches["Studium"].firstMatch
+        dragUntilClearOfBars(choice, towardsTopWhileAbsent: false, what: "Shared study folder")
+        XCTAssertEqual(choice.value as? String, "0")
+        tapSettingsSwitch(choice)
+        eventually("Folder remained unmarked") { choice.value as? String == "1" }
+        app.navigationBars["Lernordner"].buttons.firstMatch.tap()
+        let folder = row("learning.folder")
+        XCTAssertEqual(folder.label, "Studium")
+        XCTAssertEqual(app.buttons.matching(identifier: "learning.folder").count, 1)
+        folder.tap()
+        XCTAssertTrue(app.navigationBars["Studium"].fastWaitForExistence(timeout: Self.timeout))
+        let original = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Literaturliste")).firstMatch
+        XCTAssertTrue(original.fastWaitForExistence(timeout: Self.timeout))
+        app.navigationBars["Studium"].buttons.firstMatch.tap()
+        row("learning.folders").tap()
+        dragUntilClearOfBars(choice, towardsTopWhileAbsent: false, what: "Selected study folder")
+        XCTAssertEqual(choice.value as? String, "1")
+        tapSettingsSwitch(choice)
+        eventually("Folder remained marked") { choice.value as? String == "0" }
+        app.navigationBars["Lernordner"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Lernen"].fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(folder.exists)
+    }
+
     func testCardsOnlyDistinguishesTheFirstDeckAndItsFirstCard() {
         openPlugins("recall")
         row("plugins.learning").tap()
@@ -110,6 +137,7 @@ final class LearningUITests: UITestCase {
         XCTAssertEqual(addDeck.label, "Lege deinen ersten Stapel an")
         XCTAssertEqual(app.buttons.matching(identifier: "recall.newDeck").count, 1)
         XCTAssertFalse(app.buttons["study.addGoal"].exists)
+        XCTAssertFalse(app.buttons["learning.folders"].exists)
         XCTAssertFalse(app.staticTexts["Keine Karten fällig"].exists)
         XCTAssertFalse(app.buttons["recall.study"].exists)
         XCTAssertTrue(app.buttons["recall.transfer"].exists)

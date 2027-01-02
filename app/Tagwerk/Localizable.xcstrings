@@ -20443,6 +20443,16 @@
         }
       }
     },
+    "Die ausgewählten Ordner erscheinen auch unter „Lernen“. Deine Notizen bleiben an ihrem Platz.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected folders also appear in Learning. Your notes stay where they are."
+          }
+        }
+      }
+    },
     "Die ausgewählten Ziele gelten ab heute. Frühere Tage behalten ihren Zielstand.": {
       "localizations": {
         "en": {
@@ -38766,6 +38776,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unmark study folder"
+          }
+        }
+      }
+    },
+    "Lernordner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study folders"
+          }
+        }
+      }
+    },
+    "Lernordner auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose study folders"
           }
         }
       }
