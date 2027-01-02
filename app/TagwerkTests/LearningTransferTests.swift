@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import TagwerkCore
 import Testing
+import UIKit
 @testable import Tagwerk
 
 @MainActor
@@ -298,6 +299,30 @@ struct LearningTransferTests {
         #expect(try Data(contentsOf: file) == Data([3, 2, 1]))
         #expect(f.notes.note(id: note.id) != nil)
     }
+    @Test func standaloneFiltersProtectedDependenciesAndRejectsStaleExport() throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let input = try f.markdown()
+        try f.transfer.commit(f.transfer.preview(input), digest: input.digest)
+        let preview = try f.transfer.exportPreview(.json)
+        let note = try #require(f.notes.notes().first)
+        let deck = try f.store.createDeck(name: "Public")
+        _ = try f.store.createCard(deckID: deck, front: "Password: hidden", back: "Value")
+        _ = try f.store.createCard(deckID: deck, front: "Safe", back: "Value")
+        note.isLocked = true
+        try f.store.context.save()
+        let safe = try f.transfer.package()
+        #expect(safe.excluded)
+        #expect(safe.notes.isEmpty && safe.attachments.isEmpty)
+        #expect(try safe.recall.library().cards.map(\.front) == ["Safe"])
+        #expect(throws: RecallStore.Failure.changed) { try f.transfer.exportData(preview) }
+        note.isLocked = false
+        let folder = try #require(f.notes.folders().first)
+        folder.roleRaw = NoteFolderRole.journal.rawValue
+        try f.store.context.save()
+        #expect(try f.transfer.package().notes.isEmpty)
+    }
+
 }
 
 extension LearningTransferTests {

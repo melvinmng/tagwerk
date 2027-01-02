@@ -7,6 +7,11 @@ import TagwerkCore
 enum LearningTransferFiles {
     typealias Source = LearningTransfer.Source
 
+    static func single(_ url: URL) throws -> Data {
+        guard let data = try read(url, folder: false)[url.lastPathComponent] else { throw LearningImport.Failure.invalidData }
+        return data
+    }
+
     static func preview(_ url: URL, folder: Bool) throws -> Source {
         let entries = try read(url, folder: folder)
         if folder { return try Source(entries: entries) }

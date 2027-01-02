@@ -89,7 +89,8 @@ struct LearningTransfer {
         let owner: NoteStore
         let attachments: NoteAttachmentStore
         let scopes: Set<StudyGoalScope>
-        let goalDigests: [Data]
+        let goals: [StudyGoalBackup]
+        let goalsEnabled: Bool
 
         @MainActor
         init(_ store: RecallStore) throws {
@@ -114,8 +115,8 @@ struct LearningTransfer {
             allowed = Set(LearningFolders.choices(rows).map(\.id))
             media = try index(context.fetch(FetchDescriptor<NoteAttachmentRecord>()), by: \.id)
             var references = Set<StudyGoalScope>()
-            let goals = try StudyGoalBackup.collect(in: context)
-            goalDigests = goals.map { CloudSnapshot.digest($0.payload) }
+            goals = try StudyGoalBackup.collect(in: context)
+            goalsEnabled = sources.settings.studyGoalsModuleEnabled
             for value in goals {
                 let goal = try value.archive().goal
                 references.formUnion(goal.scopes ?? [])
@@ -145,7 +146,8 @@ struct LearningTransfer {
             func add<Value: Encodable>(_ value: Value) throws {
                 data.append(CloudSnapshot.digest(try encoder.encode(value)))
             }
-            try add(goalDigests)
+            try add(goalsEnabled)
+            try add(goals.map { CloudSnapshot.digest($0.payload) })
             for row in storage.archive.decks.sorted(by: { $0.id < $1.id }) { try add(row) }
             for row in storage.archive.cards.sorted(by: { $0.id < $1.id }) { try add(row) }
             for id in notes.keys.sorted() { if let row = notes[id] { try add(NoteBackup(row)) } }
