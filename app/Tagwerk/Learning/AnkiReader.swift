@@ -113,6 +113,15 @@ enum AnkiReader {
             }
         }
 
+        // Count raw rows before validation so an invalid sibling cannot disambiguate a duplicate.
+        struct Direction: Hashable { let note: Int; let ordinal: Int }
+        var directions: [Direction: Int] = [:]
+        try db.rows("SELECT nid, ord FROM main.cards", limit: 100_000) { row in
+            let direction = try Direction(note: row.integer(0), ordinal: row.integer(1))
+            directions[direction, default: 0] += 1
+        }
+        var images: [Int: ImageNote] = [:]
+        var invalidImages = Set<Int>()
         var seen: Set<Int> = []
         var renderBudget = 32 * 1024 * 1024
         try db.rows("SELECT id, nid, did, ord, type, queue, due, reps FROM main.cards", limit: 100_000) { row in
@@ -131,7 +140,10 @@ enum AnkiReader {
                 return
             }
             let key = LearningImport.identity("anki", [note.guid, String(ord)])
-            guard !duplicates.contains(note.guid) else { result.issue(.duplicateIdentity, key); return }
+            guard !duplicates.contains(note.guid), directions[Direction(note: nid, ordinal: ord)] == 1 else {
+                result.issue(.duplicateIdentity, key)
+                return
+            }
             guard (0...3).contains(type), (-3...4).contains(queue), reps >= 0 else {
                 result.issue(.invalidRecord, key)
                 return
@@ -143,18 +155,37 @@ enum AnkiReader {
                 result.issue(.invalidRecord, key)
                 return
             }
-            if (model["name"] as? String)?.lowercased() == "image occlusion" {
-                result.issue(.unsupportedMask, key)
-                return
-            }
-            guard let sides = try render(note, model: model, ord: ord) else {
-                result.issue(.unsupportedTemplate, key)
-                return
+            let sides: Sides
+            var owner: String?
+            var occlusion: RecallOcclusion?
+            if integer(model["originalStockKind"]) == 6 ||
+                (model["name"] as? String)?.localizedCaseInsensitiveContains("image occlusion") == true ||
+                note.fields.contains(where: { $0.contains("::image-occlusion:") }) {
+                if images[nid] == nil, !invalidImages.contains(nid) {
+                    images[nid] = imageNote(note, model: model)
+                    if images[nid] == nil { invalidImages.insert(nid) }
+                }
+                guard let image = images[nid], let target = image.targets[ord + 1] else {
+                    result.issue(.unsupportedMask, key)
+                    return
+                }
+                guard let file = try result.occlusionImage(image.image, owner: image.owner, files: media) else { return }
+                owner = image.owner
+                occlusion = RecallOcclusion(attachmentID: file.id, digest: file.digest, masks: image.masks,
+                                            targetID: target.id, hideAll: image.hideAll)
+                sides = Sides(front: image.front, back: image.back, kind: .cloze)
+            } else {
+                guard let rendered = try render(note, model: model, ord: ord) else {
+                    result.issue(.unsupportedTemplate, key)
+                    return
+                }
+                sides = rendered
+                try result.scanMedia(sides.front + "\n" + sides.back, source: key, base: [], files: media)
             }
             let deck = try result.deck(key: LearningImport.identity("anki-deck", path), path: path)
-            try result.scanMedia(sides.front + "\n" + sides.back, source: key, base: [], files: media)
             var card = LearningPreviewBuilder.Card(key: key, deck: deck, front: sides.front, back: sides.back,
-                                                  kind: sides.kind, suspended: queue == -1)
+                                                  kind: sides.kind, documentID: owner, occlusion: occlusion,
+                                                  suspended: queue == -1 || (occlusion != nil && queue < 0))
             if invalid.contains(cid) {
                 result.issue(.invalidHistory, key)
             } else if let events = history[cid] {
@@ -241,6 +272,107 @@ enum AnkiReader {
         let tail = raw.substring(from: offset)
         guard found, !tail.contains("{{"), !tail.contains("}}") else { return nil }
         return Sides(front: front + tail, back: back + tail + extra, kind: .cloze)
+    }
+}
+
+private extension AnkiReader {
+    // Schema 11 preserves originalStockKind and the localized field roles as numeric tags.
+    // https://github.com/ankitects/anki/blob/main/proto/anki/notetypes.proto
+    // https://github.com/ankitects/anki/blob/main/ts/routes/image-occlusion/shapes/to-cloze.ts
+    // Read data fields only. Stock templates contain JavaScript and are never evaluated or copied.
+    struct ImageNote {
+        let owner: String
+        let image: String
+        let front: String
+        let back: String
+        let targets: [Int: RecallOcclusion.Mask]
+        let masks: [RecallOcclusion.Mask]
+        let hideAll: Bool
+    }
+
+    private static func imageNote(_ note: Note, model: Object) -> ImageNote? {
+        guard integer(model["type"]) == 1, let fields = model["flds"] as? [Object],
+              fields.count == note.fields.count, (4...5).contains(fields.count) else { return nil }
+        let stock = integer(model["originalStockKind"])
+        let names = ["Occlusion", "Image", "Header", "Back Extra", "Comments"]
+        let tagged = fields.contains { $0["tag"] != nil && !($0["tag"] is NSNull) }
+        guard stock == 6 || (model["originalStockKind"] == nil && model["name"] as? String == "Image Occlusion")
+        else { return nil }
+        var values: [Int: String] = [:]
+        var seen = Set<String>()
+        for (index, field) in fields.enumerated() {
+            guard integer(field["ord"]) == index, let name = field["name"] as? String,
+                  !name.isEmpty, name.utf8.count <= 256, seen.insert(name).inserted,
+                  let role = tagged ? integer(field["tag"]) : names.firstIndex(of: name),
+                  names.indices.contains(role), values[role] == nil,
+                  names.firstIndex(of: name).map({ $0 == role }) ?? true else { return nil }
+            values[role] = note.fields[index]
+        }
+        guard let raw = values[0], let tag = values[1],
+              let header = values[2].flatMap(plainLabel), let extra = values[3].flatMap(plainLabel),
+              let match = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+                .wholeMatch(of: #/<img\s+src="([^"<>]+)"\s*/?>/#) else { return nil }
+
+        let owner = LearningImport.identity("anki-image", [note.guid])
+        let pieces = raw.components(separatedBy: "}}")
+        guard (2...65).contains(pieces.count), let end = pieces.last, separator(end) else { return nil }
+        var targets: [Int: RecallOcclusion.Mask] = [:]
+        var hideAll: Bool?
+        for piece in pieces.dropLast() {
+            guard let start = piece.range(of: "{{c"), separator(String(piece[..<start.lowerBound])),
+                  let marker = piece.range(of: "::image-occlusion:rect:", range: start.upperBound..<piece.endIndex)
+            else { return nil }
+            let number = String(piece[start.upperBound..<marker.lowerBound])
+            guard let ordinal = Int(number), (1...65_535).contains(ordinal), String(ordinal) == number,
+                  targets[ordinal] == nil else { return nil }
+            var attributes: [String: String] = [:]
+            for part in piece[marker.upperBound...].split(separator: ":", omittingEmptySubsequences: false) {
+                let pair = part.split(separator: "=", omittingEmptySubsequences: false)
+                guard pair.count == 2, attributes.updateValue(String(pair[1]), forKey: String(pair[0])) == nil
+                else { return nil }
+            }
+            guard let left = units(attributes.removeValue(forKey: "left")),
+                  let top = units(attributes.removeValue(forKey: "top")),
+                  let width = units(attributes.removeValue(forKey: "width")),
+                  let height = units(attributes.removeValue(forKey: "height")),
+                  (attributes.removeValue(forKey: "angle") ?? "0") == "0" else { return nil }
+            let mode = attributes.removeValue(forKey: "oi") ?? "0"
+            guard attributes.isEmpty, mode == "0" || mode == "1",
+                  hideAll == nil || hideAll == (mode == "1") else { return nil }
+            hideAll = mode == "1"
+            let id = LearningImport.uuid(LearningImport.identity("anki-mask", [owner, number]))
+            targets[ordinal] = .init(id: id, left: left, top: top, right: left + width, bottom: top + height)
+        }
+        let masks = targets.keys.sorted().compactMap { targets[$0] }
+        guard let hideAll, RecallOcclusion.accepts(masks) else { return nil }
+        return ImageNote(owner: owner, image: String(match.1),
+                         front: header.isEmpty ? "Identify the hidden area." : header,
+                         back: extra.isEmpty ? "See the revealed area." : extra,
+                         targets: targets, masks: masks, hideAll: hideAll)
+    }
+
+    static func separator(_ text: String) -> Bool {
+        ["", "<br>", "<br/>", "<br />"].contains(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    static func plainLabel(_ text: String) -> String? {
+        let label = text.replacingOccurrences(of: "<br>", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard label.rangeOfCharacter(from: CharacterSet(charactersIn: "<>[]{}")) == nil,
+              !label.localizedCaseInsensitiveContains("attachment:"),
+              !label.localizedCaseInsensitiveContains("://") else { return nil }
+        return label
+    }
+
+    // Anki emits up to four decimal places, including ".0000" and "1.". Never clamp or round.
+    static func units(_ text: String?) -> Int? {
+        guard let text, !text.isEmpty, text != "." else { return nil }
+        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count <= 2, ["", "0", "1"].contains(String(parts[0])) else { return nil }
+        let fraction = parts.count == 2 ? String(parts[1]) : ""
+        guard fraction.utf8.count <= 4, fraction.utf8.allSatisfy({ (48...57).contains($0) }),
+              let digits = Int(fraction + String(repeating: "0", count: 4 - fraction.utf8.count)) else { return nil }
+        if parts[0] == "1" { return digits == 0 ? RecallOcclusion.Mask.scale : nil }
+        return digits
     }
 }
 

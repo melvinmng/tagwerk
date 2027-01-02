@@ -299,3 +299,66 @@ struct LearningTransferTests {
         #expect(f.notes.note(id: note.id) != nil)
     }
 }
+
+extension LearningTransferTests {
+    @Test func imageSiblingsShareOneVerifiedNoteAcrossImportsAndUndo() throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let reader = LearningImportTests()
+        let input = try LearningTransfer.Source(entries: reader.imageEntries())
+        let plan = try f.transfer.preview(input)
+        #expect(plan.addedCards == 1)
+        #expect(plan.batch.notes.count == 1)
+        #expect(plan.batch.media.count == 1)
+        let file = try #require(plan.mediaURLs.first)
+        try f.transfer.commit(plan, digest: input.digest)
+        let original = try f.store.library()
+        let card = try #require(original.cards.first)
+        let source = try #require(card.source)
+        let value = try #require(card.learning?.occlusion)
+        #expect(value.attachmentID == plan.batch.media.first?.metadata.id)
+        #expect(plan.batch.media.first?.metadata.noteID == source.id)
+        let lookup = RecallSources.Lookup(f.store.sources)
+        let selected = try lookup.selectImage(noteID: source.id, attachmentID: value.attachmentID)
+        #expect(selected.digest == value.digest)
+        #expect(lookup.image(selected) != nil)
+        #expect(try f.transfer.preview(input, policy: .addNew).isEmpty)
+        let more = try LearningTransfer.Source(entries: reader.imageEntries(additionalSQL:
+            "INSERT INTO cards VALUES (11,1,1,0,0,0,0,0);"))
+        let addition = try f.transfer.preview(more, policy: .addNew)
+        #expect(addition.addedCards == 1)
+        #expect(addition.batch.notes.isEmpty)
+        #expect(addition.batch.media.isEmpty)
+        #expect(addition.reusedMedia.count == 1)
+        try f.transfer.commit(addition, digest: more.digest)
+        let library = try f.store.library()
+        #expect(library.cards.count == 2)
+        #expect(library.cards.allSatisfy { $0.source == source && $0.learning?.occlusion?.attachmentID == value.attachmentID })
+        #expect(try f.transfer.preview(more, policy: .updateText).isEmpty)
+        #expect(try f.transfer.undo(addition.id).preserved == 0)
+        #expect(try f.store.library() == original)
+        #expect(try f.transfer.undo(plan.id).preserved == 0)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(f.notes.notes().isEmpty)
+    }
+
+    @Test func reimportCannotRetargetMasksOrReuseAnAlteredImage() throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let reader = LearningImportTests()
+        let input = try LearningTransfer.Source(entries: reader.imageEntries())
+        let plan = try f.transfer.preview(input)
+        try f.transfer.commit(plan, digest: input.digest)
+        let changed = LearningImportTests.thirdMask.replacingOccurrences(of: "top=.125", with: "top=.2")
+        let revised = try LearningTransfer.Source(entries: reader.imageEntries(masks: changed, header: "Changed"))
+        #expect(try f.transfer.preview(revised, policy: .updateText).isEmpty)
+        let more = try LearningTransfer.Source(entries: reader.imageEntries(additionalSQL:
+            "INSERT INTO cards VALUES (11,1,1,0,0,0,0,0);"))
+        let addition = try f.transfer.preview(more, policy: .addNew)
+        let file = try #require(plan.mediaURLs.first)
+        try Data(repeating: 0, count: try #require(LearningImportTests.maskImage).count).write(to: file)
+        #expect(throws: RecallStore.Failure.changed) { try f.transfer.commit(addition, digest: more.digest) }
+        #expect(try f.transfer.preview(more, policy: .addNew).isEmpty)
+        #expect(try f.store.library().cards.isEmpty)
+    }
+}

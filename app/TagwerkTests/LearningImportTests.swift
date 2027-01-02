@@ -317,3 +317,134 @@ extension LearningImportTests {
         return result + directory + end
     }
 }
+
+extension LearningImportTests {
+    // A synthetic 16×16 RGB PNG with two colored halves.
+    static let maskImage = Data(base64Encoded:
+        "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGElEQVR4nGP4z8CAFWEXxYNGNYxqGPoaABF5/wGgyWJsAAAAAElFTkSuQmCC")
+    static let firstMask = "{{c1::image-occlusion:rect:left=.0000:top=0:width=.5:height=1.:oi=1}}<br>"
+    static let thirdMask = "{{c3::image-occlusion:rect:left=.5:top=.125:width=.5:height=.75:oi=1}}<br>"
+
+    func imageEntries(masks: String = LearningImportTests.firstMask + LearningImportTests.thirdMask,
+                      image: String = #"<img src="diagram.png">"#,
+                      header: String = "Question", additionalSQL: String = "") throws -> [String: Data] {
+        let database = try collection("""
+            UPDATE col SET models='{"2":{"type":1,"originalStockKind":6,"name":"Diagramme",
+                "flds":[{"ord":0,"name":"Bild","tag":1},{"ord":1,"name":"Abdeckung","tag":0},
+                        {"ord":2,"name":"Titel","tag":2},{"ord":3,"name":"Zusatz","tag":3},
+                        {"ord":4,"name":"Kommentar","tag":4}],
+                "tmpls":[{"ord":0,"qfmt":"<script>ignored()</script>","afmt":"{{Image}}"}]}}';
+            UPDATE notes SET mid=2,flds='\(image)' || char(31) || '\(masks)' || char(31) ||
+                '\(header)' || char(31) || 'Explanation' || char(31) || '<script>ignored()</script>';
+            UPDATE cards SET ord=2,queue=-1;
+            CREATE TABLE revlog(id INTEGER PRIMARY KEY, cid, ease, time, type);
+            INSERT INTO revlog VALUES (1700000000000,10,3,200,1);
+            \(additionalSQL)
+            """)
+        return ["collection.anki21": database, "media": Data(#"{"0":"diagram.png"}"#.utf8),
+                "0": try #require(Self.maskImage)]
+    }
+
+    @Test func nativeMasksUseExplicitOrdinalsOneImageAndOnlyTheMatchingHistory() throws {
+        let entries = try imageEntries(additionalSQL: """
+            INSERT INTO cards VALUES (11,1,1,0,0,0,0,0);
+            INSERT INTO revlog VALUES (1700000000010,11,2,100,0);
+            """)
+        let preview = try LearningImport.preview(zip(entries), filename: "Diagram.apkg")
+        let reopened = try AnkiReader.read(entries: entries)
+        #expect(preview.library == reopened.library)
+        #expect(preview.library.cards.count == 2)
+        #expect(preview.media.count == 1)
+        #expect(preview.mediaPathsBySource.count == 1)
+        #expect(preview.issueCounts[.invalidHistory] == 1)
+        let third = try #require(preview.library.cards.first(where: { $0.suspended }))
+        let first = try #require(preview.library.cards.first(where: { !$0.suspended }))
+        #expect(third.source?.kind == .note)
+        #expect(first.source == third.source)
+        #expect(first.front == "Question")
+        #expect(first.back == "Explanation")
+        #expect(first.reviews.isEmpty)
+        #expect(third.reviews.map(\.rating) == [.good])
+        let target = try #require(third.learning?.occlusion)
+        let sibling = try #require(first.learning?.occlusion)
+        #expect(target.attachmentID == sibling.attachmentID)
+        let image = try #require(Self.maskImage)
+        #expect(target.digest == CloudSnapshot.digest(image))
+        #expect(target.masks == sibling.masks)
+        #expect(target.masks.map(\.left) == [0, 5000])
+        #expect(target.masks.map(\.top) == [0, 1250])
+        #expect(target.masks.map(\.bottom) == [10000, 8750])
+        #expect(target.covered(revealed: false).count == 2)
+        #expect(target.covered(revealed: true).map(\.id) == [sibling.targetID])
+        #expect(sibling.covered(revealed: true).map(\.id) == [target.targetID])
+    }
+
+    @Test func nativeMasksNeverInventCardsFromShapesOrFallBackToTextClozes() throws {
+        let masks = (Self.thirdMask + Self.firstMask).replacingOccurrences(of: ":oi=1", with: "")
+        let preview = try AnkiReader.read(entries: imageEntries(masks: masks, header: ""))
+        #expect(preview.library.cards.count == 1)
+        let value = try #require(preview.library.cards.first?.learning?.occlusion)
+        #expect(!value.hideAll)
+        #expect(value.covered(revealed: false).map(\.left) == [5000])
+        #expect(value.covered(revealed: true).isEmpty)
+        let duplicate = try AnkiReader.read(entries: imageEntries(additionalSQL:
+            "INSERT INTO cards VALUES (11,1,1,2,0,99,0,0);"))
+        #expect(duplicate.library.cards.isEmpty)
+        #expect(duplicate.issueCounts[.duplicateIdentity] == 2)
+        let disguised = try AnkiReader.read(entries: imageEntries(additionalSQL: """
+            UPDATE col SET models='{"2":{"type":1,"flds":[{"ord":0,"name":"Text"}],
+                "tmpls":[{"ord":0,"qfmt":"{{cloze:Text}}","afmt":"{{cloze:Text}}"}]}}';
+            UPDATE notes SET flds='\(Self.thirdMask)';
+            """))
+        #expect(disguised.library.cards.isEmpty)
+        #expect(disguised.issueCounts[.unsupportedMask] == 1)
+    }
+
+    @Test func unsupportedGeometryRejectsTheWholeMaskSet() throws {
+        let third = Self.thirdMask
+        for masks in [Self.firstMask, third + third, third + "<script>x</script>",
+                      third.replacingOccurrences(of: "rect", with: "ellipse"),
+                      third.replacingOccurrences(of: "oi=1", with: "angle=100"),
+                      third.replacingOccurrences(of: "oi=1", with: "height=.1"),
+                      third.replacingOccurrences(of: "width=.5", with: "width=.5001"),
+                      third.replacingOccurrences(of: "width=.5", with: "width=.49999"),
+                      third.replacingOccurrences(of: "width=.5", with: "width=0"),
+                      third.replacingOccurrences(of: "width=.5", with: "width=NaN"),
+                      Self.firstMask + third.replacingOccurrences(of: "left=.5", with: "left=.4"),
+                      Self.firstMask + third.replacingOccurrences(of: ":oi=1", with: "")] {
+            let preview = try AnkiReader.read(entries: imageEntries(masks: masks))
+            #expect(preview.library.cards.isEmpty)
+            #expect(preview.media.isEmpty)
+            #expect(preview.issueCounts[.unsupportedMask] == 1)
+        }
+    }
+
+    @Test func occlusionRequiresOneExactLocalStaticRaster() throws {
+        for (image, code) in [
+            (#"<img src="secret.png">"#, LearningImportPreview.Code.missingMedia),
+            (#"<img src="https://example.invalid/secret.png">"#, .remoteMedia),
+            (#"<img src="..%2Fdiagram.png">"#, .unsafeMedia),
+            (#"<img src="diagram.png" onload="secret()">"#, .unsupportedMask),
+            (#"<img src="diagram.png"><img src="secret.png">"#, .unsupportedMask)
+        ] {
+            let preview = try AnkiReader.read(entries: imageEntries(image: image))
+            #expect(preview.library.cards.isEmpty)
+            #expect(preview.media.isEmpty)
+            #expect(preview.issueCounts[code] == 1)
+            let report = try preview.exportIssues()
+            #expect(!String(decoding: report, as: UTF8.self).contains("secret"))
+        }
+        var entries = try imageEntries()
+        entries["0"] = Data("<svg onload='x()'/>".utf8)
+        let invalid = try AnkiReader.read(entries: entries)
+        #expect(invalid.library.cards.isEmpty)
+        #expect(invalid.issueCounts[.unsafeMedia] == 1)
+        entries["0"] = nil
+        let absent = try AnkiReader.read(entries: entries)
+        #expect(absent.library.cards.isEmpty)
+        #expect(absent.issueCounts[.missingMedia] == 1)
+        let injection = try AnkiReader.read(entries: imageEntries(header: "[link](attachment:other)"))
+        #expect(injection.library.cards.isEmpty)
+        #expect(injection.issueCounts[.unsupportedMask] == 1)
+    }
+}
