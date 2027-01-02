@@ -15,16 +15,16 @@ enum LearningFolders {
         var path: String { NoteFolderSearch.path(node) }
     }
 
-    static func choices(_ folders: [NoteFolderRecord]) -> [Choice] {
+    static func choices(_ folders: [NoteFolderRecord], includePaused: Bool = false) -> [Choice] {
         let byID = Dictionary(grouping: folders, by: \.id)
         var own: [NoteFolderInfo] = []
         let decoder = JSONDecoder()
         for rows in byID.values {
             guard rows.count == 1, let folder = rows.first, folder.roleRaw == nil else { continue }
             if let data = folder.learningData {
-                // A paused or unrecognized parent also excludes its descendants.
+                // Only a full archive can preserve paused branches. Unknown metadata always excludes descendants.
                 guard let marker = try? decoder.decode(Marker.self, from: data),
-                      marker.version == 1, !marker.paused,
+                      marker.version == 1, includePaused || !marker.paused,
                       let fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                       fields.count == 2 else { continue }
             }

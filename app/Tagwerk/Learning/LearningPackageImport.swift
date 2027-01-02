@@ -6,7 +6,7 @@ extension LearningTransfer {
     /// rebinding a card, its history, an exam or a document to a different local source.
     func preview(_ value: LearningPackage, digest: Data) throws -> Plan {
         try value.validate()
-        let state = try State(store)
+        let state = try State(store, includePaused: true)
         guard value.goals.isEmpty || state.goalsEnabled else { throw RecallStore.Failure.sourceUnavailable }
         var batch = Batch(version: 2, id: UUID(), created: Date(), format: "tagwerk.learning", digest: digest)
         var files: [URL: Data] = [:]

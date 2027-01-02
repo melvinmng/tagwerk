@@ -33,11 +33,11 @@ extension LearningTransfer {
 
     func package() throws -> LearningPackage {
         store.sources?.notes.flushPendingEdits()
-        let state = try State(store)
+        let state = try State(store, includePaused: true)
         let lookup = RecallSources.Lookup(store.sources, exporting: true)
         var value = LearningPackage()
         let rows = Array(state.folders.values)
-        let choices = LearningFolders.choices(rows)
+        let choices = LearningFolders.choices(rows, includePaused: true)
         var allowed = Set<UUID>()
         var enrolled = Set<UUID>()
         var ordered: [NoteFolderBackup] = []
@@ -83,6 +83,14 @@ extension LearningTransfer {
                   try lookup.target(RecallSource(kind: .note, id: row.id)) != nil else {
                 value.excluded = true
                 continue
+            }
+            if let key = row.bookKey {
+                let id = String(key.dropFirst("pdf/".count))
+                guard let book = store.sources?.books.book(id), book.noteID == row.id,
+                      try lookup.target(book.recallSource()) != nil else {
+                    value.excluded = true
+                    continue
+                }
             }
             if let data = row.learningData {
                 let document = try LearningPackage.checked(LearningDocument.self, data)
@@ -133,7 +141,8 @@ extension LearningTransfer {
             value.recall.cards.append(item)
         }
         for goal in goals {
-            guard try LearningPackage.goalAllowed(goal, notes: includedNotes, folders: enrolled, decks: decks)
+            guard try LearningPackage.goalAllowed(goal, notes: includedNotes, folders: enrolled, decks: decks,
+                                                  external: allowsExternalSource)
             else { value.excluded = true; continue }
             value.goals.append(goal)
         }

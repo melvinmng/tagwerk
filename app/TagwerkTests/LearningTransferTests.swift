@@ -37,12 +37,12 @@ struct LearningTransferTests {
 
         var transfer: LearningTransfer {
             LearningTransfer(store: store, journal: root.appending(path: "history"),
-                             copies: root.appending(path: "copies"), key: { self.key }) {
+                             copies: root.appending(path: "copies"), key: { self.key }, makeSafetyCopy: {
                 self.copies += 1
                 if self.failCopy { throw CocoaError(.fileWriteOutOfSpace) }
                 let data = Data("Synthetic backup".utf8)
                 return self.plaintext ? data : try BackupCrypto.encrypt(data, with: self.key)
-            }
+            })
         }
 
         func cleanup() { try? FileManager.default.removeItem(at: root) }
@@ -299,6 +299,7 @@ struct LearningTransferTests {
         #expect(try Data(contentsOf: file) == Data([3, 2, 1]))
         #expect(f.notes.note(id: note.id) != nil)
     }
+
     @Test(arguments: LearningPackage.Format.allCases)
     func standaloneReturnPreservesOutlineMasksHistoryAndExamAnswers(format: LearningPackage.Format) throws {
         let origin = try Fixture()
@@ -414,6 +415,7 @@ struct LearningTransferTests {
         #expect(throws: (any Error).self) { try f.transfer.preview(package, digest: Data()) }
         #expect(note.text.hasSuffix(" local"))
     }
+
     @Test func laterExamAnswerProtectsImportedMaterialAndDisabledGoalsRejectCommit() throws {
         let f = try Fixture()
         defer { f.cleanup() }
@@ -441,6 +443,35 @@ struct LearningTransferTests {
         #expect(try f.store.library().cards.count == 1)
     }
 
+    @Test func pausedFoldersAndAccessibleExternalExamReferencesRoundTripWithoutEnablingStudy() throws {
+        let f = try Fixture()
+        let target = try Fixture()
+        defer { f.cleanup(); target.cleanup() }
+        f.settings.studyGoalsModuleEnabled = true
+        target.settings.studyGoalsModuleEnabled = true
+        let folder = try f.notes.createFolder(name: "Paused")
+        try f.notes.setLearningFolder(folder.id, paused: true)
+        let child = try f.notes.createFolder(name: "Child", parentID: folder.id)
+        let note = try #require(f.notes.create(text: "Subject", folderID: child.id))
+        _ = f.notes.create(text: "Unrelated")
+        let task = TaskID(source: .local, rawValue: UUID().uuidString)
+        let goal = try StudyGoalArchive(goal: StudyGoal(title: "Exam", exam: .manual(.init(year: 2029, month: 4, day: 1)),
+            units: [], scopes: [.task(task), .note(note.id)]))
+        f.store.context.insert(try StudyGoalBackup(goal).makeRecord())
+        try f.store.context.save()
+        #expect(try f.transfer.package().goals.isEmpty)
+        var transfer = f.transfer
+        transfer.allowsExternalSource = { $0 == .task(task) }
+        let value = try transfer.package()
+        #expect(value.folders.map(\.id) == [folder.id, child.id])
+        #expect(value.notes.map(\.id) == [note.id])
+        #expect(try value.goals.first?.archive() == goal)
+        let digest = CloudSnapshot.digest(try value.encode(as: .json))
+        let plan = try target.transfer.preview(value, digest: digest)
+        try target.transfer.commit(plan, digest: digest)
+        #expect(LearningFolders.choices(target.notes.folders()).isEmpty)
+        #expect(try target.transfer.undo(plan.id).preserved == 0)
+    }
 }
 
 extension LearningTransferTests {

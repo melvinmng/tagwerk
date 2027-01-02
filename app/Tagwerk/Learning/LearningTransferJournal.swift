@@ -11,15 +11,25 @@ extension LearningTransfer {
     /// Keep the full safety copy in the existing local recovery store. Never fall back to
     /// unencrypted bytes or write the import journal into a user-selected sync folder.
     static func local(_ environment: AppEnvironment) -> Self {
-        Self(store: environment.recall,
+        var transfer = Self(store: environment.recall,
              journal: URL.applicationSupportDirectory.appending(path: "LearningImports", directoryHint: .isDirectory),
              copies: BackupService.safetyCopyDirectory,
-             key: { environment.settings.backupEncryptionEnabled ? BackupKeyStore().material() : nil }) {
+             key: { environment.settings.backupEncryptionEnabled ? BackupKeyStore().material() : nil },
+             makeSafetyCopy: {
             let data = try environment.backup.makeSafetyCopyData()
             guard BackupCrypto.isEncrypted(data), try environment.backup.inspectFile(data).entities.recall != nil
             else { throw Failure.safetyCopy }
             return data
+        })
+        transfer.allowsExternalSource = { source in
+            guard let title = StudySources(environment: environment).title(source), LearningPackage.safe(title)
+            else { return false }
+            if case .book(let id, _) = source {
+                return BookPDF.allowsStudyLink(environment.books.file(id))
+            }
+            return true
         }
+        return transfer
     }
 
     func history() throws -> [Entry] {
@@ -52,15 +62,15 @@ extension LearningTransfer {
         } catch { throw Failure.safetyCopy }
     }
 
-    private func refreshed() throws -> State {
+    private func refreshed(for batch: Batch) throws -> State {
         store.sources?.notes.flushPendingEdits()
-        return try State(store)
+        return try State(store, includePaused: batch.version == 2)
     }
 
     func commit(_ plan: Plan, digest: Data) throws {
         let batch = plan.batch
         guard digest == batch.digest, !plan.isEmpty else { throw RecallStore.Failure.changed }
-        let state = try refreshed()
+        let state = try refreshed(for: batch)
         guard try state.fingerprint() == plan.destination else { throw RecallStore.Failure.changed }
         for id in plan.targets.union(batch.notes.map(\.id)) {
             if let note = state.notes[id] { try state.requireNote(note) }
@@ -139,7 +149,7 @@ extension LearningTransfer {
         let bytes = try Data(contentsOf: path)
         let batch = try JSONDecoder().decode(Batch.self, from: BackupCrypto.decrypt(bytes, key: material.key))
         guard (batch.version == 1 && batch.goals == nil) || batch.version == 2, batch.id == id else { throw Failure.invalidJournal }
-        let state = try refreshed()
+        let state = try refreshed(for: batch)
         let undo = try Reversal(batch, state: state)
         guard undo.removed > 0 else { return UndoResult(preserved: batch.count, cleanupFailed: false) }
         let context = store.context

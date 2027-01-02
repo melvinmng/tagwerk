@@ -80,6 +80,7 @@ struct LearningTransfer {
     let copies: URL
     let key: () -> BackupCrypto.KeyMaterial?
     let makeSafetyCopy: () throws -> Data
+    var allowsExternalSource: (StudySource) -> Bool = { _ in false }
 
     struct State {
         let storage: RecallStorage
@@ -94,7 +95,7 @@ struct LearningTransfer {
         let goalsEnabled: Bool
 
         @MainActor
-        init(_ store: RecallStore) throws {
+        init(_ store: RecallStore, includePaused: Bool = false) throws {
             guard let sources = store.sources, sources.settings.recallModuleEnabled,
                   sources.settings.notesModuleEnabled != false, sources.notes.context === store.context,
                   let files = sources.notes.attachments, files.context === store.context
@@ -113,7 +114,7 @@ struct LearningTransfer {
             notes = try index(context.fetch(FetchDescriptor<NoteRecord>()), by: \.id)
             let rows = try context.fetch(FetchDescriptor<NoteFolderRecord>())
             folders = try index(rows, by: \.id)
-            allowed = Set(LearningFolders.choices(rows).map(\.id))
+            allowed = Set(LearningFolders.choices(rows, includePaused: includePaused).map(\.id))
             media = try index(context.fetch(FetchDescriptor<NoteAttachmentRecord>()), by: \.id)
             goals = try StudyGoalBackup.collect(in: context)
             goalsEnabled = sources.settings.studyGoalsModuleEnabled

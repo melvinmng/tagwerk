@@ -17,7 +17,7 @@ extension LearningPackage {
     /// Decoding only the known fields would allow unreviewed content in opaque data columns.
     static func checked<T: Codable>(_ type: T.Type, _ data: Data) throws -> T {
         let value = try JSONDecoder().decode(type, from: data)
-        let object = try JSONSerialization.jsonObject(with: data)
+        let object = try LearningImport.json(data)
         let expected = try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
         guard let fields = object as? NSDictionary, fields.isEqual(expected) else { throw Failure.invalid }
         return value
@@ -34,8 +34,13 @@ extension LearningPackage {
     }
 
     static func safeNote(_ note: NoteBackup) -> Bool {
-        note.kindRaw == NoteKind.free.rawValue && note.isLocked == false && note.deletedAt == nil
-            && note.dayKey == nil && note.bookKey == nil && note.derivedActionCount >= 0
+        if let key = note.bookKey {
+            let id = CloudSnapshot.digest(Data(key.utf8)).withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
+            guard id == note.id, key.range(of: #"^pdf/[a-f0-9]{64}$"#, options: .regularExpression) != nil
+            else { return false }
+        }
+        return note.kindRaw == NoteKind.free.rawValue && note.isLocked == false && note.deletedAt == nil
+            && note.dayKey == nil && note.derivedActionCount >= 0
             && safe(note.text) && safe(note.importSourceID ?? "")
     }
 
@@ -53,8 +58,9 @@ extension LearningPackage {
     }
 
     static func goalAllowed(_ value: StudyGoalBackup, notes: Set<UUID>, folders: Set<UUID>,
-                            decks: Set<UUID>) throws -> Bool {
+                            decks: Set<UUID>, external: (StudySource) -> Bool) throws -> Bool {
         let goal = try value.archive().goal
+        _ = try value.linkedLocalTaskIDs()
         guard try safeFields(value.payload) else { return false }
         if case .event(let event) = goal.exam, !event.title.isEmpty { return false }
         for scope in goal.scopes ?? [] {
@@ -62,12 +68,15 @@ extension LearningPackage {
             case .folder(let id): if !folders.contains(id) { return false }
             case .note(let id): if !notes.contains(id) { return false }
             case .deck(let id): if !decks.contains(id) { return false }
-            case .task, .book: return false
+            case .task(let id): if !external(.task(id)) { return false }
+            case .book(let id, let chapter): if !external(.book(id: id, chapterID: chapter)) { return false }
             }
         }
         for unit in goal.units {
             for source in unit.sources {
-                guard case .note(let id) = source, notes.contains(id) else { return false }
+                if case .note(let id) = source {
+                    guard notes.contains(id) else { return false }
+                } else if !external(source) { return false }
             }
         }
         return true
@@ -91,7 +100,6 @@ extension LearningPackage {
             if let data = folder.learningData {
                 let marker = try Self.checked(LearningFolder.self, data)
                 guard marker.version == 1 else { throw Failure.unsupportedVersion }
-                guard !marker.paused else { throw Failure.invalid }
             }
         }
         var noteIDs = Set<UUID>()
@@ -187,7 +195,14 @@ extension LearningPackage {
         let decks = Set(recall.decks.map(\.id))
         for value in goals {
             _ = try Self.checked(StudyGoalArchive.self, value.payload)
-            guard try Self.goalAllowed(value, notes: noteIDs, folders: folderIDs, decks: decks) else { throw Failure.invalid }
+            // Task and book identifiers are external references. A return import grants no access
+            // and the live provider still resolves them before use.
+            guard try Self.goalAllowed(value, notes: noteIDs, folders: folderIDs, decks: decks, external: { source in
+                if case .book(let id, _) = source {
+                    return id.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil
+                }
+                return true
+            }) else { throw Failure.invalid }
         }
     }
 }
