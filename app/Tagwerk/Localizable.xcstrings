@@ -8148,6 +8148,16 @@
         }
       }
     },
+    "Alle Pfade und Karten prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspect all paths and cards"
+          }
+        }
+      }
+    },
     "Alle Projects": {
       "extractionState": "stale",
       "localizations": {
@@ -14200,6 +14210,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checking image…"
+          }
+        }
+      }
+    },
+    "Bildabdeckungen: %lld · Medien: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image occlusions: %lld · Media: %lld"
           }
         }
       }
@@ -22244,6 +22264,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open document"
+          }
+        }
+      }
+    },
+    "Dokumente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documents"
           }
         }
       }
@@ -44543,6 +44573,26 @@
         }
       }
     },
+    "Neu · %lld Bewertungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New · %lld reviews"
+          }
+        }
+      }
+    },
+    "Neu · Ohne Verlauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New · No review history"
+          }
+        }
+      }
+    },
     "Neue Adresse suchen": {
       "localizations": {
         "en": {
@@ -49431,6 +49481,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Personal start date: %@"
+          }
+        }
+      }
+    },
+    "Pfad oder Kartentext": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Path or card text"
+          }
+        }
+      }
+    },
+    "Pfade und Karten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paths and cards"
           }
         }
       }
@@ -57906,6 +57976,16 @@
         }
       }
     },
+    "Text aktualisieren · Eigener Verlauf bleibt erhalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update text · Keep local review history"
+          }
+        }
+      }
+    },
     "Text an Buchnotizen anhängen": {
       "localizations": {
         "en": {
@@ -63877,6 +63957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Held back"
+          }
+        }
+      }
+    },
+    "Wird übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Will be skipped"
           }
         }
       }

@@ -6766,5 +6766,14 @@
   "Die Vorgaben auf diesem Gerät gelten für neue Karten. Bisherige Lernstände bleiben erhalten.": "These device defaults apply to new cards. Existing progress is preserved.",
   "Geschwisterkarten trennen": "Space sibling cards apart",
   "Karten aus Notizen erstellen und nach Ordner, Dokument oder Stapel üben.": "Make cards from notes and practice by folder, document, or deck.",
-  "Lerneinstellungen": "Study settings"
+  "Lerneinstellungen": "Study settings",
+  "Alle Pfade und Karten prüfen": "Inspect all paths and cards",
+  "Bildabdeckungen: %lld · Medien: %lld": "Image occlusions: %lld · Media: %lld",
+  "Dokumente": "Documents",
+  "Neu · %lld Bewertungen": "New · %lld reviews",
+  "Neu · Ohne Verlauf": "New · No review history",
+  "Pfad oder Kartentext": "Path or card text",
+  "Pfade und Karten": "Paths and cards",
+  "Text aktualisieren · Eigener Verlauf bleibt erhalten": "Update text · Keep local review history",
+  "Wird übersprungen": "Will be skipped"
 }

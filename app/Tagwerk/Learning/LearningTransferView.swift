@@ -33,6 +33,7 @@ struct LearningTransferView: View {
     @State private var selection: Selection?
     @State private var format = LearningPackage.Format.json
     @State private var exporting: LearningTransfer.ExportPreview?
+    @State private var showingDetails = false
     @State private var policy = LearningTransfer.Policy.skip
     @State private var history: [LearningTransfer.Entry] = []
     @State private var undoing: LearningTransfer.Entry?
@@ -62,6 +63,11 @@ struct LearningTransferView: View {
                 }
             } else {
                 Text("Aktiviere Notizen und Lernkarten, um Lerninhalte zu übertragen.")
+            }
+        }
+        .sheet(isPresented: $showingDetails) {
+            if enabled, let selection, let source = selection.source {
+                LearningImportDetails(input: source.input, plan: selection.plan)
             }
         }
         .navigationTitle("Lerninhalte übertragen")
@@ -203,13 +209,17 @@ struct LearningTransferView: View {
             Text("Notizen: \(input.documents.count) · Stapel: \(input.library.decks.count) · Karten: \(input.library.cards.count)")
             Text("Mit Verlauf: \(input.cardsWithHistory) · Starten als neu: \(input.newCards)")
             Text("Einfache Karten: \(input.kindCounts[.basic, default: 0]) · Beide Richtungen: \(input.kindCounts[.bidirectional, default: 0])")
-            Text("Lückentexte: \(input.kindCounts[.cloze, default: 0]) · Mehrzeilig: \(input.kindCounts[.multiLine, default: 0])")
+            Text("Lückentexte: \(input.textClozeCount) · Mehrzeilig: \(input.kindCounts[.multiLine, default: 0])")
+            Text("Bildabdeckungen: \(input.maskCount) · Medien: \(input.media.count)")
             let paths = input.documents.isEmpty
                 ? input.library.decks.prefix(8).compactMap { input.deckPaths[$0.id] }
                 : input.documents.prefix(8).map(\.path)
             ForEach(paths.indices, id: \.self) { index in
                 Text(verbatim: paths[index].joined(separator: " › ")).lineLimit(4)
             }
+            Button("Alle Pfade und Karten prüfen") { showingDetails = true }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("learning.transfer.details")
             if let first = input.library.cards.first {
                 Text(verbatim: String(first.front.prefix(120)) + " → " + String(first.back.prefix(120)))
             }
@@ -403,5 +413,70 @@ struct LearningTransferView: View {
         case .unsafeMedia: String(localized: "Unsichere Medien übersprungen")
         case .unusedEntry: String(localized: "Nicht verwendete Datei")
         }
+    }
+}
+
+/// Show the selected file's contents only. Never copy a local conflict's title or sides here.
+private struct LearningImportDetails: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var query = ""
+    let input: LearningImportPreview
+    let plan: LearningTransfer.Plan
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if phase == .active {
+                    let matched = Set(input.deckPaths.compactMap { id, path in matches(path) ? id : nil })
+                    let writes = Set(plan.batch.cards.map(\.id))
+                    let updates = Set(plan.batch.priorCards.map(\.id))
+                    if !input.documents.isEmpty {
+                        Section("Dokumente") {
+                            ForEach(input.documents.indices.filter { matches(input.documents[$0].path) }, id: \.self) { i in
+                                Text(verbatim: input.documents[i].path.joined(separator: " › "))
+                            }
+                        }
+                    }
+                    Section("Stapel") {
+                        ForEach(input.library.decks.filter { matched.contains($0.id) }) { deck in
+                            Text(verbatim: (input.deckPaths[deck.id] ?? [deck.name]).joined(separator: " › "))
+                        }
+                    }
+                    Section("Karten") {
+                        ForEach(input.library.cards.filter { card in
+                            matched.contains(card.deckID) || card.front.localizedCaseInsensitiveContains(query) ||
+                                card.back.localizedCaseInsensitiveContains(query)
+                        }) { card in
+                            VStack(alignment: .leading, spacing: 6) {
+                                if let path = input.deckPaths[card.deckID] {
+                                    Text(verbatim: path.joined(separator: " › ")).font(.caption)
+                                }
+                                Text(verbatim: card.front).font(.headline)
+                                Text(verbatim: card.back)
+                                if updates.contains(card.id) {
+                                    Text("Text aktualisieren · Eigener Verlauf bleibt erhalten")
+                                } else if !writes.contains(card.id) {
+                                    Text("Wird übersprungen")
+                                } else if card.reviews.isEmpty {
+                                    Text("Neu · Ohne Verlauf")
+                                } else {
+                                    Text("Neu · \(card.reviews.count) Bewertungen")
+                                }
+                            }.accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Pfade und Karten")
+            .searchable(text: $query, prompt: "Pfad oder Kartentext")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { dismiss() } } }
+        }
+        .privacySensitive()
+        .autocorrectionDisabled()
+    }
+
+    private func matches(_ path: [String]) -> Bool {
+        query.isEmpty || path.joined(separator: " › ").localizedCaseInsensitiveContains(query)
     }
 }

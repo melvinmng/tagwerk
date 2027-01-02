@@ -42,6 +42,8 @@ struct LearningImportPreview: Sendable {
     var issueCounts: [Code: Int] {
         issues.reduce(into: [:]) { $0[$1.code, default: 0] += 1 }
     }
+    var maskCount: Int { library.cards.count { $0.learning?.occlusion != nil } }
+    var textClozeCount: Int { max(0, kindCounts[.cloze, default: 0] - maskCount) }
     var cardsWithHistory: Int { library.cards.count { !$0.reviews.isEmpty } }
     var newCards: Int { library.cards.count - cardsWithHistory }
 

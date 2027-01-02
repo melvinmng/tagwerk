@@ -368,6 +368,8 @@ extension LearningImportTests {
         #expect(third.reviews.map(\.rating) == [.good])
         let target = try #require(third.learning?.occlusion)
         let sibling = try #require(first.learning?.occlusion)
+        #expect(preview.maskCount == 2)
+        #expect(preview.textClozeCount == 0)
         #expect(target.attachmentID == sibling.attachmentID)
         let image = try #require(Self.maskImage)
         #expect(target.digest == CloudSnapshot.digest(image))
