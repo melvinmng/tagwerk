@@ -78,7 +78,8 @@ extension RecallStore {
             guard note.kindRaw == NoteKind.free.rawValue, !note.isLocked, !notes.isPrivate(note),
                   !sources.lock.isConcealed(note, in: notes) else { return nil }
             return .init(id: note.id, title: NoteText.title(note.text), folder: note.folderID,
-                         enrolled: note.learningData != nil)
+                         enrolled: note.learningData != nil,
+                         needsReview: LearningDocument.needsReview(note.learningData, text: note.text))
         }
         return LearningTree(folders: folders.filter { $0.roleRaw == nil || $0.role != nil }.map(\.info),
                             marked: marked, paused: paused, documents: documents, library: library, day: day)

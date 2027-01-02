@@ -116,8 +116,14 @@ struct LearningOverview: View {
             .accessibilityIdentifier("learning.folder")
         case .note(let id):
             Button { editor = .outline(id) } label: {
-                Label { Text(verbatim: item.title).multilineTextAlignment(.leading) } icon: {
-                    Image(systemName: "doc.text")
+                VStack(alignment: .leading) {
+                    Label { Text(verbatim: item.title).multilineTextAlignment(.leading) } icon: {
+                        Image(systemName: "doc.text")
+                    }
+                    if item.needsReview {
+                        Label("Zuordnung prüfen", systemImage: "exclamationmark.triangle")
+                            .font(.subheadline)
+                    }
                 }
                 .frame(minHeight: 44)
             }

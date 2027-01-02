@@ -15,6 +15,12 @@ struct LearningDocument: Codable {
     let lines: [Line]
     let folded: [UUID]
 
+    static func needsReview(_ metadata: Data?, text: String) -> Bool {
+        guard let metadata else { return false }
+        guard let value = try? JSONDecoder().decode(Self.self, from: metadata), value.version == 1 else { return true }
+        return value.digest != CloudSnapshot.digest(Data(text.utf8))
+    }
+
     func restore(in blocks: inout [LearningBlock], text: String) throws -> Bool {
         guard version == 1, Set(lines.map(\.id)).count == lines.count else { throw RecallStore.Failure.changed }
         guard CloudSnapshot.digest(Data(text.utf8)) == digest else { return false }
@@ -103,6 +109,28 @@ extension RecallStore {
         return LearningOutlineDraft(source: source, original: note.text, metadata: note.learningData,
             previous: previous, paused: Set(cards.filter(\.suspended).map(\.id)), deckID: document?.deckID ?? cards.first?.deckID ?? UUID(),
             mode: identified ? .identified : .external, blocks: blocks, folded: Set(document?.folded ?? []))
+    }
+
+    /// Only run after an explicit edit in Notes, once the final text is committed.
+    /// Ambiguous replacements stay hidden from practice until the user resolves them.
+    func updateLearningDocument(_ id: UUID) throws {
+        guard let sources, sources.settings.recallModuleEnabled, sources.settings.notesModuleEnabled != false,
+              let note = sources.notes.note(id: id), note.kindRaw == NoteKind.free.rawValue,
+              !note.isLocked, !sources.notes.isPrivate(note), !note.text.isEmpty else { return }
+        if note.learningData == nil {
+            guard let folderID = note.folderID else { return }
+            let choices = LearningFolders.choices(sources.notes.folders())
+            let enrolled = NoteFolderRules.subtreeIDs(of: choices.filter(\.marked).map(\.id),
+                                                       in: choices.map { $0.node.folder })
+            guard enrolled.contains(folderID) else { return }
+        } else if !LearningDocument.needsReview(note.learningData, text: note.text) { return }
+        var draft = try outline(noteID: id)
+        let result = draft.result
+        guard draft.hasContent, draft.paused.isEmpty, result.suspended.isEmpty,
+              !result.active.isEmpty || !result.unresolved.isEmpty else { return }
+        // Every old card was matched exactly once. Only additions remain.
+        for index in result.unresolved.indices { draft.decisions[index] = .fresh }
+        try saveOutline(draft)
     }
 
     func saveOutline(_ draft: LearningOutlineDraft) throws {

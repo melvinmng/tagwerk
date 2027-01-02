@@ -44,6 +44,7 @@ struct NoteEditorView: View {
     @State var isMovingNote = false
     @State var isAddingToShopping = false
     @State var showsLearningMedia = false
+    @State private var editedLearningText: String?
     @State var showsLearningOutline = false
     @State var recallProposal: RecallNoteProposal?
     @State var translation: RecipeTranslationModel?
@@ -269,7 +270,10 @@ struct NoteEditorView: View {
                 guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting, !isMovingNote,
                       !showsLearningOutline, !showsLearningMedia, recallProposal == nil else { return }
                 imports.cancelAll()
-                if ready { store.finishEditing(noteID) }
+                if ready {
+                    updateLearningCards()
+                    store.finishEditing(noteID)
+                }
             }
     }
 
@@ -315,6 +319,7 @@ struct NoteEditorView: View {
         isAddingToShopping = false
         translation = nil
         showsLearningMedia = false
+        editedLearningText = nil
         showsLearningOutline = false
         recallProposal = nil
         checkboxTask = nil
@@ -406,9 +411,11 @@ struct NoteEditorView: View {
     private func synchronize(_ action: NoteEditorSync.Action, leaving: Bool = false) -> Bool {
         guard isLoaded, !wasDeleted else { return false }
         let previous = text
+        let changed = text != lastSavedText
         let result = editor.synchronize(action, noteID: noteID, store: store, lock: environment.noteLock)
         switch result {
         case .ready:
+            if case .save = action, changed, text == previous { editedLearningText = text }
             if text != previous {
                 if mode == .edit {
                     let offset = selection.flatMap { Self.insertionOffset(of: $0, in: previous) } ?? text.count
@@ -485,8 +492,17 @@ struct NoteEditorView: View {
     }
 
     /// "Fertig" switches to the rendered page only after the save succeeds.
+    private func updateLearningCards() {
+        defer { editedLearningText = nil }
+        guard let editedLearningText, let note = store.note(id: noteID),
+              note.text.utf8.elementsEqual(editedLearningText.utf8) else { return }
+        do { try environment.recall.updateLearningDocument(noteID) }
+        catch { failureText = recallMessage(error) }
+    }
+
     func finishEditing() {
         guard saveIfCurrent() else { return }
+        updateLearningCards()
         isTextFocused = false
         mode = .view
     }

@@ -6,6 +6,38 @@ import Testing
 
 @MainActor
 struct LearningOutlineStoreTests {
+    @Test func plainNoteEditsOnlyAddCardsInSelectedFoldersAndPreserveUncertainHistory() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let context = container.mainContext
+        let settings = try AppSettings.current(in: context)
+        let notes = NoteStore(context: context)
+        let lock = NoteLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+        let books = BookLibrary(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+        ModuleController(settings: settings, context: context).setEnabled(true, for: .recall)
+        let recall = RecallStore(context: context, sources: .init(notes: notes, lock: lock, books: books, settings: settings))
+        let folder = try notes.createFolder(name: "Semester", parentID: nil)
+        let child = try notes.createFolder(name: "Course", parentID: folder.id)
+        let note = notes.createBlank(folderID: child.id)
+        #expect(notes.saveEditorText("A == B", to: note))
+        try recall.updateLearningDocument(note.id)
+        #expect(try recall.library().cards.isEmpty)
+        try notes.setLearningFolder(folder.id, paused: false)
+        try recall.updateLearningDocument(note.id)
+        let first = try #require(recall.library().cards.first)
+        let event = RecallReview(day: PlanDay(year: 2028, month: 1, day: 1), rating: .good)
+        try recall.review(first, event: event)
+        #expect(notes.saveEditorText("A == B\nC <> D", to: note))
+        try recall.updateLearningDocument(note.id)
+        #expect(try recall.library().cards.count == 3)
+        #expect(try recall.library().card(id: first.id)?.reviews == [event])
+        #expect(notes.saveEditorText("A == Z\nC <> D", to: note))
+        try recall.updateLearningDocument(note.id)
+        #expect(LearningDocument.needsReview(note.learningData, text: note.text))
+        #expect(try recall.library().cards.isEmpty)
+        #expect(try RecallStorage(context).library.card(id: first.id)?.reviews == [event])
+        #expect(try recall.outline(noteID: note.id).result.unresolved.count == 1)
+    }
+
     @Test func identifiedEditsKeepBothHistoriesAndStaleOrLockedWritesFail() throws {
         let container = try ModelContainerFactory.make(inMemory: true)
         let context = container.mainContext

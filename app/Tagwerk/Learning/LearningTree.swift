@@ -8,6 +8,7 @@ struct LearningTree {
         let title: String
         let folder: UUID?
         var enrolled = true
+        var needsReview = false
     }
 
     struct Count {
@@ -30,6 +31,7 @@ struct LearningTree {
         let title: String
         let depth: Int
         let count: Count
+        var needsReview = false
         var id: StudyGoalScope { scope }
     }
 
@@ -128,7 +130,7 @@ struct LearningTree {
         func appendNotes(_ id: UUID?, depth: Int) {
             for note in documents[id] ?? [] {
                 rows.append(Row(scope: .note(note.id), title: note.title, depth: depth,
-                                count: counts[.note(note.id)] ?? Count()))
+                                count: counts[.note(note.id)] ?? Count(), needsReview: note.needsReview))
             }
         }
         appendNotes(nil, depth: 0)
