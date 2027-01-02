@@ -16,7 +16,16 @@ struct LearningLinkEntry: Identifiable {
         }
     }
 
-    var selected: String { String(original[range]) }
+    init(referenceAtEndOf block: LearningBlock) {
+        id = block.id
+        original = block.text
+        range = block.text.dropLast(2).endIndex..<block.text.endIndex
+    }
+
+    var selected: String {
+        let value = String(original[range])
+        return value == "[[" ? "" : value
+    }
 
     func inserting(_ text: String, into blocks: inout [LearningBlock]) -> Bool {
         guard let index = blocks.firstIndex(where: { $0.id == id }),
@@ -35,6 +44,7 @@ struct LearningLinkPicker: View {
     @State private var address = ""
     @State private var label = ""
     @State private var query = ""
+    @State private var rawLink = false
 
     var body: some View {
         NavigationStack {
@@ -44,8 +54,9 @@ struct LearningLinkPicker: View {
                     TextField("Webadresse", text: $address)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityIdentifier("learning.link.address")
+                    Toggle("Adresse als Linktext", isOn: $rawLink)
                     Button("Link einfügen") {
-                        if let value = LearningLink.web(address, label: label) { finish(value) }
+                        if let value = LearningLink.web(address, label: rawLink ? address : label) { finish(value) }
                     }
                     .disabled(LearningLink.webURL(address) == nil)
                     .accessibilityIdentifier("learning.link.insert")
@@ -55,7 +66,7 @@ struct LearningLinkPicker: View {
                     ForEach(choices, id: \.id) { note in
                         Button {
                             guard environment.recall.availableDocument(note.id) != nil else { return }
-                            let name = entry.selected.isEmpty ? String(localized: "Dokument") : entry.selected
+                            let name = label.isEmpty ? String(localized: "Dokument") : label
                             finish(LearningLink.document(note.id, label: name))
                         } label: {
                             Label { Text(verbatim: NoteText.title(note.text)) } icon: { Image(systemName: "doc.text") }
@@ -143,5 +154,45 @@ struct LearningText: View {
             ), titleVisibility: .visible, presenting: external) { url in
                 Button("Im Browser öffnen") { openURL(url) }
             } message: { url in Text(verbatim: url.absoluteString) }
+    }
+}
+
+/// Resolve incoming links on demand, so a lock or a move removes the title without rebuilding an index.
+struct LearningBacklinks: View {
+    @Environment(AppEnvironment.self) private var environment
+    let noteID: UUID
+    @State private var selected: UUID?
+
+    private var sources: [NoteRecord] {
+        let store = environment.recall
+        guard store.availableDocument(noteID) != nil else { return [] }
+        let target = noteID.uuidString
+        return environment.notes.notes().compactMap { note in
+            guard note.id != noteID, note.kindRaw == NoteKind.free.rawValue, !note.isLocked,
+                  !environment.notes.isPrivate(note), note.text.localizedCaseInsensitiveContains(target),
+                  store.availableDocument(note.id) != nil,
+                  LearningText.formatted(note.text).runs.contains(where: {
+                      $0.link.flatMap(LearningLink.documentID) == noteID
+                  }) else { return nil }
+            return note
+        }
+    }
+
+    var body: some View {
+        List {
+            let links = sources
+            if links.isEmpty { Text("Keine Rückverweise") }
+            ForEach(links, id: \.id) { note in
+                Button { selected = note.id } label: {
+                    Label { Text(verbatim: NoteText.title(note.text)) } icon: { Image(systemName: "arrow.uturn.left") }
+                }
+            }
+        }
+        .navigationTitle("Rückverweise")
+        .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
+            if let selected, sources.contains(where: { $0.id == selected }) { NoteEditorSheet(noteID: selected) }
+            else { Text("Quelle oder Karte nicht verfügbar") }
+        }
+        .privacySensitive()
     }
 }

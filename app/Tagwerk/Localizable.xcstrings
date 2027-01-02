@@ -7358,6 +7358,16 @@
         }
       }
     },
+    "Adresse als Linktext": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use address as link text"
+          }
+        }
+      }
+    },
     "Adresse löschen": {
       "extractionState": "stale",
       "localizations": {
@@ -13282,6 +13292,16 @@
         }
       }
     },
+    "Beide Richtungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both directions"
+          }
+        }
+      }
+    },
     "Beide erlauben": {
       "localizations": {
         "en": {
@@ -15550,6 +15570,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "History"
+          }
+        }
+      }
+    },
+    "Code": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code"
           }
         }
       }
@@ -27351,6 +27381,16 @@
         }
       }
     },
+    "Formatieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        }
+      }
+    },
     "Formatierung vereinfacht": {
       "localizations": {
         "en": {
@@ -27620,6 +27660,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Evening wrap-up question"
+          }
+        }
+      }
+    },
+    "Frage und Antwort": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question and answer"
           }
         }
       }
@@ -34256,6 +34306,16 @@
         }
       }
     },
+    "In einer Zeile einfügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste in one line"
+          }
+        }
+      }
+    },
     "In keinem Projekt mehr.": {
       "localizations": {
         "en": {
@@ -35998,6 +36058,16 @@
         }
       }
     },
+    "Kartentyp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card type"
+          }
+        }
+      }
+    },
     "Kartenvorschau": {
       "localizations": {
         "en": {
@@ -37068,6 +37138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No recipes found."
+          }
+        }
+      }
+    },
+    "Keine Rückverweise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No backlinks"
           }
         }
       }
@@ -41089,6 +41169,16 @@
         }
       }
     },
+    "Lückentext": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fill in the blank"
+          }
+        }
+      }
+    },
     "Lückentexte: %lld · Mehrzeilig: %lld": {
       "localizations": {
         "en": {
@@ -41666,6 +41756,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Multiple selection"
+          }
+        }
+      }
+    },
+    "Mehrzeilige Antwort": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multi-line answer"
           }
         }
       }
@@ -52016,6 +52116,16 @@
         }
       }
     },
+    "Rückverweise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backlinks"
+          }
+        }
+      }
+    },
     "Rückweg %lld Minuten %@, nach Hause": {
       "localizations": {
         "en": {
@@ -52052,6 +52162,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show the way home"
+          }
+        }
+      }
+    },
+    "Rückwärts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse"
           }
         }
       }

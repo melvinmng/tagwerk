@@ -151,6 +151,9 @@ private struct LearningLines: View {
                     else { Label("Übungsaufgabe verknüpfen", systemImage: "checkmark.circle") }
                 }
             }
+            NavigationLink {
+                LearningBacklinks(noteID: draft.source.id)
+            } label: { Label("Rückverweise", systemImage: "link") }
             DisclosureGroup("Kartenvorschau") {
                 ForEach(match.active.indices, id: \.self) { index in
                     let prompt = match.active[index].prompt
@@ -238,6 +241,35 @@ private struct LearningLines: View {
         HStack(alignment: .top) {
             Menu {
                 Button("Link einfügen", systemImage: "link") { showLinks(block) }
+                Menu("Kartentyp") {
+                    Button("Frage und Antwort") { insert(" == ", in: block) }
+                    Button("Beide Richtungen") { insert(" <> ", in: block) }
+                    Button("Rückwärts") { insert(" << ", in: block) }
+                    Button("Lückentext") {
+                        let entry = LearningLinkEntry(block: block, selection: selections[block.id])
+                        insert("{{" + entry.selected + "}}", in: block)
+                    }
+                    Button("Mehrzeilige Antwort") {
+                        guard draft.blocks.indices.contains(index), draft.blocks[index].id == block.id else { return }
+                        draft.decisions.removeAll()
+                        draft.blocks[index].text += " >>>"
+                        add(after: index)
+                        adjust(index + 1, by: 1)
+                    }
+                }
+                Menu("Formatieren") {
+                    Button("Fett") { format(.bold, block) }
+                    Button("Kursiv") { format(.italic, block) }
+                    Button("Überschrift") { format(.heading, block) }
+                    Button("Code") {
+                        let entry = LearningLinkEntry(block: block, selection: selections[block.id])
+                        insert("\u{60}" + entry.selected + "\u{60}", in: block)
+                    }
+                }
+                Button("In einer Zeile einfügen", systemImage: "doc.on.clipboard") {
+                    guard let text = UIPasteboard.general.string else { return }
+                    insert(text.split(whereSeparator: \.isNewline).joined(separator: " "), in: block)
+                }
                 Button("Kartenentwürfe", systemImage: "sparkles") {
                     selectedPassage = LearningLinkEntry(block: block, selection: selections[block.id])
                     focus = nil
@@ -273,6 +305,28 @@ private struct LearningLines: View {
         .padding(.leading, CGFloat(min(block.depth, 6)) * 10)
     }
 
+    private func insert(_ text: String, in block: LearningBlock) {
+        let entry = LearningLinkEntry(block: block, selection: selections[block.id])
+        guard entry.inserting(text, into: &draft.blocks) else { return }
+        draft.decisions.removeAll()
+        selections[block.id] = nil
+        focus = block.id
+    }
+
+    private func format(_ action: MarkdownFormatting.Action, _ block: LearningBlock) {
+        guard let index = draft.blocks.firstIndex(where: { $0.id == block.id }) else { return }
+        let entry = LearningLinkEntry(block: block, selection: selections[block.id])
+        let start = block.text.distance(from: block.text.startIndex, to: entry.range.lowerBound)
+        let end = block.text.distance(from: block.text.startIndex, to: entry.range.upperBound)
+        let edit = MarkdownFormatting.apply(action, to: block.text, selection: start..<end)
+        draft.decisions.removeAll()
+        draft.blocks[index].text = edit.text
+        let lower = edit.text.index(edit.text.startIndex, offsetBy: edit.selection.lowerBound)
+        let upper = edit.text.index(edit.text.startIndex, offsetBy: edit.selection.upperBound)
+        selections[block.id] = TextSelection(range: lower..<upper)
+        focus = block.id
+    }
+
     private func showLinks(_ block: LearningBlock) {
         link = LearningLinkEntry(block: block, selection: selections[block.id])
         focus = nil
@@ -294,6 +348,10 @@ private struct LearningLines: View {
                     draft.blocks.replaceSubrange(index...index, with: lines)
                 } else {
                     draft.blocks[index].text = newValue
+                    if newValue.hasSuffix("[["), newValue == block.text + "[", !newValue.hasSuffix("\\[[") {
+                        link = LearningLinkEntry(referenceAtEndOf: draft.blocks[index])
+                        focus = nil
+                    }
                 }
             }), selection: Binding(get: { selections[block.id] }, set: { selections[block.id] = $0 }), axis: .vertical)
             .focused($focus, equals: block.id)
