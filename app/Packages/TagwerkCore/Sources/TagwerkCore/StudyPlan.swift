@@ -8,9 +8,53 @@ public struct StudyPlan: Codable, Equatable, Sendable {
         case duplicateDay(PlanDay)
         case duplicateGoal(UUID)
         case duplicateUnit(UUID)
+        case conflictingCard(UUID)
+        case invalidCard(UUID)
         case negativeBuffer(UUID)
         case invalidEffort(UUID)
         case minuteOverflow
+    }
+
+    /// One access-checked snapshot. No card content or review log is needed for planning.
+    public typealias VisibleCards = [StudyGoalScope: [Card]]
+
+    public struct Card: Equatable, Sendable {
+        public let id: UUID
+        fileprivate enum State: Equatable, Sendable {
+            case classic(RecallSchedule?)
+            case fsrs(FSRS6.State?, last: PlanDay?, retention: Double)
+        }
+        fileprivate let state: State
+
+        public init(id: UUID, schedule: RecallSchedule? = nil) {
+            self.id = id
+            state = .classic(schedule)
+        }
+
+        public init(id: UUID, fsrsState: FSRS6.State?, lastReviewDay: PlanDay?, retention: Double = 0.9) {
+            self.id = id
+            state = .fsrs(fsrsState, last: lastReviewDay, retention: retention)
+        }
+    }
+
+    /// The aggregate for a single goal and day. IDs are local queue inputs, never calendar metadata.
+    public struct CardBlock: Codable, Equatable, Sendable {
+        public fileprivate(set) var cardIDs: [UUID] = []
+        public fileprivate(set) var seconds = 0
+        public var minutes: Int { roundedMinutes(seconds) }
+    }
+
+    public struct CardLoad: Codable, Equatable, Sendable {
+        /// Includes shared cards even when another goal already accounts for all their work.
+        public let visibleCount: Int
+        public fileprivate(set) var initialSeconds = 0
+        public fileprivate(set) var reviewSeconds = 0
+        public fileprivate(set) var shortfallSeconds = 0
+        public var shortfallMinutes: Int { roundedMinutes(shortfallSeconds) }
+    }
+
+    private static func roundedMinutes(_ seconds: Int) -> Int {
+        seconds / 60 + (seconds.isMultiple(of: 60) ? 0 : 1)
     }
 
     public struct Allocation: Codable, Equatable, Sendable {
@@ -18,12 +62,15 @@ public struct StudyPlan: Codable, Equatable, Sendable {
             case preparation   // Part of the initial effort, no answer yet.
             case firstRecall   // Completes the initial effort.
             case review
+            case cards
         }
 
         public let goalID: UUID
+        /// For a card block the local group identity is the goal, in a separate booking namespace.
         public let unitID: UUID
         public let activity: Activity
         public let minutes: Int
+        public fileprivate(set) var cards: CardBlock?
 
         /// Interpret reserved time for a due unit. Callers must first resolve its study window.
         public static func booked(goalID: UUID, unit: StudyUnit, today: PlanDay, minutes: Int) -> Allocation? {
@@ -73,6 +120,7 @@ public struct StudyPlan: Codable, Equatable, Sendable {
         /// Missing snapshots provide no minutes. A reported day off counts as covered.
         public let missingCapacityDays: Int
         public let units: [UnitLoad]
+        public let cards: CardLoad?
         public let shortfallMinutes: Int
     }
 
@@ -99,10 +147,11 @@ public struct StudyPlan: Codable, Equatable, Sendable {
     /// They fund only that unit and never change its actual preparation or answer history.
     public init(goals: [StudyGoal], today: PlanDay, capacities: [DeadlineCapacity], calendar: Calendar,
                 taskBudget: StudyTaskBudget? = nil, bookedToday: [UUID: Int] = [:],
+                visibleCards: VisibleCards = [:], bookedCardMinutes: [UUID: Int] = [:],
                 resolveEvent: (EventReference) -> EventReferenceMatch = { _ in .unknown }) throws {
         guard calendar.identifier == .gregorian else { throw PlanningError.invalidCalendar }
         try Self.validate(today, in: calendar)
-        var budget = Budget(bookedToday: bookedToday)
+        var budget = Budget(bookedToday: bookedToday, visibleCards: visibleCards, bookedCardMinutes: bookedCardMinutes)
         for capacity in capacities.sorted(by: { $0.day < $1.day }) where capacity.day >= today {
             try Task.checkCancellation()
             try Self.validate(capacity.day, in: calendar)
@@ -119,6 +168,7 @@ public struct StudyPlan: Codable, Equatable, Sendable {
             try Task.checkCancellation()
             guard goalIDs.insert(goal.id).inserted else { throw PlanningError.duplicateGoal(goal.id) }
             guard goal.bufferDays >= 0 else { throw PlanningError.negativeBuffer(goal.id) }
+            guard goal.cardPace?.isValid != false else { throw PlanningError.invalidEffort(goal.id) }
             for unit in goal.units {
                 guard unitIDs.insert(unit.id).inserted else { throw PlanningError.duplicateUnit(unit.id) }
                 guard unit.preparedMinutes >= 0, unit.preparedMinutes < unit.initialMinutes, unit.reviewMinutes > 0 else {
@@ -255,6 +305,17 @@ extension StudyPlan.Day {
                 throw DecodingError.dataCorruptedError(forKey: .allocations, in: values,
                                                        debugDescription: "Invalid allocation duration.")
             }
+            if let block = allocation.cards {
+                guard allocation.activity == .cards, allocation.goalID == allocation.unitID,
+                      block.seconds > 0, block.minutes == allocation.minutes, !block.cardIDs.isEmpty,
+                      Set(block.cardIDs).count == block.cardIDs.count else {
+                    throw DecodingError.dataCorruptedError(forKey: .allocations, in: values,
+                                                           debugDescription: "Invalid card block.")
+                }
+            } else if allocation.activity == .cards {
+                throw DecodingError.dataCorruptedError(forKey: .allocations, in: values,
+                                                       debugDescription: "Missing card block.")
+            }
             unaccounted -= allocation.minutes
         }
         guard unaccounted == 0 else {
@@ -301,6 +362,9 @@ extension StudyPlan {
 
     private struct Budget {
         let bookedToday: [UUID: Int]
+        let visibleCards: VisibleCards
+        let bookedCardMinutes: [UUID: Int]
+        var projections: [UUID: CardProjection] = [:]
         var days: [Day] = []
         // Windows arrive in increasing deadline order. Each snapshot enters the shared budget once.
         var end = 0
@@ -325,8 +389,83 @@ extension StudyPlan {
                 deficit = try sum(deficit, load.shortfallMinutes)
                 loads.append(load)
             }
+            let cards = try planCards(window, today: today)
+            deficit = try sum(deficit, cards?.shortfallMinutes ?? 0)
             return GoalLoad(goalID: window.goal.id, examDay: window.exam, lastStudyDay: window.last,
-                            missingCapacityDays: window.dayCount - end, units: loads, shortfallMinutes: deficit)
+                            missingCapacityDays: window.dayCount - end, units: loads, cards: cards,
+                            shortfallMinutes: deficit)
+        }
+
+        private mutating func cards(for goal: StudyGoal, today: PlanDay) throws -> [UUID] {
+            var ids = Set<UUID>()
+            for scope in goal.scopes ?? [] {
+                for card in visibleCards[scope] ?? [] {
+                    try Task.checkCancellation()
+                    if let prior = projections[card.id] {
+                        guard prior.original == card else { throw PlanningError.conflictingCard(card.id) }
+                    } else {
+                        projections[card.id] = try CardProjection(card, today: today)
+                    }
+                    ids.insert(card.id)
+                }
+            }
+            // Already-due material comes before new cards. Never rely on dictionary or scope order.
+            return ids.sorted { lhs, rhs in
+                guard let a = projections[lhs], let b = projections[rhs] else { return lhs < rhs }
+                if a.isNew != b.isNew { return !a.isNew }
+                return (a.due ?? today, lhs) < (b.due ?? today, rhs)
+            }
+        }
+
+        mutating func planCards(_ window: Window, today: PlanDay) throws -> CardLoad? {
+            let goal = window.goal
+            let ids = try cards(for: goal, today: today)
+            guard !ids.isEmpty else { return nil }
+            let pace = goal.cardPace ?? StudyCardPace()
+            var load = CardLoad(visibleCount: ids.count)
+            var blocks: [Int: CardBlock] = [:]
+            let booked = max(0, bookedCardMinutes[goal.id] ?? 0)
+            for id in ids {
+                guard var projection = projections[id] else { continue }
+                var cursor = 0
+                while let due = projection.due, projection.isNew || window.last.map({ due <= $0 }) == true {
+                    try Task.checkCancellation()
+                    let seconds = projection.isNew ? pace.initialSeconds : pace.reviewSeconds
+                    if projection.isNew {
+                        load.initialSeconds = try sum(load.initialSeconds, seconds)
+                    } else {
+                        load.reviewSeconds = try sum(load.reviewSeconds, seconds)
+                    }
+                    var placed: PlanDay?
+                    if let earliest = projection.earliest {
+                        while cursor < end {
+                            let day = days[cursor]
+                            defer { cursor += 1 }
+                            guard day.day >= earliest else { continue }
+                            let available = day.day == today && booked > 0 ? booked : day.remainingMinutes
+                            let total = try sum(blocks[cursor]?.seconds ?? 0, seconds)
+                            guard roundedMinutes(total) <= available else { continue }
+                            blocks[cursor, default: .init()].seconds = total
+                            blocks[cursor, default: .init()].cardIDs.append(id)
+                            placed = day.day
+                            break
+                        }
+                    }
+                    if placed == nil {
+                        load.shortfallSeconds = try sum(load.shortfallSeconds, seconds)
+                    }
+                    try projection.advance(on: due, placed: placed)
+                }
+                projections[id] = projection
+            }
+            for (index, block) in blocks {
+                if days[index].day == today, booked > 0 {
+                    days[index].capacityMinutes = try sum(days[index].capacityMinutes, block.minutes)
+                }
+                reserve(.init(goalID: goal.id, unitID: goal.id, activity: .cards, minutes: block.minutes, cards: block),
+                        at: index)
+            }
+            return load
         }
 
         /// These minutes already occupy the calendar. Adding them to both capacity and load
@@ -406,6 +545,64 @@ extension StudyPlan {
         mutating func reserve(_ allocation: Allocation, at index: Int) {
             days[index].allocations.append(allocation)
             days[index].plannedMinutes += allocation.minutes
+        }
+    }
+}
+
+extension StudyPlan {
+    /// Demand follows the earliest civil dates even when the calendar is full. A delayed placement
+    /// shifts the next possible slot. A missing predecessor prevents any subsequent phantom bookings.
+    private struct CardProjection {
+        let original: Card
+        var state: Card.State
+        var isNew: Bool
+        var due: PlanDay?
+        var earliest: PlanDay?
+
+        init(_ card: Card, today: PlanDay) throws {
+            original = card
+            state = card.state
+            switch card.state {
+            case .classic(let schedule):
+                isNew = schedule == nil
+                due = max(today, schedule?.dueDay ?? today)
+            case let .fsrs(previous, last, retention):
+                guard (previous == nil) == (last == nil), retention > 0, retention < 1 else {
+                    throw PlanningError.invalidCard(card.id)
+                }
+                isNew = previous == nil
+                if let previous, let last {
+                    try validate(last, in: civil)
+                    guard (1...36_500).contains(previous.intervalDays) else { throw PlanningError.invalidCard(card.id) }
+                    due = max(today, last.adding(days: previous.intervalDays, calendar: civil))
+                } else {
+                    due = today
+                }
+            }
+            earliest = due
+        }
+
+        mutating func advance(on day: PlanDay, placed: PlanDay?) throws {
+            isNew = false
+            let gap: Int
+            switch state {
+            case .classic(let previous):
+                do {
+                    let next = try RecallSchedule.review(projectedRating, on: day, previous: previous)
+                    state = .classic(next)
+                    gap = next.intervalDays
+                } catch RecallSchedule.ScheduleError.invalidDay {
+                    due = nil
+                    return
+                }
+            case let .fsrs(previous, last, retention):
+                let elapsed = last?.days(to: day, calendar: civil) ?? 0
+                let next = try FSRS6.review(.hard, elapsedDays: elapsed, previous: previous, retention: retention)
+                state = .fsrs(next, last: day, retention: retention)
+                gap = next.intervalDays
+            }
+            due = day.adding(days: gap, calendar: civil)
+            earliest = placed?.adding(days: gap, calendar: civil)
         }
     }
 }

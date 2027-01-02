@@ -6541,5 +6541,6 @@
   "Eintrag entfernen?": "Remove entry?",
   "Gib eine positive ganze Zahl ein.": "Enter a positive whole number.",
   "Bezeichnung fehlt.": "Enter a label.",
-  "CSV exportieren?": "Export CSV?"
+  "CSV exportieren?": "Export CSV?",
+  "Lernkarten: %lld Min.": "Flashcards: %lld min"
 }

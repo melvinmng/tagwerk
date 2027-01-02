@@ -357,3 +357,102 @@ struct StudyPlanTests {
         }
     }
 }
+
+extension StudyPlanTests {
+    @Test func overlappingScopesShareFirstExposureAndCarryReviewsAcrossSpringDST() throws {
+        let scopes: [StudyGoalScope] = [.note(id(21)), .deck(id(22)), .folder(id(23)), .folder(id(24))]
+        let card = StudyPlan.Card(id: id(30))
+        let visible = Dictionary(uniqueKeysWithValues: scopes.map { ($0, [card, card]) })
+        var first = goal(1, exam: 8, buffer: 1, units: [])
+        first.scopes = scopes
+        var second = goal(2, exam: 9, buffer: 1, units: [])
+        second.scopes = Array(scopes.reversed())
+        let free = (0...9).map { capacity($0, 10) }
+        let result = try StudyPlan(goals: [second, first], today: today, capacities: free, calendar: calendar,
+                                   visibleCards: visible)
+        #expect(day(6).dayLengthMinutes(in: calendar) == 1_380)
+        #expect(result.goals.map(\.lastStudyDay) == [day(6), day(7)])
+        #expect(result.goals.map { $0.cards?.visibleCount } == [1, 1])
+        #expect(result.goals.map { $0.cards?.initialSeconds } == [45, 0])
+        #expect(result.goals.map { $0.cards?.reviewSeconds } == [20, 20])
+        #expect(result.days.filter { $0.plannedMinutes > 0 }.map(\.day) == [today, day(1), day(7)])
+        let blocks = result.days.flatMap(\.allocations)
+        #expect(blocks.map { $0.cards?.seconds } == [45, 20, 20])
+        #expect(blocks.allSatisfy { $0.cards?.cardIDs == [card.id] })
+        #expect(blocks.map(\.goalID) == [first.id, first.id, second.id])
+        #expect(result.weeks.map(\.plannedMinutes) == [2, 1])
+        #expect(result.shortfallMinutes == 0)
+        #expect(try JSONDecoder().decode(StudyPlan.self, from: JSONEncoder().encode(result)) == result)
+        let reordered = try StudyPlan(goals: [first, second], today: today, capacities: free.reversed(),
+                                      calendar: calendar, visibleCards: visible)
+        #expect(reordered == result)
+    }
+
+    @Test func wholeCardsShareRoundingAndCompeteWithTasksAndManualAnswers() throws {
+        let scope = StudyGoalScope.deck(id(21))
+        var exam = goal(exam: 2, units: [unit(initial: 15, review: 5)])
+        exam.scopes = [scope]
+        var archive = try StudyGoalArchive(goal: exam)
+        try archive.record(.init(unitID: exam.units[0].id, day: day(-1), rating: .hard))
+        let free = [capacity(0, 12, recurring: 2), capacity(1, 1)]
+        let task = StudyTaskBudget.Commitment(id: .init(source: .reminders, rawValue: "work"), target: today,
+                                              earliest: nil, cutoff: nil, remainingMinutes: 2)
+        let tasks = try StudyTaskBudget(capacities: free, commitments: [task])
+        let cards = (1...4).map { StudyPlan.Card(id: id($0 + 30)) }
+        let plan = try StudyPlan(goals: [archive.goal], today: today, capacities: free, calendar: calendar,
+                                 taskBudget: tasks, visibleCards: [scope: cards.reversed()])
+        #expect(plan.days.map(\.capacityMinutes) == [8, 1])
+        #expect(plan.days.map(\.plannedMinutes) == [8, 1])
+        #expect(plan.days[0].allocations.map(\.minutes) == [5, 3])
+        #expect(plan.days[0].allocations.last?.cards?.cardIDs == cards.map(\.id))
+        #expect(plan.days[1].allocations.first?.cards?.seconds == 60)
+        #expect(plan.goals.first?.cards?.shortfallSeconds == 20)
+        #expect(plan.shortfallMinutes == 1)
+        #expect(archive.answers.count == 1)
+        #expect(archive.goal.units[0].schedule?.dueDay == today)
+    }
+
+    @Test func blockedCalendarDoesNotEraseOrDuplicateDemandOrCreatePhantomReviews() throws {
+        let scope = StudyGoalScope.folder(id(21))
+        var first = goal(1, exam: 2, units: [])
+        first.scopes = [scope]
+        var second = goal(2, exam: 8, units: [])
+        second.scopes = [scope]
+        second.cardPace = .init(initialSeconds: 100, reviewSeconds: 36)
+        let result = try StudyPlan(goals: [second, first], today: today,
+                                   capacities: [capacity(0, 10, recurring: 10), capacity(7, 5)],
+                                   calendar: calendar, visibleCards: [scope: [.init(id: id(30))]])
+        #expect(result.goals.map { $0.cards?.shortfallSeconds } == [65, 36])
+        #expect(result.goals.map(\.shortfallMinutes) == [2, 1])
+        #expect(result.days.flatMap(\.allocations).isEmpty)
+        #expect(result.goals.first?.missingCapacityDays == 1)
+    }
+
+    @Test func realReviewsUseTheCanonicalSchedulerAndIgnoreInaccessibleOrUnrelatedScopes() throws {
+        let scope = StudyGoalScope.deck(id(21))
+        var exam = goal(exam: 7, buffer: 1, units: [])
+        exam.scopes = [scope, .note(id(22))]
+        let previous = try RecallSchedule.review(.easy, on: day(-2))
+        let classic = StudyPlan.Card(id: id(30), schedule: previous)
+        let state = try FSRS6.review(.easy, elapsedDays: 0, previous: nil, retention: 0.95)
+        let last = day(2 - state.intervalDays)
+        let fsrs = StudyPlan.Card(id: id(31), fsrsState: state, lastReviewDay: last, retention: 0.95)
+        let free = (0...7).map { capacity($0, 10) }
+        let result = try StudyPlan(goals: [exam], today: today, capacities: free, calendar: calendar,
+                                   visibleCards: [scope: [fsrs, classic], .folder(id(22)): [.init(id: id(32))]])
+        #expect(result.goals.first?.cards?.visibleCount == 2)
+        #expect(result.goals.first?.cards?.initialSeconds == 0)
+        #expect(result.days[0].allocations.first?.cards?.cardIDs == [classic.id])
+        #expect(result.days[2].allocations.first?.cards?.cardIDs == [fsrs.id])
+        #expect(result.days[6].allocations.isEmpty)
+        #expect(result.days[7].allocations.isEmpty)
+        let hidden = try StudyPlan(goals: [exam], today: today, capacities: free, calendar: calendar)
+        #expect(hidden.goals.first?.cards == nil)
+        #expect(hidden.days.flatMap(\.allocations).isEmpty)
+        #expect(hidden.shortfallMinutes == 0)
+        #expect(throws: StudyPlan.PlanningError.conflictingCard(classic.id)) {
+            try StudyPlan(goals: [exam], today: today, capacities: free, calendar: calendar,
+                          visibleCards: [scope: [classic, .init(id: classic.id)]])
+        }
+    }
+}

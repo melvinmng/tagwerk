@@ -38549,6 +38549,16 @@
         }
       }
     },
+    "Lernkarten: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flashcards: %lld min"
+          }
+        }
+      }
+    },
     "Lernplan": {
       "localizations": {
         "en": {

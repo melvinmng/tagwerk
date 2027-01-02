@@ -133,6 +133,7 @@ private extension StudyPlan.Allocation {
         case .preparation: "Vorbereitung: \(minutes) Min."
         case .firstRecall: "Erstes Lernen mit Abruf: \(minutes) Min."
         case .review: "Erneuter Abruf: \(minutes) Min."
+        case .cards: "Lernkarten: \(minutes) Min."
         }
     }
 }
