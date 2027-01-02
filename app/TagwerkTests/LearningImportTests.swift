@@ -52,6 +52,18 @@ struct LearningImportTests {
         #expect(try load("A >> C").conflicts(in: first.library).isEmpty)
     }
 
+    @Test func markdownRejectsOversizedLinesAndCannotAttachUnrelatedFiles() throws {
+        let body = "[Slides](slides.pdf) ![data](notes.json) ![escape](/../slides.pdf)"
+        let preview = try LearningImport.preview(entries: [
+            "Term/page.md": Data(body.utf8), "Term/slides.pdf": Data([42]), "Term/notes.json": Data([1])
+        ])
+        #expect(preview.media == ["Term/slides.pdf": Data([42])])
+        #expect(preview.issueCounts[.unsafeMedia] == 2)
+        #expect(throws: LearningArchive.ReadError.limitExceeded) {
+            try LearningImport.markdown(["a.md": Data(repeating: 65, count: 32_769)])
+        }
+    }
+
     @Test func rejectsUnsafeLoosePathsAndAmbiguousNames() throws {
         for name in ["../a.md", "/a.md", "C:/a.md", "a\\b.md", "a//b.md", "a./b.md"] {
             #expect(throws: LearningArchive.ReadError.unsafePath) { try LearningImport.markdown([name: Data()]) }
@@ -113,10 +125,19 @@ extension LearningImportTests {
         #expect(result.library.cards.first?.schedule == nil)
         #expect(result.issueCounts[.duplicateIdentity] == 2)
         #expect(result.issueCounts[.invalidHistory] == 1)
+        #expect(result.issueCounts[.missingHistory] == nil)
         #expect(result.issueCounts[.remoteMedia] == 1)
         #expect(result.issueCounts[.unsupportedMask] == 1)
         #expect(result.issueCounts[.portal] == 1)
         #expect(result.issueCounts[.missingParent] != nil)
+    }
+
+    @Test func remNoteDoesNotPromoteUnlinkedAnswerTextToAFlashcard() throws {
+        let data = Data(#"{"docs":[{"_id":"a","key":["Word"],"value":["Meaning"]}]}"#.utf8)
+        let preview = try LearningImport.preview(data, filename: "Notes.rem")
+        #expect(preview.library.cards.isEmpty)
+        #expect(preview.documents.first?.back == "Meaning")
+        #expect(preview.issueCounts[.missingCardMetadata] == 1)
     }
 
     @Test func ambiguousOrUnrecognizedRemNoteDataFailsClosed() throws {

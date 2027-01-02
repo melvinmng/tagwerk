@@ -40,6 +40,9 @@ enum RemNoteReader {
         } else { throw Failure.invalidData }
         guard docs.count <= 100_000, cards.count <= 100_000 else { throw LearningArchive.ReadError.limitExceeded }
         var result = LearningPreviewBuilder(format: .remNote)
+        if cards.isEmpty && docs.contains(where: { $0["value"] != nil || $0["backText"] != nil }) {
+            result.issue(.missingCardMetadata, LearningImport.identity("remnote", [root]))
+        }
         var nodes: [String: Node] = [:]
         let docIDs = counts(docs)
         for (index, row) in docs.enumerated() {

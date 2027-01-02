@@ -6,7 +6,7 @@ import TagwerkCore
 struct LearningImportPreview: Sendable {
     enum Format: String, Sendable { case markdown, remNote, anki }
     enum Code: String, Codable, Sendable {
-        case missingHistory, invalidHistory, scheduleNotImported, orphanReview
+        case missingCardMetadata, missingHistory, invalidHistory, scheduleNotImported, orphanReview
         case duplicateIdentity, duplicatePath, missingParent, invalidRecord, unsupportedRecord
         case unsupportedTemplate, unsupportedMask, portal, query, unsupportedFormatting
         case missingMedia, remoteMedia, unsafeMedia, unusedEntry
@@ -71,6 +71,7 @@ enum LearningImport {
         var result = LearningPreviewBuilder(format: .markdown)
         var remaining = 16 * 1024 * 1024
         var lineBudget = 100_000
+        var contextBudget = 32 * 1024 * 1024
         for name in names {
             guard let data = files[name], data.count <= remaining else { throw LearningArchive.ReadError.limitExceeded }
             remaining -= data.count
@@ -79,7 +80,6 @@ enum LearningImport {
             let title = (path.removeLast() as NSString).deletingPathExtension
             guard !title.isEmpty else { throw Failure.invalidData }
             let documentID = identity("markdown", [name])
-            try result.scanMedia(body, source: documentID, base: path, files: files)
             path.append(title)
             result.documents.append(.init(externalID: documentID, path: path, text: body, back: nil, parentID: nil))
             lineBudget -= body.unicodeScalars.count { CharacterSet.newlines.contains($0) } + 1
@@ -93,10 +93,13 @@ enum LearningImport {
                 expansion += length * (1 + block.text.utf8.count { $0 == 123 })
                 guard expansion <= 16 * 1024 * 1024 else { throw LearningArchive.ReadError.limitExceeded }
             }
+            try result.scanMedia(body, source: documentID, base: Array(path.dropLast()), files: files)
             let prompts = LearningOutline.parse(blocks)
             guard !prompts.isEmpty else { continue }
             let deck = try result.deck(key: documentID, path: path)
             for prompt in prompts {
+                contextBudget -= prompt.breadcrumb.reduce(0) { $0 + $1.utf8.count }
+                guard contextBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
                 let key = identity("markdown", [documentID, prompt.kind.rawValue, prompt.direction.rawValue,
                                                 prompt.front, prompt.back] + prompt.breadcrumb)
                 try result.add(.init(key: key, deck: deck, front: prompt.front, back: prompt.back,
@@ -218,6 +221,7 @@ struct LearningPreviewBuilder {
 
     mutating func finish() throws -> LearningImportPreview {
         let counts = cards.reduce(into: [String: Int]()) { $0[$1.key, default: 0] += 1 }
+        let rejectedHistory = Set(issues.filter { $0.code == .invalidHistory }.map(\.sourceID))
         var links: [UUID: String] = [:]
         var kinds: [LearningPrompt.Kind: Int] = [:]
         for card in cards {
@@ -231,7 +235,7 @@ struct LearningPreviewBuilder {
                 continue
             }
             links[id] = card.documentID
-            if card.reviews.isEmpty { issue(.missingHistory, card.key) }
+            if card.reviews.isEmpty && !rejectedHistory.contains(card.key) { issue(.missingHistory, card.key) }
             for event in card.reviews { try library.review(cardID: id, event: event) }
             kinds[card.kind, default: 0] += 1
         }
@@ -247,10 +251,12 @@ struct LearningPreviewBuilder {
 
     /// References are resolved against the in-memory manifest only. Media bytes remain opaque.
     mutating func scanMedia(_ text: String, source: String, base: [String], files: [String: Data]) throws {
-        let pattern = #"(?i)!\[[^\]\r\n]*\]\(([^)\r\n]+)\)|\[sound:([^\]\r\n]+)\]|<img\s+[^>]*?\bsrc\s*=\s*["']([^"']+)["']"#
+        let pattern = #"(?i)!\[[^\[\]\r\n]*\]\(([^()\r\n]+)\)|\[[^\[\]\r\n]*\]\(([^()\r\n]+\.pdf)\)|\[sound:([^\[\]\r\n]+)\]|<img\s++[^<>]*?\bsrc\s*=\s*["']([^"'<>]+)["']"#
         let regex = try NSRegularExpression(pattern: pattern)
         let string = text as NSString
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: string.length)) {
+        var offset = 0
+        while let match = regex.firstMatch(in: text, range: NSRange(location: offset, length: string.length - offset)) {
+            offset = NSMaxRange(match.range)
             for index in 1..<match.numberOfRanges where match.range(at: index).location != NSNotFound {
                 let raw = string.substring(with: match.range(at: index))
                 try reference(raw, source: source, base: base, files: files)
@@ -272,6 +278,7 @@ struct LearningPreviewBuilder {
         var path = base
         var safe = true
         for part in LearningImport.components(target) {
+            if part.isEmpty { safe = false; break }
             if part == "." { continue }
             if part == ".." {
                 if path.popLast() == nil { safe = false; break }
@@ -279,7 +286,12 @@ struct LearningPreviewBuilder {
         }
         let name = path.joined(separator: "/").precomposedStringWithCanonicalMapping
         guard safe, LearningImport.validPath(name) else { issue(.unsafeMedia, source); return }
-        guard let bytes = files[name], !bytes.isEmpty, !LearningImport.isMarkdown(name) else {
+        let allowed = ["png", "jpg", "jpeg", "gif", "webp", "heic", "pdf", "mp3", "m4a", "wav", "ogg", "mp4", "mov"]
+        guard allowed.contains((name as NSString).pathExtension.lowercased()) else {
+            issue(.unsafeMedia, source)
+            return
+        }
+        guard let bytes = files[name], !bytes.isEmpty else {
             issue(.missingMedia, source)
             return
         }
