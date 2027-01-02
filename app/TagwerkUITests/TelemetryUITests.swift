@@ -100,12 +100,13 @@ final class TelemetryUITests: UITestCase {
         let diagnostics = app.switches["telemetry.diagnostics"].firstMatch
         XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(usage.value as? String, "0")
+        scrollTo(diagnostics)
         XCTAssertEqual(diagnostics.value as? String, "0")
-        scrollTo(usage)
+        dragUntilClearOfBars(usage, towardsTopWhileAbsent: true, what: "Usage consent")
         tapSettingsSwitch(usage)
         eventually("Usage did not opt in") { usage.value as? String == "1" }
-        XCTAssertEqual(diagnostics.value as? String, "0")
         scrollTo(diagnostics)
+        XCTAssertEqual(diagnostics.value as? String, "0")
         tapSettingsSwitch(diagnostics)
         eventually("Diagnostics did not opt in") { diagnostics.value as? String == "1" }
         // Repeat both general destinations and visit the excluded Log tab.
@@ -124,8 +125,8 @@ final class TelemetryUITests: UITestCase {
         for _ in 0..<4 where !usage.isHittable { dragPage(towardsTop: true) }
         tapSettingsSwitch(usage)
         eventually("Usage did not withdraw") { usage.value as? String == "0" }
-        XCTAssertEqual(diagnostics.value as? String, "1")
         scrollTo(diagnostics)
+        XCTAssertEqual(diagnostics.value as? String, "1")
         tapSettingsSwitch(diagnostics)
         eventually("Diagnostics did not withdraw") { diagnostics.value as? String == "0" }
         scrollTo(pending)
