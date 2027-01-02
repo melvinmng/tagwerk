@@ -131,7 +131,7 @@ struct StudyGoalsPage: View {
                 .buttonStyle(.borderless)
                 .fixedSize(horizontal: false, vertical: true)
             }
-            if goal.units.isEmpty {
+            if !goal.hasStudyMaterial {
                 Text("Mit der ersten Lerneinheit kann Tagwerk berechnen, wie viel Zeit du bis zur Prüfung brauchst.")
                     .foregroundStyle(.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)

@@ -76,7 +76,7 @@ private struct RecallStudyCard: View {
                     .monospacedDigit().foregroundStyle(.secondaryText)
             }
             if let path = card.learning?.prompt?.breadcrumb, !path.isEmpty {
-                Text(verbatim: path.joined(separator: " › ")).font(.subheadline).foregroundStyle(.secondary)
+                Text(verbatim: path.joined(separator: " › ")).font(.subheadline).foregroundStyle(.secondaryText)
             }
             Section {
                 Text(verbatim: flipped ? card.back : card.front)
