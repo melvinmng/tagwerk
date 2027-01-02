@@ -16,19 +16,23 @@ struct LearningFileRequest: Identifiable {
 struct LearningTransferView: View {
     var initialFile: URL?
     @State private var openedFile = false
-    private enum PickerAction { case file, folder, report }
+    private enum PickerAction { case file, folder, report, export }
 
     private struct Selection {
         let url: URL
         let folder: Bool
-        let source: LearningTransfer.Source
+        let source: LearningTransfer.Source?
         let plan: LearningTransfer.Plan
+        var excluded = false
+        var reviews = 0
     }
 
     @Environment(AppEnvironment.self) private var environment
     @State private var action = PickerAction.file
     @State private var picking = false
     @State private var selection: Selection?
+    @State private var format = LearningPackage.Format.json
+    @State private var exporting: LearningTransfer.ExportPreview?
     @State private var policy = LearningTransfer.Policy.skip
     @State private var history: [LearningTransfer.Entry] = []
     @State private var undoing: LearningTransfer.Entry?
@@ -48,6 +52,7 @@ struct LearningTransferView: View {
                         inputSection
                         if request != nil { ProgressView("Dateien werden geprüft …") }
                         if let selection { confirmation(selection) }
+                        if selection == nil { exportSection }
                         if let message { Text(verbatim: message).accessibilityIdentifier("learning.transfer.result") }
                         historySection
                     }
@@ -56,10 +61,10 @@ struct LearningTransferView: View {
                     .onChange(of: environment.notes.revision) { invalidate() }
                 }
             } else {
-                Text("Aktiviere Notizen und Lernkarten, um Lerninhalte zu importieren.")
+                Text("Aktiviere Notizen und Lernkarten, um Lerninhalte zu übertragen.")
             }
         }
-        .navigationTitle("Lerninhalte importieren")
+        .navigationTitle("Lerninhalte übertragen")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             guard enabled else { return }
@@ -70,20 +75,29 @@ struct LearningTransferView: View {
             }
         }
         .onDisappear { request = nil }
-        .onChange(of: enabled) { if !enabled { request = nil; selection = nil } }
+        .onChange(of: enabled) { if !enabled { request = nil; selection = nil; exporting = nil } }
         .fileImporter(isPresented: $picking, allowedContentTypes: action == .file ? [.data] : [.folder]) { result in
             do {
                 let url = try result.get()
-                if action == .report {
-                    guard enabled, let selection else { throw RecallStore.Failure.changed }
-                    try LearningTransferFiles.writeReport(selection.source.input.exportIssues(), to: url)
+                if action == .export {
+                    guard enabled, let exporting else { throw RecallStore.Failure.changed }
+                    self.exporting = nil
+                    let data = try transfer.exportData(exporting)
+                    let filename = "Tagwerk-Learning-" + UUID().uuidString + "." + exporting.format.rawValue
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    try data.write(to: url.appending(path: filename), options: .withoutOverwriting)
+                    message = String(localized: "Export gespeichert: \(filename)")
+                } else if action == .report {
+                    guard enabled, let source = selection?.source else { throw RecallStore.Failure.changed }
+                    try LearningTransferFiles.writeReport(source.input.exportIssues(), to: url)
                     message = String(localized: "Diagnose gespeichert.")
                 } else {
                     load(url, folder: action == .folder)
                 }
             } catch { failure = describe(error) }
         }
-        .alert("Lerninhalte importieren", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+        .alert("Lerninhalte übertragen", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
                presenting: failure) { _ in
             Button("OK", role: .cancel) {}
         } message: { Text(verbatim: $0) }
@@ -107,12 +121,82 @@ struct LearningTransferView: View {
             }
             .accessibilityIdentifier("learning.transfer.folder")
         } footer: {
-            Text("RemNote (.rem, JSON), Markdown (.md, Ordner, ZIP) oder Anki (.apkg). Medien werden nur aus der Auswahl gelesen.")
+            Text("Tagwerk-Lernarchiv (JSON, Markdown oder CSV), RemNote, Markdown-Ordner, ZIP oder Anki. Medien werden nur aus der Auswahl gelesen.")
         }
     }
 
+    private var exportSection: some View {
+        Section("Tagwerk-Lernarchiv") {
+            Picker("Format", selection: $format) {
+                Text(verbatim: "JSON").tag(LearningPackage.Format.json)
+                Text(verbatim: "Markdown").tag(LearningPackage.Format.markdown)
+                Text(verbatim: "CSV").tag(LearningPackage.Format.csv)
+            }
+            .onChange(of: format) { exporting = nil }
+            Text("Enthält Lernordner, zugehörige Notizen, Anhänge, Bildabdeckungen, Stapel, Karten, Bewertungen und freigegebene Prüfungsziele. Buchdateien bleiben in der Bibliothek.")
+            Button("Export prüfen") {
+                message = nil
+                exporting = nil
+                do { exporting = try transfer.exportPreview(format) }
+                catch { failure = describe(error) }
+            }
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("learning.transfer.previewExport")
+            if let exporting {
+                Text("Ordner: \(exporting.folders) · Notizen: \(exporting.notes) · Anhänge: \(exporting.media)")
+                Text("Stapel: \(exporting.decks) · Karten: \(exporting.cards) · Bewertungen: \(exporting.reviews)")
+                Text("Prüfungsziele: \(exporting.goals)")
+                if exporting.excluded { exclusions }
+                Text("Die Datei ist unverschlüsselt. Wer Zugriff auf den Zielordner hat, kann sie lesen.")
+                Text("Bewahre die Datei für den Rückimport unverändert auf.")
+                Button { pick(.export) } label: {
+                    FormActionLabel("Klartext freigeben und Zielordner wählen", systemImage: "folder")
+                }
+                .accessibilityIdentifier("learning.transfer.confirmExport")
+                .disabled(exporting.folders + exporting.notes + exporting.decks + exporting.goals == 0)
+            }
+        }
+    }
+
+    private var exclusions: some View {
+        Label("Geschützte oder nicht verfügbare Inhalte wurden ausgelassen.", systemImage: "exclamationmark.triangle")
+    }
+
     @ViewBuilder private func confirmation(_ item: Selection) -> some View {
-        let input = item.source.input
+        if let source = item.source {
+            externalPreview(source.input, item: item)
+        } else {
+            let plan = item.plan
+            Section("Vorschau") {
+                Text(verbatim: item.url.lastPathComponent).font(.headline)
+                if item.excluded { exclusions }
+                Text("Neue Ordner: \(plan.batch.folders.count) · Neue Stapel: \(plan.batch.decks.count) · Anhänge: \(plan.batch.media.count)")
+                Text("Neue Notizen: \(plan.batch.notes.count) · Neue Karten: \(plan.addedCards) · Bewertungen: \(item.reviews)")
+                Text("Neue Prüfungsziele: \(plan.batch.goals?.count ?? 0) · Identische Einträge übersprungen: \(plan.conflicts)")
+                Text("Bestehende Einträge bleiben unverändert. Verknüpfungen zu Büchern und Kalendern benötigen weiterhin Zugriff.")
+            }
+        }
+        Section {
+            if item.plan.isEmpty {
+                Text("Keine sicheren Änderungen für diese Auswahl.")
+            } else {
+                Button("Import bestätigen") { commit(item) }
+                    .frame(minHeight: 44)
+                    .disabled(!encrypted)
+                    .accessibilityIdentifier("learning.transfer.confirm")
+            }
+            Button("Abbrechen", role: .cancel) { selection = nil }
+                .frame(minHeight: 44)
+        } footer: {
+            if encrypted {
+                Text("Vor jeder Änderung wird eine verschlüsselte lokale Sicherheitskopie angelegt. Die Rücknahme benötigt den aktuellen Sicherungsschlüssel.")
+            } else {
+                Text("Aktiviere die Verschlüsselung der Datensicherung, bevor du importierst oder einen Import rückgängig machst.")
+            }
+        }
+    }
+
+    @ViewBuilder private func externalPreview(_ input: LearningImportPreview, item: Selection) -> some View {
         let plan = item.plan
         Section("Vorschau") {
             Text(verbatim: item.url.lastPathComponent).font(.headline)
@@ -144,22 +228,8 @@ struct LearningTransferView: View {
             Text("Neue Karten: \(plan.addedCards) · Aktualisiert: \(plan.updatedCards) · Übersprungen: \(plan.skippedCards)")
             Text("Neue Notizen: \(plan.batch.notes.count - plan.batch.priorNotes.count) · Aktualisiert: \(plan.batch.priorNotes.count) · Übersprungen: \(plan.skippedNotes)")
             Text("Neue Ordner: \(plan.batch.folders.count) · Neue Stapel: \(plan.batch.decks.count) · Anhänge: \(plan.batch.media.count)")
-            if plan.isEmpty {
-                Text("Keine sicheren Änderungen für diese Auswahl.")
-            } else {
-                Button("Import bestätigen") { commit(item) }
-                    .frame(minHeight: 44)
-                    .disabled(!encrypted)
-                    .accessibilityIdentifier("learning.transfer.confirm")
-            }
         } header: {
             Text("Konflikte: \(plan.conflicts)")
-        } footer: {
-            if encrypted {
-                Text("Vor jeder Änderung wird eine verschlüsselte lokale Sicherheitskopie angelegt. Die Rücknahme benötigt den aktuellen Sicherungsschlüssel.")
-            } else {
-                Text("Aktiviere die Verschlüsselung der Datensicherung, bevor du importierst oder einen Import rückgängig machst.")
-            }
         }
     }
 
@@ -205,6 +275,7 @@ struct LearningTransferView: View {
         message = nil
         action = value
         if value != .report { selection = nil; policy = .skip }
+        if value != .export { exporting = nil }
         picking = true
     }
 
@@ -213,21 +284,31 @@ struct LearningTransferView: View {
         request = id
         Task {
             let result = await Task.detached(priority: .userInitiated) {
-                Result { try LearningTransferFiles.preview(url, folder: folder) }
+                Result { try LearningTransferFiles.selection(url, folder: folder) }
             }.value
             guard request == id, enabled else { return }
             request = nil
             do {
-                let source = try result.get()
-                selection = Selection(url: url, folder: folder, source: source, plan: try transfer.preview(source, policy: policy))
+                switch try result.get() {
+                case .external(let source):
+                    selection = Selection(url: url, folder: folder, source: source, plan: try transfer.preview(source, policy: policy))
+                case .standalone(let package, let digest):
+                    let plan = try transfer.preview(package, digest: digest)
+                    let reviews = try plan.batch.cards.reduce(0) { count, row in
+                        count + (try JSONDecoder().decode(RecallCardBackup.Content.self, from: row.content)).reviews.count
+                    }
+                    selection = Selection(url: url, folder: folder, source: nil, plan: plan,
+                                          excluded: package.excluded, reviews: reviews)
+                }
             } catch { failure = describe(error) }
         }
     }
 
     private func replan(_ item: Selection) {
+        guard let source = item.source else { return }
         do {
-            selection = Selection(url: item.url, folder: item.folder, source: item.source,
-                                  plan: try transfer.preview(item.source, policy: policy))
+            selection = Selection(url: item.url, folder: item.folder, source: source,
+                                  plan: try transfer.preview(source, policy: policy))
         } catch { selection = nil; failure = describe(error) }
     }
 
@@ -254,7 +335,8 @@ struct LearningTransferView: View {
     }
 
     private func invalidate() {
-        guard selection != nil else { return }
+        guard selection != nil || exporting != nil else { return }
+        exporting = nil
         selection = nil
         failure = recallMessage(RecallStore.Failure.changed)
     }
@@ -265,6 +347,7 @@ struct LearningTransferView: View {
     }
 
     private func undo(_ entry: LearningTransfer.Entry) {
+        exporting = nil
         selection = nil
         message = nil
         do {
@@ -277,6 +360,11 @@ struct LearningTransferView: View {
 
     private func describe(_ error: Error) -> String {
         switch error {
+        case LearningPackage.Failure.unsupportedVersion, RecallArchive.Failure.unsupportedVersion,
+             StudyGoalArchive.Failure.unsupportedVersion:
+            String(localized: "Diese Archivversion wird nicht unterstützt.")
+        case is LearningPackage.Failure, is StudyGoalArchive.Failure, is DecodingError:
+            String(localized: "Das Lernarchiv ist unvollständig, verändert oder nicht gültig. Verwende die unveränderte Exportdatei.")
         case LearningTransfer.Failure.encryption, is BackupCrypto.CryptoError:
             String(localized: "Der passende Sicherungsschlüssel fehlt oder die verschlüsselte Datei ist beschädigt.")
         case LearningTransfer.Failure.safetyCopy:

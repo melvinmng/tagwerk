@@ -7569,12 +7569,12 @@
         }
       }
     },
-    "Aktiviere Notizen und Lernkarten, um Lerninhalte zu importieren.": {
+    "Aktiviere Notizen und Lernkarten, um Lerninhalte zu übertragen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enable Notes and Flashcards to import learning materials."
+            "value": "Enable Notes and Flashcards to transfer learning materials."
           }
         }
       }
@@ -13773,6 +13773,16 @@
         }
       }
     },
+    "Bestehende Einträge bleiben unverändert. Verknüpfungen zu Büchern und Kalendern benötigen weiterhin Zugriff.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Existing entries stay unchanged. Book and calendar links still require access."
+          }
+        }
+      }
+    },
     "Bestätigen": {
       "localizations": {
         "en": {
@@ -13869,6 +13879,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep your password in a safe place. Tagwerk does not know it and cannot reset it."
+          }
+        }
+      }
+    },
+    "Bewahre die Datei für den Rückimport unverändert auf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep the file unchanged for reimport."
           }
         }
       }
@@ -16183,6 +16203,16 @@
         }
       }
     },
+    "Das Lernarchiv ist unvollständig, verändert oder nicht gültig. Verwende die unveränderte Exportdatei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The learning archive is incomplete, modified or invalid. Use the original export file."
+          }
+        }
+      }
+    },
     "Das Nachfassdatum ist erreicht: Die Aufgabe steht unter „Nachfassen“.": {
       "localizations": {
         "en": {
@@ -16639,16 +16669,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Files are only kept with notes and recipes."
-          }
-        }
-      }
-    },
-    "Dateien, Ordner, Medien und Importverlauf. Für Tagwerk-Archive und einfachen Text verwende die Auswahl unten.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Files, folders, media and import history. Use the options below for Tagwerk archives and plain text."
           }
         }
       }
@@ -24497,6 +24517,16 @@
         }
       }
     },
+    "Enthält Lernordner, zugehörige Notizen, Anhänge, Bildabdeckungen, Stapel, Karten, Bewertungen und freigegebene Prüfungsziele. Buchdateien bleiben in der Bibliothek.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Includes study folders, related notes, attachments, image masks, decks, cards, ratings and eligible exam goals. Book files stay in the library."
+          }
+        }
+      }
+    },
     "Entpacke die ZIP-Datei in der Dateien-App (Tipp auf die Datei). Tagwerk liest keine ZIP-Datei selbst.": {
       "localizations": {
         "en": {
@@ -30361,6 +30391,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Protected PDFs aren't supported."
+          }
+        }
+      }
+    },
+    "Geschützte oder nicht verfügbare Inhalte wurden ausgelassen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected or unavailable content was omitted."
           }
         }
       }
@@ -39468,6 +39508,16 @@
         }
       }
     },
+    "Lernarchiv und Dateiimport": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learning archive and file import"
+          }
+        }
+      }
+    },
     "Lerneinheit": {
       "localizations": {
         "en": {
@@ -39538,12 +39588,12 @@
         }
       }
     },
-    "Lerninhalte importieren": {
+    "Lerninhalte übertragen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import learning materials"
+            "value": "Transfer learning materials"
           }
         }
       }
@@ -44555,6 +44605,16 @@
         }
       }
     },
+    "Neue Notizen: %lld · Neue Karten: %lld · Bewertungen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New notes: %lld · New cards: %lld · Ratings: %lld"
+          }
+        }
+      }
+    },
     "Neue Ordner: %lld · Neue Stapel: %lld · Anhänge: %lld": {
       "localizations": {
         "en": {
@@ -44571,6 +44631,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New person"
+          }
+        }
+      }
+    },
+    "Neue Prüfungsziele: %lld · Identische Einträge übersprungen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New exam goals: %lld · Identical entries skipped: %lld"
           }
         }
       }
@@ -48489,6 +48559,16 @@
         }
       }
     },
+    "Ordner: %lld · Notizen: %lld · Anhänge: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folders: %lld · Notes: %lld · Attachments: %lld"
+          }
+        }
+      }
+    },
     "Organisation": {
       "localizations": {
         "en": {
@@ -50599,6 +50679,16 @@
         }
       }
     },
+    "Prüfungsziele: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam goals: %lld"
+          }
+        }
+      }
+    },
     "Puffer": {
       "localizations": {
         "en": {
@@ -51241,26 +51331,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usually at %@"
-          }
-        }
-      }
-    },
-    "RemNote (.rem, JSON), Markdown (.md, Ordner, ZIP) oder Anki (.apkg). Medien werden nur aus der Auswahl gelesen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RemNote (.rem, JSON), Markdown (.md, folder, ZIP) or Anki (.apkg). Media are read only from your selection."
-          }
-        }
-      }
-    },
-    "RemNote, Markdown oder Anki importieren": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import RemNote, Markdown or Anki"
           }
         }
       }
@@ -57009,6 +57079,26 @@
         }
       }
     },
+    "Tagwerk-Lernarchiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk learning archive"
+          }
+        }
+      }
+    },
+    "Tagwerk-Lernarchiv (JSON, Markdown oder CSV), RemNote, Markdown-Ordner, ZIP oder Anki. Medien werden nur aus der Auswahl gelesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk learning archive (JSON, Markdown or CSV), RemNote, Markdown folder, ZIP or Anki. Only media in the selection will be read."
+          }
+        }
+      }
+    },
     "Tagwerk-Mitteilungen": {
       "localizations": {
         "en": {
@@ -60280,6 +60370,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Full text of the requested notes"
+          }
+        }
+      }
+    },
+    "Vollständiges Lernarchiv mit Medien übertragen oder RemNote, Markdown und Anki importieren. Die Auswahl unten überträgt nur Karten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer a complete learning archive with media or import RemNote, Markdown and Anki. The options below transfer cards only."
           }
         }
       }
