@@ -24,9 +24,7 @@ struct MealSheet: View {
 
     @State private var phase: Phase = .input
     @State private var text = ""
-    @State private var photo: UIImage?
-    @State private var photoJPEG: Data?
-    @State private var pickerItem: PhotosPickerItem?
+    @State private var selection = MealPhotoSelection<MealPhoto>()
     @State private var showsCamera = false
     @State private var showsConsent = false
     @State private var errorText: String?
@@ -41,6 +39,7 @@ struct MealSheet: View {
     @State private var editingItem: EditedItem?
     @State private var prepared = false
     @State private var saving = false
+    @State private var showsConflict = false
     @State private var itemUndoID: UUID?
     @State private var voice: VoiceInputModel?
     /// The items with their marks and the follow-up about them (plan ki-vorschlaege-anpassen, task D1).
@@ -50,6 +49,8 @@ struct MealSheet: View {
     @FocusState private var textFocused: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    private var photo: UIImage? { selection.photo?.preview }
+    private var photoJPEG: Data? { selection.photo?.jpeg }
     private var isSignedIn: Bool { environment.ai.isSignedIn }
     /// Keep a diary copy on today's date even if the user goes back to the input form to estimate it again.
     private var entryDate: Date { copyForToday == nil ? model.entryDate : model.currentDate }
@@ -82,16 +83,28 @@ struct MealSheet: View {
                             saving = true
                             let meal = draft.value
                             let estimatedAt = draft.estimatedAt
-                            let isNew = existing == nil
-                            Task { await model.saveMeal(meal, estimatedAt: estimatedAt, isNew: isNew) }
-                            dismiss()
+                            let original = draft.original
+                            Task {
+                                if await model.saveMeal(meal, estimatedAt: estimatedAt, original: original) {
+                                    dismiss()
+                                } else {
+                                    saving = false
+                                    showsConflict = true
+                                }
+                            }
                         }
                         .disabled(!draft.canSave || saving)
                     }
                 }
             }
             .onAppear(perform: prepare)
-            .interactiveDismissDisabled(needsDiscardConfirmation)
+            .disabled(saving)
+            .interactiveDismissDisabled(needsDiscardConfirmation || saving)
+            .alert("Mahlzeit nicht gesichert", isPresented: $showsConflict) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Die Mahlzeit wurde inzwischen geändert oder gelöscht. Dein Entwurf bleibt offen. Öffne die Mahlzeit erneut, falls sie noch vorhanden ist.")
+            }
             .alert("Änderungen an der Mahlzeit verwerfen?", isPresented: $showsDiscardConfirmation) {
                 Button("Verwerfen", role: .destructive) { cancel() }
                 Button("Weiter bearbeiten", role: .cancel) {}
@@ -108,7 +121,10 @@ struct MealSheet: View {
             .fullScreenCover(isPresented: $showsCamera) {
                 CameraPicker { image in
                     showsCamera = false
-                    if let image { setPhoto(image) }
+                    if let image {
+                        errorText = nil
+                        selection.load { MealPhoto(image) }
+                    }
                 }
                 .ignoresSafeArea()
             }
@@ -128,15 +144,6 @@ struct MealSheet: View {
                     }
                 }, visibleNutrients: model.settings.visibleNutrients)
             }
-            .onChange(of: pickerItem) { _, item in
-                guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                        setPhoto(image)
-                    }
-                    pickerItem = nil
-                }
-            }
         }
         .undoCapsuleHost(.sheet)
         .onDisappear {
@@ -152,7 +159,7 @@ struct MealSheet: View {
                 if let voice { VoiceNoticeRow(voice: voice) }
                 if let voice, voice.isRecording {
                     // ↑ estimates right away when signed in; a tap on the text only fills the field.
-                    VoiceRecordingBar(voice: voice, compact: true, canSend: isSignedIn)
+                    VoiceRecordingBar(voice: voice, compact: true, canSend: isSignedIn && selection.canEstimate(hasText: true))
                 } else {
                     let layout = isSignedIn || typeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
@@ -179,29 +186,17 @@ struct MealSheet: View {
                                         .buttonStyle(.borderless)
                                         .accessibilityLabel("Foto aufnehmen")
                                 }
-                                PhotosPicker(selection: $pickerItem, matching: .images) { Image(systemName: "photo").minimumTapTarget() }
+                                PhotosPicker(selection: photoPicker, matching: .images) { Image(systemName: "photo").minimumTapTarget() }
                                     .buttonStyle(.borderless)
                                     .accessibilityLabel("Foto auswählen")
                             }
                         }
                         .foregroundStyle(.tint)
+                        .disabled(phase == .estimating)
                     }
                 }
-                if let photo {
-                    HStack {
-                        Image(uiImage: photo).resizable().scaledToFill().frame(width: 64, height: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                        Spacer()
-                        Button {
-                            self.photo = nil
-                            photoJPEG = nil
-                        } label: {
-                            Label("Foto entfernen", systemImage: "xmark.circle.fill").minimumTapTarget()
-                        }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.secondaryText)
-                    }
-                }
+                photoRow
+                    .disabled(phase == .estimating)
             } footer: {
                 if photo != nil {
                     Text("Das Foto wird verkleinert und ohne Ortsangabe gesendet und nicht in Tagwerk gespeichert.")
@@ -284,7 +279,7 @@ struct MealSheet: View {
     }
 
     private var hasInput: Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || photoJPEG != nil
+        selection.canEstimate(hasText: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     /// The switch between earlier meals and "Meine Lebensmittel", and the list that goes with it.
@@ -412,7 +407,7 @@ struct MealSheet: View {
 
     private var provenance: String {
         var lines: [String] = []
-        if let estimatedAt = existing.flatMap({ model.estimatedAt(meal: $0.id) }) {
+        if let estimatedAt = draft.estimatedAt {
             let date = CaptureText.date(PlanDay(date: estimatedAt, calendar: model.calendar), calendar: model.calendar)
             let time = CaptureText.time(estimatedAt, calendar: model.calendar)
             lines.append(String(localized: "Geschätzt von ChatGPT am \(date) um \(time)."))
@@ -608,6 +603,7 @@ struct MealSheet: View {
     // MARK: Actions
 
     private func cancel() {
+        selection.remove()
         estimateTask?.cancel()
         followUpTask?.cancel()
         dismiss()
@@ -627,13 +623,55 @@ struct MealSheet: View {
         }
     }
 
-    private func setPhoto(_ image: UIImage) {
-        photoJPEG = ImageDownscaler.jpeg(from: image)
-        photo = photoJPEG.flatMap(UIImage.init(data:))
-        errorText = nil
+    // Consume each pick immediately so the same asset can be selected again after a failure.
+    private var photoPicker: Binding<PhotosPickerItem?> {
+        Binding(get: { nil }, set: { item in
+            guard let item, phase == .input else { return }
+            errorText = nil
+            selection.load {
+                guard let data = try await item.loadTransferable(type: Data.self),
+                      !Task.isCancelled, let image = UIImage(data: data) else { return nil }
+                return MealPhoto(image)
+            }
+        })
+    }
+
+    @ViewBuilder
+    private var photoRow: some View {
+        switch selection.state {
+        case .empty:
+            EmptyView()
+        case .loading:
+            ProgressView("Foto wird geladen …")
+            removePhotoButton
+        case .failed:
+            Text("Das Foto konnte nicht geladen werden. Wähle es erneut aus oder entferne es.")
+                .foregroundStyle(.orangeText).font(.subheadline)
+            PhotosPicker(selection: photoPicker, matching: .images) {
+                Label("Foto erneut auswählen", systemImage: "photo").minimumTapTarget()
+            }
+            .buttonStyle(.borderless)
+            removePhotoButton
+        case .ready(let photo):
+            HStack {
+                Image(uiImage: photo.preview).resizable().scaledToFill().frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                Spacer()
+                removePhotoButton
+            }
+        }
+    }
+
+    private var removePhotoButton: some View {
+        Button { selection.remove() } label: {
+            Label("Foto entfernen", systemImage: "xmark.circle.fill").minimumTapTarget()
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondaryText)
     }
 
     private func requestEstimate() {
+        guard phase == .input, hasInput else { return }
         if environment.settings.mealEstimationConsent {
             startEstimate()
         } else {
@@ -642,6 +680,7 @@ struct MealSheet: View {
     }
 
     private func startEstimate() {
+        guard phase == .input, hasInput else { return }
         errorText = nil
         phase = .estimating
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -706,6 +745,17 @@ struct MealSheet: View {
 
 }
 
+private struct MealPhoto {
+    let jpeg: Data
+    let preview: UIImage
+
+    @MainActor init?(_ image: UIImage) {
+        guard let jpeg = ImageDownscaler.jpeg(from: image), let preview = UIImage(data: jpeg) else { return nil }
+        self.jpeg = jpeg
+        self.preview = preview
+    }
+}
+
 // MARK: - Draft
 
 /// The editable meal of the sheet.
@@ -722,6 +772,8 @@ struct MealDraft {
 
     /// Copies, estimates and selected foods already contain unsaved input when the editor opens.
     private var baseline: MealValue?
+    /// Only edits have a stored original. A blank manual form also has a discard baseline.
+    private(set) var original: MealValue?
 
     var hasUnsavedChanges: Bool {
         guard let baseline else { return true }
@@ -753,6 +805,7 @@ struct MealDraft {
                   estimatedAt: estimatedAt)
         id = meal.id
         baseline = meal
+        original = meal
     }
 
     /// A new entry starts with fresh identities and no estimate timestamp of its own.

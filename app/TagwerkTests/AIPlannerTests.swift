@@ -683,7 +683,7 @@ struct AIPlannerTests {
     @Test func overdueRecurringP1_isPlannedWithItsEffort() async throws {
         let access = FakeAccessStore()
         access.openRecords = [ReminderRecord(id: "blumen", title: "Blumen gießen", notes: nil, due: DueDate(year: 2026, month: 11, day: 15),
-                                             ekPriority: 1, isCompleted: false, listID: "l", lastModified: nil,
+                                             ekPriority: 1, isCompleted: false, listID: "reminders", lastModified: nil,
                                              recurrence: Recurrence(rule: .daily(interval: 3), start: PlanDay(year: 2026, month: 11, day: 15),
                                                                     end: nil, count: nil))]
         access.accessState = .fullAccess
@@ -1076,7 +1076,7 @@ extension AIPlannerTests {
         let reminderStore = FakeAccessStore()
         reminderStore.accessState = .fullAccess
         reminderStore.openRecords = [ReminderRecord(id: "k", title: "Training", notes: nil, due: DueDate(year: 2026, month: 11, day: 19),
-                                                    ekPriority: 0, isCompleted: false, listID: "l", lastModified: nil,
+                                                    ekPriority: 0, isCompleted: false, listID: "reminders", lastModified: nil,
                                                     recurrence: Recurrence(rule: .daily(interval: 1), start: today, end: nil, count: nil))]
         await taskList.register(FakeTaskProvider(source: .reminders,
                                                  tasks: [makeTask("k", source: .reminders, due: DueDate(year: 2026, month: 11, day: 19))]))

@@ -8,7 +8,8 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         let clock = name.contains("TimeBlock") || name.contains("AvailableProjectAndType") ? Self.morningClockArguments : []
         let noDueField = name.contains("NoDueField") ? ["-TagwerkUITestJiraNoDueField"] : []
         let failure = name.contains("FailedComment") ? ["-TagwerkUITestGitHubCommentFailure"] : []
-        return jira + github + clock + noDueField + failure
+        let stages = name.contains("GitHubOnlyProject") ? ["-TagwerkUITestGitHubStages"] : []
+        return jira + github + clock + noDueField + failure + stages
     }
 
     private var jiraRow: XCUIElement { app.buttons[AccessibilityID.Tasks.row("Beispielvorgang")].firstMatch }
@@ -265,13 +266,45 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
     }
 
-    func testGitHubOnlyKeepsTheIssueEditorAndCompletionSwitch() {
+    func testGitHubOnlyProjectLongPressDraft() {
+        openRemote()
+        scrollClearOfTabBar(githubRow).press(forDuration: 1)
+        XCTAssertTrue(onScreen(label: "Zuweisen").isEnabled)
+        XCTAssertTrue(onScreen(label: "Als erledigt schließen").isEnabled)
+        onScreen(label: "Als nicht geplant schließen").tap()
+        let state = app.descendants(matching: .any)["github.issue.state"].firstMatch
+        XCTAssertTrue(state.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue((state.value as? String ?? "").contains("nicht geplant") || state.label.contains("nicht geplant"))
+        tapButton("Abbrechen")
+        XCTAssertTrue(githubRow.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testGitHubOnlyProjectDetailActions() {
         openRemote()
         XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(service.exists)
         XCTAssertFalse(jiraRow.exists)
         githubRow.tap()
-        XCTAssertTrue(app.switches["Erledigt"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+        let actions = app.buttons["github.issue.actions"].firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: Self.timeout))
+        actions.tap()
+        XCTAssertTrue(onScreen(label: "Zuweisen").isEnabled)
+        XCTAssertTrue(onScreen(label: "Erledigt in Beispiel-Projekt").isEnabled)
+        onScreen(label: "Beispiel-Projekt").tap()
+        onScreen(label: "Review").tap()
+        tapButton("Sichern")
+        waitUntilGone(actions)
+        githubRow.tap()
+        let state = app.descendants(matching: .any)["github.issue.state"].firstMatch
+        scrollTo(state)
+        let project = app.descendants(matching: .any)["github.project.status.PVT_demo_tagwerk"].firstMatch
+        scrollTo(project)
+        XCTAssertTrue((project.value as? String ?? "").contains("Review") || project.label.contains("Review"))
+        state.tap()
+        XCTAssertTrue(onScreen(label: "Als erledigt schließen").isEnabled)
+        onScreen(label: "Als nicht geplant schließen").tap()
+        tapButton("Sichern")
+        waitUntilGone(githubRow)
         XCTAssertFalse(app.descendants(matching: .any)["jira.workflow"].firstMatch.exists)
     }
 
@@ -292,11 +325,17 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         XCTAssertFalse(githubRow.exists)
     }
 
+    private func verifyMixedRows() {
+        // The list creates further issues lazily below the project and inbox links.
+        dragUntilClearOfBars(jiraRow, towardsTopWhileAbsent: false, what: "Jira issue")
+        dragUntilClearOfBars(githubRow, towardsTopWhileAbsent: false, what: "GitHub issue")
+        dragUntilClearOfBars(service, towardsTopWhileAbsent: true, what: "Service filter")
+    }
+
     func testMixedSourcesCanBeFilteredSeparately() throws {
         openRemote()
         XCTAssertTrue(service.fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
+        verifyMixedRows()
         try Self.exportLayout(app, screen: "Remote › Beide Dienste")
         service.tap()
         tapButton("Jira")
@@ -306,17 +345,16 @@ final class JiraRemoteUITests: ProjectBoardUITestCase {
         service.tap()
         tapButton("GitHub")
         waitUntilGone(jiraRow)
-        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(githubRow, towardsTopWhileAbsent: false, what: "Filtered GitHub issue")
+        dragUntilClearOfBars(service, towardsTopWhileAbsent: true, what: "Service filter")
         service.tap()
         tapButton("Beide Dienste")
-        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(githubRow.exists)
+        verifyMixedRows()
     }
 
     func testMixedBulkDueMenuShowsEligibleCountBeforeChoosingADate() {
         openRemote()
-        XCTAssertTrue(jiraRow.fastWaitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(githubRow.fastWaitForExistence(timeout: Self.timeout))
+        verifyMixedRows()
         tapButton("Auswählen")
         let summary = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
         scrollClearOfTabBar(jiraRow, above: summary).tap()

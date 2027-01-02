@@ -40,6 +40,22 @@ struct LinkResolverTests {
         #expect(links.isEmpty)
     }
 
+    @Test func qualifiedMeetingLinksRespectTheRepositoryAndRejectAmbiguousActions() {
+        let first = issue("alpha", number: 12)
+        var second = issue("beta", number: 12)
+        second.url = URL(string: "https://example.invalid/beta/server/issues/12")
+        let qualified = event("meeting", "Review BETA/server#12")
+        #expect(resolveLinks(events: [qualified], tasks: [first], manual: [:]).isEmpty)
+        let tasks = [first, second]
+        #expect(resolveLinks(events: [qualified], tasks: tasks, manual: [:]).map(\.taskID) == [second.id])
+        for title in ["Review beispiel/app#12 beta/server#12", "Review #12 and #13", "Review beta/server#12 APP-1"] {
+            var jira = makeItem("Item", source: .jira)
+            jira.url = URL(string: "https://example.invalid/browse/APP-1")
+            #expect(resolveLinks(events: [event("meeting", title)], tasks: [second, jira], manual: [:]).isEmpty)
+        }
+        #expect(resolveLinks(events: [qualified], tasks: tasks, manual: ["meeting": first.id]).map(\.taskID) == [first.id])
+    }
+
     @Test func resolve_exactReminderTitle() {
         let reminder = makeItem("Kapitel 2  gliedern", source: .reminders)
         let links = resolveLinks(events: [event("e", "kapitel 2 gliedern")], tasks: [reminder], manual: [:])

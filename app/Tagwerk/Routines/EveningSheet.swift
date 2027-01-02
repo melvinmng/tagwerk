@@ -8,6 +8,8 @@ struct EveningSheet: View {
     let day: PlanDay
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var reading: ReadingBook?
+    @State private var excerpt: BookExcerpt?
     @State private var review: RoutinesModel.DayReview?
     @State private var note: NoteFieldModel
     /// The sheets and clean-up of the field hang on the stack below, not on its rows.
@@ -120,9 +122,10 @@ struct EveningSheet: View {
                 }
 
                 if environment.modules.isEnabled(.books), environment.settings.booksInEvening,
-                   day == model.eveningDay, let book = environment.books.active,
-                   book.due(day) || book.position.action == day {
-                    BookSession(book: book, day: day)
+                   day == model.eveningDay {
+                    ForEach(environment.books.sessions(on: day)) { book in
+                        BookSession(book: book, day: day, reading: $reading, excerpt: $excerpt)
+                    }
                 }
 
                 // Sundays: the weekly planning is one tap away (it contains the reflection).
@@ -187,6 +190,8 @@ struct EveningSheet: View {
                 review = await model.addingClosedIssues(to: local, day: day) { review = $0 }
             }
             .noteFieldSheets(model: note, session: noteSession)
+            .sheet(item: $excerpt) { BookSummary(excerpt: $0) }
+            .sheet(item: $reading) { BookReader(book: $0, day: day) }
             .sheet(item: $journalSheet) { target in NoteEditorSheet(noteID: target.id) }
             .sheet(isPresented: $isStartingBibleStudy) {
                 BibleStudyStartSheet(store: environment.notes) { noteID in bibleSheet = JournalSheetTarget(id: noteID) }
@@ -245,7 +250,7 @@ struct EveningSheet: View {
                         Button("Rückgängig") { undoLeftover(report) }.buttonStyle(.borderless)
                     }
                 }
-                ForEach(report.unplacedTasks) { task in unplacedRow(task) }
+                ForEach(report.unplacedTasks) { task in unplacedRow(task).groupedListRow() }
             }
         }
     }

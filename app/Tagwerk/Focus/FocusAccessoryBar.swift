@@ -41,7 +41,12 @@ struct FocusAccessoryBar: View {
             }
             .frame(width: 26, height: 26)
             if !isCompact {
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                // The system accessory has a fixed height. Keep the clock and action
+                // visible when only the accessibility label can fit the full title.
+                ViewThatFits(in: .horizontal) {
+                    Text(title).font(.subheadline.weight(.semibold)).fixedSize()
+                    Color.clear.frame(width: 0, height: 0)
+                }
                 Spacer(minLength: 8)
             }
             Text(verbatim: timer.clock ?? FocusTimerText.phaseName(.finished))

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import TagwerkCore
 
 /// Builds a consistent view of the local store. A failed fetch must never look like a deletion.
 /// Incoming changes are applied in one save, leaving unrelated models and their identities alone.
@@ -14,8 +15,12 @@ final class CloudLocalStore {
     private let context: ModelContext
     private let settings: AppSettings
     private let attachments: NoteAttachmentStore
+    let focusProfiles: FocusProfileStore
+    private var lastProfiles: FocusProfileCatalog?
     private let preferences = CloudPreferences()
     private let canProtect: () -> Bool
+    private let decisionsChanged: () -> Void
+    private let requireSleepHistory: () throws -> Void
     private let encoder = JSONEncoder()
     private var adapters: [String: TableAdapter] = [:]
     private var cachedTableRows: [String: CloudRows] = [:]
@@ -26,6 +31,8 @@ final class CloudLocalStore {
     private var fileVersions: [URL: (date: Date, size: Int, digest: Data)] = [:]
 
     /// When change tracking is enabled (via `CloudSync.observe`), only dirty tables are re-fetched on `read()`.
+    // Only valid during our own synchronous save when didSave omits identifiers.
+    private(set) var savingEntityNames: Set<String>?
     private var tracksChanges = false
     private var dirtyAll = true
     private var dirtyPreferences = true
@@ -35,19 +42,27 @@ final class CloudLocalStore {
     /// Diagnostic counters for tests verifying incremental reads.
     private(set) var tableFetchCount = 0
 
-    init(context: ModelContext, settings: AppSettings, attachments: NoteAttachmentStore, canProtect: @escaping () -> Bool) {
+    init(context: ModelContext, settings: AppSettings, attachments: NoteAttachmentStore,
+         decisionsChanged: @escaping () -> Void = {},
+         focusProfiles: FocusProfileStore = FocusProfileStore(),
+         requireSleepHistory: @escaping () throws -> Void = {}, canProtect: @escaping () -> Bool) {
         self.context = context
         self.settings = settings
         self.attachments = attachments
         self.canProtect = canProtect
+        self.decisionsChanged = decisionsChanged
+        self.focusProfiles = focusProfiles
+        self.requireSleepHistory = requireSleepHistory
         encoder.outputFormatting = .sortedKeys
         registerTables()
     }
 
-    var modelNames: Set<String> { Set(adapters.keys).union(["NoteAttachmentRecord", "AppSettings"]) }
+    /// SwiftData entities only. The profile catalog has its own atomic file.
+    var modelNames: Set<String> { Set(adapters.keys).union(["NoteAttachmentRecord", "AppSettings", ExperimentBackup.dayModelName]) }
 
     var hasPendingLocalChanges: Bool {
         !tracksChanges || dirtyAll || dirtyPreferences || dirtyFiles || !dirtyTables.isEmpty || context.hasChanges
+            || focusProfiles.unreadable || (try? focusProfiles.portableCatalog()) != lastProfiles
     }
 
     func enableChangeTracking() {
@@ -72,6 +87,9 @@ final class CloudLocalStore {
             } else if name == "NoteAttachmentRecord" {
                 dirtyFiles = true
                 affected = true
+            } else if name == ExperimentBackup.dayModelName {
+                dirtyTables.insert(ExperimentBackup.modelName)
+                affected = true
             } else if adapters[name] != nil {
                 dirtyTables.insert(name)
                 affected = true
@@ -91,13 +109,19 @@ final class CloudLocalStore {
     }
 
     func read(forceFullRefresh: Bool = false) throws -> CloudRows {
+        do { try requireSleepHistory() } catch { throw CloudFailure.invalidData }
+        let profiles: FocusProfileCatalog?
+        do { profiles = try focusProfiles.portableCatalog() }
+        catch { throw CloudFailure.invalidData }
         if context.hasChanges {
             let pending = pendingEntityNames()
             if pending.isEmpty {
                 markAllDirty()
             } else {
                 markDirty(entityNames: pending)
+                savingEntityNames = pending
             }
+            defer { savingEntityNames = nil }
             try context.save()
         }
 
@@ -130,6 +154,10 @@ final class CloudLocalStore {
             combined.merge(tableRows) { _, value in value }
         }
         combined.merge(cachedFileRows) { _, value in value }
+        if let profiles {
+            combined.merge(try FocusProfileCloud.rows(for: profiles)) { _, value in value }
+        }
+        lastProfiles = profiles
         rows = combined
         return combined
     }
@@ -175,6 +203,7 @@ final class CloudLocalStore {
         register(FinancePlannedItemBackup.self) { $0.id.uuidString }
         register(FinanceGoalBackup.self) { $0.id.uuidString }
         register(FinanceCalculationBackup.self) { $0.id.uuidString }
+        register(CounterRow.self) { $0.id.uuidString }
         register(HabitBackup.self) { $0.id.uuidString }
         register(HabitCheckBackup.self) { "\($0.habitID)/\($0.year)-\($0.month)-\($0.day)" }
         register(RoutineDayBackup.self) { $0.dayKey }
@@ -185,6 +214,176 @@ final class CloudLocalStore {
         register(WeekReflectionBackup.self) { $0.weekKey }
         register(TaskActivityBackup.self) { $0.id.uuidString }
         register(TaskLoadBackup.self) { $0.taskKey }
+        register(RecallDeckBackup.self) { $0.id.uuidString }
+        register(RecallCardBackup.self) { $0.id.uuidString }
+        registerDecisions()
+        registerSleepHistory()
+        registerStudyGoals()
+        registerPlaybooks()
+        registerExperiments()
+    }
+
+    private func registerExperiments() {
+        let name = ExperimentBackup.modelName
+        let read: () throws -> CloudRows = { [context, encoder] in
+            do {
+                var rows: CloudRows = [:]
+                for value in try ExperimentBackup.collect(in: context) {
+                    rows[name + "/" + value.id.uuidString] = try encoder.encode(value)
+                }
+                return rows
+            } catch { throw CloudFailure.invalidData }
+        }
+        adapters[name] = TableAdapter(modelName: name, read: read, apply: { [context] previous, incoming in
+            guard previous != incoming else { return }
+            // The experiment writer saves in a separate context, including during downloads.
+            guard try read() == previous else { throw CloudFailure.changed }
+            let values = try Self.experiments(from: incoming)
+            do { try ExperimentBackup.replace(values, in: context) }
+            catch { throw CloudFailure.invalidData }
+        })
+    }
+
+    /// Reject mismatched keys and detached day rows before publishing a merged snapshot.
+    static func experiments(from rows: CloudRows) throws -> [ExperimentBackup] {
+        let prefix = ExperimentBackup.modelName + "/"
+        let days = ExperimentBackup.dayModelName
+        guard rows[ExperimentBackup.modelName] == nil, rows[days] == nil else { throw CloudFailure.invalidData }
+        do {
+            let values = try rows.compactMap { key, data -> ExperimentBackup? in
+                guard !key.hasPrefix(days + "/") else { throw CloudFailure.invalidData }
+                guard key.hasPrefix(prefix) else { return nil }
+                let value = try JSONDecoder().decode(ExperimentBackup.self, from: data)
+                guard prefix + value.id.uuidString == key else { throw CloudFailure.invalidData }
+                return value
+            }
+            _ = try ExperimentBackup.validated(values)
+            return values
+        } catch ExperimentBackup.Failure.overlappingPlans {
+            throw CloudFailure.overlappingExperiments
+        } catch { throw CloudFailure.invalidData }
+    }
+
+    private func registerPlaybooks() {
+        let name = PlaybookBackup.modelName
+        let read: () throws -> CloudRows = { [context, encoder] in
+            var rows: CloudRows = [:]
+            do {
+                for value in try PlaybookBackup.collect(in: context) {
+                    rows[name + "/" + value.id.uuidString] = try encoder.encode(value)
+                }
+            } catch { throw CloudFailure.invalidData }
+            return rows
+        }
+        adapters[name] = TableAdapter(modelName: name, read: read, apply: { [context] previous, incoming in
+            guard previous != incoming else { return }
+            // A draft may have been committed in a separate context during a download.
+            guard try read() == previous else { throw CloudFailure.changed }
+            try PlaybookBackup.replace(Self.playbooks(from: incoming), in: context) { id in
+                let key = name + "/" + id.uuidString
+                return previous[key] != incoming[key]
+            }
+        })
+    }
+
+    /// Reject mismatched keys and unrecognized fields before republishing any remote bytes.
+    static func playbooks(from rows: CloudRows) throws -> [PlaybookBackup] {
+        let prefix = PlaybookBackup.modelName + "/"
+        guard rows[PlaybookBackup.modelName] == nil else { throw CloudFailure.invalidData }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let decoder = JSONDecoder()
+        return try rows.compactMap { key, data in
+            guard key.hasPrefix(prefix) else { return nil }
+            guard let value = try? decoder.decode(PlaybookBackup.self, from: data),
+                  prefix + value.id.uuidString == key,
+                  try encoder.encode(value) == data else { throw CloudFailure.invalidData }
+            return value
+        }
+    }
+
+    private func registerStudyGoals() {
+        let name = StudyGoalBackup.modelName
+        let read: () throws -> CloudRows = { [context] in
+            do {
+                let goals = try StudyGoalBackup.collect(in: context)
+                return Dictionary(uniqueKeysWithValues: goals.map { ($0.cloudKey, $0.payload) })
+            } catch StudyGoalArchive.Failure.unsupportedVersion {
+                throw CloudFailure.newerVersion
+            } catch { throw CloudFailure.invalidData }
+        }
+        adapters[name] = TableAdapter(modelName: name, read: read, apply: { [context] previous, incoming in
+            guard previous != incoming else { return }
+            // A review can be saved before the deferred didSave observer marks the table dirty.
+            guard try read() == previous else { throw CloudFailure.changed }
+            try StudyGoalBackup.replace(Self.studyGoals(from: incoming), in: context)
+        })
+    }
+
+    @discardableResult
+    static func studyGoals(from rows: CloudRows) throws -> [StudyGoalBackup] {
+        do { return try StudyGoalBackup.decodeRows(rows) }
+        catch StudyGoalArchive.Failure.unsupportedVersion { throw CloudFailure.newerVersion }
+        catch { throw CloudFailure.invalidData }
+    }
+
+    private func registerDecisions() {
+        let name = DecisionBackup.modelName
+        adapters[name] = TableAdapter(modelName: name, read: { [context, settings] in
+            do {
+                let current = try DecisionStorage(context: context, settings: settings)
+                return try DecisionCloud.rows(for: current.archive.records)
+            } catch DecisionStoreError.unsupportedVersion {
+                throw CloudFailure.newerVersion
+            } catch { throw CloudFailure.invalidData }
+        }, apply: { [context, settings] previous, incoming in
+            guard previous != incoming else { return }
+            let current = try DecisionStorage(context: context, settings: settings)
+            guard try DecisionCloud.rows(for: current.archive.records) == previous else { throw CloudFailure.changed }
+            try current.replace(with: DecisionCloud.records(in: incoming), in: context)
+        })
+    }
+
+    /// Check before a conditional publish as well as at the final local commit.
+    func requiresDecisionProtection(for merged: CloudRows) throws -> Bool {
+        let incoming = merged.contains { key, data in key.hasPrefix(DecisionCloud.prefix) && rows[key] != data }
+        if incoming && !canProtect() { throw CloudFailure.protectionRequired }
+        return incoming
+    }
+
+    private func registerSleepHistory() {
+        let name = SleepNightBackup.modelName
+        let read: () throws -> CloudRows = { [context, encoder] in
+            var rows: CloudRows = [:]
+            for value in try SleepNightBackup.collect(in: context) {
+                rows[name + "/" + value.night.id.uuidString] = try encoder.encode(value)
+            }
+            return rows
+        }
+        adapters[name] = TableAdapter(modelName: name, read: read, apply: { [context] previous, incoming in
+            guard previous != incoming else { return }
+            // A timer can end while the sync awaits a download, before its save
+            // notification invalidates the incremental cache.
+            guard try read() == previous else { throw CloudFailure.changed }
+            do {
+                let values = try Self.sleepNights(from: incoming)
+                try SleepNightBackup.replace(values, in: context)
+            } catch { throw CloudFailure.invalidData }
+        })
+    }
+
+    /// Check imported rows before a merge can republish them alongside unrelated local changes.
+    static func sleepNights(from rows: CloudRows) throws -> [SleepNightBackup] {
+        let prefix = SleepNightBackup.modelName + "/"
+        guard rows[SleepNightBackup.modelName] == nil else { throw CloudFailure.invalidData }
+        let values = try rows.compactMap { key, data -> SleepNightBackup? in
+            guard key.hasPrefix(prefix) else { return nil }
+            let value = try JSONDecoder().decode(SleepNightBackup.self, from: data)
+            guard prefix + value.night.id.uuidString == key else { throw CloudFailure.invalidData }
+            return value
+        }
+        do { try SleepNightBackup.validate(values) } catch { throw CloudFailure.invalidData }
+        return values
     }
 
     private func register<Value: BackupEntity>(_ type: Value.Type, include: @escaping (Value) -> Bool = { _ in true },
@@ -288,12 +487,36 @@ final class CloudLocalStore {
         return attachments.fileURL(for: record)
     }
 
+    /// SwiftData would upsert an imported history record over an open session with the same UUID.
+    func checkFocusHistory(in incoming: CloudRows) throws {
+        let prefix = FocusSessionBackup.modelName + "/"
+        let changes = incoming.filter { $0.key.hasPrefix(prefix) && rows[$0.key] != $0.value }
+        guard !changes.isEmpty else { return }
+        let open = try context.fetch(FetchDescriptor<FocusSessionRecord>(predicate: #Predicate { $0.outcomeRaw == nil }))
+        let reserved = Set(open.map(\.id))
+        for (key, data) in changes {
+            let session = try JSONDecoder().decode(FocusSessionBackup.self, from: data)
+            guard session.outcomeRaw != nil, key == prefix + session.id.uuidString, !reserved.contains(session.id),
+                  try encoder.encode(session) == data else { throw CloudFailure.invalidData }
+        }
+    }
+
     func apply(_ merged: CloudRows, downloads: [String: URL]) throws {
         guard rows != merged else { return }
+        guard try focusProfiles.portableCatalog() == lastProfiles else { throw CloudFailure.changed }
+        let previousProfiles = lastProfiles ?? FocusProfileCatalog()
+        let profiles = try FocusProfileCloud.catalog(in: merged, keepingOrderOf: previousProfiles)
+        try checkFocusHistory(in: merged)
+        _ = try RecallCloud.library(in: merged)
+        let protectDecisions = try requiresDecisionProtection(for: merged)
+        let changedDecisions = rows[DecisionCloud.preference] != merged[DecisionCloud.preference]
+            || protectDecisions || rows.keys.contains { $0.hasPrefix(DecisionCloud.prefix) && merged[$0] == nil }
         let groups = Dictionary(grouping: merged.keys) { String($0.prefix { $0 != "/" }) }
-        guard Set(groups.keys).subtracting(["settings", "NoteAttachmentRecord", "protection"]).isSubset(of: adapters.keys) else {
+        let separateGroups: Set<String> = ["settings", "NoteAttachmentRecord", "protection", FocusProfileCloud.modelName]
+        guard Set(groups.keys).subtracting(separateGroups).isSubset(of: adapters.keys) else {
             throw CloudFailure.newerVersion
         }
+        var undoProfiles: (@MainActor () throws -> Void)?
         var undo: [URL: Data] = [:]
         var created = Set<URL>()
         var obsolete = Set<URL>()
@@ -312,6 +535,7 @@ final class CloudLocalStore {
                 throw CloudFailure.protectionRequired
             }
             if lockedNotes || protectFolders { settings.noteLockEnabled = true }
+            if protectDecisions { settings.decisionLockEnabled = true }
             if protectFolders { settings.noteLockPrivateFolders = true }
             for (key, record) in fileRecords where rows[key] != merged[key] {
                 obsolete.insert(attachments.fileURL(for: record))
@@ -336,13 +560,24 @@ final class CloudLocalStore {
                 obsolete.remove(destination)
                 context.insert(record)
             }
+            if profiles != previousProfiles {
+                undoProfiles = try focusProfiles.replaceCatalog(profiles)
+            }
             try context.save()
         } catch {
             context.rollback()
+            markAllDirty()
             attachments.removeFiles(at: Array(created))
-            for (url, data) in undo { try data.write(to: url, options: [.atomic, .completeFileProtection]) }
+            var recoveryFailure: Error?
+            do { try undoProfiles?() } catch { recoveryFailure = error }
+            for (url, data) in undo {
+                do { try data.write(to: url, options: [.atomic, .completeFileProtection]) }
+                catch { recoveryFailure = error }
+            }
+            if let recoveryFailure { throw recoveryFailure }
             throw error
         }
+        if changedDecisions { decisionsChanged() }
         attachments.removeFiles(at: Array(obsolete))
         attachments.cloudFilesDidChange()
         markAllDirty()

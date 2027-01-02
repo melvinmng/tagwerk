@@ -34,13 +34,18 @@ AdviceUITests 280
 # Initial estimate for two override flows using the mean of 13 DayPlanner cases.
 DayOverrideUITests 100
 DayPlannerUITests 650
+# Estimate for the historical-duration preview and accessibility audit.
+DayPlannerHistoryUITests 60
 DayWaitingPreviewUITests 45
+# Initial estimate including entry through routines, weekly review and notification taps.
+DecisionReviewUITests 300
 AssistantBatchLayoutUITests 70
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
 AssistantCardUITests 200
 AssistantReviseAllUITests 70
-BackupUITests 145
+# Includes an estimated 70 seconds for the two focus profile coverage checks at AX5.
+BackupUITests 215
 BibleReadingPlanLargeTextUITests 250
 BibleReadingPlanProgressUITests 590
 BibleReadingPlanUITests 250
@@ -53,6 +58,8 @@ CaptureUITests 1295
 ChatDismissalUITests 75
 # All three consent dialogs, measured on xcode-27 in run 52265445441.
 ChatSharingUITests 195
+# Both counter flows in run 53156340191: 110.1 s and 52.8 s.
+CounterUITests 163
 EventReminderUITests 800
 # Estimate for opening the system editor from a read-only event and cancelling the draft.
 EventTemplateUITests 90
@@ -92,6 +99,8 @@ PersonalExperimentsUITests 259
 # Day controls: 146.5 s in 52346934118 and 219 s at the year boundary in 52353317033.
 PlanDayControlsUITests 225
 PlanUITests 355
+# Initial estimate for the template round trip and English accessibility audit.
+PlaybookUITests 125
 # Estimate for the two drawer scenarios based on the PlanUITests average, pending runner timings.
 UnplannedDayChoicesUITests 80
 # Estimate for two identifier searches based on the adjacent drawer coverage.
@@ -100,6 +109,8 @@ ProjectBoardGitHubUITests 630
 ProjectBoardUITests 450
 ProjectProgressPageUITests 530
 ProjectProgressUITests 400
+# Initial estimate for two draft flows including the largest text audit.
+ProjectStatusDraftUITests 130
 ReminderDefaultsUITests 215
 # Nine cases measured in run 52875205165.
 # Estimate for 18 cases at the previous nine-case average, pending the first combined run.
@@ -145,6 +156,8 @@ FriendsMorningLargeTextUITests 160
 EventProbeUITests 1445
 EventProbeLargeTextUITests 580
 EventProbeAlternativesUITests 485
+# Estimate for two full profile flows with task selection and large text.
+FocusProfileUITests 115
 FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
 FriendsCalendarUITests 245
@@ -181,6 +194,8 @@ AgendaToolsLayoutUITests 1035
 CaptureToolsLayoutUITests 520
 ImportLayoutUITests 610
 MainTabLayoutUITests 145
+MeetingFollowUpUITests 200
+MeetingPreparationUITests 90
 ModuleSettingsLayoutUITests 305
 ModuleToolsLayoutUITests 860
 # Ready and unavailable states for steps and speech. The two previews took 65 s and 55 s in 51474971188.
@@ -188,9 +203,23 @@ PhysicalChallengeLayoutUITests 550
 PlanningChoicesUITests 200
 PlanningSettingsLayoutUITests 360
 PluginLayoutUITests 470
+# Initial estimate for two consent and weekly review flows at AX5.
+SleepWeekUITests 120
 PreferenceSettingsLayoutUITests 355
 PrivacyLayoutUITests 755
 ProposalLayoutUITests 265
 PuzzleLayoutUITests 390
 SetupLayoutUITests 130
 SourceSettingsLayoutUITests 390
+
+# Initial estimate for four local comparison and export scenarios.
+PatternLabUITests 140
+
+# Initial estimate for five flashcard tests.
+RecallUITests 250
+
+# Initial estimate for learning focus and review at accessibility sizes.
+StudyFocusUITests 170
+
+# Initial estimate for study schedule scenarios.
+StudyScheduleUITests 180

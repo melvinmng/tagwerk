@@ -4,6 +4,7 @@ import Foundation
 public struct PlannedNotification: Sendable, Hashable, Identifiable {
     /// What a tap on the notification opens.
     public enum Target: Sendable, Hashable {
+        case decisionReviews
         case task(TaskID)
         case event(id: String, day: PlanDay)
     }
@@ -15,8 +16,10 @@ public struct PlannedNotification: Sendable, Hashable, Identifiable {
     public let title: String
     public let body: String
     public let target: Target
-    /// Source of the task; `nil` for deadline calendar events.
+    /// Source of the task; `nil` for calendar events and decision reviews.
     public let source: TaskSource?
+    /// When present, delivery follows local time while the rolling budget still compares absolute fire dates.
+    public internal(set) var localDeliveryComponents: DateComponents?
 
     /// Prefix of every notification identifier Tagwerk owns.
     public static let identifierPrefix = "tagwerk."
@@ -35,10 +38,12 @@ public struct PlannedNotification: Sendable, Hashable, Identifiable {
     public static let taskIdentifierPrefix = "\(identifierPrefix)task."
     public static let eventIdentifierPrefix = "\(identifierPrefix)event."
 
-    /// Whether a pending notification is one of the task and deadline notifications that the rolling plan owns. Other
+    public static let decisionReviewIdentifierPrefix = "\(identifierPrefix)review."
+
+    /// Whether a pending notification is one of the task, deadline and review notifications that the rolling plan owns. Other
     /// features use their own prefixes ("tagwerk.routine.", "tagwerk.focus.") and are neither counted nor removed.
     public static func isBudgeted(_ id: String) -> Bool {
-        id.hasPrefix(taskIdentifierPrefix) || id.hasPrefix(eventIdentifierPrefix)
+        id.hasPrefix(taskIdentifierPrefix) || id.hasPrefix(eventIdentifierPrefix) || id.hasPrefix(decisionReviewIdentifierPrefix)
     }
     /// Identifier prefix of the repeating routine reminders (phase 7). They live next to the deadline notifications and
     /// are neither counted against their budget nor removed by it.
@@ -126,11 +131,11 @@ public struct NotificationPlanResult: Sendable, Hashable {
 /// on purpose: the Reminders app only alerts at the due moment, if at all. The result holds the earliest
 /// `rules.limit` notifications that fire at least `rules.minimumDelay` after `now`, ordered by fire date. Texts and formats follow `locale`.
 public func notificationPlan(tasks: [TaskItem], deadlineEvents: [CalendarEvent], eventReminders: [CalendarEvent] = [],
-                             followUps: [FollowUpReminder] = [],
+                             followUps: [FollowUpReminder] = [], decisionReviewDays: [PlanDay] = [],
                              rules: NotificationRules, now: Date, calendar: Calendar,
                              locale: Locale = .current) -> [PlannedNotification] {
     notificationPlanResult(tasks: tasks, deadlineEvents: deadlineEvents, eventReminders: eventReminders, followUps: followUps,
-                           rules: rules, now: now, calendar: calendar, locale: locale).notifications
+                           decisionReviewDays: decisionReviewDays, rules: rules, now: now, calendar: calendar, locale: locale).notifications
 }
 
 /// Like `notificationPlan`, and also reports how many wanted notifications were left out by the limit.
@@ -145,7 +150,7 @@ public func notificationPlan(tasks: [TaskItem], deadlineEvents: [CalendarEvent],
 /// quiet hours and Focus only within that day. They do not depend on `rules.taskSources`: the mark belongs to Tagwerk,
 /// so the caller decides which follow-ups to pass. They share the limit with all other notifications.
 public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarEvent], eventReminders: [CalendarEvent] = [],
-                                   followUps: [FollowUpReminder] = [],
+                                   followUps: [FollowUpReminder] = [], decisionReviewDays: [PlanDay] = [],
                                    rules: NotificationRules, now: Date, calendar: Calendar,
                                    locale: Locale = .current) -> NotificationPlanResult {
     let earliest = now.addingTimeInterval(rules.minimumDelay)
@@ -244,6 +249,17 @@ public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarE
             target: .task(followUp.taskID), source: followUp.taskID.source))
     }
 
+    // Aggregate by civil day before budgeting. Neither the text nor the tap target identifies a card.
+    let reviews = DecisionReviewSchedule.deliveries(for: decisionReviewDays, earliest: earliest, calendar: calendar) {
+        rules.deliveryDate(for: $0, calendar: calendar)
+    }
+    for (day, fire) in reviews {
+        result.append(PlannedNotification(
+            id: PlannedNotification.decisionReviewIdentifierPrefix + day.dayKey, fireDate: fire,
+            title: "Tagwerk", body: texts.reviewBody, target: .decisionReviews, source: nil,
+            localDeliveryComponents: DecisionReviewSchedule.localComponents(for: fire, calendar: calendar)))
+    }
+
     let sorted = result.sorted { ($0.fireDate, $0.id) < ($1.fireDate, $1.id) }
     return NotificationPlanResult(notifications: Array(sorted.prefix(rules.limit)), omittedCount: max(0, sorted.count - rules.limit))
 }
@@ -256,6 +272,8 @@ private struct NotificationTexts {
     private var language: VoiceLanguage { .from(locale: locale) }
 
     private func text(_ key: String.LocalizationValue) -> String { Localized.string(key, in: language, bundle: .module) }
+
+    var reviewBody: String { text("Eine Wiedervorlage ist fällig.") }
 
     func title(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)

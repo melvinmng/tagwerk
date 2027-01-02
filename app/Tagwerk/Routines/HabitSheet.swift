@@ -5,20 +5,20 @@ import TagwerkCore
 struct HabitSheet: View {
     @Environment(AppEnvironment.self) private var environment
     let model: HabitsModel
-    let habit: Habit?
+    private var habit: Habit? { draft.original }
     @Environment(\.dismiss) private var dismiss
     @State private var draft: HabitSheetDraft
     @State private var confirmsDeletion = false
     @State private var confirmsDiscard = false
+    @State private var showsStaleOriginal = false
     @State private var conflictingOwner: Habit?
 
     init(model: HabitsModel, habit: Habit?) {
         self.model = model
-        self.habit = habit
         _draft = State(initialValue: HabitSheetDraft(habit: habit, today: model.today, calendar: model.calendar))
     }
 
-    private var sources: [HabitSource] { [.manual, .movement, .water, .workout, .steps, .eveningClosed, .journal, .bibleStudy] }
+    private var sources: [HabitSource] { [.manual, .movement, .water, .workout, .steps, .eveningClosed, .journal, .bibleStudy, .reading] }
 
     var body: some View {
         NavigationStack {
@@ -103,6 +103,11 @@ struct HabitSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done, action: save).disabled(draft.trimmedName.isEmpty) }
             }
+            .alert("Gewohnheit nicht gespeichert", isPresented: $showsStaleOriginal) {
+                Button("Weiterbearbeiten", role: .cancel) {}
+            } message: {
+                Text("Die Gewohnheit wurde inzwischen geändert oder gelöscht. Deine Eingaben bleiben im Formular. Kopiere sie bei Bedarf, bevor du den Entwurf verwirfst.")
+            }
             .alert("Erfüllt durch", isPresented: Binding(
                 get: { conflictingOwner != nil },
                 set: { if !$0 { conflictingOwner = nil } }
@@ -133,8 +138,9 @@ struct HabitSheet: View {
     }
 
     private func save() {
-        switch draft.save(habit: habit, in: model) {
+        switch draft.save(in: model) {
         case .saved: dismiss()
+        case .staleOriginal: showsStaleOriginal = true
         case .sourceTaken(let owner): conflictingOwner = owner
         }
     }
@@ -150,11 +156,13 @@ struct HabitSheetDraft {
         var isPaused: Bool
     }
 
+    let original: Habit?
     private let calendar: Calendar
     private let initial: Values
     var values: Values
 
     init(habit: Habit?, today: PlanDay, calendar: Calendar) {
+        original = habit
         self.calendar = calendar
         initial = Values(name: habit?.name ?? "", symbol: habit?.symbol ?? HabitText.symbols[0],
                          source: habit?.source ?? .manual, daysPerWeek: habit?.daysPerWeek ?? 7,
@@ -167,16 +175,16 @@ struct HabitSheetDraft {
     var trimmedName: String { values.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     @MainActor
-    func save(habit: Habit?, in model: HabitsModel) -> HabitsModel.SaveResult {
-        var value = habit ?? Habit(name: trimmedName, symbol: values.symbol, order: model.habits.count, start: values.start)
+    func save(in model: HabitsModel) -> HabitsModel.SaveResult {
+        var value = original ?? Habit(name: trimmedName, symbol: values.symbol, order: model.habits.count, start: values.start)
         value.name = trimmedName
         value.symbol = values.symbol
         value.source = values.source
         value.daysPerWeek = values.daysPerWeek
         value.start = values.start
-        let result = model.save(value)
+        let result = model.save(value, replacing: original)
         guard result == .saved else { return result }
-        if let habit, values.isPaused != (habit.pausedSince != nil) { model.setPaused(value.id, values.isPaused) }
+        if let original, values.isPaused != (original.pausedSince != nil) { model.setPaused(value.id, values.isPaused) }
         return .saved
     }
 

@@ -1,0 +1,196 @@
+import Foundation
+import Observation
+import SwiftData
+import TagwerkCore
+
+/// All writes run synchronously on the shared context. A view passes the value it actually displayed.
+@MainActor
+@Observable
+final class RecallStore {
+    enum Failure: Error, Equatable {
+        case changed
+        case sourceUnavailable
+    }
+
+    private let context: ModelContext
+    private let sources: RecallSources?
+    private(set) var revision = 0
+
+    init(context: ModelContext, sources: RecallSources? = nil) {
+        self.context = context
+        self.sources = sources
+    }
+
+    func noteExternalChange() { revision &+= 1 }
+
+    private func requireEnabled() throws {
+        if let sources, !sources.settings.recallModuleEnabled { throw Failure.sourceUnavailable }
+    }
+
+    func canDetach(_ source: RecallSource) -> Bool {
+        (try? RecallSources.Lookup(sources, exporting: true).target(source)) != nil
+    }
+
+    func target(for source: RecallSource) throws -> RecallTarget? {
+        try RecallSources.Lookup(sources).target(source)
+    }
+
+    /// Missing and concealed sources must not expose linked card text, even via a due count.
+    func library(forWidget: Bool = false) throws -> RecallLibrary {
+        try requireEnabled()
+        _ = revision
+        let current = try RecallStorage(context)
+        // Even a temporarily unlocked private note must never contribute to a persisted count.
+        let lookup = RecallSources.Lookup(sources, exporting: forWidget)
+        var hidden = Set<UUID>()
+        for card in current.library.cards {
+            if let source = card.source, try lookup.target(source) == nil { hidden.insert(card.id) }
+        }
+        guard !hidden.isEmpty else { return current.library }
+        var visible = current.archive
+        visible.cards.removeAll { hidden.contains($0.id) }
+        return try visible.library()
+    }
+
+    func dueCards(on day: PlanDay, deckID: UUID? = nil) throws -> [RecallCard] {
+        try library().dueCards(on: day, deckID: deckID)
+    }
+
+    private func change<T>(_ edit: (inout RecallArchive, RecallLibrary) throws -> T) throws -> T {
+        try requireEnabled()
+        let current = try RecallStorage(context)
+        var next = current.archive
+        let result = try edit(&next, current.library)
+        try current.save(next)
+        revision &+= 1
+        return result
+    }
+
+    @discardableResult
+    func createDeck(name: String) throws -> UUID {
+        var incoming = RecallLibrary()
+        let id = try incoming.addDeck(name: name)
+        try insert(incoming)
+        return id
+    }
+
+    func renameDeck(_ expected: RecallDeck, name: String) throws {
+        try change { archive, library in
+            guard library.decks.contains(expected),
+                  let index = archive.decks.firstIndex(where: { $0.id == expected.id }) else { throw Failure.changed }
+            archive.decks[index].name = name
+        }
+    }
+
+    /// Compare the entire displayed deck before cascading a deletion to its cards.
+    func deleteDeck(_ expected: RecallDeck, cards: [RecallCard]) throws {
+        try change { archive, library in
+            guard library.decks.contains(expected), library.cards.filter({ $0.deckID == expected.id }) == cards
+            else { throw Failure.changed }
+            let lookup = RecallSources.Lookup(sources)
+            for card in cards { try lookup.requireAccess(card.source) }
+            archive.decks.removeAll { $0.id == expected.id }
+            archive.cards.removeAll { $0.deckID == expected.id }
+        }
+    }
+
+    @discardableResult
+    func createCard(deckID: UUID, front: String, back: String, source: RecallSource? = nil) throws -> UUID {
+        try RecallSources.Lookup(sources).requireAccess(source)
+        return try change { archive, _ in
+            let position = (archive.cards.map(\.position).max() ?? -1) + 1
+            let id = UUID()
+            archive.cards.append(try RecallCardBackup(id: id, position: position, deckID: deckID,
+                                                       front: front, back: back, source: source, reviews: []))
+            return id
+        }
+    }
+
+    private func check(_ expected: RecallCard, in library: RecallLibrary) throws {
+        guard library.card(id: expected.id) == expected else { throw Failure.changed }
+        try RecallSources.Lookup(sources).requireAccess(expected.source)
+    }
+
+    func editCard(_ expected: RecallCard, deckID: UUID, front: String, back: String, source: RecallSource?) throws {
+        try change { archive, library in
+            try check(expected, in: library)
+            // Detaching or replacing a protected reference must not turn its text into a plain export.
+            if expected.source != source {
+                try RecallSources.Lookup(sources, exporting: true).requireAccess(expected.source)
+            }
+            try RecallSources.Lookup(sources).requireAccess(source)
+            try archive.replace(expected.id, deckID: deckID, front: front, back: back, source: source, reviews: expected.reviews)
+        }
+    }
+
+    func deleteCard(_ expected: RecallCard) throws {
+        try change { archive, library in
+            try check(expected, in: library)
+            archive.cards.removeAll { $0.id == expected.id }
+        }
+    }
+
+    /// A duplicate tap with a fresh ID still fails the displayed-card check. A replay with a
+    /// previous ID also fails against the complete history, even on a different card.
+    @discardableResult
+    func review(_ expected: RecallCard, event: RecallReview) throws -> RecallSchedule {
+        try change { archive, library in
+            try check(expected, in: library)
+            var updated = library
+            let schedule = try updated.review(cardID: expected.id, event: event)
+            try archive.replace(expected.id, deckID: expected.deckID, front: expected.front, back: expected.back,
+                                source: expected.source, reviews: expected.reviews + [event])
+            return schedule
+        }
+    }
+
+    /// Full imports append atomically. Duplicate identities never overwrite existing work.
+    func importArchive(_ data: Data, as format: RecallExchange.Format) throws {
+        try insert(RecallExchange.decode(data, as: format))
+    }
+
+    /// Preflight against the complete archive, including IDs hidden from the visible library.
+    func validateAppend(_ incoming: RecallLibrary) throws {
+        try requireEnabled()
+        var archive = try RecallStorage(context).archive
+        try archive.append(incoming)
+        _ = try archive.library()
+    }
+
+    private func insert(_ incoming: RecallLibrary) throws {
+        try change { archive, _ in try archive.append(incoming) }
+    }
+
+    @discardableResult
+    func importSides(_ data: Data, as format: RecallStudyText, deckName: String) throws -> UUID {
+        let incoming = try format.importSides(data, deckName: deckName)
+        guard let deck = incoming.decks.first else { throw RecallExchangeError.emptyDeck }
+        try insert(incoming)
+        return deck.id
+    }
+
+    func exportArchive(as format: RecallExchange.Format) throws -> Data {
+        try requireEnabled()
+        let library = try RecallStorage(context).library
+        let lookup = RecallSources.Lookup(sources, exporting: true)
+        for card in library.cards { try lookup.requireAccess(card.source) }
+        return try RecallExchange.encode(library, as: format)
+    }
+
+    func exportSides(deckID: UUID, as format: RecallStudyText) throws -> Data {
+        try requireEnabled()
+        let library = try RecallStorage(context).library
+        let lookup = RecallSources.Lookup(sources, exporting: true)
+        for card in library.cards where card.deckID == deckID { try lookup.requireAccess(card.source) }
+        return try format.exportSides(from: library, deckID: deckID)
+    }
+}
+
+private extension RecallArchive {
+    mutating func replace(_ id: UUID, deckID: UUID, front: String, back: String,
+                          source: RecallSource?, reviews: [RecallReview]) throws {
+        guard let index = cards.firstIndex(where: { $0.id == id }) else { throw RecallLibraryError.missingCard(id) }
+        cards[index] = try RecallCardBackup(id: id, position: cards[index].position, deckID: deckID,
+                                            front: front, back: back, source: source, reviews: reviews)
+    }
+}

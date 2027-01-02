@@ -14,6 +14,7 @@ struct SearchSources {
     var completedTasks: @MainActor () async -> [CompletedTask]
     var deadlineEventIDs: @MainActor ([CalendarEvent]) -> Set<String> = { _ in [] }
     var plannedTaskIDs: @MainActor () -> Set<TaskID> = { [] }
+    var books: @MainActor () -> [BookSearchItem] = { [] }
     var notes: @MainActor () -> [NoteSearchItem] = { [] }
     var shopping: @MainActor () -> [ShoppingSearchItem] = { [] }
     /// The friends of this device, matched by name only; read for the filter "Alle" only. Never given to the assistant.
@@ -22,7 +23,9 @@ struct SearchSources {
     var settings: @MainActor (String) -> [SettingsSearchItem] = { _ in [] }
     /// The repositories and projects of the signed-in GitHub account, read once per search from what is stored on the device (a
     /// request only when nothing is stored yet); `nil` while GitHub is not connected. The text of a search never leaves the device.
-    var githubTargets: (@MainActor () async -> [GitHubTargetSearchItem])?
+    /// A connected source returns nil on failure and an empty array when there are no candidates.
+    var githubTargets: (@MainActor () async -> [GitHubTargetSearchItem]?)?
+    var githubTargetsEnabled: @MainActor () -> Bool = { true }
     /// Jira targets are found locally. Issue text leaves the device only on a separate, explicit action.
     var jira: @MainActor () -> JiraTaskProvider? = { nil }
     /// Checks a shopping item off; `nil` while no shopping list is set up.
@@ -49,7 +52,7 @@ private struct SearchEvaluation: Sendable {
     var usesBackground: Bool {
         let taskCount = input.openTasks.count + input.completed.count
         let otherCount = input.notes.count + input.friends.count + input.shopping.count + input.githubTargets.count
-        if taskCount + otherCount + (input.events?.count ?? 0) >= 100 { return true }
+        if taskCount + otherCount + input.books.count + (input.events?.count ?? 0) >= 100 { return true }
         // A few long documents or scans can still be expensive to normalize.
         return input.notes.reduce(0) { $0 + $1.text.utf8.count + $1.scanText.utf8.count } >= 32_768
     }
@@ -124,7 +127,8 @@ final class SearchModel {
     @ObservationIgnored private var completed: [CompletedTask] = []
     @ObservationIgnored private var completedLoaded = false
     @ObservationIgnored private var online: [OnlineIssue]?
-    /// Candidates for the section "Repositories & Projekte"; empty until `loadGitHubTargets` has read them (and when GitHub is not connected).
+    private enum GitHubTargetState { case idle, loading, loaded, failed }
+    private var githubTargetState: GitHubTargetState = .idle
     @ObservationIgnored private var githubTargets: [GitHubTargetSearchItem] = []
     @ObservationIgnored private var githubTargetsTask: Task<Void, Never>?
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
@@ -163,7 +167,7 @@ final class SearchModel {
             return
         }
         if eventState == .idle { scheduleEventLoad() }
-        loadGitHubTargetsOnce()
+        if githubTargetState == .idle { loadGitHubTargets() }
     }
 
     private func includeCompletedChanged() {
@@ -360,6 +364,7 @@ final class SearchModel {
         guard !isClosed else { return }
         githubDisconnected = true
         githubTargetsTask?.cancel()
+        githubTargetState = .idle
         githubTargets = []
         online = nil
         onlineState = .idle
@@ -449,13 +454,35 @@ final class SearchModel {
 
     // MARK: GitHub repositories and projects
 
-    /// Reads the repositories and projects at the first search text; no later keystroke asks again. A failed read leaves the list empty
-    /// without a message: the section is simply not there (offline, not signed in).
-    private func loadGitHubTargetsOnce() {
-        guard !githubDisconnected, let source = sources.githubTargets, githubTargetsTask == nil else { return }
+    var showsGitHubTargetRetry: Bool {
+        githubTargetState == .failed && query != nil && filter == .all && sources.githubTargetsEnabled()
+    }
+
+    var isLoadingGitHubTargets: Bool {
+        githubTargetState == .loading && query != nil && filter == .all && sources.githubTargetsEnabled()
+    }
+
+    func retryGitHubTargets() {
+        guard showsGitHubTargetRetry else { return }
+        loadGitHubTargets()
+    }
+
+    private func loadGitHubTargets() {
+        guard !isClosed, !githubDisconnected, let source = sources.githubTargets, sources.githubTargetsEnabled() else { return }
+        githubTargetState = .loading
         githubTargetsTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
             let items = await source()
             guard let self, !isClosed, !Task.isCancelled else { return }
+            guard sources.githubTargetsEnabled() else {
+                githubTargetState = .idle
+                return
+            }
+            guard let items else {
+                githubTargetState = .failed
+                return
+            }
+            githubTargetState = .loaded
             githubTargets = items
             evaluate()
         }
@@ -539,8 +566,9 @@ final class SearchModel {
                                 openTasks: open, completed: finished, online: online,
                                 notes: filter == .all ? sources.notes() : [], shopping: filter == .all && canReadReminders ? sources.shopping() : [],
                                 settings: filter == .all ? sources.settings(query.text) : [],
-                                githubTargets: filter == .all ? githubTargets : [],
-                                friends: filter == .all ? sources.friends() : [])
+                                githubTargets: filter == .all && sources.githubTargetsEnabled() ? githubTargets : [],
+                                friends: filter == .all ? sources.friends() : [],
+                                books: filter == .all ? sources.books() : [])
         let request = SearchEvaluation(query: query, filter: filter, includeCompleted: includeCompleted,
                                        input: input, now: now(), calendar: calendar)
         guard request.usesBackground else {
@@ -558,7 +586,8 @@ final class SearchModel {
             guard let self, !Task.isCancelled, !isClosed else { return }
             matchingTask = nil
             isMatching = false
-            guard stillCurrent() else {
+            // Revalidate only local title metadata. No book history enters the search snapshot.
+            guard stillCurrent(), request.filter != .all || sources.books() == request.input.books else {
                 evaluate()
                 return
             }
@@ -609,6 +638,7 @@ final class SearchModel {
         loadTask = nil
         completedTask?.cancel()
         githubTargetsTask?.cancel()
+        githubTargetState = .idle
         // Nothing of the search outlives the sheet.
         replaceEvents([])
         githubTargets = []

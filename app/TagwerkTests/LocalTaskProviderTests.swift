@@ -303,6 +303,7 @@ struct LocalTaskRecurrenceTests {
         #expect(undone.isCompleted == false)
         #expect(undone.due == due)
         #expect(undone.recurrence == daily(count: 3))
+        #expect(try provider.occurrenceCompletionDates(in: week).isEmpty)
         #expect(provider.completionDates(in: week).isEmpty)
     }
 
@@ -338,6 +339,7 @@ struct LocalTaskRecurrenceTests {
         let last = try await complete(first)
         #expect(last.isCompleted)
         #expect(provider.completionDates(in: week).count == 2)
+        #expect(try provider.occurrenceCompletionDates(in: week).count == 1)
     }
 
     // MARK: "Only this one" reminder list of a repeating task

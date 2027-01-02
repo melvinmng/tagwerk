@@ -444,9 +444,10 @@ public final class EventKitGateway: ReminderStore {
     }
 
     nonisolated static func listInfo(_ calendar: EKCalendar) -> ListInfo {
-        ListInfo(id: calendar.calendarIdentifier, title: calendar.title,
-                 colorHex: hex(calendar.cgColor), kind: kind(calendar.type),
-                 isWritable: calendar.allowsContentModifications)
+        let source: EKSource? = calendar.source
+        return ListInfo(id: calendar.calendarIdentifier, title: calendar.title,
+                        colorHex: hex(calendar.cgColor), kind: kind(calendar.type),
+                        isWritable: calendar.allowsContentModifications, sourceID: source?.sourceIdentifier)
     }
 
     nonisolated static func kind(_ type: EKCalendarType) -> CalendarKind {
@@ -844,6 +845,7 @@ extension EventKitGateway: CalendarStore {
             return name
         }
         result.isRecurring = event.hasRecurrenceRules
+        result.isDetached = event.isDetached
         result.isInvitation = event.hasAttendees && event.organizer?.isCurrentUser == false
         result.isEditable = event.calendar?.allowsContentModifications ?? false
         result.notes = event.notes

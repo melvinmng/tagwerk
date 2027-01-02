@@ -75,6 +75,8 @@ struct DayPlan: Identifiable, Equatable {
     let isPastDue: Set<TaskID>
     /// Recurring effort reserved on this day.
     let recurring: [RecurringItem]
+    /// Also includes occurrences waived with zero minutes. Each closes its preparation window.
+    var recurringOccurrenceIDs: Set<TaskID> = []
     /// The day as the AI planner sees it, built from the same numbers as `capacity` (design §8.2).
     var planInput: PlanInputDay? = nil
     /// Open AI suggestions for this day (blue, dashed; mockup a).
@@ -192,6 +194,7 @@ final class PlanningModel {
     var pendingBlockDecision: PendingBlockDecision?
     var lastError: String?
 
+    let studyCandidates = StudyDayCandidates()
     let taskList: TaskListModel
     let calendarStore: CalendarStore
     let reminderStore: ReminderStore
@@ -224,6 +227,10 @@ final class PlanningModel {
     var recurrenceRules: [TaskID: RecurrenceRule] = [:]
     /// Full recurrences of open repeating tasks, to compare a changed rule with the current one.
     var recurrences: [TaskID: Recurrence] = [:]
+    /// Completing a local occurrence advances the stored rule past its former due day.
+    private(set) var previousLocalOccurrences: [TaskID: PlanDay] = [:]
+    /// Start of each local occurrence on the loaded page and today.
+    private(set) var localSessionStarts: [TaskID: [PlanDay: PlanDay]] = [:]
     /// The block created by the last "Duplizieren", for "Widerrufen".
     var lastDuplicate: CalendarEvent?
     /// Open AI suggestion batches that touch the shown range.
@@ -318,7 +325,8 @@ final class PlanningModel {
         self.deadlineMarks = deadlineMarks ?? DeadlineMarkStore(context: marks.modelContext)
         self.taskLoads = TaskLoadStore(context: marks.modelContext)
         self.appliedPlans = AppliedDayPlanStore(context: marks.modelContext)
-        self.experiments = ExperimentStore(container: marks.modelContext.container, now: now, calendar: calendar)
+        self.experiments = ExperimentStore(container: marks.modelContext.container, now: now, calendar: calendar,
+                                           isEnabled: { settings.experimentsModuleEnabled ?? true })
         self.suggestionStore = suggestions
         self.marks = marks
         self.taskList = taskList
@@ -389,6 +397,23 @@ final class PlanningModel {
         titlePreviewStep == nil ? range : range(for: titleAnchor)
     }
 
+    var reminderTasks: ReminderTaskRead { ReminderTaskRead(store: reminderStore, settings: settings) }
+
+    /// Keep the page's reminder selection for proposal validation, including an empty read.
+    @ObservationIgnored private var loadedReminders: [String: ReminderRecord] = [:]
+
+    var activePlanningTasks: [TaskItem] {
+        taskList.activeItems(in: reminderTasks.openTasks(taskList.items, in: loadedReminders))
+    }
+
+    /// A reminder can change while the page read is in flight. Only write the task the planner checked.
+    func confirmedPlanningTask(_ task: TaskItem) -> TaskItem? {
+        guard task.id.source == .reminders else { return task }
+        guard let checked = reminderTasks.current(task, in: loadedReminders),
+              reminderTasks.current(task) == checked else { return nil }
+        return checked
+    }
+
     /// Open reminders of all lists, read past the list selection to recognize recurring ones; the shopping
     /// list is left out, because its entries are not tasks.
     func planningReminders() async -> [ReminderRecord] {
@@ -396,7 +421,7 @@ final class PlanningModel {
         let records = await reminderStore.openReminders(in: nil)
         guard reminderStore.accessState == .fullAccess else { return [] }
         let shoppingListID = settings.shoppingListID
-        return records.filter { $0.listID != shoppingListID }
+        return records.filter { !$0.isCompleted && $0.listID != shoppingListID }
     }
 
     struct PageAccess: Equatable {
@@ -452,8 +477,9 @@ final class PlanningModel {
     /// Each consumer keeps its own calendar selection and local date boundaries.
     private func events(in interval: DateInterval, calendarIDs: Set<String>?, window: CalendarEventWindow?) -> [CalendarEvent] {
         guard calendarStore.calendarAccessState == .fullAccess else { return [] }
-        return window?.events(in: interval, calendarIDs: calendarIDs)
+        let events = window?.events(in: interval, calendarIDs: calendarIDs)
             ?? calendarStore.events(in: interval, calendarIDs: calendarIDs)
+        return events.filter { !$0.isCancelled }
     }
 
     /// Share the asynchronous reminder read across callers. Page, tasks, waiting marks and
@@ -490,13 +516,43 @@ final class PlanningModel {
         await task.value
     }
 
+    /// Expand each local series once for both the page and the effort calculation. A completed
+    /// occurrence may no longer be present in the rule, so include its persisted boundary.
+    private func loadOccurrences(for series: [RecurringSeries], in range: ClosedRange<PlanDay>) -> [TaskID: Set<PlanDay>] {
+        let previous = (try? efforts.previousOccurrences(for: series)) ?? [:]
+        var targets: Set<PlanDay> = [today]
+        var day = range.lowerBound
+        while day <= range.upperBound {
+            targets.insert(day)
+            day = day.adding(days: 1, calendar: calendar)
+        }
+        var starts: [TaskID: [PlanDay: PlanDay]] = [:]
+        var occurrences: [TaskID: Set<PlanDay>] = [:]
+        for item in series {
+            if item.id.source == .local {
+                let windows = deadlineSessionStarts(for: item.recurrence, days: targets, calendar: calendar,
+                                                    previousOccurrence: previous[item.id])
+                starts[item.id] = windows
+                occurrences[item.id] = Set(windows.keys.filter(range.contains))
+            } else {
+                occurrences[item.id] = Set(TagwerkCore.occurrences(of: item.recurrence, in: range, calendar: calendar))
+            }
+        }
+        previousLocalOccurrences = previous
+        localSessionStarts = starts
+        return occurrences
+    }
+
     private func applyReload(reminders: [ReminderRecord]) async -> PageRead {
         let range = self.range
-        let open = taskList.items.filter { !$0.isCompleted }
-        // The places of "today" read the active view: resting tasks (waiting marks) are left out there. Everything that must keep
-        // knowing every open task (links, blocks, deadlines, assignments) reads `open`.
-        let active = taskList.activeItems.filter { !$0.isCompleted }
-        pruneAssignments(open: open)
+        let listed = taskList.items.filter { !$0.isCompleted }
+        let records = Dictionary(reminders.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let open = reminderTasks.openTasks(listed, in: records)
+        let visible = Set(open.filter { $0.id.source == .reminders }.map(\.id.rawValue))
+        loadedReminders = records.filter { visible.contains($0.key) }
+        let active = taskList.activeItems(in: open)
+        // A missing planning read or revoked access must not erase assignments or load ratings.
+        pruneAssignments(open: listed)
         // The undo state of the day planner ends with its day. Housekeeping only; it plans nothing.
         appliedPlans.prune(before: today)
 
@@ -525,8 +581,9 @@ final class PlanningModel {
         let resolved = resolveLinks(events: events, tasks: open, manual: blocks.links.manualLinks())
         resolvedLinks = Dictionary(resolved.map { ($0.eventID, $0) }, uniquingKeysWith: { first, _ in first })
         recurringTaskIDs = recurringIDs
-        recurrenceRules = Dictionary(series.map { ($0.id, $0.recurrence.rule) }, uniquingKeysWith: { first, _ in first })
+        recurrenceRules = recurrenceRules(for: series)
         recurrences = Dictionary(series.map { ($0.id, $0.recurrence) }, uniquingKeysWith: { first, _ in first })
+        let occurrencesByTask = loadOccurrences(for: series, in: range)
         let effortSnapshot = efforts.snapshot()
         loadedEfforts = effortSnapshot
         let current = now()
@@ -544,8 +601,6 @@ final class PlanningModel {
         let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let lunches = marks.lunches(in: range)
         let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
-        let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
-                                           uniquingKeysWith: { first, _ in first })
 
         suggestionBatches = suggestionStore?.batches(in: range) ?? []
         // A move shows on the day the task leaves, where the user decides about it.
@@ -581,21 +636,22 @@ final class PlanningModel {
             if let due { return due < today }
             return allAssignments[task.id].map { $0 < today } ?? false
         }, calendar: calendar)
-        updateWaiting(recurringIDs: recurringIDs, allAssignments: allAssignments, window: read.events)
+        updateWaiting(open: open, recurringIDs: recurringIDs, allAssignments: allAssignments, window: read.events)
         await updateEvening(open: active, allAssignments: allAssignments, recurringIDs: recurringIDs, series: series,
                             window: read.events, current: current, futureBlocks: blockRead.future)
         return read
     }
 
     /// Derives `followUps`, `dormantCount` and `nextFollowUpDay` from the waiting marks; the clock decides what is due.
-    private func updateWaiting(recurringIDs: Set<TaskID>, allAssignments: [TaskID: PlanDay], window: CalendarEventWindow) {
+    private func updateWaiting(open: [TaskItem], recurringIDs: Set<TaskID>, allAssignments: [TaskID: PlanDay],
+                               window: CalendarEventWindow) {
         let today = self.today
-        let dormant = taskList.dormantItems.filter { !$0.isCompleted }
+        let dormant = open.filter { taskList.waitingState(of: $0, today: today) == .dormant }
         dormantCount = dormant.count
         nextFollowUpDay = dormant.compactMap { taskList.waitingMarks[$0.id.key]?.followUp }.min()
         let inOverdue = Set(overdue.map(\.id))
-        let candidates = taskList.items.filter { task in
-            guard !task.isCompleted, !recurringIDs.contains(task.id), taskList.waitingState(of: task) == .followUpDue else { return false }
+        let candidates = open.filter { task in
+            guard !recurringIDs.contains(task.id), taskList.waitingState(of: task) == .followUpDue else { return false }
             // A due day up to today keeps the task in "Heute offen" or "Überfällig", where it carries the waiting badge.
             if let dueDate = task.due, PlanDay(dueDate) <= today { return false }
             if let planned = allAssignments[task.id], planned >= today { return false }
@@ -677,17 +733,32 @@ final class PlanningModel {
                           extraTravelOverrides: [TravelOverride] = [], pageRead: PageRead? = nil) async
         -> (plans: [DayPlan], mergeSuggestions: [MergeSuggestion], deadlineEventIDs: Set<String>,
             preparationTargets: [String: PreparationTarget], trimmedBlocks: [String: TrimmedBlock], links: [String: TaskID]) {
-        let open = taskList.items.filter { !$0.isCompleted }
-        let active = taskList.activeItems.filter { !$0.isCompleted }
         let series: [RecurringSeries]
-        if let pageRead { series = pageRead.series } else { series = await recurringSeries(open: open) }
+        if let pageRead {
+            series = pageRead.series
+        } else {
+            let reminders = await planningReminders()
+            series = recurringSeries(open: taskList.items.filter { !$0.isCompleted }, reminders: reminders)
+        }
+        return resolvedDayPlans(in: range, series: series, withDeadlines: withDeadlines, hypothetical: hypothetical,
+                                extraTravelOverrides: extraTravelOverrides, pageRead: pageRead, recordsMerges: hypothetical.isEmpty)
+    }
+
+    /// After the reminder read the calendar, tasks, overrides and series can be sampled without a suspension point.
+    func resolvedDayPlans(in range: ClosedRange<PlanDay>, series: [RecurringSeries], withDeadlines: Bool = true,
+                          hypothetical: [CalendarEvent] = [], extraTravelOverrides: [TravelOverride] = [],
+                          pageRead: PageRead? = nil, recordsMerges: Bool = false, openTasks: [TaskItem]? = nil)
+        -> (plans: [DayPlan], mergeSuggestions: [MergeSuggestion], deadlineEventIDs: Set<String>,
+            preparationTargets: [String: PreparationTarget], trimmedBlocks: [String: TrimmedBlock], links: [String: TaskID]) {
+        let open = openTasks ?? taskList.items.filter { !$0.isCompleted }
+        let active = taskList.activeItems(in: open)
         let recurringIDs = Set(series.map(\.id))
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
                                     end: range.upperBound.adding(days: 1, calendar: calendar).startDate(in: calendar))
         let raw = readEvents(in: interval, hypothetical: hypothetical, window: pageRead?.events)
         let marked = deadlineMarks.markedIDs(in: raw)
         // Events that exist in memory only must not leave their ID in the state of the shown merges.
-        let (events, merges) = markedEvents(raw, keeping: marked, recordsMerges: hypothetical.isEmpty)
+        let (events, merges) = markedEvents(raw, keeping: marked, recordsMerges: recordsMerges)
         let deadlineIDs = deadlineIDs(in: events, marked: marked)
         let links = Dictionary(resolveLinks(events: events, tasks: open, manual: blocks.links.manualLinks()).map { ($0.eventID, $0.taskID) },
                                uniquingKeysWith: { first, _ in first })
@@ -726,7 +797,8 @@ final class PlanningModel {
         let readable = readableCalendarIDs()
         var raw = events(in: interval, calendarIDs: readable, window: window)
         raw += hypothetical.filter { event in
-            event.end > interval.start && event.start < interval.end && (readable?.contains(event.calendarID) ?? true)
+            !event.isCancelled && event.end > interval.start && event.start < interval.end
+                && (readable?.contains(event.calendarID) ?? true)
         }
         return raw
     }
@@ -748,8 +820,7 @@ final class PlanningModel {
             guard let eventID = deadline.eventID, let id = taskID(eventID) else { continue }
             let due = deadline.time.map { DueDate(date: $0, includeTime: true, calendar: calendar) }
                 ?? DueDate(year: deadline.day.year, month: deadline.day.month, day: deadline.day.day)
-            if let existing = anchors[id], existing.startDate(in: calendar) <= due.startDate(in: calendar) { continue }
-            anchors[id] = due
+            anchors[id] = earlierLimit(anchors[id], due)
         }
         return anchors
     }
@@ -1196,14 +1267,18 @@ final class PlanningModel {
         await assign(id, to: planDay(for: option))
     }
 
-    func link(eventID: String, to taskID: TaskID) async {
-        blocks.links.link(eventID: eventID, to: taskID)
+    @discardableResult
+    func link(eventID: String, to taskID: TaskID) async -> Bool {
+        guard blocks.links.link(eventID: eventID, to: taskID) else { return false }
         await reload()
+        return true
     }
 
-    func unlink(eventID: String) async {
-        blocks.links.unlink(eventID: eventID)
+    @discardableResult
+    func unlink(eventID: String) async -> Bool {
+        guard blocks.links.unlink(eventID: eventID) else { return false }
         await reload()
+        return true
     }
 
     func linkOrigin(eventID: String) -> LinkOrigin? {
@@ -1532,7 +1607,12 @@ final class PlanningModel {
         recurringSeries(open: open, reminders: await planningReminders())
     }
 
-    private func recurringSeries(open: [TaskItem], reminders: [ReminderRecord]) -> [RecurringSeries] {
+    /// Share the rule mapping while keeping each read independent of the visible page's last reload.
+    func recurrenceRules(for series: [RecurringSeries]) -> [TaskID: RecurrenceRule] {
+        Dictionary(series.map { ($0.id, $0.recurrence.rule) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func recurringSeries(open: [TaskItem], reminders: [ReminderRecord]) -> [RecurringSeries] {
         let fromReminders = reminders.compactMap { record in
             record.recurrence.map { RecurringSeries(id: TaskID(source: .reminders, rawValue: record.id), title: record.title, recurrence: $0) }
         }
@@ -1616,9 +1696,11 @@ final class PlanningModel {
         )
         if day == today { input.nowMinutes = minutes(now(), from: start) }
         let pastDue = Set(assigned.filter { task in task.due.map { PlanDay($0) < day } ?? false }.map(\.id))
+        var occurrenceIDs = Set<TaskID>()
         let recurring = series.compactMap { item -> RecurringItem? in
-            guard occurrencesByTask[item.id]?.contains(day) == true,
-                  let minutes = effortSnapshot.minutes(for: item.id, on: day), minutes > 0 else { return nil }
+            guard occurrencesByTask[item.id]?.contains(day) == true else { return nil }
+            occurrenceIDs.insert(item.id)
+            guard let minutes = effortSnapshot.minutes(for: item.id, on: day), minutes > 0 else { return nil }
             return RecurringItem(taskID: item.id, title: item.title, minutes: minutes, isDone: effortSnapshot.isDone(task: item.id, day: day))
         }
         // Merging only affects the display; capacity above used every event (overlaps are unified).
@@ -1633,7 +1715,8 @@ final class PlanningModel {
         return DayPlan(day: day, capacity: capacity(input), capacityInput: input, deadlines: deadlines.filter { $0.day == day },
                        events: shown.filter { links[$0.id] == nil }, blocks: shown.filter { links[$0.id] != nil && !$0.isAllDay },
                        assigned: assignedSorted, openToday: openToday, links: links.filter { id, _ in linkedEvents.contains { $0.id == id } },
-                       isPastDue: pastDue, recurring: recurring, planInput: planInput, isPast: day < today, travel: travel,
+                       isPastDue: pastDue, recurring: recurring, recurringOccurrenceIDs: occurrenceIDs,
+                       planInput: planInput, isPast: day < today, travel: travel,
                        copySources: sources)
     }
 

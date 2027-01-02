@@ -29,7 +29,7 @@ final class NoteRecord {
     /// Ids of the Notion pages this note was filled from, separated by spaces; `nil` for notes that were never imported.
     /// An import of the same page twice is skipped; a day that already had an entry gets later pages appended.
     var importSourceID: String? = nil
-    /// `BibleBook.key` of a Bible Study note (one note per book); `nil` for every other note.
+    /// `BibleBook.key` for Bible Study or a namespaced PDF digest for a free reading note.
     var bookKey: String? = nil
     /// The user locked this note (NL1a). A locked note is withheld from the assistant while it is locked; unlocked in the current lock
     /// session it is open to the assistant until the user leaves Tagwerk (`NoteStore.isPrivate`).

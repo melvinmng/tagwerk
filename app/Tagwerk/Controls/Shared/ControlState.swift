@@ -8,6 +8,7 @@ enum ControlKind {
     static let habit = "tagwerk.control.habit"
     static let dictate = "tagwerk.control.dictate"
     static let focus = "tagwerk.control.focus"
+    static let focusProfile = "tagwerk.control.focusProfile"
     static let capture = "tagwerk.control.capture"
     static let routine = "tagwerk.control.routine"
     static let shopping = "tagwerk.control.shopping"
@@ -21,12 +22,24 @@ struct ControlHabit: Codable, Equatable, Sendable {
     var symbol: String
 }
 
+/// Only the configuration picker sees the names. The control displays a generic label and a Boolean.
+struct ControlFocusProfile: Codable, Equatable, Sendable {
+    let id: UUID
+    let name: String
+}
+
+struct ControlFocusProfiles: Codable, Equatable, Sendable {
+    var profiles: [ControlFocusProfile] = []
+    var selectedID: UUID?
+}
+
 /// The few values the controls need while the app is not running. They live in the `UserDefaults` of the App Group,
 /// because a control is rendered by the widget extension, which has no access to the app's database.
 /// Holds no notes, no task titles and no health values.
 struct ControlState {
     static let focusIsRunningKey = "focus.isRunning"
     static let focusEndsAtKey = "focus.endsAt"
+    static let focusProfilesKey = "controls.focusProfiles"
     static let habitsKey = "controls.habits"
     static let adviceEnabledKey = "advice.isEnabled"
 
@@ -69,6 +82,30 @@ struct ControlState {
         return end > date
     }
 
+    // MARK: Focus profile control
+
+    /// A single projection keeps the selected ID consistent with the configuration list across processes.
+    func writeFocusProfiles(_ snapshot: ControlFocusProfiles) -> Bool {
+        guard !snapshot.profiles.isEmpty else {
+            guard defaults.object(forKey: Self.focusProfilesKey) != nil else { return false }
+            defaults.removeObject(forKey: Self.focusProfilesKey)
+            return true
+        }
+        guard focusProfiles() != snapshot, let data = try? JSONEncoder().encode(snapshot) else { return false }
+        defaults.set(data, forKey: Self.focusProfilesKey)
+        return true
+    }
+
+    func focusProfiles() -> ControlFocusProfiles {
+        guard let data = defaults.data(forKey: Self.focusProfilesKey),
+              let snapshot = try? JSONDecoder().decode(ControlFocusProfiles.self, from: data),
+              snapshot.profiles.allSatisfy({ !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
+              Set(snapshot.profiles.map(\.id)).count == snapshot.profiles.count,
+              snapshot.selectedID == nil || snapshot.profiles.contains(where: { $0.id == snapshot.selectedID })
+        else { return .init() }
+        return snapshot
+    }
+
     // MARK: Habits
 
     func writeHabits(_ habits: [ControlHabit]) {
@@ -80,6 +117,40 @@ struct ControlState {
     func habits() -> [ControlHabit] {
         guard let data = defaults.data(forKey: Self.habitsKey) else { return [] }
         return (try? JSONDecoder().decode([ControlHabit].self, from: data)) ?? []
+    }
+
+    // MARK: Flashcards
+
+    static let recallConsentKey = "recall.widget.allowed"
+    static let recallSnapshotKey = "recall.widget.counts.v1"
+
+    var allowsRecallWidget: Bool {
+        defaults.object(forKey: Self.recallConsentKey) as? Bool == true
+    }
+
+    var recallSnapshot: RecallWidgetSnapshot? {
+        guard allowsRecallWidget, let data = defaults.data(forKey: Self.recallSnapshotKey) else { return nil }
+        return try? JSONDecoder().decode(RecallWidgetSnapshot.self, from: data)
+    }
+
+    /// Remove the permission first on revocation. A failed read clears the counts even while opted in.
+    @discardableResult
+    func writeRecallWidget(allowed: Bool, snapshot: RecallWidgetSnapshot?) -> Bool {
+        let permissionChanged = allowed != allowsRecallWidget
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let data = allowed ? snapshot.flatMap { try? encoder.encode($0) } : nil
+        let hadValue = defaults.object(forKey: Self.recallSnapshotKey) != nil
+        let changed = data != defaults.data(forKey: Self.recallSnapshotKey) || (hadValue && data == nil)
+        if !allowed && defaults.object(forKey: Self.recallConsentKey) != nil {
+            defaults.removeObject(forKey: Self.recallConsentKey)
+        }
+        if changed {
+            if let data { defaults.set(data, forKey: Self.recallSnapshotKey) }
+            else { defaults.removeObject(forKey: Self.recallSnapshotKey) }
+        }
+        if allowed && permissionChanged { defaults.set(true, forKey: Self.recallConsentKey) }
+        return permissionChanged || changed
     }
 
     // MARK: Daily advice

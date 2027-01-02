@@ -8,13 +8,14 @@ public actor TokenManager {
 
     private let store: CredentialStore
     private let client: DeviceFlowClient
-    private let now: @Sendable () -> Date
+    nonisolated let now: @Sendable () -> Date
     private var credentials: GitHubCredentials?
     private var didLoad = false
     private var refreshTask: Task<GitHubCredentials, Error>?
     /// Incremented on sign-out and when new credentials are stored; a refresh that finishes afterwards
     /// must neither store its tokens nor clear the current credentials.
-    private var session = 0
+    nonisolated let budget = RequestBudget()
+    private(set) var session = 0
 
     public init(store: CredentialStore, client: DeviceFlowClient, now: @escaping @Sendable () -> Date = Date.init) {
         self.store = store
@@ -35,6 +36,11 @@ public actor TokenManager {
 
     /// A token that is valid for at least five more minutes, refreshing it if needed.
     public func validAccessToken() async throws -> String {
+        try await validAccessToken(in: session)
+    }
+
+    func validAccessToken(in expectedSession: Int) async throws -> String {
+        guard session == expectedSession else { throw CancellationError() }
         guard let credentials = try current() else { throw GitHubAuthError.signedOut }
         guard credentials.needsRefresh(now: now()), credentials.refreshToken != nil else {
             return credentials.accessToken
@@ -42,8 +48,9 @@ public actor TokenManager {
         return try await refreshed().accessToken
     }
 
-    /// Called after HTTP 401. Refreshes unless the failed token was already replaced meanwhile.
-    public func handleUnauthorized(failedToken: String) async throws -> String {
+    /// Only a rotation within the original sign-in may supply credentials for a retry.
+    func handleUnauthorized(failedToken: String, in expectedSession: Int) async throws -> String {
+        guard session == expectedSession else { throw CancellationError() }
         guard let credentials = try current() else { throw GitHubAuthError.signedOut }
         if credentials.accessToken != failedToken { return credentials.accessToken }
         guard credentials.refreshToken != nil else {
@@ -56,6 +63,7 @@ public actor TokenManager {
     public func store(_ credentials: GitHubCredentials) async throws {
         // A new session invalidates any in-flight refresh: its outcome (tokens or sign-out) belongs to the old credentials.
         session += 1
+        budget.reset(session: session)
         refreshTask?.cancel()
         refreshTask = nil
         try store.save(credentials)
@@ -65,6 +73,7 @@ public actor TokenManager {
 
     public func signOut() async throws {
         session += 1
+        budget.reset(session: session)
         refreshTask?.cancel()
         refreshTask = nil
         try clear()

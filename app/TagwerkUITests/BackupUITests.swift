@@ -6,7 +6,39 @@ final class BackupUITests: UITestCase {
     static let cacheLabel = "Zwischenspeicher (GitHub, Jira, Vorschläge der Planung)"
     static let signInLabel = "Anmeldung bei ChatGPT, GitHub und Jira"
 
-    override var extraLaunchArguments: [String] { AuditAllowlist.fixedClockArguments }
+    override var extraLaunchArguments: [String] {
+        let english = ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
+        let size = name.contains("AX5") ? ["-TagwerkUITestTextSize", "accessibility5"] : []
+        return AuditAllowlist.fixedClockArguments + size + (name.contains("English") ? english : [])
+    }
+
+    func testEnglishFocusProfileCoverageAtAX5() throws {
+        try checkFocusProfileCoverage(english: true)
+    }
+
+    func testGermanFocusProfileCoverageAtAX5() throws {
+        try checkFocusProfileCoverage(english: false)
+    }
+
+    private func checkFocusProfileCoverage(english: Bool) throws {
+        tab(english ? "Settings" : "Einstellungen")
+        for title in [english ? "Data backup" : "Datensicherung", english ? "What is backed up?" : "Was wird gesichert?"] {
+            let button = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            dragUntilClearOfBars(button, towardsTopWhileAbsent: false, what: title)
+            button.tap()
+            XCTAssertTrue(app.navigationBars[title].fastWaitForExistence(timeout: Self.timeout))
+        }
+        let password = english ? "Focus profiles are only backed up with a backup password."
+            : "Fokusprofile sind nur mit Backup-Passwort gesichert."
+        let device = english ? "Screen Time permission, app selections and the current focus session"
+            : "Bildschirmzeit-Freigabe, App-Auswahl und laufender Fokus"
+        for text in [password, device] {
+            let row = app.staticTexts.matching(NSPredicate(format: "label == %@", text)).firstMatch
+            dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: text)
+            XCTAssertEqual(row.label, text)
+            try AuditAllowlist.audit(app, screen: "Focus profile backup AX5", for: [.textClipped, .elementDetection])
+        }
+    }
 
     private func audit(_ screen: String) throws {
         try AuditAllowlist.audit(app, screen: screen, for: .all)
@@ -56,6 +88,9 @@ final class BackupUITests: UITestCase {
         openRow("Was wird gesichert?", in: "Datensicherung")
         XCTAssertTrue(app.navigationBars["Was wird gesichert?"].fastWaitForExistence(timeout: Self.timeout))
         try audit("Einstellungen › Datensicherung › Was wird gesichert?")
+        let decisions = app.descendants(matching: .any)["backup.decisions"].firstMatch
+        dragUntilClearOfBars(decisions, towardsTopWhileAbsent: false, what: "Decision backup coverage")
+        XCTAssertEqual(decisions.label, "Entscheidungen, Prüfungen und Moduleinstellung werden nur mit Backup-Passwort gesichert.")
         try auditRemoteBackupRows()
         app.navigationBars.buttons.firstMatch.tap()
 
@@ -76,13 +111,14 @@ final class BackupUITests: UITestCase {
     /// The initial position puts the cache row partly under the translucent tab bar. Measure both rows again
     /// on the list background, outside the exceptions for the initial position.
     private func auditRemoteBackupRows() throws {
-        let cache = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Self.cacheLabel)).firstMatch
-        let signIn = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Self.signInLabel)).firstMatch
-        dragUntilClearOfBars(signIn, towardsTopWhileAbsent: false, what: "The device-bound sign-ins")
-        waitUntilScreenIsStable()
-        scrollPageClearOfBarEdges(keepingVisible: cache)
-        XCTAssertTrue(isClearOfBars(cache), "The cache row must be fully visible for the contrast audit")
-        XCTAssertTrue(isClearOfBars(signIn), "The sign-in row must be fully visible for the contrast audit")
-        try AuditAllowlist.audit(app, screen: "Einstellungen › Datensicherung › Was wird gesichert? (unten)", for: .contrast)
+        // Password-only sections can now put the two rows more than a viewport apart.
+        for label in [Self.cacheLabel, Self.signInLabel] {
+            let row = app.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch
+            dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: label)
+            waitUntilScreenIsStable()
+            scrollPageClearOfBarEdges(keepingVisible: row)
+            XCTAssertTrue(isClearOfBars(row), "The contrast audit must include the complete row: \(label)")
+            try AuditAllowlist.audit(app, screen: "Einstellungen › Datensicherung › Was wird gesichert? (unten)", for: .contrast)
+        }
     }
 }

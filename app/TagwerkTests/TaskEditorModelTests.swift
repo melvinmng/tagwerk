@@ -606,8 +606,36 @@ struct TaskEditorStatusTests {
         TaskEditorModel(item: issue, provider: provider, viewerLogin: "octo")
     }
 
+    @Test func deniedIssueTransitionStillAllowsIndependentBoardMoves() {
+        var limited = issue
+        limited.canToggleCompletion = false
+        let model = TaskEditorModel(item: limited, provider: provider,
+                                    inboxIntent: .projectStatus(project: "PVT_1", option: "Done"))
+        model.setStatus("Done", in: "PVT_2")
+        #expect(model.draft.statuses.map(\.current) == ["Done", "Todo"])
+        model.setStatus("Doing", in: "PVT_2")
+        #expect(model.draft.statuses.map(\.current) == ["Done", "Doing"])
+        limited.isCompleted = true
+        #expect(!limited.allowsGitHubStatus("Backlog", in: "PVT_1"))
+        #expect(!TaskEditorModel(item: limited, provider: provider, inboxIntent: .reopen).hasChanges)
+        #expect(provider.appliedEdits.isEmpty)
+    }
+
+    @Test func reopenAndClaimAreDraftsAndPreserveOtherPeople() {
+        var closed = issue
+        closed.isCompleted = true
+        closed.gitHubCloseReason = .notPlanned
+        let reopen = TaskEditorModel(item: closed, provider: provider, inboxIntent: .reopen)
+        #expect(!reopen.draft.isCompleted && reopen.draft.gitHubCloseReason == nil)
+        var assignable = issue
+        assignable.editableFields.insert(.assignees)
+        let claim = TaskEditorModel(item: assignable, provider: provider, viewerLogin: "sam", inboxIntent: .claim)
+        #expect(claim.draft.assignees == ["octo", "sam"])
+        #expect(provider.appliedEdits.isEmpty)
+    }
+
     @Test func inboxProjectDoneChangesOnlyTheChosenPlacement() async {
-        let model = TaskEditorModel(item: issue, provider: provider, inboxIntent: .done(project: "PVT_1", option: "Done"))
+        let model = TaskEditorModel(item: issue, provider: provider, inboxIntent: .projectStatus(project: "PVT_1", option: "Done"))
         #expect(!model.draft.isCompleted)
         #expect(model.draft.statuses.map(\.current) == ["Done", "Todo"])
         #expect(provider.appliedEdits.isEmpty)

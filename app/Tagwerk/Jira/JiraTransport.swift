@@ -93,6 +93,7 @@ struct JiraReply: Sendable {
     let status: Int
     let data: Data
     var location: URL? = nil
+    var retryAt: Date? = nil
 
     func checked() async throws -> JiraJSON {
         switch status {
@@ -139,7 +140,10 @@ final class JiraHTTPS: NSObject, JiraTransport, URLSessionTaskDelegate {
             let (body, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw JiraFailure.invalidResponse }
             let location = http.statusCode == 302 ? http.value(forHTTPHeaderField: "Location").flatMap { URL(string: $0) } : nil
-            return JiraReply(status: http.statusCode, data: body, location: location)
+            let retry = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
+            let reset = http.value(forHTTPHeaderField: "X-RateLimit-Reset").flatMap { ISO8601DateFormatter().date(from: $0) }
+            let retryAt = http.statusCode == 429 ? retry.map { Date().addingTimeInterval($0) } ?? reset : nil
+            return JiraReply(status: http.statusCode, data: body, location: location, retryAt: retryAt)
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {

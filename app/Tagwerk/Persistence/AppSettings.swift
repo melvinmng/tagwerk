@@ -79,6 +79,8 @@ final class AppSettings {
     var deadlineCalendarIDs: [String]? = nil
     /// Duration counted for tasks without effort.
     var defaultTaskMinutes: Int = 30
+    /// Opt in to the local forecast in the calendar and project progress.
+    var deadlineForecastEnabled: Bool = false
     var defaultEventMinutes: Int = 60
     /// Shows identical events from several calendars as one row (design §13.11).
     var mergeDuplicateEvents: Bool = true
@@ -100,7 +102,14 @@ final class AppSettings {
     var alarmModuleEnabled: Bool? = nil
     var friendsModuleEnabled: Bool? = nil
     var experimentsModuleEnabled: Bool? = nil
+    var recallModuleEnabled: Bool = false
+    var decisionsModuleEnabled: Bool = false
+    var decisionReviewNotifications: Bool = false
+    /// Device-local and independent of the notes and finance sessions.
+    var decisionLockEnabled: Bool = false
     var booksModuleEnabled: Bool = false
+    var counterModuleEnabled: Bool = false
+    var studyGoalsModuleEnabled: Bool = false
     var booksInEvening: Bool = false
     var journalModuleEnabled: Bool? = nil
     var bibleStudyModuleEnabled: Bool? = nil

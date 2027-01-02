@@ -76,6 +76,105 @@ struct WeekReviewModelTests {
         #expect(withSteps.showsSteps)
     }
 
+    @Test func healthReads_emptyOrUnrequestedDoNotWarn() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        await model.reload()
+        #expect(model.showsSteps && model.review?.averageSteps == nil)
+        #expect(!model.stepsReadFailed && !model.workoutsReadFailed)
+
+        health.currentAccess = .notDetermined
+        health.currentStepsAccess = .notAsked
+        health.failStepReads = true
+        health.failForeignWorkoutReads = true
+        await model.reload()
+        #expect(!model.showsSteps && !model.stepsReadFailed && !model.workoutsReadFailed)
+        #expect(health.stepsReads.count == 1 && health.foreignReads.count == 1)
+        #expect(health.authorizationRequests == 0 && health.stepsAuthorizationRequests == 0)
+    }
+
+    @Test func healthReads_retryRecoversEachSourceAndKeepsLocalValues() async {
+        let health = FakeHealthStore()
+        health.steps = [DailySteps(start: calendar.startOfDay(for: now), count: 5200)]
+        health.foreign = [ForeignWorkout(id: UUID(), activityName: "Run", activity: .running, start: now.addingTimeInterval(-1200),
+                                        end: now, kilocalories: nil, sourceName: "Watch")]
+        store.addWorkout(WorkoutValue(id: UUID().uuidString, activity: .strength, start: now.addingTimeInterval(-7200),
+                                      minutes: 30, kilocalories: nil, sourceName: nil, isOwn: true))
+        store.addDrink(DrinkValue(id: UUID(), date: now, milliliters: 500))
+        let model = make(health, local: [now])
+        health.failStepReads = true
+        health.failForeignWorkoutReads = true
+        await model.reload()
+        #expect(model.showsSteps && model.stepsReadFailed && model.workoutsReadFailed)
+        #expect(model.review?.workoutMinutes == 30 && model.review?.workoutCount == 1)
+        #expect(model.review?.daysWithWater == 1 && model.review?.completedTasks == 1)
+
+        model.reflection.wentWell = "Draft"
+        health.failStepReads = false
+        await model.retryHealthReads(for: model.weekStart)
+        #expect(!model.stepsReadFailed && model.workoutsReadFailed)
+        #expect(model.review?.averageSteps == 5200 && model.review?.workoutMinutes == 30)
+
+        health.failForeignWorkoutReads = false
+        await model.retryHealthReads(for: model.weekStart)
+        #expect(!model.stepsReadFailed && !model.workoutsReadFailed)
+        #expect(model.review?.workoutMinutes == 50 && model.review?.workoutCount == 2)
+        #expect(model.reflection.wentWell == "Draft")
+        #expect(health.authorizationRequests == 0 && health.stepsAuthorizationRequests == 0)
+    }
+
+    @Test func healthReads_stepFailureKeepsExternalWorkoutsAndEmptyRetryClearsWarning() async {
+        let health = FakeHealthStore()
+        health.failStepReads = true
+        health.foreign = [ForeignWorkout(id: UUID(), activityName: "Run", activity: .running, start: now.addingTimeInterval(-1200),
+                                        end: now, kilocalories: nil, sourceName: "Watch")]
+        let model = make(health)
+        await model.reload()
+        #expect(model.stepsReadFailed && !model.workoutsReadFailed)
+        #expect(model.review?.workoutMinutes == 20)
+        health.failStepReads = false
+        await model.retryHealthReads(for: model.weekStart)
+        #expect(!model.stepsReadFailed && model.review?.averageSteps == nil)
+    }
+
+    @Test func healthReads_olderFailureCannotReplaceNewerSuccessForSameWeek() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        health.failForeignWorkoutReads = true
+        health.onStepsRead = { _ in
+            health.onStepsRead = nil
+            health.failForeignWorkoutReads = false
+            await model.reload()
+            health.failStepReads = true
+        }
+        await model.reload()
+        #expect(health.stepsReads.count == 2 && health.foreignReads.count == 2)
+        #expect(model.review != nil && !model.stepsReadFailed && !model.workoutsReadFailed)
+    }
+
+    @Test func healthReads_lateFailuresAndStaleRetryCannotChangeAnotherWeek() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        let oldWeek = model.weekStart
+        health.failForeignWorkoutReads = true
+        health.onStepsRead = { _ in
+            health.onStepsRead = nil
+            health.failForeignWorkoutReads = false
+            await model.goBack()
+            health.failStepReads = true
+        }
+        await model.reload()
+        #expect(model.review?.weekStart == oldWeek.adding(days: -7, calendar: calendar))
+        #expect(!model.stepsReadFailed && !model.workoutsReadFailed)
+        await model.reload()
+        #expect(model.stepsReadFailed)
+        health.failStepReads = false
+        await model.retryHealthReads(for: oldWeek)
+        #expect(model.stepsReadFailed && health.stepsReads.count == 3)
+        await model.goForward()
+        #expect(!model.stepsReadFailed && !model.workoutsReadFailed)
+    }
+
     @Test func review_usesMinuteGoalFromSettings() async {
         settings.goalWorkoutMinutesPerWeek = 90
         settings.goalStepsPerDay = 10_000
@@ -355,6 +454,44 @@ struct WeekReviewModelTests {
         // The previous week has no reflection and no active habit days before the start.
         await model.goBack()
         #expect(model.reflection == WeekReflection())
+    }
+
+    private final class FetchControl { var fails = false }
+
+    @Test func failedReflectionLookup_blocksNavigationUntilRetryAndProtectsStoredAnswers() async {
+        let control = FetchControl()
+        let routines = RoutineStore(context: container.mainContext, fetchReflection: { context, descriptor in
+            if control.fails { throw CocoaError(.fileReadUnknown) }
+            return try context.fetch(descriptor).first
+        })
+        let opened = Opened()
+        let habits = HabitsModel(store: HabitStore(context: container.mainContext), intake: store,
+                                 health: FakeHealthStore(), settings: settings, calendar: calendar)
+        let model = makePhase7(habits, routines: routines, opened: opened)
+        let week = model.weekStart.adding(days: -7, calendar: calendar)
+        routines.saveReflection(WeekReflection(wentWell: "Stored"), weekStart: week, at: now)
+        control.fails = true
+        await model.goBack()
+        #expect(model.reflectionLoadFailed && !model.canEditReflection)
+        control.fails = false
+        model.retryReflection()
+        #expect(model.canEditReflection && model.reflection.wentWell == "Stored")
+        model.reflection.burdens = "Draft"
+        control.fails = true
+        await model.goBack()
+        await model.goForward()
+        await model.go(toWeekOf: model.today)
+        #expect(!model.planNextWeek())
+        await model.reload()
+        #expect(model.weekStart == week && opened.days.isEmpty)
+        #expect(model.reflectionSaveFailed && model.hasUnsavedReflection)
+        #expect(model.reflection.burdens == "Draft" && routines.revision == 1)
+        control.fails = false
+        model.retryReflection()
+        #expect(!model.reflectionSaveFailed && !model.hasUnsavedReflection)
+        #expect(routines.reflection(weekStart: week) == WeekReflection(wentWell: "Stored", burdens: "Draft"))
+        await model.goForward()
+        #expect(model.weekStart == model.currentWeekStart && routines.revision == 2)
     }
 
     @Test func saveReflection_writesTheShownWeek() async {

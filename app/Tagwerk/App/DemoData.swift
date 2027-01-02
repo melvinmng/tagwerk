@@ -15,6 +15,11 @@ enum DemoData {
     static let launchArgument = "-TagwerkDemoData"
     /// Consecutive groups of simultaneous appointments, first an hour and then a quarter hour.
     static let overlapArgument = "-TagwerkDemoOverlap"
+    private static var meetingFixtureTitle: String {
+        UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMeetingPreparation")
+            ? "Team-Jour-fixe jo@example.invalid" : "Team-Jour-fixe"
+    }
+
     private static let prefix = "Demo "
     private static let planCalendarTitle = "Demo Tagwerk"
 
@@ -25,6 +30,10 @@ enum DemoData {
     }
 
     private static var seedPretestWithReminder: Bool { UITestMode.probeScenario != nil || isBusyAgenda }
+
+    private static var weeklySeries: Bool {
+        UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestWeeklySeries")
+    }
 
     enum SeedResult: Equatable {
         case notRequested
@@ -78,6 +87,33 @@ enum DemoData {
             if UITestMode.isActive {
                 let planning = environment.planning
                 let today = PlanDay(date: UITestMode.now(), calendar: planning.calendar)
+                if settings.decisionsModuleEnabled, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestDecisionReview") {
+                    let card = DecisionCard(id: UUID(), createdAt: UITestMode.now(), question: "Testweg?",
+                                            options: ["Alpha", "Beta"], choice: 1, assumptions: "Testannahme",
+                                            confidence: 60, prediction: "Testprognose", reviewDay: today, links: DecisionLinks())
+                    try environment.decisions.create(card)
+                    settings.decisionLockEnabled = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestDecisionLocked")
+                }
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBookGoal") {
+                    let file = environment.books.temporary()
+                    let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 300, height: 400))
+                    try renderer.writePDF(to: file) { context in
+                        for page in 1...24 {
+                            context.beginPage()
+                            "Island \(page)".draw(at: CGPoint(x: 20, y: 20), withAttributes: nil)
+                        }
+                    }
+                    let book = ReadingBook(id: try BookPDF.digest(file), title: "Island", pages: 24, last: 24,
+                                           chapters: [.init(title: "Coast", start: 1)], position: .init(read: 0, next: today))
+                    try environment.books.install(book, copy: file)
+                }
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestRecallDue") {
+                    let deck = try environment.recall.createDeck(name: "Planets")
+                    try environment.recall.createCard(deckID: deck, front: "Red planet", back: "Mars")
+                    if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestRecallConsent") {
+                        environment.recallWidget.setEnabled(true)
+                    }
+                }
                 for (day, value) in uiTestWorkdayOverrides(today: today, calendar: planning.calendar) {
                     planning.planStore.setOverride(value, on: day)
                 }
@@ -93,13 +129,51 @@ enum DemoData {
                 settings.weekPlanningCardDismissedDayKey = today.dayKey
                 // The daily advice adds a row to "Planen" and a section to the morning sheet; it is off unless a test asks for it.
                 settings.adviceEnabled = UITestMode.isAdviceRequested
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestParallelBooks") {
+                    try seedReadingBooks(environment)
+                }
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestForecast") {
+                    settings.deadlineForecastEnabled = true
+                    settings.effortHistoryInPlanning = true
+                    let context = environment.modelContainer.mainContext
+                    let target = today.adding(days: 3, calendar: planning.calendar)
+                    let task = LocalTask(title: "Release checklist")
+                    task.due = DueDate(year: target.year, month: target.month, day: target.day, hour: 10)
+                    task.estimateMinutes = 1800
+                    task.priorityRaw = 1
+                    context.insert(task)
+                    try context.save()
+                    planning.planStore.assign(TaskID(source: .local, rawValue: task.id.uuidString), to: target)
+                    for index in 1...3 {
+                        environment.focusStore.add(EffortSampleRecord(
+                            taskKey: "local:forecast-\(index)", source: .local, labels: [], estimateMinutes: 60,
+                            actualMinutes: 90, method: .blocks, completedAt: planning.now().addingTimeInterval(TimeInterval(-index * 86_400))))
+                    }
+                }
                 if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMergeRules") {
                     seedMergeRules(environment.planning.marks, calendars: ids)
                 }
             }
             await environment.taskList.reload()
-            if UITestMode.isPlannerDayRequested { await seedPlannerDay(environment) }
-            planSamples(environment)
+            if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestStudySchedule") {
+                let planning = environment.planning
+                let exam = planning.today.adding(days: 2, calendar: planning.calendar)
+                let unit = StudyUnit(title: "Island", prompt: "Private question", initialMinutes: 30, reviewMinutes: 5)
+                let store = StudyGoalStore(context: environment.modelContainer.mainContext, settings: settings)
+                try store.save(StudyGoal(title: "Atlas", exam: .manual(exam), bufferDays: 1, units: [unit]), replacing: nil)
+                if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestInvalidStudyDate") {
+                    let reference = EventReference(eventKey: "import", externalID: nil, calendarID: "test", title: "",
+                                                   start: Date(timeIntervalSinceReferenceDate: .greatestFiniteMagnitude))
+                    let goal = StudyGoal(title: "Archive", exam: .event(reference),
+                                         units: [.init(title: "Coast", initialMinutes: 45, reviewMinutes: 5)])
+                    let backup = try StudyGoalBackup(StudyGoalArchive(goal: goal))
+                    store.context.insert(backup.makeRecord())
+                    try store.context.save()
+                }
+            } else if UITestMode.isPlannerDayRequested {
+                await seedPlannerDay(environment)
+            }
+            planSamples(environment, weeklyTrainingID: ids.weeklyTrainingID)
             if case .layout(let page) = UITestMode.screen, page == .planResult || page == .planDiscussion {
                 UITestLayoutSheet.seedSuggestions(environment.planning, withUnscheduled: page == .planResult)
             }
@@ -146,6 +220,42 @@ enum DemoData {
         } catch {
             print("DemoData: seeding failed: \(error)")
             return .notRequested
+        }
+    }
+
+    private static func seedReadingBooks(_ environment: AppEnvironment) throws {
+        let library = environment.books
+        let day = environment.routines.eveningDay
+        let reader = ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBookReader")
+        environment.settings.booksInEvening = true
+        for (title, chapter) in [("Alpenlicht", "Wege über den Pass"), ("Blaue See", "An der Küste")] {
+            let copy = library.temporary()
+            let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 500))
+            try renderer.writePDF(to: copy) { context in
+                for page in 1...4 {
+                    context.beginPage()
+                    if reader, page == 4 {
+                        let scan = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 100)).image { image in
+                            image.cgContext.fillEllipse(in: CGRect(x: 10, y: 20, width: 60, height: 60))
+                        }
+                        scan.draw(in: CGRect(x: 0, y: 0, width: 400, height: 500))
+                        continue
+                    }
+                    ("\(chapter) \(page)" as NSString).draw(at: CGPoint(x: 30, y: 40), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
+                }
+            }
+            var book = ReadingBook(id: try BookPDF.digest(copy), title: title, pages: 4, last: 4,
+                                   chapters: [.init(title: chapter, start: 1), .init(title: "Rückweg", start: 3)],
+                                   position: .init(read: reader ? 1 : 0, next: day, budget: 1))
+            if title == "Alpenlicht", ProcessInfo.processInfo.arguments.contains("-TagwerkUITestReadingPace") {
+                let calendar = environment.routines.calendar
+                book.position.next = day.adding(days: -3, calendar: calendar)
+                for (offset, seconds) in [180, 240, 120].enumerated() {
+                    book.recordSession(through: offset + 1, on: book.position.next, calendar: calendar, readingSeconds: seconds)
+                }
+            }
+            try library.install(book, copy: copy)
+            if reader, title == "Blaue See" { try FileManager.default.removeItem(at: library.file(book.id)) }
         }
     }
 
@@ -532,6 +642,27 @@ enum DemoData {
         }
         try? context.save()
         await environment.taskList.reload()
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPlannerHistory") {
+            environment.settings.effortHistoryInPlanning = true
+            for index in 1...3 {
+                environment.focusStore.add(EffortSampleRecord(
+                    taskKey: "local:history-\(index)", source: .local, labels: [], estimateMinutes: 60,
+                    actualMinutes: 45, method: .blocks, completedAt: Date.now.addingTimeInterval(TimeInterval(-index * 86_400))))
+            }
+        }
+        if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMeetingNamesakes") {
+            environment.friendsStore.addFriend(givenName: "Jo", familyName: "Winter", circle: .close)
+            environment.friendsStore.addFriend(givenName: "Jo", familyName: "Winter", circle: .friends)
+        }
+        if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestMeetingPreparation"),
+           let first = ids.first {
+            let interval = DateInterval(start: today.startDate(in: planning.calendar),
+                                        end: today.adding(days: 1, calendar: planning.calendar).startDate(in: planning.calendar))
+            let events = planning.calendarStore.events(in: interval, calendarIDs: planning.readableCalendarIDs())
+            if let meeting = events.first(where: { $0.title == meetingFixtureTitle }) {
+                planning.blocks.links.link(eventID: meeting.id, to: first.0)
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPlannerWaiting"), let first = ids.first {
             environment.waitingStore.restore(WaitingMarkValue(
                 taskKey: first.0.key, personName: "Anna", friendID: nil, note: "", followUp: today,
@@ -579,7 +710,7 @@ enum DemoData {
     /// "Training" at 07:00 and "Einkaufen" planned without time.
     /// Writes blocks and assignments directly without triggering three intermediate `planning.reload()` passes;
     /// the settled store-change echo (or `loadInitialSources`) reloads planning once afterwards.
-    private static func planSamples(_ environment: AppEnvironment) {
+    private static func planSamples(_ environment: AppEnvironment, weeklyTrainingID: TaskID?) {
         let planning = environment.planning
         let tomorrow = planning.today.adding(days: 1, calendar: planning.calendar)
         let items = environment.taskList.items
@@ -589,7 +720,10 @@ enum DemoData {
             _ = try? planning.blocks.createBlock(for: pretest, start: start, minutes: 60)
         }
         // A block of the recurring "Training", to try the save question after changing its rule.
-        if let training = items.first(where: { $0.title == "Training" }),
+        if let weeklyTrainingID {
+            planning.planStore.assign(weeklyTrainingID, to: tomorrow)
+            planning.efforts.setForDay(45, task: weeklyTrainingID, day: tomorrow)
+        } else if let training = items.first(where: { $0.title == "Training" }),
            planning.canAssign(training.id, to: tomorrow) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(7 * 3600)
             _ = try? planning.blocks.createBlock(for: training, start: start, minutes: 30)
@@ -626,6 +760,20 @@ enum DemoData {
                      protein: protein, carbs: carbs, fat: fat, isEstimated: true)
         }
         let intake = environment.intake
+        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPatterns") {
+            UserDefaults.standard.removeObject(forKey: "tagwerk.patternLabEnabled")
+            // Sixteen complete weeks ending on the pinned Sunday, split evenly around 1,500 ml.
+            for index in 0..<112 {
+                let date = calendar.date(byAdding: .day, value: index - 111, to: today)!.addingTimeInterval(8 * 3600)
+                let item = estimated("Test", "1", Double(1400 + index), protein: 40, carbs: 200, fat: 50)
+                let meal = MealValue(id: UUID(), date: date, kind: .breakfast, title: "Test", items: [item], origin: .estimated)
+                context.insert(MealRecord(meal, estimatedAt: date))
+                let water = (index < 56 ? 1100 : 1600) + index
+                context.insert(DrinkRecord(DrinkValue(id: UUID(), date: date, milliliters: water)))
+            }
+            try context.save()
+            return
+        }
         if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestWeightHistory") {
             environment.settings.bodyFatEnabled = true
             for offset in -5...0 {
@@ -672,6 +820,7 @@ enum DemoData {
         let deadlineCalendar: String
         /// Only created for the UI tests.
         let shoppingList: String?
+        let weeklyTrainingID: TaskID?
     }
 
     private static func seed(_ store: EKEventStore, leadTimeMinutes: Int) throws -> SeededIDs {
@@ -726,7 +875,7 @@ enum DemoData {
             let locked = try makeCalendar("Demo Gesperrt", for: .event, color: CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1))
             let eventLinks = UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestEventLinks")
             let meetingURL = eventLinks ? URL(string: "https://meet.conference.example.com/room?id=42#join") : nil
-            try event("Team-Jour-fixe", locked, at(0, 10), at(0, 10, 30), url: meetingURL)
+            try event(meetingFixtureTitle, locked, at(0, 10), at(0, 10, 30), url: meetingURL)
             if eventLinks {
                 try event("Termin mit internem Link", work, at(0, 10, 30), at(0, 11),
                           url: URL(string: "tagwerk://plan/today"))
@@ -788,19 +937,24 @@ enum DemoData {
         try store.save(sport, span: .futureEvents, commit: false)
 
         @discardableResult
-        func reminder(_ title: String, due: Int?, priority: Int = 0, recurrence: EKRecurrenceRule? = nil) throws -> EKReminder {
+        func reminder(_ title: String, due: Int?, priority: Int = 0, recurrence: EKRecurrenceRule? = nil,
+                      timedDue: Date? = nil) throws -> EKReminder {
             let item = EKReminder(eventStore: store)
             item.calendar = list
             item.title = title
             item.priority = priority
-            item.dueDateComponents = due.map(dayComponents)
+            item.dueDateComponents = timedDue.map { calendar.dateComponents([.year, .month, .day, .hour, .minute], from: $0) }
+                ?? due.map(dayComponents)
             if let recurrence { item.addRecurrenceRule(recurrence) }
             try store.save(item, commit: false)
             return item
         }
         // The planner fixture has exactly six candidates. Daily repeats also qualify for planning.
+        var weeklyTraining: EKReminder?
         if !plannerDay {
-            try reminder("Training", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
+            let daily = EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil)
+            let training = try reminder("Training", due: 0, recurrence: daily, timedDue: weeklySeries ? at(1, 16, 45) : nil)
+            if weeklySeries { weeklyTraining = training }
             try reminder("Karteikarten", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
         }
         // The rules added with the recurrence editor: the n-th weekday of the month and yearly.
@@ -828,6 +982,14 @@ enum DemoData {
         }
         try reminder("Einkaufen", due: nil)
         try store.commit()
+        // The first task-list reload may be superseded by an EventKit change notification.
+        // Use the same committed ID for the event, assignment and occurrence effort.
+        let weeklyTrainingID = weeklyTraining.map { TaskID(source: .reminders, rawValue: $0.calendarItemIdentifier) }
+        if let weeklyTrainingID {
+            try event("Training", plan, at(1, 7), at(1, 7, 30),
+                      url: TaskLinkURL.make(weeklyTrainingID), notes: CalendarBlockRules.blockNotes)
+            try store.commit()
+        }
         if seedPretestWithReminder {
             // Use the committed reminder ID before the first provider reload. A concurrent reload
             // can otherwise leave the reminder out of the initial task list used by planSamples.
@@ -841,7 +1003,8 @@ enum DemoData {
             try store.save(block, span: .thisEvent, commit: true)
         }
         return SeededIDs(reminderList: list.calendarIdentifier, planCalendar: plan.calendarIdentifier,
-                         deadlineCalendar: uni.calendarIdentifier, shoppingList: shoppingList?.calendarIdentifier)
+                         deadlineCalendar: uni.calendarIdentifier, shoppingList: shoppingList?.calendarIdentifier,
+                         weeklyTrainingID: weeklyTrainingID)
     }
 }
 #endif

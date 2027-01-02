@@ -7,6 +7,7 @@ struct FocusActivityContent: Equatable, Sendable {
         case work, shortBreak, longBreak, finished
     }
 
+    var sessionID: UUID?
     var title: String
     var isPomodoro: Bool
     var kind: Kind
@@ -24,7 +25,8 @@ struct FocusActivityContent: Equatable, Sendable {
     /// Whether the session belongs to a task ("Erledigt" has something to tick off).
     var hasTask = true
 
-    init(title: String, state: FocusTimerState, snapshot: FocusTimerSnapshot, hasTask: Bool = true) {
+    init(title: String, state: FocusTimerState, snapshot: FocusTimerSnapshot, hasTask: Bool = true, sessionID: UUID? = nil) {
+        self.sessionID = sessionID
         self.hasTask = hasTask
         self.title = title
         isPomodoro = state.settings.isPomodoro
@@ -70,8 +72,8 @@ struct FocusActivityContent: Equatable, Sendable {
 /// The Live Activity of the running session. At most one exists.
 @MainActor
 protocol FocusActivityControlling: AnyObject {
-    /// Takes over a Live Activity that survived an app restart. Returns whether there was one.
-    func adopt() -> Bool
+    /// Adopts only the restored session. Pass nil solely to clean up orphaned activities.
+    func adopt(for sessionID: UUID?) -> Bool
     func start(_ content: FocusActivityContent) async
     func update(_ content: FocusActivityContent) async
     /// Ends the Live Activity right away.

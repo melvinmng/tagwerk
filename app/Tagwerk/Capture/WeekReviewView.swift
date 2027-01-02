@@ -6,10 +6,14 @@ import TagwerkCore
 /// and completed tasks.
 struct WeekReviewView: View {
     @State var model: WeekReviewModel
+    @State private var decisionDestination: DecisionDestination?
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
     @State private var picking = false
     @State private var experimentDestination: ExperimentDestination?
-    @State private var pendingSave: Task<Void, Never>?
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("tagwerk.patternLabEnabled") private var patternLabEnabled = false
+    @State private var showingPatterns = false
 
     var body: some View {
         PagedContainer(canGoBack: true, canGoForward: model.canGoForward, isLocked: false, excludesLeadingEdge: true,
@@ -23,27 +27,49 @@ struct WeekReviewView: View {
         }
         .opaqueNavigationBar()
         .navigationTitle("Wochenrückblick")
+        .navigationDestination(item: $decisionDestination) { target in
+            DecisionsPage(initialCardID: target.cardID)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .animation(.snappy, value: model.review)
         .sensoryFeedback(.selection, trigger: model.weekStart)
         .task { await model.reload() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.refreshSleep() } }
+            else { model.clearSleepHealth() }
+        }
         // Keep the presentation alive across lazy list updates, including when a start or stop replaces the source row.
         .sheet(item: $experimentDestination) { destination in
-            ExperimentSheet(planning: environment.planning, destination: destination)
-        }
-        // The reflection is saved shortly after typing and when the page closes.
-        .onChange(of: model.reflection) { _, _ in
-            guard !model.isLoadingReflection else { return }
-            pendingSave?.cancel()
-            pendingSave = Task {
-                try? await Task.sleep(for: .milliseconds(500))
-                guard !Task.isCancelled else { return }
-                model.saveReflection()
+            if environment.modules.isEnabled(.experiments) {
+                ExperimentSheet(planning: environment.planning, destination: destination)
             }
         }
-        .onDisappear {
-            pendingSave?.cancel()
+        .sheet(isPresented: $showingPatterns) {
+            if patternLabEnabled && environment.modules.isEnabled(.capture) {
+                PatternLab(model: model)
+            }
+        }
+        .safeAreaInset(edge: .top) { ReflectionFailureBar(model: model) }
+        .navigationBarBackButtonHidden(model.hasUnsavedReflection)
+        .toolbar {
+            if model.hasUnsavedReflection {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        if model.saveReflection() { dismiss() }
+                    } label: {
+                        Label("Zurück", systemImage: "chevron.backward")
+                    }
+                }
+            }
+        }
+        .task(id: model.reflection) {
+            guard model.hasUnsavedReflection else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, !model.reflectionSaveFailed else { return }
             model.saveReflection()
+        }
+        .onDisappear {
+            if !model.reflectionSaveFailed { model.saveReflection() }
         }
     }
 
@@ -52,9 +78,18 @@ struct WeekReviewView: View {
             List {
                 Section {
                     header
+                    let end = model.weekStart.adding(days: 6, calendar: model.calendar)
+                    let range = ProjectProgress.range(of: .custom(start: model.weekStart, end: end),
+                                                      now: UITestMode.now(), calendar: model.calendar)
+                    ProjectStatusDraftButton(project: nil, range: range)
                 }
-                if let review = model.review {
+                DecisionReviewSection(scope: .week(start: model.weekStart, today: model.today),
+                                      destination: $decisionDestination)
+                if let review = model.review, review.weekStart == model.weekStart {
                     summary(review, proxy: proxy)
+                    if let sleep = model.weekSleep, sleep.isVisible {
+                        SleepWeekSection(review: sleep) { await model.refreshSleep() }
+                    }
                     if review.daysWithMeals > 0 { caloriesSection(review) }
                     // Steps can be the only recorded values in a week.
                     if model.showsSteps { stepsSection(review) }
@@ -69,6 +104,21 @@ struct WeekReviewView: View {
                 EffortReviewSection(model: model)
                 // Phase 7: also in a week without any entry.
                 WeekReflectionSections(model: model, experimentDestination: $experimentDestination)
+                if environment.modules.isEnabled(.capture) {
+                    Section {
+                        Toggle(isOn: $patternLabEnabled) {
+                            WrappingTextLabel(text: String(localized: "Musterlabor aktivieren"))
+                        }
+                        .accessibilityLabel("Musterlabor aktivieren")
+                        .accessibilityIdentifier("patterns.enable")
+                        if patternLabEnabled {
+                            Button("Musterlabor öffnen") { showingPatterns = true }
+                                .accessibilityIdentifier("patterns.open")
+                        }
+                    } footer: {
+                        Text("Vergleiche zwei Signale aus bereits vorhandenen Daten auf diesem Gerät.")
+                    }
+                }
             }
             .listSectionSpacing(.compact)
             .contentMargins(.top, 12, for: .scrollContent)
@@ -78,7 +128,7 @@ struct WeekReviewView: View {
 
     private func summary(_ review: WeekReview, proxy: ScrollViewProxy) -> some View {
         Section {
-            WeekSummaryRows(review: review, gitHub: model.gitHub, jira: model.jira)
+            WeekSummaryRows(review: review, model: model)
             Button {
                 withAnimation { proxy.scrollTo("week.reflection", anchor: .top) }
             } label: {
@@ -291,9 +341,13 @@ struct WeekReviewView: View {
     /// ST1: mean and goal days, seven bars with a goal line; days without a value are dashed, never 0.
     private func stepsSection(_ review: WeekReview) -> some View {
         Section {
-            Text(IntakeFormat.weekSteps(average: review.averageSteps, goalDays: review.stepGoalDays,
-                                        elapsedDays: review.days.filter { !$0.isFuture }.count, goal: review.goals.stepsPerDay))
-                .accessibilityIdentifier(AccessibilityID.WeekReview.steps)
+            if model.stepsReadFailed {
+                WeekHealthReadWarning(message: "Schritte konnten nicht aus Health geladen werden.", model: model, week: review.weekStart)
+            } else {
+                Text(IntakeFormat.weekSteps(average: review.averageSteps, goalDays: review.stepGoalDays,
+                                            elapsedDays: review.days.filter { !$0.isFuture }.count, goal: review.goals.stepsPerDay))
+                    .accessibilityIdentifier(AccessibilityID.WeekReview.steps)
+            }
             if review.daysWithSteps > 0 {
                 GoalBars(days: review.days, values: review.days.map { $0.steps.map(Double.init) },
                          goals: review.days.map { Double($0.goalSteps) }, calendar: model.calendar,
@@ -315,11 +369,27 @@ struct WeekReviewView: View {
     }
 }
 
+private struct WeekHealthReadWarning: View {
+    let message: LocalizedStringResource
+    let model: WeekReviewModel
+    let week: PlanDay
+
+    var body: some View {
+        Label {
+            Text(message).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle")
+        }
+        Button("Erneut laden") {
+            Task { await model.retryHealthReads(for: week) }
+        }
+    }
+}
+
 /// The review and the first step of weekly planning show the same metrics and empty states.
 struct WeekSummaryRows: View {
     let review: WeekReview
-    let gitHub: RemoteClosed
-    var jira: RemoteClosed = .notConnected
+    let model: WeekReviewModel
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -334,8 +404,12 @@ struct WeekSummaryRows: View {
     private var rows: some View {
         summaryMetric("Erledigt", icon: "checkmark.circle.fill",
                       value: String(localized: "\(review.completedTasks) Aufgaben"),
-                      detail: jira.addingJira(to: WeekReviewModel.completedFooter(gitHub)))
-        if review.workoutMinutes == 0 && review.daysWithWater == 0 && review.daysWithMeals == 0 {
+                      detail: model.jira.addingJira(to: WeekReviewModel.completedFooter(model.gitHub)))
+        if model.workoutsReadFailed {
+            WeekHealthReadWarning(message: "Trainings aus anderen Apps konnten nicht aus Health geladen werden.",
+                                  model: model, week: review.weekStart)
+        }
+        if !model.workoutsReadFailed && review.workoutMinutes == 0 && review.daysWithWater == 0 && review.daysWithMeals == 0 {
             summaryHint(String(localized: "Keine Mahlzeiten, Getränke oder Trainings erfasst."), icon: "list.bullet")
         } else {
             if review.workoutMinutes > 0 {
@@ -343,7 +417,7 @@ struct WeekSummaryRows: View {
                 let duration = IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount, goal: goal)
                 summaryMetric("Training", icon: "figure.run", value: duration,
                               progress: goal > 0 ? min(1, Double(review.workoutMinutes) / Double(goal)) : nil)
-            } else {
+            } else if !model.workoutsReadFailed {
                 summaryHint(IntakeFormat.weekTraining(minutes: 0, count: 0, goal: 0), icon: "figure.run")
             }
             if review.daysWithWater > 0 {

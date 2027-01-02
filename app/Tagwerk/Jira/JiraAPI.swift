@@ -55,6 +55,7 @@ struct JiraPage: Sendable {
 @MainActor
 final class JiraAPI {
     let session: JiraSession
+    private var retryAt = Date.distantPast
     var onExpired: (() -> Void)?
     private let transport: any JiraTransport
     var account: JiraAccount { session.account }
@@ -66,9 +67,9 @@ final class JiraAPI {
 
     /// Sends only to the API gateway for the connected cloud. A rejected bearer token can be refreshed once.
     func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET",
-                 body: JiraJSON? = nil, write: Bool = false) async throws -> JiraJSON {
+                 body: JiraJSON? = nil, write: Bool = false, beforeSend: () throws -> Void = {}) async throws -> JiraJSON {
         do {
-            return try await send(path, query: query, method: method, body: body, write: write)
+            return try await send(path, query: query, method: method, body: body, write: write, beforeSend: beforeSend)
         } catch JiraFailure.expired {
             // Search, comments and board reads can discover revocation ahead of the task-list refresh.
             if session.active {
@@ -79,7 +80,8 @@ final class JiraAPI {
         }
     }
 
-    private func send(_ path: String, query: [URLQueryItem], method: String, body: JiraJSON?, write: Bool) async throws -> JiraJSON {
+    private func send(_ path: String, query: [URLQueryItem], method: String, body: JiraJSON?, write: Bool,
+                      beforeSend: () throws -> Void) async throws -> JiraJSON {
         let endpoint = account.site.endpoint
         let isRead = method == "GET" || (method == "POST" && path == "rest/api/3/search/jql")
         guard account.site.canWrite || (isRead && !write) else { throw JiraFailure.access }
@@ -91,10 +93,15 @@ final class JiraAPI {
             guard session.active else { throw CancellationError() }
             let request = try URLRequest.jira(url, method: method, token: access, body: body)
             let response: JiraReply
+            guard Date() >= retryAt else { throw JiraFailure.rateLimit }
+            try beforeSend()
             do { response = try await transport.send(request) }
             catch is CancellationError { throw CancellationError() }
             catch { throw write ? JiraFailure.unknownWrite : JiraFailure.network }
             guard session.active else { throw CancellationError() }
+            if response.status == 429 {
+                retryAt = max(retryAt, response.retryAt ?? Date().addingTimeInterval(60))
+            }
             if response.status == 401, attempt == 0 {
                 access = try await session.access(rejected: access)
                 continue

@@ -7,6 +7,7 @@ struct WeekPlanningSheet: View {
     @State private var model: WeekPlanningModel
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(model: WeekPlanningModel) {
         _model = State(initialValue: model)
@@ -19,18 +20,27 @@ struct WeekPlanningSheet: View {
 
     var body: some View {
         NavigationStack {
-            TimelineView(.everyMinute) { _ in stepList }
+            VStack(spacing: 0) {
+                TimelineView(.everyMinute) { context in
+                    stepList
+                        .onChange(of: model.step, initial: true) { _, step in
+                            if step == .deadlines || step == .plan { refreshCapacity() }
+                        }
+                        .onChange(of: context.date) { _, _ in refreshCapacity() }
+                        .onChange(of: environment.planning.pendingClearToken) { _, _ in refreshCapacity() }
+                }
+                navigation
+            }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Wochenplanung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { close() } }
             }
-            .safeAreaInset(edge: .bottom) { navigation }
             .task { await model.load() }
-            // Swiping the sheet away saves what was typed.
-            .onDisappear { model.close() }
+            .safeAreaInset(edge: .top) { ReflectionFailureBar(model: model.weekReview) }
         }
+        .interactiveDismissDisabled(model.weekReview.hasUnsavedReflection)
     }
 
     private var stepList: some View {
@@ -43,18 +53,25 @@ struct WeekPlanningSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Text(Self.stepSubtitle(number: model.stepNumber, count: model.stepCount, next: model.nextStepTitle))
                         .font(.subheadline).foregroundStyle(.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             }
             switch model.step {
             case .review: reviewSteps
-            case .reflection: WeekReflectionFields(reflection: Bindable(model.weekReview).reflection, inPlanning: true)
+            case .reflection:
+                WeekReflectionFields(reflection: Bindable(model.weekReview).reflection, inPlanning: true)
+                    .disabled(!model.weekReview.canEditReflection)
             case .deadlines: deadlineSteps
             case .plan: planSteps
             case .habits: habitSteps
             }
         }
+        .id(model.step)
+        .alert("Hinweis", isPresented: Binding(get: { model.assignmentError != nil }, set: { if !$0 { model.assignmentError = nil } })) {
+            Button("OK") { model.assignmentError = nil }
+        } message: { Text(model.assignmentError ?? "") }
     }
 
     private var navigation: some View {
@@ -62,6 +79,7 @@ struct WeekPlanningSheet: View {
             if !model.isFirstStep {
                 Button { model.back() } label: { Text("Zurück").frame(maxWidth: .infinity) }
                     .secondaryFormAction()
+                    .tint(.primary)
             }
             if model.isLastStep {
                 Button(action: finish) { Text("Fertig").frame(maxWidth: .infinity) }
@@ -71,21 +89,24 @@ struct WeekPlanningSheet: View {
                     .primaryFormAction()
             }
         }
+        .disabled(model.isAssigning)
         .controlSize(.large)
         .padding(.horizontal)
         .padding(.vertical, 10)
-        .background(.bar)
+        .background(Color(uiColor: .systemBackground))
     }
 
-    private func close() {
-        model.close()
+    @discardableResult
+    private func close() -> Bool {
+        guard model.close() else { return false }
         environment.routines.closeSheet()
+        return true
     }
 
     /// "Fertig": the planning is done, so the card "Wochenplanung" in "Planen" stays away for today (RO15b).
     private func finish() {
+        guard close() else { return }
         environment.routines.hideWeekPlanningCardToday()
-        close()
     }
 
     // MARK: 1 Review
@@ -95,7 +116,7 @@ struct WeekPlanningSheet: View {
         let review = model.weekReview
         Section {
             if let result = review.review {
-                WeekSummaryRows(review: result, gitHub: review.gitHub, jira: review.jira)
+                WeekSummaryRows(review: result, model: review)
             } else {
                 ProgressView()
             }
@@ -111,8 +132,7 @@ struct WeekPlanningSheet: View {
         }
         Section {
             Button {
-                close()
-                environment.router.open(.review)
+                if close() { environment.router.open(.review) }
             } label: {
                 HStack {
                     Text("Ganzen Wochenrückblick öffnen")
@@ -124,10 +144,33 @@ struct WeekPlanningSheet: View {
         }
     }
 
+    private func refreshCapacity() {
+        guard !model.isAssigning, model.step == .plan || model.step == .deadlines else { return }
+        Task { await model.reloadDeadlines() }
+    }
+
+    private var capacityFailure: some View {
+        Section {
+            Text("Die Kapazität konnte nicht berechnet werden. Prüfe die Aufwandswerte.")
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Erneut versuchen") { Task { await model.reloadDeadlines() } }
+        }
+    }
+
     // MARK: 3 Deadlines
 
     @ViewBuilder
     private var deadlineSteps: some View {
+        if model.overview == nil && !model.capacityFailed {
+            ProgressView()
+        } else {
+            if model.capacityFailed { capacityFailure }
+            loadedDeadlines
+        }
+    }
+
+    @ViewBuilder
+    private var loadedDeadlines: some View {
         let entries = model.deadlines
         let overdue = entries.filter { $0.status != .upcoming }
         let upcoming = entries.filter { $0.status == .upcoming }
@@ -153,8 +196,13 @@ struct WeekPlanningSheet: View {
     private func deadlineRows(_ entries: [WeekPlanningModel.Deadline]) -> some View {
         ForEach(entries.indices, id: \.self) { index in
             let entry = entries[index]
-            LabeledContent {
-                VStack(alignment: .trailing, spacing: 2) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                Label(entry.title, systemImage: entry.isEvent ? "flag.fill" : "checklist")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                     Text(Self.dayText(entry.day, calendar: model.calendar, locale: locale))
                     if let time = entry.time {
                         Text(DateText.time(time, calendar: model.calendar, locale: locale))
@@ -167,10 +215,9 @@ struct WeekPlanningSheet: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondaryText)
-                .multilineTextAlignment(.trailing)
-            } label: {
-                Label(entry.title, systemImage: entry.isEvent ? "flag.fill" : "checklist")
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -178,16 +225,26 @@ struct WeekPlanningSheet: View {
 
     @ViewBuilder
     private var planSteps: some View {
+        if let overview = model.overview {
+            WeekCapacitySections(overview: overview, model: model)
+        } else if model.capacityFailed {
+            capacityFailure
+        } else {
+            ProgressView()
+        }
         Section {
             Button {
                 openPlanWeek()
             } label: {
                 HStack {
                     Label("Wochenansicht öffnen", systemImage: "calendar")
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                 }
             }
+            .disabled(!model.isLoaded || model.isAssigning)
+            .accessibilityIdentifier(AccessibilityID.WeekPlanning.openCalendar)
             .tint(.primary)
         } footer: {
             Text("In der Wochenansicht kannst du selbst planen oder den KI-Plan starten. Beim Öffnen wird nichts gesendet.")
@@ -196,8 +253,7 @@ struct WeekPlanningSheet: View {
     }
 
     private func openPlanWeek() {
-        model.openPlanWeek()
-        environment.routines.closeSheet()
+        if model.openPlanWeek() { environment.routines.closeSheet() }
     }
 
     // MARK: 5 Habits and appointments
@@ -206,6 +262,7 @@ struct WeekPlanningSheet: View {
     private var habitSteps: some View {
         Section {
             WeekPlanningChecklist(reflection: Bindable(model.weekReview).reflection)
+                .disabled(!model.weekReview.canEditReflection)
         }
         let habits = environment.habits.habits.filter { $0.pausedSince == nil }
         Section {

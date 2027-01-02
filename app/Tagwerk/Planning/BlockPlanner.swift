@@ -50,6 +50,16 @@ final class BlockPlanner {
         return block
     }
 
+    func createStudyBlock(key: String, start: Date, minutes: Int) throws -> CalendarEvent {
+        guard let calendarID = store.planCalendar(id: settings.planCalendarID)?.id else {
+            throw TaskWriteError.failed(String(localized: "Kein Plan-Kalender"))
+        }
+        let draft = EventDraft(title: StudyBlock.title, start: start,
+                               end: start.addingTimeInterval(TimeInterval(minutes * 60)), isAllDay: false,
+                               calendarID: calendarID, notes: nil, location: nil, url: URL(string: key))
+        return try store.createEvent(draft)
+    }
+
     func createMovement(on day: PlanDay, start: Date, minutes: Int) throws -> CalendarEvent {
         guard let calendarID = store.planCalendar(id: settings.planCalendarID)?.id else {
             throw TaskWriteError.failed(String(localized: "Kein Plan-Kalender"))
@@ -62,9 +72,9 @@ final class BlockPlanner {
 
     /// Blocks of `taskID` in the plan calendar that start at or after `date`.
     func futureBlocks(for taskID: TaskID, after date: Date) -> [CalendarEvent] {
-        guard let calendarID = settings.planCalendarID else { return [] }
+        guard let calendarID = settings.planCalendarID, store.calendarAccessState == .fullAccess else { return [] }
         return store.events(in: DateInterval(start: date, duration: Self.lookahead), calendarIDs: [calendarID])
-            .filter { $0.start >= date && $0.url.flatMap(TaskLinkURL.parse) == taskID }
+            .filter { !$0.isCancelled && $0.start >= date && $0.url.flatMap(TaskLinkURL.parse) == taskID }
             .sorted { $0.start < $1.start }
     }
 
@@ -91,7 +101,7 @@ final class BlockPlanner {
 
     /// All blocks in the plan calendar from `date` on, grouped by their task.
     func blocksByTask(after date: Date) -> [TaskID: [CalendarEvent]] {
-        guard let calendarID = settings.planCalendarID else { return [:] }
+        guard let calendarID = settings.planCalendarID, store.calendarAccessState == .fullAccess else { return [:] }
         let events = store.events(in: DateInterval(start: date, duration: Self.lookahead), calendarIDs: [calendarID])
         return groupedBlocks(events)
     }
@@ -108,8 +118,12 @@ final class BlockPlanner {
     }
 
     private func groupedBlocks(_ events: [CalendarEvent]) -> [TaskID: [CalendarEvent]] {
-        Dictionary(grouping: events.compactMap { event in event.url.flatMap(TaskLinkURL.parse).map { ($0, event) } },
-                   by: \.0).mapValues { $0.map(\.1) }
+        var result: [TaskID: [CalendarEvent]] = [:]
+        for event in events where !event.isCancelled {
+            guard let taskID = event.url.flatMap(TaskLinkURL.parse) else { continue }
+            result[taskID, default: []].append(event)
+        }
+        return result
     }
 
     func moveBlock(_ block: CalendarEvent, to start: Date) throws {

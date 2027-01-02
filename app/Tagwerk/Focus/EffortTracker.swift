@@ -87,7 +87,9 @@ final class EffortTracker {
     @discardableResult
     func didReopen(_ id: TaskID) async -> Bool {
         let key = id.key
-        guard let sample = store.latestSample(for: key), now().timeIntervalSince(sample.completedAt) <= Self.undoWindow else { return false }
+        guard let sample = store.latestSample(for: key) else { return false }
+        let age = now().timeIntervalSince(sample.completedAt)
+        guard (0...Self.undoWindow).contains(age) else { return false }
         var restored = false
         if let eventID = sample.trimmedEventID, let oldEnd = sample.trimmedOriginalEnd, let newEnd = sample.trimmedNewEnd,
            let event = calendarStore.event(id: eventID), event.end == newEnd {
@@ -128,9 +130,9 @@ final class EffortTracker {
     /// Expected minutes per task (`TaskID.key`) from the measured samples: the estimate times the correction factor of
     /// the task's label or source, rounded to 5 minutes. Empty while the setting is off and for tasks without estimate or
     /// without enough samples. This is the only number derived from the samples that ever leaves the device.
-    func expectedMinutes(for tasks: [TaskItem]) -> [String: Int] {
+    func expectedMinutes(for tasks: [TaskItem], asOf observation: Date? = nil) -> [String: Int] {
         guard settings.effortHistoryInPlanning else { return [:] }
-        let current = now()
+        let current = observation ?? now()
         let samples = samples(until: current.addingTimeInterval(1))
         guard !samples.isEmpty else { return [:] }
         let groups = EffortStats.groups(samples, now: current)

@@ -43,8 +43,10 @@ struct TelemetryStartView: View {
                     .accessibilityIdentifier("telemetry.start.purposes")
                 Text("Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben und Filtern, Kalender, Erinnerungen, Suche, GitHub einschließlich Labels, Jira, Projekten, Fokus und Timer-Einstellungen, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Inhalte, Suchbegriffe, Labeldaten, Filterwerte, Sperrlisten, Timerwerte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.")
                     .accessibilityIdentifier("telemetry.start.coverage")
-                Text("Melvin Mannings eigener Tagwerk-Dienst erhält auch Version, Build, kurzlebige Sitzungskennung, Reihenfolge und grobe Zeitabstände. Tailscale verarbeitet Verbindungsdaten. In kleinen Gruppen können Handlungen erkennbar sein.")
+                Text("Melvin Mannings eigener Tagwerk-Dienst erhält auch Version, Build, kurzlebige Sitzungskennung, Reihenfolge und grobe Zeitabstände. Tailscale verarbeitet Verbindungsdaten. Seltene Handlungen können erkennbar sein.")
                     .accessibilityIdentifier("telemetry.start.recipient")
+                Text("Du entscheidest getrennt über Nutzung und Diagnose. Melvin Manning wertet deine freiwillig gesendeten Daten zusammengefasst nach Funktion, Fehlergruppe und App-Build aus, um Tagwerk zu verbessern. Dafür ist deine neue Zustimmung nötig. Frühere Meldungen bleiben ausgeschlossen. Keine Identifizierung, Nutzerprofile oder Werbung.")
+                    .accessibilityIdentifier("telemetry.start.aggregation")
                 Text("Nur zur Verbesserung der App. Keine Werbung oder Nutzerprofile. Freiwillig, jederzeit unter Einstellungen › Datenschutz › Tagwerk verbessern widerrufbar. Alle Funktionen bleiben verfügbar.")
                     .accessibilityIdentifier("telemetry.start.withdrawal")
                 if let origin = AppTelemetry.origin {
@@ -52,11 +54,7 @@ struct TelemetryStartView: View {
                 }
                 PrivacyPolicyLink()
                 TelemetryDetails(showPolicy: false)
-                if AppTelemetry.launch?.renewUsageOnly == true {
-                    Text("Die Nutzungsstatistik umfasst jetzt mehr Funktionen. Bitte entscheide neu. Deine Wahl zur Fehlerdiagnose bleibt unverändert.")
-                    action("Nutzung erlauben") { finish(true, false) }
-                    action("Nutzung ablehnen") { finish(false, false) }
-                } else if customizing {
+                if customizing {
                     WrappingToggle("Nutzungsstatistik", isOn: $usage)
                         .accessibilityIdentifier("telemetry.start.usage")
                     WrappingToggle("Technische Fehlerdiagnose", isOn: $diagnostics)
@@ -66,9 +64,7 @@ struct TelemetryStartView: View {
                     action("Beide erlauben") { finish(true, true) }
                     action("Auswahl anpassen") { customizing = true }
                 }
-                if AppTelemetry.launch?.renewUsageOnly != true {
-                    action("Nicht erlauben") { finish(false, false) }
-                }
+                action("Nicht erlauben") { finish(false, false) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding()
@@ -98,7 +94,7 @@ private struct TelemetryDetails: View {
             WrappingTextLabel(text: String(localized: "Pro Freigabe sendet Tagwerk einzelne Ereignisse an den eigenen Dienst von Melvin Manning. Dazu gehören Version, Build, eine zufällige Sitzungskennung, Reihenfolge und Abstände in 15-Sekunden-Schritten."))
             WrappingTextLabel(text: String(localized: "Die Kennung wechselt im Hintergrund, beim Neustart, nach 15 Minuten Pause, spätestens nach einer Stunde, nach 120 Ereignissen und bei Änderungen der Freigaben. Keine Namen, Gerätekennungen, Inhalte oder Daten aus Gesundheit, Religion und Finanzen."))
             WrappingTextLabel(text: String(localized: "Die Warteschlange verfällt nach spätestens 7 Tagen. Ist die App inaktiv, entfernt sie abgelaufene Einträge beim nächsten Start vor dem Versand. Auf dem Server bleiben Ereignisse höchstens 30 Tage, Tageswerte bis zu 90 Tage und Monatswerte bis zu 24 Monate."))
-            WrappingTextLabel(text: String(localized: "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen. In kleinen Testgruppen können einzelne Handlungen erkennbar sein. Deshalb bleiben Auswertungen dort gesperrt."))
+            WrappingTextLabel(text: String(localized: "Ein Widerruf löscht ausstehende Daten und stoppt weitere Sendungen. Schon gesendete Daten lassen sich dir nicht zuverlässig zuordnen."))
             Text("Beispiel für die Nutzungsstatistik").font(.headline)
             Text(verbatim: #"{"build":42,"channel":"usage","events":[{"kind":"task_cancelled","offset":0,"seq":1}],"schema":2,"session":"11111111-2222-4333-8444-555555555555","version":"1.0"}"#)
                 .font(.system(.caption, design: .monospaced))
@@ -122,6 +118,7 @@ private struct TelemetryChoices: View {
             Text("Melvin Manning erhält über Tailscale nur die freigegebenen Meldungen. Der öffentliche HTTPS-Eingang verarbeitet Verbindungsdaten.")
             Text(verbatim: origin).font(.footnote).textSelection(.enabled)
         }
+        WrappingTextLabel(text: String(localized: "Du entscheidest getrennt über Nutzung und Diagnose. Melvin Manning wertet deine freiwillig gesendeten Daten zusammengefasst nach Funktion, Fehlergruppe und App-Build aus, um Tagwerk zu verbessern. Dafür ist deine neue Zustimmung nötig. Frühere Meldungen bleiben ausgeschlossen. Keine Identifizierung, Nutzerprofile oder Werbung."))
         choice(client.usage, title: "Nutzungsstatistik",
                detail: "Die Nutzungsstatistik zählt Aufrufe und Aktionen in Plan, Aufgaben und Filtern, Kalender, Erinnerungen, Suche, GitHub einschließlich Labels, Jira, Projekten, Fokus und Timer-Einstellungen, Wecker, Einkauf, Assistent, Einrichtung, Plugins, Einstellungen und Datensicherung. Keine Inhalte, Suchbegriffe, Labeldaten, Filterwerte, Sperrlisten, Timerwerte, Modulwahl oder Ereignisse aus Erfassen, Schlaf, Notizen, Religion oder Finanzen.")
         choice(client.diagnostics, title: "Technische Fehlerdiagnose",

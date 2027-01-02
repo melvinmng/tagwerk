@@ -13,6 +13,16 @@ struct FocusTimerView: View {
     private var focus: FocusTimerModel { environment.focus }
 
     var body: some View {
+        if let target = focus.studyReview {
+            StudyReview(target: target, store: StudyGoalStore(context: environment.modelContainer.mainContext,
+                                                             settings: environment.settings), fromFocus: true)
+                .id(target.id)
+        } else {
+            timer
+        }
+    }
+
+    private var timer: some View {
         NavigationStack {
             Group {
                 if let session = focus.session {
@@ -53,19 +63,28 @@ struct FocusTimerView: View {
         // Every planning reload advances this token, including EventKit changes and new travel times.
         let request = FocusSchedule.Request(sessionID: session.id, date: date, calendar: planning.calendar,
                                             planRevision: planning.pendingClearToken, isActive: scenePhase == .active)
-        let upcoming = schedule.rows(for: request, blockEventID: session.blockEventID, at: date)
-        let departure = upcoming.first(where: isDeparture)
+        let upcoming = schedule.upNext(for: request, blockEventID: session.blockEventID, at: date)
         return ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 6) {
                     Text(session.title.isEmpty ? String(localized: "Fokus") : session.title)
                         .font(.title2.weight(.semibold))
                         .multilineTextAlignment(.center)
+                    if let profile = session.profile, !profile.name.isEmpty {
+                        VStack(spacing: 2) {
+                            Text(verbatim: profile.name)
+                            if let load = profile.load { Text("Anspruch · \(TaskLoadText.choiceName(load))") }
+                        }
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("focus.profile.running")
+                    }
                     Text(FocusTimerText.phaseLine(phase: snapshot.phase, settings: session.state.settings))
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
                 }
-                if let dayStart = request?.dayStart, let departure {
+                if let dayStart = request?.dayStart, let departure = upcoming.departure {
                     let layout = typeSize >= .xxLarge
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
                         : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
@@ -81,6 +100,7 @@ struct FocusTimerView: View {
                 if snapshot.phase == .finished {
                     Text(FocusTimerText.focusedText(seconds: snapshot.focusedSeconds))
                         .font(.largeTitle.weight(.semibold))
+                    if session.study != nil { finishStudy(session) }
                     finishedChoices(session: session)
                 } else {
                     FocusRing(remainingSeconds: snapshot.remainingSeconds, phaseSeconds: snapshot.phaseSeconds,
@@ -88,6 +108,7 @@ struct FocusTimerView: View {
                               endsAt: FocusTimerText.endsAt(snapshot.phaseEnd, calendar: environment.planning.calendar),
                               diameter: typeSize.isAccessibilitySize ? 170 : 240)
                     buttons(session: session, snapshot: snapshot)
+                    if session.study != nil { finishStudy(session) }
                     FocusShieldStatus(shield: focus.shield, date: date)
                     if snapshot.phase.isBreak {
                         Button { Task { await focus.skipBreak() } } label: {
@@ -97,7 +118,7 @@ struct FocusTimerView: View {
                     }
                 }
                 if let dayStart = request?.dayStart {
-                    upNextSection(rows: upcoming.filter { $0 != departure }, dayStart: dayStart)
+                    upNextSection(rows: upcoming.rows.filter { $0 != upcoming.departure }, dayStart: dayStart)
                 }
             }
             .padding()
@@ -133,6 +154,19 @@ struct FocusTimerView: View {
         }
     }
 
+    private func finishStudy(_ session: FocusTimerModel.Session) -> some View {
+        Button {
+            AppTelemetry.client.record(.focusFinish)
+            Task { await focus.finishStudy(sessionID: session.id) }
+        } label: {
+            Text("Lernen abschließen und bewerten")
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .accessibilityIdentifier("study.finish")
+    }
+
     /// After the whole session: the four choices of before.
     @ViewBuilder
     private func finishedChoices(session: FocusTimerModel.Session) -> some View {
@@ -159,11 +193,6 @@ struct FocusTimerView: View {
     }
 
     // MARK: Danach
-
-    private nonisolated func isDeparture(_ row: FocusUpNextRow) -> Bool {
-        if case .departure = row.kind { return true }
-        return false
-    }
 
     @ViewBuilder
     private func upNextSection(rows: [FocusUpNextRow], dayStart: Date) -> some View {

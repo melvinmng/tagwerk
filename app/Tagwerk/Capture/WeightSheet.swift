@@ -11,6 +11,8 @@ struct WeightSheet: View {
     var onSaved: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
+    @State private var submission = WeightSubmission()
+    @State private var failure: WeightWriteFailure?
     @State private var kilograms: Double
     @State private var date: Date
     @State private var tracksBodyFat: Bool
@@ -67,11 +69,16 @@ struct WeightSheet: View {
                 if let existing {
                     Section {
                         Button("Gewicht löschen", role: .destructive) {
+                            guard submission.begin() else { return }
                             Task {
-                                await model.delete(existing.id)
-                                onSaved()
+                                let result = await model.deleteWeight(existing)
+                                if result == .saved {
+                                    finish()
+                                } else {
+                                    submission.retryAfterFailure()
+                                    failure = result == .conflict ? .conflict : .deletion
+                                }
                             }
-                            dismiss()
                         }
                     }
                 }
@@ -88,26 +95,53 @@ struct WeightSheet: View {
                         .accessibilityIdentifier(AccessibilityID.Capture.weightSave)
                 }
             }
+            .disabled(submission.busy)
+            .interactiveDismissDisabled(submission.busy)
+            .alert(item: $failure) { $0.alert }
             .task {
                 // Without an own weight yet, a measurement of another app (a scale) is the better starting point than a fixed value.
                 guard existing == nil, model.weights.latestOwn() == nil, kilograms == prefilled,
                       let known = await model.latestKnownKilograms() else { return }
-                if kilograms == prefilled { kilograms = known }
+                if !submission.attempted, kilograms == prefilled { kilograms = known }
             }
         }
         .formSheetPresentation(requiresFullHeight: existing != nil || model.settings.bodyFatEnabled)
     }
 
+    private func finish() {
+        dismiss()
+        onSaved()
+    }
+
     private func save() {
+        guard submission.begin() else { return }
         // With the switch off the field is not shown, so an edit keeps the body fat the entry already has.
         let fat: Double? = model.settings.bodyFatEnabled ? (tracksBodyFat ? WeightRules.clampedBodyFat(bodyFat) : nil)
                                                          : existing?.bodyFatPercent
-        let value = WeightValue(id: existing?.id ?? UUID(), date: date, kilograms: WeightRules.clamped(kilograms), bodyFatPercent: fat)
-        let isNew = existing == nil
+        let value = WeightValue(id: existing?.id ?? submission.newID, date: date, kilograms: WeightRules.clamped(kilograms), bodyFatPercent: fat)
         Task {
-            await model.saveWeight(value, isNew: isNew)
-            onSaved()
+            let result = await model.saveWeight(value, original: existing, onCommitted: finish)
+            if result != .saved {
+                submission.retryAfterFailure()
+                failure = result == .conflict ? .conflict : .save
+            }
         }
-        dismiss()
+    }
+}
+
+enum WeightWriteFailure: Identifiable {
+    case save, deletion, conflict
+
+    var id: Self { self }
+
+    var alert: Alert {
+        switch self {
+        case .save:
+            Alert(title: Text("Speichern fehlgeschlagen. Bitte erneut versuchen."))
+        case .deletion:
+            Alert(title: Text("Löschen fehlgeschlagen. Bitte erneut versuchen."))
+        case .conflict:
+            Alert(title: Text("Die Messung wurde inzwischen geändert oder gelöscht. Öffne sie erneut, falls sie noch vorhanden ist."))
+        }
     }
 }

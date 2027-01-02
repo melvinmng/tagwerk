@@ -1,4 +1,5 @@
 import AppIntents
+import Foundation
 import SwiftUI
 import TagwerkCore
 import WidgetKit
@@ -91,6 +92,45 @@ struct FocusControl: ControlWidget {
         .displayName(ControlText.focusName)
         .description(ControlText.focusDescription)
     }
+}
+
+/// A separate toggle changes only the next start. The profile name stays in the configuration dialog.
+struct FocusProfileControl: ControlWidget {
+    struct Snapshot: Sendable {
+        let id: UUID?
+        let selected: Bool
+    }
+
+    struct Provider: AppIntentControlValueProvider {
+        func previewValue(configuration: FocusProfileControlConfiguration) -> Snapshot {
+            Snapshot(id: configuration.profile?.id, selected: false)
+        }
+
+        func currentValue(configuration: FocusProfileControlConfiguration) async throws -> Snapshot {
+            let id = configuration.profile?.id
+            return Snapshot(id: id, selected: id != nil && ControlState.live()?.focusProfiles().selectedID == id)
+        }
+    }
+
+    var body: some ControlWidgetConfiguration {
+        AppIntentControlConfiguration(kind: ControlKind.focusProfile, provider: Provider()) { value in
+            ControlWidgetToggle(isOn: value.selected, action: ControlSetProfileIntent(id: value.id)) {
+                Label(ControlText.profileName, systemImage: "person.crop.circle")
+            } valueLabel: { selected in
+                Text(selected ? ControlText.profileSelected : ControlText.focusOff)
+            }
+        }
+        .displayName(ControlText.profileName)
+        .description(ControlText.profileDescription)
+        .promptsForUserConfiguration()
+    }
+}
+
+struct FocusProfileControlConfiguration: ControlConfigurationIntent {
+    static let title: LocalizedStringResource = "Fokusprofil"
+
+    @Parameter(title: "Fokusprofil")
+    var profile: FocusProfileEntity?
 }
 
 /// "Erfassen": opens the capture tab.

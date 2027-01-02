@@ -277,12 +277,12 @@ struct ShoppingListView: View {
         } else {
             if !open.isEmpty {
                 Section("Offen") {
-                    ForEach(open) { row($0) }
+                    ForEach(open) { row($0).groupedListRow() }
                 }
             }
             if !completed.isEmpty {
                 Section("Erledigt") {
-                    ForEach(completed) { row($0) }
+                    ForEach(completed) { row($0).groupedListRow() }
                 }
             }
         }
@@ -331,7 +331,7 @@ struct ShoppingListView: View {
         }
         ForEach(model.sections) { section in
             Section {
-                ForEach(section.items) { row($0) }
+                ForEach(section.items) { row($0).groupedListRow() }
             } header: {
                 sectionHeader(section)
             }
@@ -339,7 +339,7 @@ struct ShoppingListView: View {
         if !model.completedItems.isEmpty {
             Section {
                 DisclosureGroup(isExpanded: $showsCompleted) {
-                    ForEach(model.completedItems) { row($0) }
+                    ForEach(model.completedItems) { row($0).groupedListRow() }
                 } label: {
                     Text("Erledigt · \(model.completedItems.count)").foregroundStyle(.secondaryText)
                 }
@@ -537,6 +537,11 @@ struct ShoppingListView: View {
             : String(localized: "Sie verschwinden auch aus Apple Erinnerungen.")
     }
 
+    static func deletionNotice(_ report: ShoppingModel.DeletionReport) -> String? {
+        guard report.skipped > 0 || report.failed > 0 else { return nil }
+        return String(localized: "\(report.deleted) gelöscht, \(report.skipped) übersprungen, \(report.failed) fehlgeschlagen.")
+    }
+
     private func refreshCompletedTotal() {
         Task { completedTotal = await model.allCompletedCount() }
     }
@@ -578,7 +583,8 @@ struct ShoppingListView: View {
 
     private func confirmDeletion(_ plan: ShoppingModel.DeletionPlan) {
         Task {
-            await model.remove(plan, undo: environment.undo, didRestore: refreshCompletedTotal)
+            let report = await model.remove(plan, undo: environment.undo, didRestore: refreshCompletedTotal)
+            if let message = Self.deletionNotice(report) { notice = message }
             completedTotal = await model.allCompletedCount()
         }
     }

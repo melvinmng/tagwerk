@@ -18,12 +18,16 @@ final class FriendsStore {
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored let calendar: Calendar
+    @ObservationIgnored private let saveHistory: (ModelContext) throws -> Void
     /// Only the entry that cleared a snooze may restore it. A later snooze wins even if cancelled again.
     @ObservationIgnored private var snoozeClearedBy: [UUID: UUID] = [:]
     /// Bumped by every write (and by `noteExternalChange()`); views read it to follow changes.
     private(set) var revision = 0
+    var noteDrafts = FriendNoteDrafts()
 
-    init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk) {
+    init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk,
+         saveHistory: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
+        self.saveHistory = saveHistory
         self.context = context
         self.now = now
         self.calendar = calendar
@@ -63,12 +67,21 @@ final class FriendsStore {
         }
     }
 
-    /// The edit preview needs just this person and the other contacts in their history.
-    func contactEditInput(for friendID: UUID, replacing contactID: UUID, rhythm: FriendRhythm) -> FriendLampInput? {
-        guard let person = friend(friendID) else { return nil }
-        let history = contactRecords(of: friendID)
-        guard history.contains(where: { $0.id == contactID }) else { return nil }
-        let others = history.compactMap { $0.id == contactID ? nil : Self.lampContact($0) }
+    /// Re-read the same person and entry for both the preview and the final synchronous write.
+    private func checkedHistory(_ original: FriendContactVersion) throws
+        -> (person: FriendRecord, entry: FriendContactRecord, history: [FriendContactRecord]) {
+        _ = revision
+        let id = original.friendID
+        guard let person = try context.fetch(FetchDescriptor<FriendRecord>(predicate: #Predicate { $0.id == id })).first
+        else { throw FriendContactEditError.deleted }
+        let history = try context.fetch(FetchDescriptor<FriendContactRecord>(predicate: #Predicate { $0.friendID == id }))
+        let index = try original.checkedIndex(in: history.lazy.map(\.editVersion))
+        return (person, history[index], history)
+    }
+
+    func contactEditInput(replacing original: FriendContactVersion, rhythm: FriendRhythm) throws -> FriendLampInput {
+        let (person, _, history) = try checkedHistory(original)
+        let others = history.compactMap { $0.id == original.id ? nil : Self.lampContact($0) }
         return Self.lampInput(person, contacts: others, rhythm: rhythm)
     }
 
@@ -206,6 +219,90 @@ final class FriendsStore {
         Dictionary(uniqueKeysWithValues: contactRecords(of: friendID).map { ($0.persistentModelID, FriendContactBackup($0)) })
     }
 
+    struct EveningRemoval {
+        let personID: PersistentIdentifier
+        let entries: [FriendContactBackup]
+    }
+
+    enum EveningChange {
+        case unchanged, logged
+        case removed(EveningRemoval)
+    }
+
+    private enum HistoryError: Error { case pendingChanges }
+
+    // Cloud sync observes this context. Only roll it back if it was clean before this synchronous edit.
+    private func commitHistory(_ edit: () -> Void) throws {
+        guard !context.hasChanges else { throw HistoryError.pendingChanges }
+        edit()
+        do {
+            try saveHistory(context)
+            revision += 1
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    /// A menu choice always adds a kind. A regular tap toggles the entire day.
+    func changeEveningContacts(for id: UUID, on day: PlanDay, adding kind: FriendContactKind? = nil) throws -> EveningChange {
+        guard day <= today,
+              let person = try context.fetch(FetchDescriptor<FriendRecord>(predicate: #Predicate { $0.id == id })).first
+        else { return .unchanged }
+        let key = NoteDayKey.string(day)
+        let entries = try context.fetch(FetchDescriptor<FriendContactRecord>(predicate: #Predicate {
+            $0.friendID == id && $0.dayKey == key
+        }))
+        if kind == nil, !entries.isEmpty {
+            let removed = entries.filter { $0.note.isEmpty }
+            guard !removed.isEmpty else { return .unchanged }
+            let snapshot = EveningRemoval(personID: person.persistentModelID, entries: removed.map(FriendContactBackup.init))
+            try commitHistory {
+                for entry in removed { context.delete(entry) }
+            }
+            return .removed(snapshot)
+        }
+
+        let choice = kind ?? .met
+        guard !entries.contains(where: { $0.kindRaw == choice.rawValue }) else { return .unchanged }
+        try commitHistory {
+            context.insert(FriendContactRecord(friendID: id, dayKey: key, kind: choice, note: "",
+                                               source: .evening, eventKey: nil, createdAt: now()))
+            person.snoozedUntilKey = nil
+        }
+        snoozeClearedBy[id] = nil
+        return .logged
+    }
+
+    /// Keep a replacement person and newer entries intact. An event can have moved to another day.
+    func restoreEveningContacts(_ removal: EveningRemoval) throws -> Bool {
+        guard let first = removal.entries.first else { return false }
+        let id = first.friendID
+        guard let person = try context.fetch(FetchDescriptor<FriendRecord>(predicate: #Predicate { $0.id == id })).first,
+              person.persistentModelID == removal.personID else { return false }
+        let history = try context.fetch(FetchDescriptor<FriendContactRecord>(predicate: #Predicate { $0.friendID == id }))
+        var kinds = Set(history.filter { $0.dayKey == first.dayKey }.map(\.kindRaw))
+        var events = Set(history.compactMap(\.eventKey))
+        var ids = Set<UUID>()
+        var missing: [FriendContactBackup] = []
+        for entry in removal.entries {
+            let entryID = entry.id
+            guard !kinds.contains(entry.kindRaw), entry.eventKey.map(events.contains) != true,
+                  ids.insert(entryID).inserted,
+                  try context.fetchCount(FetchDescriptor<FriendContactRecord>(predicate: #Predicate { $0.id == entryID })) == 0
+            else { continue }
+            missing.append(entry)
+            kinds.insert(entry.kindRaw)
+            if let event = entry.eventKey { events.insert(event) }
+        }
+        if !missing.isEmpty {
+            try commitHistory {
+                for entry in missing { context.insert(entry.makeRecord()) }
+            }
+        }
+        return missing.count == removal.entries.count
+    }
+
     func deleteContact(_ id: UUID, undo: UndoCenter? = nil) {
         guard let record = contactRecord(id) else { return }
         let copy = FriendContactRecord(friendID: record.friendID, dayKey: record.dayKey, kind: record.kind,
@@ -223,19 +320,25 @@ final class FriendsStore {
         }
     }
 
-    /// Changes day, kind and note of an entry. `false` when the entry does not exist, the day lies after today, or the change would
-    /// duplicate another entry (same person, day and kind).
-    @discardableResult
-    func updateContact(_ id: UUID, day: PlanDay, kind: FriendContactKind, note: String) -> Bool {
-        guard let record = contactRecord(id), day <= today else { return false }
-        let dayKey = NoteDayKey.string(day)
-        let isDuplicate = contactRecords(of: record.friendID).contains { $0.id != id && $0.dayKey == dayKey && $0.kindRaw == kind.rawValue }
-        guard !isDuplicate else { return false }
-        record.dayKey = dayKey
-        record.kindRaw = kind.rawValue
-        record.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        save()
-        return true
+    func updateContact(_ original: FriendContactVersion, day: PlanDay, kind: FriendContactKind, note: String) -> FriendContactEditError? {
+        do {
+            let (_, record, history) = try checkedHistory(original)
+            guard day <= today else { return .future }
+            let dayKey = NoteDayKey.string(day)
+            guard !original.wouldDuplicate(dayKey: dayKey, kindRaw: kind.rawValue, in: history.lazy.map(\.editVersion)) else {
+                return .duplicate
+            }
+            try commitHistory {
+                record.dayKey = dayKey
+                record.kindRaw = kind.rawValue
+                record.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return nil
+        } catch let error as FriendContactEditError {
+            return error
+        } catch {
+            return .unavailable
+        }
     }
 
     // MARK: Changing a person
@@ -263,6 +366,20 @@ final class FriendsStore {
 
     func setNote(_ id: UUID, _ note: String) {
         change(id) { $0.note = note }
+    }
+
+    func finishNote(_ id: UUID) {
+        let friend = friendRecord(id)
+        guard let text = noteDrafts.finish(id, saved: friend?.note), let friend else { return }
+        friend.note = text
+        save()
+    }
+
+    func resolveNote(_ id: UUID, shown: FriendNoteDrafts.Conflict, choice: FriendNoteDrafts.Choice) {
+        guard let friend = friendRecord(id),
+              let text = noteDrafts.resolve(id, shown: shown, choice: choice, saved: friend.note) else { return }
+        friend.note = text
+        save()
     }
 
     /// Month and day without a year; `nil` removes it. An impossible month or day is refused (`false`).
@@ -348,6 +465,7 @@ final class FriendsStore {
         for record in ignored { context.delete(record) }
         for record in people {
             snoozeClearedBy[record.id] = nil
+            noteDrafts.discard(record.id)
             context.delete(record)
         }
         save()

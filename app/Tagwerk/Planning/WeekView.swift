@@ -33,7 +33,7 @@ struct WeekView: View {
             case .arrived: weekPreview(offset: 0)
             }
         }
-        .sheet(item: $sheetEntry) { entry in EntrySheet(entry: entry, model: model, onShowTask: onShowTask) }
+        .modifier(PlanEntryPresentation(entry: $sheetEntry, model: model, onShowTask: onShowTask))
         .sheet(item: $linkingToDeadline) { event in DeadlinePickerSheet(event: event, model: model) }
         .seriesMarkQuestion(isPresented: Binding(get: { markingSeries != nil }, set: { if !$0 { markingSeries = nil } }),
                             event: markingSeries, model: model)
@@ -57,6 +57,9 @@ struct WeekView: View {
                         .listRowSeparator(.hidden)
                 }
             }
+            if environment.settings.deadlineForecastEnabled, model.range.upperBound >= model.today {
+                Section { DeadlineForecastEntry(scope: .calendar(model.range)) }
+            }
             let marks = model.currentExtras
             ForEach(model.days) { plan in
                 let content = model.weekContent(for: plan)
@@ -66,41 +69,41 @@ struct WeekView: View {
                         case .deadline(let deadline):
                             WeekDeadlineLine(deadline: deadline, calendar: model.calendar)
                                 .deadlineInteractions(deadline, model: model, actions: deadlineActions)
-                                .planningListRow()
+                                .groupedListRow()
                         case .allDay(let event):
-                            allDayRow(event, plan: plan).planningListRow()
+                            allDayRow(event, plan: plan).groupedListRow()
                         case .timed(let entry):
-                            entryRow(entry, plan: plan, marks: marks).planningListRow()
+                            entryRow(entry, plan: plan, marks: marks).groupedListRow()
                         }
                     }
                     ForEach(plan.suggestions.filter { $0.kind != .move }) { suggestion in
                         SuggestionRow(suggestion: suggestion)
                             .listRowInsets(.vertical, 4)
-                            .planningListRow()
+                            .groupedListRow()
                     }
                     // The target side of moves from other days (proposal §5).
                     ForEach(incomingMoves(to: plan.day)) { suggestion in
                         MoveGhostRow(suggestion: suggestion)
                             .listRowInsets(.vertical, 4)
-                            .planningListRow()
+                            .groupedListRow()
                     }
                     ForEach(plan.suggestions.filter { $0.kind == .move && !plan.assigned.map(\.id.key).contains($0.taskKey) }) { move in
                         MoveSuggestionRow(suggestion: move)
                             .listRowInsets(.vertical, 4)
-                            .planningListRow()
+                            .groupedListRow()
                     }
                     ForEach(plan.assigned) { task in
                         if let move = plan.suggestions.first(where: { $0.kind == .move && $0.taskKey == task.id.key }) {
                             MoveSuggestionRow(suggestion: move)
                                 .listRowInsets(.vertical, 4)
-                                .planningListRow()
+                                .groupedListRow()
                         } else {
                             PlannedTaskRow(task: task, isPastDue: plan.isPastDue.contains(task.id))
                                 .contentShape(Rectangle())
                                 .draggable(task.id.key)  // mockup WT1: drag to another day
                                 .onTapGesture { onOpenTask(task.id) }
                                 .contextMenu { TaskContextMenu(item: task, actions: plannedActions(task)) }
-                                .planningListRow()
+                                .groupedListRow()
                         }
                     }
                     if !content.hasEntries && plan.assigned.isEmpty && content.deadlines.isEmpty && plan.suggestions.isEmpty

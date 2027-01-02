@@ -4,6 +4,13 @@ final class PlanUITests: UITestCase {
     // A new time block starts at the next full hour of "now", and the hour grid scrolls to "now". A fixed morning time keeps the
     // test independent of the hour of the run; the late-evening rounding is covered by `BlockStartTests`.
     override var extraLaunchArguments: [String] {
+        if name.contains("DeadlineForecast") {
+            let clock = ["-TagwerkUITestNow", "2026-12-14T09:30"]
+            if name.contains("OptIn") { return clock }
+            let language = name.contains("English") ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB",
+                                                        "-TagwerkUITestTextSize", "accessibility5"] : []
+            return clock + ["-TagwerkUITestForecast"] + language
+        }
         // The month test selects the 15th. The travel test expects a day without a clock change or UTC offset label.
         let fixedDate = name.contains("MonthPagesBySwiping") || name.contains("TravelMenu")
         let clock = fixedDate ? ["-TagwerkUITestNow", "2026-12-14T09:30"] : Self.morningClockArguments
@@ -12,6 +19,93 @@ final class PlanUITests: UITestCase {
         return clock + (name.contains("TravelMenu") ? ["-TagwerkDemoTravel"] : [])
             // The route `plan/unplanned` of the widget "Ungeplant", handled once at launch (see `UITestMode.route`).
             + (name.contains("UnplannedRequest") ? ["-TagwerkUITestRoute", "plan/unplanned"] : [])
+    }
+
+    private var forecastEntry: XCUIElement { app.buttons[AccessibilityID.Forecast.entry].firstMatch }
+
+    func testDeadlineForecastOptInShowsTheWeekAndMonthEntry() {
+        waitFor("Sprechstunde")
+        tapButton("Woche")
+        eventually("Week should be selected") { self.app.buttons["Woche"].firstMatch.isSelected }
+        XCTAssertFalse(forecastEntry.exists)
+        tab("Einstellungen")
+        tapButton("Planung und Zeiten")
+        let toggle = app.switches[AccessibilityID.Forecast.setting].firstMatch
+        scrollTo(toggle)
+        XCTAssertEqual(toggle.value as? String, "0")
+        tapSettingsSwitch(toggle)
+        eventually("Forecast should be enabled") { toggle.value as? String == "1" }
+        tab("Planen")
+        XCTAssertTrue(forecastEntry.fastWaitForExistence(timeout: Self.timeout))
+        tapButton("Monat")
+        eventually("Forecast should follow the month") {
+            self.app.buttons["Monat"].firstMatch.isSelected && self.forecastEntry.isHittable
+        }
+        tapButton("Tag")
+        waitUntilGone(forecastEntry)
+    }
+
+    func testDeadlineForecastAdvancesTaskAndOpensRealWorkdayAndEventProbe() {
+        waitFor("Sprechstunde")
+        tapButton("Woche")
+        scrollTo(forecastEntry)
+        eventually("The estimate and the historical correction should be visible") {
+            self.forecastEntry.label.contains("30 h") && self.forecastEntry.label.contains("45 h")
+        }
+        forecastEntry.tap()
+        let title = app.navigationBars["Fristenprognose"]
+        XCTAssertTrue(title.fastWaitForExistence(timeout: Self.timeout))
+        let advance = app.buttons[AccessibilityID.Forecast.advance].firstMatch
+        scrollTo(advance)
+        advance.tap()
+        let target = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
+                                                      AccessibilityID.Forecast.task, "Release checklist")).firstMatch
+        scrollTo(target)
+        target.tap()
+        let earlier = app.buttons[AccessibilityID.Forecast.earlierDay].firstMatch
+        XCTAssertTrue(earlier.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(earlier.label.contains("14.12.2026"))
+        earlier.tap()
+        waitUntilGone(earlier)
+        waitUntilGone(target)
+        app.navigationBars["Aufgaben vorziehen"].buttons.element(boundBy: 0).tap()
+        tapButton(AccessibilityID.Forecast.days)
+        let hours = app.buttons[AccessibilityID.Forecast.hours].firstMatch
+        scrollTo(hours)
+        hours.tap()
+        XCTAssertTrue(app.navigationBars["Arbeitszeit an diesem Tag"].fastWaitForExistence(timeout: Self.timeout))
+        tapButton("Abbrechen")
+        waitUntilGone(app.navigationBars["Arbeitszeit an diesem Tag"])
+        tapButton(AccessibilityID.Forecast.probe)
+        XCTAssertTrue(app.navigationBars["Terminprobe"].fastWaitForExistence(timeout: Self.timeout))
+        tapButton(AccessibilityID.EventProbe.discard)
+        waitUntilGone(app.navigationBars["Terminprobe"])
+        XCTAssertTrue(app.navigationBars["Tageskapazität"].exists)
+    }
+
+    func testDeadlineForecastEnglishMonthLargestTextExposesEstimatesForVoiceOver() throws {
+        tapButton("Month")
+        scrollTo(forecastEntry, maxSwipes: 18)
+        eventually("The forecast should announce missing estimates") {
+            self.forecastEntry.label.contains("Missing estimates") && self.forecastEntry.label.contains("Deadline forecast")
+        }
+        XCTAssertGreaterThanOrEqual(forecastEntry.frame.height, Self.minimumTapTarget)
+        forecastEntry.tap()
+        XCTAssertTrue(app.navigationBars["Deadline forecast"].fastWaitForExistence(timeout: Self.timeout))
+        let summary = app.descendants(matching: .any)[AccessibilityID.Forecast.summary].firstMatch
+        XCTAssertTrue(summary.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(summary.label.contains("30 h") && summary.label.contains("45 h"), summary.label)
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "Deadline forecast at AX5", for: [.textClipped, .contrast])
+        let history = app.switches[AccessibilityID.Forecast.history].firstMatch
+        dragUntilClearOfBars(history, towardsTopWhileAbsent: false, what: "Effort history switch")
+        setSwitchByDragging(history, to: false)
+        eventually("Effort history should turn off") { history.value as? String == "0" }
+        tapButton("Close")
+        waitUntilGone(app.navigationBars["Deadline forecast"])
+        eventually("Only the nominal estimate should remain") {
+            self.forecastEntry.label.contains("30 h") && !self.forecastEntry.label.contains("45 h")
+        }
     }
 
     /// The day title element carries the relative day ("Heute", "Morgen") as its value and the date as its label.

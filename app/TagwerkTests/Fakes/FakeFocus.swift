@@ -17,17 +17,21 @@ final class FocusTestClock {
 final class FakeFocusActivity: FocusActivityControlling {
     /// An activity that exists before the app starts (survived a restart).
     var existing = false
+    var onStart: (() -> Void)?
+    var endGate: Gate?
     private(set) var started: [FocusActivityContent] = []
     private(set) var updated: [FocusActivityContent] = []
     private(set) var endCount = 0
     private(set) var adoptCount = 0
+    private(set) var adoptedSessionID: UUID?
 
     var isActive: Bool { existing || (!started.isEmpty && endCount == 0) }
     var latest: FocusActivityContent? { updated.last ?? started.last }
 
-    func adopt() -> Bool {
+    func adopt(for sessionID: UUID?) -> Bool {
         guard existing else { return false }
         adoptCount += 1
+        adoptedSessionID = sessionID
         return true
     }
 
@@ -35,11 +39,13 @@ final class FakeFocusActivity: FocusActivityControlling {
         started.append(content)
         existing = true
         endCount = 0
+        onStart?()
     }
 
     func update(_ content: FocusActivityContent) async { updated.append(content) }
 
     func end() async {
+        await endGate?.wait()
         endCount += 1
         existing = false
     }

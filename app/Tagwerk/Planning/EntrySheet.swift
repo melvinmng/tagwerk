@@ -32,6 +32,7 @@ struct EntrySheet: View {
     let entry: DayEntry
     let model: PlanningModel
     let onShowTask: (TaskID) -> Void
+    var onStudyFocus: ((StudyBlockFocus) -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
@@ -50,6 +51,7 @@ struct EntrySheet: View {
     @State private var editing = false
     @State private var usingTemplate = false
     @State private var duplication = BlockDuplication()
+    @State private var unlinking = EventLinkSubmission()
     @State private var movingDay = false
     @State private var askingDelete = false
     @State private var pendingSeriesChange: SeriesChange?
@@ -134,12 +136,39 @@ struct EntrySheet: View {
             let relative = deadline.map { DeadlineText(calendar: model.calendar).relative($0.day, today: model.today) }
             eventHeader(event, deadline: relative)
             if !isBlock, lockReason(event) == nil, model.writableCalendars.contains(where: { $0.id == event.calendarID }) {
-                Picker("Kalender", selection: Binding(get: { timeDraft?.calendarID ?? event.calendarID }, set: { id in
+                let selection = Binding(get: { timeDraft?.calendarID ?? event.calendarID }, set: { id in
                     var draft = timeDraft ?? EventDraft(event)
                     draft.calendarID = id
                     timeDraft = draft
-                })) {
-                    ForEach(model.writableCalendars) { Text($0.title).tag($0.id) }
+                })
+                Group {
+                    // Keep the same wrapping control while Dynamic Type changes.
+                    if let title = model.calendarTitle(selection.wrappedValue) {
+                        Menu {
+                            Picker("Kalender", selection: selection) {
+                                ForEach(model.writableCalendars) { Text($0.title).tag($0.id) }
+                            }
+                        } label: {
+                            AdaptiveValueRow {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .fixedSize()
+                                        .accessibilityHidden(true)
+                                    WrappingTextLabel(text: String(localized: "Kalender"), color: UIColor(Color.accentColor), compact: true)
+                                }
+                            } value: {
+                                Text(verbatim: title)
+                                    .lineLimit(nil)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .accessibilityLabel("Kalender")
+                        .accessibilityValue(Text(verbatim: title))
+                    } else {
+                        Picker("Kalender", selection: selection) {
+                            ForEach(model.writableCalendars) { Text($0.title).tag($0.id) }
+                        }
+                    }
                 }
                 .disabled(savingTime)
                 if let timeDraft, timeDraft.calendarID != event.calendarID {
@@ -167,6 +196,37 @@ struct EntrySheet: View {
             TravelInfoRow(event: event, model: model)
             if let notes = event.notes, !notes.isEmpty, !CalendarBlockRules.isBlockNote(notes) {
                 WrappingTextLabel(text: notes, style: .subheadline, color: UIColor(Color.secondaryText))
+            }
+        }
+
+        if let onStudyFocus, let opened = entry.calendarEvent, StudyBlock.sameOccurrence(opened, event) {
+            StudyBlockFocusSection(event: opened) { selection in
+                onStudyFocus(selection)
+                dismiss()
+            }
+            .disabled(timeDraft != nil || savingTime || savingReminders)
+        }
+
+        if !isBlock, MeetingPreparation(environment: environment, model: model).canPrepare(event) {
+            Section {
+                NavigationLink {
+                    MeetingPreparationView(event: event, model: model)
+                } label: {
+                    FormActionLabel("Vorbereiten", systemImage: "list.bullet.clipboard")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier(AccessibilityID.Meeting.prepare)
+                .disabled(timeDraft != nil || savingTime)
+                NavigationLink {
+                    MeetingFollowUpView(store: MeetingFollowUpStore(environment: environment, model: model, event: event))
+                } label: {
+                    FormActionLabel("Nachbereiten", systemImage: "checklist")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier(AccessibilityID.Meeting.followUp)
+                .accessibilityHint("Hält Entscheidungen und Aufgaben fest. Die Einladung bleibt unverändert.")
+                .disabled(timeDraft != nil || savingTime)
             }
         }
 
@@ -231,7 +291,13 @@ struct EntrySheet: View {
                     Task { await model.taskList.complete(task.id); await model.reload() }
                 }
                 if model.linkOrigin(eventID: event.id) == .manual {
-                    Button("Verknüpfung lösen", role: .destructive) { Task { await model.unlink(eventID: event.id) } }
+                    Button("Verknüpfung lösen", role: .destructive) {
+                        unlinking.submit(change: { await model.unlink(eventID: event.id) })
+                    }
+                    .disabled(unlinking.isSubmitting)
+                    .alert("Speichern fehlgeschlagen. Bitte erneut versuchen.", isPresented: $unlinking.failed) {
+                        Button("OK") {}
+                    }
                 }
             } else {
                 NavigationLink("Mit Aufgabe verknüpfen …") { TaskLinkPicker(model: model, eventID: event.id) { dismiss() } }
@@ -678,7 +744,7 @@ struct EntrySheet: View {
                         .foregroundStyle(.secondaryText)
                         .accessibilityLabel("Schreibgeschützt")
                 }
-                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
+                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText))
             }
         }
         .accessibilityElement(children: .combine)
@@ -764,26 +830,49 @@ struct EntrySheet: View {
     }
 }
 
+/// Claim the tap before starting the write. Only a confirmed change may close the picker.
+@MainActor @Observable
+final class EventLinkSubmission {
+    private(set) var isSubmitting = false
+    var failed = false
+
+    @discardableResult
+    func submit(change: @escaping @MainActor () async -> Bool,
+                onSuccess: @escaping @MainActor () -> Void = {}) -> Task<Void, Never>? {
+        guard !isSubmitting else { return nil }
+        isSubmitting = true
+        failed = false
+        return Task {
+            let saved = await change()
+            isSubmitting = false
+            if saved { onSuccess() }
+            else { failed = true }
+        }
+    }
+}
+
 /// Picks a task to link an event to.
 struct TaskLinkPicker: View {
     let model: PlanningModel
     let eventID: String
-    let onDone: () -> Void
+    let onDone: @MainActor () -> Void
     @State private var search = ""
+    @State private var linking = EventLinkSubmission()
 
     var body: some View {
         let query = TaskLinkSearch(search)
         let items = query.results(in: model.taskList.items, calendar: model.calendar)
         List(items) { task in
             Button {
-                Task {
-                    await model.link(eventID: eventID, to: task.id)
-                    onDone()
-                }
+                linking.submit(change: { await model.link(eventID: eventID, to: task.id) }, onSuccess: onDone)
             } label: {
                 TaskChoiceLabel(task: task, symbol: "link", titleOverride: BlockPlanner.blockTitle(for: task))
             }
             .foregroundStyle(.primary)
+            .disabled(linking.isSubmitting)
+        }
+        .alert("Speichern fehlgeschlagen. Bitte erneut versuchen.", isPresented: $linking.failed) {
+            Button("OK") {}
         }
         .overlay {
             if items.isEmpty {

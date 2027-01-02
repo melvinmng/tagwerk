@@ -117,11 +117,11 @@ extension PersonalExperiment {
     func status(on today: PlanDay) -> String {
         if details.stoppedOn != nil { return String(localized: "Vorzeitig beendet") }
         if today > end { return String(localized: "Abgeschlossen") }
-        if let first = days.first, first.day > today { return String(localized: "Geplant") }
+        if firstDay > today { return String(localized: "Geplant") }
         return String(localized: "Läuft")
     }
 
-    var coverage: String { String(localized: "\(rated) von \(days.count) Tagen bewertet") }
+    var coverage: String { String(localized: "\(rated) von \(dayCount) Tagen bewertet") }
 
     func dayStatus(_ entry: ExperimentDay, today: PlanDay) -> String {
         if afterStop(entry.day) { return String(localized: "Nach Abbruch") }
@@ -140,10 +140,10 @@ enum ExperimentText {
     }
 
     static var privacy: String {
-        String(localized: "Die Daten bleiben in Tagwerk auf diesem Gerät. Sie fehlen in Tagwerk-Sicherungen und beim Abgleich. Gerätesicherungen des Systems können sie enthalten.")
+        String(localized: "Nur verschlüsselte Tagwerk-Sicherungen enthalten deine Experimente. Bei aktiviertem iCloud-Abgleich werden auch Fragen, Antworten und Fazit über deine private iCloud synchronisiert. Gerätesicherungen des Systems können sie enthalten.")
     }
 
     static func date(_ day: PlanDay, calendar: Calendar) -> String {
-        "\(DateText.shortWeekday(day, calendar: calendar)) \(DateText.numericDay(day, calendar: calendar))"
+        "\(DateText.shortWeekday(day, calendar: calendar)) \(DateText.numericDate(day, calendar: calendar))"
     }
 }

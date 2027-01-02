@@ -211,9 +211,13 @@ extension AppEnvironment {
         let searcher = self.eventSearcher
         let reminders = self.remindersProvider
         let searchOnline = isGitHubActive ? Self.searchOnlineSource(taskList: taskList) : nil
-        var githubTargets = isGitHubActive ? GitHubTargetSearch.source(provider: gitHub) : nil
+        let account = gitHub.account
+        var githubTargets = isGitHubActive ? GitHubTargetSearch.source(provider: gitHub, hasCredentials: { [gitHubSession] in
+            try await gitHubSession.tokens.hasCredentials()
+        }) : nil
         // UI tests have no GitHub account: with `-TagwerkUITestGitHubCatalog` the search finds invented repositories and projects.
-        if let catalog = UITestMode.githubCatalog { githubTargets = { GitHubTargetSearch.items(from: catalog) } }
+        let testCatalog = UITestMode.githubCatalog
+        if let testCatalog { githubTargets = { GitHubTargetSearch.items(from: testCatalog) } }
         let notes = self.notes
         let noteLock = self.noteLock
         let routines = self.routines
@@ -221,6 +225,7 @@ extension AppEnvironment {
         var cachedNoteKey: NoteSearchCacheKey?
         var cachedNoteItems: [NoteSearchItem] = []
         let modules = self.modules!
+        let library = self.books
         let friends = friendsStore
         let friendItems = Self.searchFriendsSource(store: friends)
         let noteKey: @MainActor () -> NoteSearchCacheKey = {
@@ -252,6 +257,7 @@ extension AppEnvironment {
             completedTasks: Self.searchCompletedSource(reminders: reminders, taskList: taskList),
             deadlineEventIDs: { planning.deadlineEventIDs(among: $0) },
             plannedTaskIDs: { planning.planStore.assignedTaskIDs() },
+            books: { modules.isEnabled(.books) ? library.books.flatMap(\.searchItems) : [] },
             notes: {
                 let key = noteKey()
                 let notesOn = key.notesModule
@@ -294,6 +300,12 @@ extension AppEnvironment {
             githubTargets: githubTargets,
             jira: { [weak taskList] in taskList?.provider(for: .jira) as? JiraTaskProvider },
             searchOnline: searchOnline)
+        if testCatalog == nil {
+            sources.githubTargetsEnabled = { [weak self] in
+                guard let self else { return false }
+                return modules.isEnabled(.remote) && isGitHubActive && gitHub.account == account
+            }
+        }
         sources.forgetNotes = {
             cachedNoteKey = nil
             cachedNoteItems = []

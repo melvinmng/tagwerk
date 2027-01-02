@@ -12,7 +12,9 @@ final class WeekPlanningModel {
     struct DeadlineEvent: Equatable, Identifiable {
         let title: String
         let day: PlanDay
-        var id: String { "\(day.dayKey)|\(title)" }
+        var time: Date?
+        var eventID: String?
+        var id: String { eventID ?? "\(day.dayKey)|\(title)" }
     }
 
     let reviewedWeek: PlanDay
@@ -22,8 +24,7 @@ final class WeekPlanningModel {
     private(set) var step: WeekPlanningStep = .review
     private(set) var deadlineTasks: [TaskItem] = []
     private(set) var deadlineEvents: [DeadlineEvent] = []
-    /// The reflection of the reviewed week is in `weekReview`. Before that, nothing is saved: a model that was never
-    /// loaded holds an empty reflection and would overwrite the stored one of the week it starts on.
+    /// Subsequent appearances refresh the same week without triggering a navigation save.
     private(set) var isLoaded = false
 
     let calendar: Calendar
@@ -31,16 +32,26 @@ final class WeekPlanningModel {
     @ObservationIgnored private let tasks: () -> [TaskItem]
     @ObservationIgnored private let loadDeadlineEvents: (ClosedRange<PlanDay>) async -> [DeadlineEvent]
 
+    private(set) var overview: WeekCapacityOverview?
+    private(set) var capacityFailed = false
+    private(set) var isAssigning = false
+    var assignmentError: String?
+    @ObservationIgnored private var loadVersion = 0
+    @ObservationIgnored private let capacityService: DeadlineCapacityService?
+
     init(weekReview: WeekReviewModel, calendar: Calendar = .tagwerk, now: @escaping () -> Date = Date.init,
-         tasks: @escaping () -> [TaskItem], deadlineEvents: @escaping (ClosedRange<PlanDay>) async -> [DeadlineEvent]) {
+         tasks: @escaping () -> [TaskItem] = { [] }, deadlineEvents: @escaping (ClosedRange<PlanDay>) async -> [DeadlineEvent] = { _ in [] },
+         capacityService: DeadlineCapacityService? = nil, resumeWeek: PlanDay? = nil) {
         let today = PlanDay(date: now(), calendar: calendar)
         self.weekReview = weekReview
         self.calendar = calendar
         self.now = now
         self.tasks = tasks
         self.loadDeadlineEvents = deadlineEvents
-        reviewedWeek = WeekPlanningRules.reviewedWeekStart(today: today, calendar: calendar)
-        plannedWeek = WeekPlanningRules.plannedWeekStart(today: today, calendar: calendar)
+        self.capacityService = capacityService
+        plannedWeek = resumeWeek ?? WeekPlanningRules.plannedWeekStart(today: today, calendar: calendar)
+        reviewedWeek = plannedWeek.adding(days: -7, calendar: calendar)
+        if resumeWeek != nil { step = .plan }
     }
 
     // MARK: Steps
@@ -78,24 +89,19 @@ final class WeekPlanningModel {
 
     /// To the next step; the reflection is saved first. On the last step nothing happens.
     func next() {
-        saveReflection()
+        guard weekReview.saveReflection() else { return }
         guard let index = WeekPlanningRules.steps.firstIndex(of: step), index + 1 < WeekPlanningRules.steps.count else { return }
         step = WeekPlanningRules.steps[index + 1]
     }
 
     func back() {
-        saveReflection()
+        guard weekReview.saveReflection() else { return }
         guard let index = WeekPlanningRules.steps.firstIndex(of: step), index > 0 else { return }
         step = WeekPlanningRules.steps[index - 1]
     }
 
-    /// Saves the reflection of the reviewed week. Called when the sheet closes, with "Fertig" or by swiping it away.
-    func close() {
-        saveReflection()
-    }
-
-    private func saveReflection() {
-        guard isLoaded else { return }
+    @discardableResult
+    func close() -> Bool {
         weekReview.saveReflection()
     }
 
@@ -103,15 +109,62 @@ final class WeekPlanningModel {
 
     /// The numbers and the reflection of the reviewed week, and the deadlines of the planned week.
     func load() async {
-        await weekReview.go(toWeekOf: reviewedWeek)
-        isLoaded = true
+        if isLoaded {
+            await weekReview.reload()
+        } else {
+            await weekReview.go(toWeekOf: reviewedWeek)
+            isLoaded = true
+        }
         await reloadDeadlines()
     }
 
     func reloadDeadlines() async {
+        loadVersion += 1
+        let version = loadVersion
+        if let capacityService {
+            let loaded: WeekCapacityOverview
+            do {
+                loaded = try await capacityService.weekOverview(start: plannedWeek)
+            } catch {
+                guard version == loadVersion else { return }
+                capacityFailed = true
+                overview = nil
+                deadlineTasks = WeekPlanningRules.deadlineTasks(capacityService.planning.taskList.items,
+                                                               plannedWeek: plannedWeek, calendar: calendar)
+                deadlineEvents = []
+                return
+            }
+            guard version == loadVersion else { return }
+            capacityFailed = false
+            overview = loaded
+            deadlineTasks = loaded.deadlines
+            deadlineEvents = loaded.days.flatMap(\.events).map {
+                DeadlineEvent(title: $0.title, day: $0.day, time: $0.time, eventID: $0.eventID)
+            }
+            return
+        }
         deadlineTasks = WeekPlanningRules.deadlineTasks(tasks(), plannedWeek: plannedWeek, calendar: calendar)
         let range = plannedWeek...plannedWeek.adding(days: 6, calendar: calendar)
         deadlineEvents = await loadDeadlineEvents(range).sorted { ($0.day, $0.title) < ($1.day, $1.title) }
+    }
+
+    @discardableResult
+    func assign(_ task: TaskItem, to day: PlanDay) async -> Bool {
+        guard let capacityService, !isAssigning, let row = overview?.row(for: task.id),
+              row.task == task, row.choices.contains(day) else { return false }
+        isAssigning = true
+        assignmentError = nil
+        defer { isAssigning = false }
+        let errorMessage: String?
+        do {
+            let saved = try await capacityService.assign(task, to: day, week: plannedWeek, replacing: row.assigned)
+            errorMessage = saved ? nil : String(localized: "Die Planung hat sich geändert. Prüfe die Aufgabe und ihre Zeitblöcke.")
+        } catch {
+            errorMessage = String(localized: "Die Zuordnung konnte nicht gesichert werden. Versuche es erneut.")
+        }
+        await reloadDeadlines()
+        assignmentError = errorMessage
+        return errorMessage == nil
     }
 
     struct Deadline {
@@ -148,14 +201,13 @@ final class WeekPlanningModel {
             let time = due.hasTime ? due.startDate(in: calendar) : nil
             return Deadline(title: task.title, day: PlanDay(due), time: time, isEvent: false, today: today, now: now)
         }
-        let events = deadlineEvents.map { Deadline(title: $0.title, day: $0.day, isEvent: true, today: today, now: now) }
-        // The sort is stable: tasks with a time keep their chronological order from deadlineTasks.
-        return (tasks + events).sorted { ($0.day, $0.time == nil ? 1 : 0) < ($1.day, $1.time == nil ? 1 : 0) }
+        let events = deadlineEvents.map { Deadline(title: $0.title, day: $0.day, time: $0.time, isEvent: true, today: today, now: now) }
+        return (tasks + events).sorted { ($0.day, $0.time ?? .distantFuture) < ($1.day, $1.time ?? .distantFuture) }
     }
 
     /// Opens the calendar for the planned week.
-    func openPlanWeek() {
-        saveReflection()
+    @discardableResult
+    func openPlanWeek() -> Bool {
         weekReview.planNextWeek()
     }
 }

@@ -339,6 +339,15 @@ final class FinanceLargeTextUITests: FinanceUITestCase {
         add.tap()
         XCTAssertTrue(app.textFields[AccessibilityID.Finance.accountName].fastWaitForExistence(timeout: Self.timeout), "The sheet did not open")
         try largeAudit("Finanzen › Konto-Blatt")
+        let name = app.textFields[AccessibilityID.Finance.accountName]
+        name.tap()
+        name.typeText("Reserve")
+        tapButton(AccessibilityID.Finance.accountCancel)
+        let prompt = app.alerts["Ungesicherte Änderungen verwerfen?"]
+        XCTAssertTrue(prompt.fastWaitForExistence(timeout: Self.timeout))
+        prompt.buttons["Verwerfen"].firstMatch.tap()
+        waitUntilGone(name)
+        XCTAssertFalse(element(AccessibilityID.Finance.accountRow("Reserve")).exists)
     }
 
     func testBalanceEntryConfirmsCancellationAtLargestTextSize() {

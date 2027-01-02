@@ -3,6 +3,11 @@ import XCTest
 /// Enter through Tasks. All writes stay in the simulator's in-memory services.
 final class RemoteInboxUITests: ProjectBoardUITestCase {
     override var extraLaunchArguments: [String] {
+        if name.contains("GroupedEntries") {
+            let appearance = name.contains("Dark") ? ["-TagwerkUITestDark"] : []
+            let size = name.contains("Large") ? ["-TagwerkUITestTextSize", "accessibility3"] : []
+            return ["-TagwerkUITestPersonalInbox", "-TagwerkUITestJiraTasks", "-TagwerkUITestJiraInbox"] + appearance + size
+        }
         if name.contains("CombinedUndated") {
             return ["-TagwerkUITestPersonalInbox", "-TagwerkUITestJiraTasks", "-TagwerkUITestJiraInbox"]
         }
@@ -36,6 +41,27 @@ final class RemoteInboxUITests: ProjectBoardUITestCase {
     private func returnToTasks() {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons[AccessibilityID.ProjectProgress.entryRow].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testGroupedEntries() throws { try checkGroupedEntries("default") }
+    func testGroupedEntriesDark() throws { try checkGroupedEntries("dark") }
+    func testGroupedEntriesDarkLarge() throws { try checkGroupedEntries("dark-large") }
+
+    private func checkGroupedEntries(_ appearance: String) throws {
+        tab("Aufgaben")
+        let project = app.buttons[AccessibilityID.ProjectProgress.entryRow].firstMatch
+        XCTAssertTrue(project.fastWaitForExistence(timeout: Self.timeout))
+        let inbox = app.buttons["tasks.undated"].firstMatch
+        scrollTo(inbox)
+        waitUntilScreenIsStable()
+        XCTAssertTrue(inbox.isHittable)
+        try Self.exportLayout(app, screen: "task-entries-\(appearance)")
+        inbox.tap()
+        let reminder = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'undated.reminders:'")).firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: Self.timeout))
+        scrollTo(reminder)
+        XCTAssertGreaterThanOrEqual(reminder.frame.height, Self.minimumTapTarget)
+        try Self.exportLayout(app, screen: "undated-entries-\(appearance)")
     }
 
     func testCombinedUndatedShowsAllThreeSourcesOnce() {

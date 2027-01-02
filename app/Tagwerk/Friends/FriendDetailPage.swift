@@ -14,8 +14,6 @@ struct FriendDetailPage: View {
     @State private var showsAllEntries = false
     @State private var historyQuery = ""
     @FocusState private var historySearchIsFocused: Bool
-    @State private var note = ""
-    @State private var loadedNote = false
     @FocusState private var noteIsFocused: Bool
     @State private var asksToDelete = false
     @State private var isDeleting = false
@@ -32,7 +30,9 @@ struct FriendDetailPage: View {
                 page(data)
             } else {
                 // The person was deleted behind this page (a restore): leave it.
-                Color.clear.onAppear { if !isDeleting { dismiss() } }
+                Color.clear.onChange(of: contactTarget?.entry?.id, initial: true) {
+                    if !isDeleting, contactTarget?.entry == nil { dismiss() }
+                }
             }
         }
         .navigationTitle(environment.friends.name(of: friendID))
@@ -69,16 +69,7 @@ struct FriendDetailPage: View {
         List {
             header(data)
             if showsRhythm { rhythmSection(data) }
-            Section {
-                WrappingFieldPrompt("Zum Beispiel: Fragt nach dem Umzug", isEmpty: note.isEmpty) {
-                    TextField("", text: $note, axis: .vertical)
-                        .lineLimit(1...(noteIsFocused ? 8 : 2))
-                        .focused($noteIsFocused)
-                        .accessibilityIdentifier(AccessibilityID.Friends.detailNote)
-                }
-            } header: {
-                Text("Notiz").foregroundStyle(.secondaryText)
-            }
+            noteSection(saved: data.note)
             Section {
                 Button { environment.friends.markSeenToday(friendID) } label: {
                     FormActionLabel("Heute gesehen", systemImage: "checkmark.circle")
@@ -110,13 +101,8 @@ struct FriendDetailPage: View {
                 }
             }
         }
-        .onAppear {
-            guard !loadedNote else { return }
-            note = data.note
-            loadedNote = true
-        }
-        .onChange(of: noteIsFocused) { if !noteIsFocused { saveNote() } }
-        .onDisappear(perform: saveNote)
+        .onChange(of: noteIsFocused) { if !noteIsFocused { environment.friendsStore.finishNote(friendID) } }
+        .onDisappear { environment.friendsStore.finishNote(friendID) }
         .confirmationDialog(FriendText.deleteTitle(name: data.name), isPresented: $asksToDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) { deletePerson() }
                 .accessibilityIdentifier(AccessibilityID.Friends.detailDeleteConfirm)
@@ -365,15 +351,52 @@ struct FriendDetailPage: View {
         }
     }
 
-    // MARK: Actions
+    // MARK: Note
 
-    private func saveNote() {
-        guard loadedNote, environment.friendsStore.friend(friendID)?.note != note else { return }
-        environment.friendsStore.setNote(friendID, note)
+    @ViewBuilder private func noteSection(saved: String) -> some View {
+        let store = environment.friendsStore
+        Section {
+            if let conflict = store.noteDrafts.conflict(for: friendID, saved: saved) {
+                Text("Die Notiz wurde auch an anderer Stelle geändert. Welche Fassung möchtest du behalten?")
+                noteVersion(Text("Dein Entwurf"), text: conflict.mine)
+                Button("Entwurf übernehmen") {
+                    store.resolveNote(friendID, shown: conflict, choice: .mine)
+                }
+                noteVersion(Text("Gespeicherte Notiz"), text: conflict.saved)
+                Button("Gespeicherte Notiz behalten") {
+                    store.resolveNote(friendID, shown: conflict, choice: .saved)
+                }
+            } else {
+                let note = Binding(
+                    get: { store.noteDrafts.text(for: friendID, saved: saved) },
+                    set: { store.noteDrafts.edit(friendID, displayed: saved, text: $0) }
+                )
+                WrappingFieldPrompt("Zum Beispiel: Fragt nach dem Umzug", isEmpty: note.wrappedValue.isEmpty) {
+                    TextField("", text: note, axis: .vertical)
+                        .lineLimit(1...(noteIsFocused ? 8 : 2))
+                        .focused($noteIsFocused)
+                        .accessibilityIdentifier(AccessibilityID.Friends.detailNote)
+                }
+            }
+        } header: {
+            Text("Notiz").foregroundStyle(.secondaryText)
+        }
     }
 
+    private func noteVersion(_ title: Text, text: String) -> some View {
+        VStack(alignment: .leading) {
+            title.font(.headline)
+            if text.isEmpty {
+                Text("Leere Notiz").foregroundStyle(.secondaryText)
+            } else {
+                Text(verbatim: text).textSelection(.enabled)
+            }
+        }
+    }
+
+    // MARK: Actions
+
     private func deletePerson() {
-        loadedNote = false
         isDeleting = true
         environment.friendsStore.deleteFriend(friendID, undo: environment.undo)
         if case .friend(friendID)? = environment.pluginPath.last { environment.pluginPath.removeLast() }

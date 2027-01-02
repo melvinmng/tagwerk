@@ -21,7 +21,7 @@ final class DayOverrideUITests: UITestCase {
         }
 
         openFriday()
-        tapSettingsSwitch(dayOff)
+        setSwitchByDragging(dayOff, to: true)
         eventually("The draft should be a day off") { self.dayOff.value as? String == "1" }
         tapButton("Abbrechen")
         waitUntilGone(reset)

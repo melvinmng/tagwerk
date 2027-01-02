@@ -30,11 +30,13 @@ struct HabitsSection: View {
                     hintTaps += 1
                     AccessibilityNotification.Announcement(text).post()
                 })
+                .groupedListRow()
             }
             if let hint {
                 Text(hint)
                     .font(.footnote).foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("habits.automaticHint")
+                    .groupedListRow()
                     .task(id: hintTaps) {
                         try? await Task.sleep(for: .seconds(HabitsSection.hintSeconds))
                         if !Task.isCancelled { self.hint = nil }

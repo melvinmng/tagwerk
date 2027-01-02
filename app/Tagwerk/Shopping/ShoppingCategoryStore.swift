@@ -14,12 +14,15 @@ final class ShoppingCategoryStore {
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let saveCategoryChange: (ModelContext) throws -> Void
     @ObservationIgnored private var recordsCache: [ShoppingCategory]?
     @ObservationIgnored nonisolated(unsafe) private var didSaveObserver: (any NSObjectProtocol)?
     /// Bumped by every write, so views that read the categories follow.
     private(set) var revision = 0
 
-    init(context: ModelContext, settings: AppSettings, now: @escaping () -> Date = Date.init) {
+    init(context: ModelContext, settings: AppSettings, now: @escaping () -> Date = Date.init,
+         saveCategoryChange: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
+        self.saveCategoryChange = saveCategoryChange
         self.context = context
         self.settings = settings
         self.now = now
@@ -111,33 +114,89 @@ final class ShoppingCategoryStore {
         save()
     }
 
-    /// Removes the category and every assignment that points to it. Items of that category are sorted
-    /// again like new ones; the reminders are not touched.
-    func delete(_ id: UUID, undo: UndoCenter? = nil, onRestore: @escaping @MainActor () -> Void = {}) {
-        guard let category = records().first(where: { $0.id == id }),
-              let pointing = try? context.fetch(FetchDescriptor<ShoppingAssignment>()) else { return }
-        let copy = ShoppingCategory(name: category.name, sortIndex: category.sortIndex,
-                                    builtinKey: category.builtinKey, createdAt: category.createdAt)
-        copy.id = id
-        let title = displayName(of: category, in: shoppingLanguage)
-        let removed = pointing.filter { $0.categoryID == id }.map { assignment in
-            let snapshot = ShoppingAssignment(nameKey: assignment.nameKey, categoryID: id,
-                                               sourceRaw: assignment.sourceRaw, updatedAt: assignment.updatedAt)
-            context.delete(assignment)
-            return snapshot
+    /// Reminders stay untouched. Publish the deletion only once both record types have been saved.
+    @discardableResult
+    func delete(_ id: UUID, undo: UndoCenter? = nil, onRestore: @escaping @MainActor () -> Void = {}) -> Bool {
+        do {
+            let categories = try context.fetch(FetchDescriptor<ShoppingCategory>())
+            guard let category = categories.first(where: { $0.id == id }) else { return false }
+            let pointing = try context.fetch(FetchDescriptor<ShoppingAssignment>()).filter { $0.categoryID == id }
+            let copy = ShoppingCategory(name: category.name, sortIndex: category.sortIndex,
+                                        builtinKey: category.builtinKey, createdAt: category.createdAt)
+            copy.id = id
+            let title = displayName(of: category, in: shoppingLanguage)
+            let removed = pointing.map {
+                ShoppingAssignment(nameKey: $0.nameKey, categoryID: id, sourceRaw: $0.sourceRaw, updatedAt: $0.updatedAt)
+            }
+            try commitCategoryChange {
+                for assignment in pointing { context.delete(assignment) }
+                context.delete(category)
+            }
+            undo?.showDeletion(title) { [self, weak undo] in
+                guard let undo else { return }
+                undoDeletion(copy, assignments: removed, undo: undo, onRestore: onRestore)
+            }
+            return true
+        } catch {
+            return false
         }
-        context.delete(category)
-        save()
-        undo?.showDeletion(title) { [self] in
-            let current = records()
-            guard !current.contains(where: { $0.id == id || (copy.builtinKey != nil && $0.builtinKey == copy.builtinKey) }),
-                  (try? ShoppingCategoryRules.validatedName(copy.name, existing: current.map(\.name),
-                                                           alsoTaken: shownNames(of: current), isNew: true)) != nil else { return }
-            let existing = assignments()
-            context.insert(copy)
-            for assignment in removed where existing[assignment.nameKey] == nil { context.insert(assignment) }
-            save()
+    }
+
+    private func undoDeletion(_ category: ShoppingCategory, assignments: [ShoppingAssignment],
+                              undo: UndoCenter, onRestore: () -> Void) {
+        do {
+            let skipped = try restore(category, assignments: assignments)
             onRestore()
+            let message = skipped == 0 ? displayName(of: category, in: shoppingLanguage)
+                : String(localized: "Übersprungene Zuordnungen: \(skipped)")
+            var notice = UndoCenter.Notice(title: message, action: {})
+            notice.caption = "Kategorie wiederhergestellt"
+            notice.showsAction = false
+            undo.show(notice)
+        } catch {
+            let reason = (error as? ShoppingCategoryRules.NameError).map(ShoppingCategoriesView.message(for:))
+                ?? String(localized: "Die Änderung konnte nicht gespeichert werden. Die bisherigen Werte bleiben erhalten.")
+            var notice = UndoCenter.Notice(title: reason, action: {})
+            notice.caption = "Kategorie nicht wiederhergestellt"
+            notice.symbol = "exclamationmark.triangle.fill"
+            notice.showsAction = false
+            notice.titleLineLimit = nil
+            undo.show(notice)
+        }
+    }
+
+    private func restore(_ category: ShoppingCategory, assignments: [ShoppingAssignment]) throws -> Int {
+        let current = try context.fetch(FetchDescriptor<ShoppingCategory>())
+        guard !current.contains(where: {
+            $0.id == category.id || (category.builtinKey != nil && $0.builtinKey == category.builtinKey)
+        }) else { throw ShoppingCategoryRules.NameError.duplicate }
+        let stored = current.map(\.name)
+        let shown = shownNames(of: current)
+        for name in Set([category.name, displayName(of: category, in: shoppingLanguage)]) {
+            _ = try ShoppingCategoryRules.validatedName(name, existing: stored, alsoTaken: shown, isNew: true)
+        }
+
+        // An explicit choice of Other has a nil category ID but still occupies its name key.
+        var taken = Set(try context.fetch(FetchDescriptor<ShoppingAssignment>()).map(\.nameKey))
+        let available = assignments.filter { taken.insert($0.nameKey).inserted }
+        try commitCategoryChange {
+            context.insert(category)
+            for assignment in available { context.insert(assignment) }
+        }
+        return assignments.count - available.count
+    }
+
+    private func commitCategoryChange(_ change: () -> Void) throws {
+        // Keep earlier edits in the shared context outside the rollback boundary.
+        if context.hasChanges { try context.save() }
+        change()
+        invalidateCache()
+        do {
+            try saveCategoryChange(context)
+            revision += 1
+        } catch {
+            context.rollback()
+            throw error
         }
     }
 

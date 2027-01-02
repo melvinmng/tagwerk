@@ -1,52 +1,102 @@
 import SwiftUI
 import TagwerkCore
 
+private extension ExperimentArm {
+    var focusMinutes: Int { self == .a ? 25 : 50 }
+}
+
 /// The start sheet (FO7b): pick the duration before the focus session begins. Siri, the control and shortcuts never show
 /// it; they start with the settings (`FocusTimerModel.start`).
 struct FocusStartSheet: View {
-    private enum Selection: Hashable {
-        case preset(Int), blockEnd, other
+    /// One value replaces all profile-dependent choices, including any previous manual duration.
+    struct Draft {
+        enum Selection: Hashable {
+            case preset(Int), blockEnd, other
+        }
+
+        let profile: FocusProfile?
+        var taskID: TaskID?
+        var selection: Selection
+        var customMinutes: Int
+        var usesPomodoro: Bool
+
+        init(request: FocusTimerModel.StartRequest, base: FocusTimerSettings, lastMinutes: Int?,
+             suggestion: ExperimentArm?, profile: FocusProfile? = nil) {
+            self.profile = profile
+            if let task = request.task, profile?.matches(task) != false { taskID = task.id }
+            let initial = profile?.choice ?? FocusStartSheet.initialChoice(base: base, lastMinutes: lastMinutes,
+                                                                           hasBlock: request.block != nil, suggestion: suggestion)
+            usesPomodoro = initial == .pomodoro
+            if case .minutes(let minutes) = initial {
+                customMinutes = minutes
+            } else {
+                customMinutes = profile?.timer.workMinutes ?? base.workMinutes
+            }
+            if initial == .untilBlockEnd {
+                selection = .blockEnd
+            } else {
+                selection = FocusStart.presets.contains(customMinutes) ? .preset(customMinutes) : .other
+            }
+        }
+
+        var choice: FocusStartChoice {
+            if usesPomodoro { return .pomodoro }
+            switch selection {
+            case .preset(let minutes): return .minutes(minutes)
+            case .blockEnd: return .untilBlockEnd
+            case .other: return .minutes(customMinutes)
+            }
+        }
     }
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
     let request: FocusTimerModel.StartRequest
-    @State private var selection: Selection
-    @State private var customMinutes: Int
-    @State private var usesPomodoro: Bool
+    @State private var draft: Draft
+    @State private var suggestion: ExperimentArm?
 
-    init(request: FocusTimerModel.StartRequest, base: FocusTimerSettings, lastMinutes: Int?) {
-        self.request = request
-        let preselected = FocusStart.preselected(base: base, lastMinutes: lastMinutes, hasBlock: request.block != nil)
-        var selection = Selection.preset(FocusStart.presets.contains(base.workMinutes) ? base.workMinutes : 25)
-        var custom = base.workMinutes
-        switch preselected {
-        case .untilBlockEnd: selection = .blockEnd
-        case .minutes(let minutes):
-            custom = minutes
-            selection = FocusStart.presets.contains(minutes) ? .preset(minutes) : .other
-        case .pomodoro: break
-        }
-        _selection = State(initialValue: selection)
-        _customMinutes = State(initialValue: custom)
-        _usesPomodoro = State(initialValue: preselected == .pomodoro)
+    nonisolated static func initialChoice(base: FocusTimerSettings, lastMinutes: Int?, hasBlock: Bool,
+                                          suggestion: ExperimentArm?) -> FocusStartChoice {
+        if let suggestion { return .minutes(suggestion.focusMinutes) }
+        return FocusStart.preselected(base: base, lastMinutes: lastMinutes, hasBlock: hasBlock)
     }
 
-    private var base: FocusTimerSettings { environment.settings.focusTimerSettings }
+    init(request: FocusTimerModel.StartRequest, base: FocusTimerSettings, lastMinutes: Int?, suggestion: ExperimentArm?) {
+        self.request = request
+        _suggestion = State(initialValue: suggestion)
+        _draft = State(initialValue: Draft(request: request, base: base, lastMinutes: lastMinutes,
+                                           suggestion: suggestion, profile: request.initialProfile))
+    }
 
-    private var choice: FocusStartChoice {
-        if usesPomodoro { return .pomodoro }
-        switch selection {
-        case .preset(let minutes): return .minutes(minutes)
-        case .blockEnd: return .untilBlockEnd
-        case .other: return .minutes(customMinutes)
+    private var profileChanged: Bool {
+        guard let profile = draft.profile else { return false }
+        return !environment.focus.profiles.catalog.profiles.contains(profile)
+    }
+
+    private var base: FocusTimerSettings { draft.profile?.timer ?? environment.settings.focusTimerSettings }
+
+    private var task: TaskItem? {
+        guard let profile = draft.profile else { return request.task }
+        guard let id = draft.taskID else { return nil }
+        return environment.taskList.items.first { $0.id == id && profile.matches($0) }
+    }
+
+    private var block: CalendarEvent? { task?.id == request.task?.id ? request.block : nil }
+
+    private func select(_ profile: FocusProfile?) {
+        let settings = environment.settings
+        var next = Draft(request: request, base: settings.focusTimerSettings, lastMinutes: settings.focusLastStartMinutes,
+                         suggestion: suggestion, profile: profile)
+        if let profile, profile.id == draft.profile?.id, let task, profile.matches(task) {
+            next.taskID = task.id
         }
+        draft = next
     }
 
     var body: some View {
         NavigationStack {
-            TimelineView(.explicit(FocusStartPreview.updates(for: request.block, from: .now))) { _ in
-                let preview = FocusStartPreview(base: base, choice: choice, block: request.block, now: environment.focus.now(),
+            TimelineView(.explicit(FocusStartPreview.updates(for: block, from: .now))) { _ in
+                let preview = FocusStartPreview(base: base, choice: draft.choice, block: block, now: environment.focus.now(),
                                                 calendar: environment.planning.calendar)
                 form(blockPreview: preview.blockPreview)
                     .safeAreaInset(edge: .bottom, spacing: 0) { startBar(preview: preview) }
@@ -60,16 +110,24 @@ struct FocusStartSheet: View {
                 }
             }
         }
-        .formSheetPresentation()
+        .formSheetPresentation(requiresFullHeight: true)
     }
 
     private func form(blockPreview: BlockDurationPreview?) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                Toggle("Pomodoro", isOn: $usesPomodoro)
+                FocusProfileControls(profile: draft.profile, task: task, originalTask: request.task,
+                                     allowsTaskSelection: request.study == nil, select: select, chooseTask: chooseTask)
+                if draft.profile == nil, let suggestion {
+                    Text("Für Variante \(suggestion.rawValue.uppercased()) sind heute \(suggestion.focusMinutes) Minuten vorgesehen. Du kannst die Dauer ändern.")
+                        .font(.subheadline).foregroundStyle(.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("experiment.focusSuggestion")
+                }
+                Toggle("Pomodoro", isOn: $draft.usesPomodoro)
                     .accessibilityIdentifier(AccessibilityID.Focus.pomodoro)
-                if usesPomodoro {
+                if draft.usesPomodoro {
                     rounds
                 } else {
                     duration(blockPreview: blockPreview)
@@ -108,6 +166,7 @@ struct FocusStartSheet: View {
             }
             .primaryFormAction()
             .controlSize(.large)
+            .disabled(profileChanged)
             .accessibilityIdentifier(AccessibilityID.Focus.startSheetStart)
         }
         .padding(.horizontal)
@@ -141,13 +200,13 @@ struct FocusStartSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             ActionGridLayout {
                 ForEach(FocusStart.presets, id: \.self) { minutes in
-                    capsule(String(localized: "\(minutes) min"), isSelected: selection == .preset(minutes)) { selection = .preset(minutes) }
+                    capsule(String(localized: "\(minutes) min"), isSelected: draft.selection == .preset(minutes)) { draft.selection = .preset(minutes) }
                         .accessibilityIdentifier(AccessibilityID.Focus.presetDuration(minutes))
                 }
             }
             durationOptions(blockPreview: blockPreview)
-            if selection == .other {
-                ValueStepper("Dauer", value: $customMinutes, in: FocusTimerSettings.workRange, step: 5, kind: .durationMinutes,
+            if draft.selection == .other {
+                ValueStepper("Dauer", value: $draft.customMinutes, in: FocusTimerSettings.workRange, step: 5, kind: .durationMinutes,
                              unit: "min", display: ValueStepper.minutesText)
             }
         }
@@ -157,12 +216,12 @@ struct FocusStartSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             ActionGridLayout {
                 if let blockPreview {
-                    capsule(String(localized: blockPreview.title), isSelected: selection == .blockEnd) { selection = .blockEnd }
+                    capsule(String(localized: blockPreview.title), isSelected: draft.selection == .blockEnd) { draft.selection = .blockEnd }
                 }
-                capsule(String(localized: "Andere …"), isSelected: selection == .other) { selection = .other }
+                capsule(String(localized: "Andere …"), isSelected: draft.selection == .other) { draft.selection = .other }
                     .accessibilityIdentifier(AccessibilityID.Focus.customDuration)
             }
-            if selection == .blockEnd, let note = blockPreview?.note {
+            if draft.selection == .blockEnd, let note = blockPreview?.note {
                 Text(note)
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
@@ -173,9 +232,13 @@ struct FocusStartSheet: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(request.task?.title ?? request.block?.title ?? String(localized: "Fokus"))
-                .font(.title3.weight(.semibold))
-            if let block = request.block {
+            if request.study != nil {
+                Text("Lernfokus").font(.title3.weight(.semibold))
+            } else {
+                Text(task?.title ?? block?.title ?? String(localized: "Fokus"))
+                    .font(.title3.weight(.semibold))
+            }
+            if let block {
                 let from = block.start.formatted(date: .omitted, time: .shortened)
                 let to = block.end.formatted(date: .omitted, time: .shortened)
                 Text("Zeitblock \(from)–\(to)").font(.subheadline).foregroundStyle(.secondaryText)
@@ -203,18 +266,20 @@ struct FocusStartSheet: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    /// Remembers a choice in minutes, closes the sheet and starts after it is gone (no sheet over a sheet).
-    private func start() {
-        AppTelemetry.client.record(.focusStart)
-        let choice = choice
-        if case .minutes(let minutes) = choice { environment.settings.focusLastStartMinutes = minutes }
-        let focus = environment.focus
-        let request = request
-        focus.pendingStart = nil
-        Task {
-            try? await Task.sleep(for: .milliseconds(400))
-            await focus.start(task: request.task, block: request.block, choice: choice)
+    private func chooseTask(_ item: TaskItem?) {
+        draft.taskID = item?.id
+        if block == nil, draft.selection == .blockEnd {
+            draft.selection = FocusStart.presets.contains(draft.customMinutes) ? .preset(draft.customMinutes) : .other
         }
+    }
+
+    private func start() {
+        guard !profileChanged else { return }
+        AppTelemetry.client.record(.focusStart)
+        if draft.profile == nil, case .minutes(let minutes) = draft.choice, minutes != suggestion?.focusMinutes {
+            environment.settings.focusLastStartMinutes = minutes
+        }
+        environment.focus.submit(request, task: task, choice: draft.choice, profile: draft.profile)
     }
 
     struct BlockDurationPreview {

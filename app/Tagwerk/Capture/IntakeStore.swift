@@ -160,13 +160,18 @@ final class IntakeStore {
         save()
     }
 
-    func updateMeal(_ meal: MealValue, estimatedAt: Date?) {
-        guard let record = mealRecord(meal.id) else { return addMeal(meal, estimatedAt: estimatedAt) }
+    /// Edits preserve the estimate timestamp. Check both the editing context and the persisted meal.
+    func updateMeal(_ meal: MealValue, original: MealValue, estimatedAt: Date?) -> Bool {
+        guard meal.id == original.id, let record = mealRecord(original.id),
+              record.matches(original, estimatedAt: estimatedAt) else { return false }
+        let reader = IntakeStore(context: ModelContext(context.container))
+        guard let persisted = reader.mealRecord(original.id),
+              persisted.matches(original, estimatedAt: estimatedAt) else { return false }
         record.apply(meal)
-        record.estimatedAt = estimatedAt
         record.healthVersion += 1
         record.healthSynced = false
         save()
+        return true
     }
 
     func addDrink(_ drink: DrinkValue) {
@@ -174,13 +179,43 @@ final class IntakeStore {
         save()
     }
 
-    func updateDrink(_ drink: DrinkValue) {
-        guard let record = drinkRecord(drink.id) else { return addDrink(drink) }
-        record.date = drink.date
-        record.milliliters = drink.milliliters
-        record.healthVersion += 1
-        record.healthSynced = false
-        save()
+    enum DrinkEditResult: Equatable {
+        case saved, unchanged, conflict, failed
+    }
+
+    func updateDrink(_ drink: DrinkValue, original: DrinkValue,
+                     persist: (ModelContext) throws -> Void = { try $0.save() }) -> DrinkEditResult {
+        let id = original.id
+        guard drink.id == id else { return .conflict }
+        let descriptor = FetchDescriptor<DrinkRecord>(predicate: #Predicate { $0.id == id })
+        do {
+            // The editing context may still cache a drink changed or deleted elsewhere.
+            let reader = ModelContext(context.container)
+            guard let record = try context.fetch(descriptor).first, record.value == original,
+                  let persisted = try reader.fetch(descriptor).first,
+                  persisted.value == original, persisted.healthVersion == record.healthVersion else { return .conflict }
+            guard drink != original else { return .unchanged }
+
+            let version = record.healthVersion
+            let synced = record.healthSynced
+            record.date = drink.date
+            record.milliliters = drink.milliliters
+            record.healthVersion += 1
+            record.healthSynced = false
+            do {
+                try persist(context)
+                return .saved
+            } catch {
+                // Leave unrelated pending changes in the shared context intact.
+                record.date = original.date
+                record.milliliters = original.milliliters
+                record.healthVersion = version
+                record.healthSynced = synced
+                return .failed
+            }
+        } catch {
+            return .failed
+        }
     }
 
     func addWorkout(_ workout: WorkoutValue) {
@@ -207,19 +242,59 @@ final class IntakeStore {
         return true
     }
 
-    func addWeight(_ weight: WeightValue) {
-        context.insert(WeightRecord(weight))
-        save()
+    var saveWeightContext: (ModelContext) throws -> Void = { try $0.save() }
+
+    @discardableResult
+    func addWeight(_ weight: WeightValue) -> WeightWriteResult {
+        saveWeight(weight, original: nil)
     }
 
-    func updateWeight(_ weight: WeightValue) {
-        guard let record = weightRecord(weight.id) else { return addWeight(weight) }
-        record.date = weight.date
-        record.kilograms = weight.kilograms
-        record.bodyFatPercent = weight.bodyFatPercent
-        record.healthVersion += 1
-        record.healthSynced = false
-        save()
+    func saveWeight(_ weight: WeightValue, original: WeightValue?) -> WeightWriteResult {
+        writeWeight(id: weight.id, original: original) { record in
+            if let record {
+                record.date = weight.date
+                record.kilograms = weight.kilograms
+                record.bodyFatPercent = weight.bodyFatPercent
+                record.healthVersion += 1
+                record.healthSynced = false
+            } else {
+                context.insert(WeightRecord(weight))
+            }
+        }
+    }
+
+    func deleteWeight(_ original: WeightValue, healthNotBefore: Date) -> (WeightWriteResult, Deleted?) {
+        var deleted: Deleted?
+        let result = writeWeight(id: original.id, original: original) { record in
+            guard let record else { return }
+            deleted = Deleted(entry: .weight(original), estimatedAt: nil, version: record.healthVersion)
+            context.delete(record)
+            context.insert(PendingHealthDeletion(entryID: original.id, notBefore: healthNotBefore, kind: .weight))
+        }
+        return (result, result == .saved ? deleted : nil)
+    }
+
+    private func writeWeight(id: UUID, original: WeightValue?, apply: (WeightRecord?) -> Void) -> WeightWriteResult {
+        do {
+            let query = FetchDescriptor<WeightRecord>(predicate: #Predicate { $0.id == id })
+            let local = try context.fetch(query).first
+            let reader = ModelContext(context.container)
+            let persisted = try reader.fetch(query).first
+            guard WeightWriteResult.matches(id: id, original: original, local: local?.value, persisted: persisted?.value),
+                  local?.healthVersion == persisted?.healthVersion else { return .conflict }
+            // Establish a clean rollback boundary without discarding unrelated edits on failure.
+            if context.hasChanges { try context.save() }
+            apply(local)
+            do {
+                try saveWeightContext(context)
+                return .saved
+            } catch {
+                context.rollback()
+                return .failed
+            }
+        } catch {
+            return .failed
+        }
     }
 
     /// A deleted entry and what is needed to bring it back.
@@ -246,9 +321,7 @@ final class IntakeStore {
             kind = .workout
             context.delete(record)
         } else if let record = weightRecord(id) {
-            deleted = Deleted(entry: .weight(record.value), estimatedAt: nil, version: record.healthVersion)
-            kind = .weight
-            context.delete(record)
+            return deleteWeight(record.value, healthNotBefore: notBefore).1
         }
         guard deleted != nil else { return nil }
         if let pending = pendingDeletion(id) {
@@ -398,5 +471,23 @@ extension IntakeEntry {
         case drink(HealthDrink)
         case workout(HealthWorkout)
         case weight(HealthWeight)
+    }
+}
+
+private extension MealRecord {
+    func matches(_ original: MealValue, estimatedAt: Date?) -> Bool {
+        guard self.estimatedAt == estimatedAt else { return false }
+        var current = value
+        if current == original { return true }
+
+        // Legacy items without an ID receive a fresh UUID on each decode. Only those IDs are transient.
+        struct StoredIdentity: Decodable { let id: UUID? }
+        guard current.items.count == original.items.count,
+              let identities = try? JSONDecoder().decode([StoredIdentity].self, from: itemsData),
+              identities.count == current.items.count else { return false }
+        for index in identities.indices where identities[index].id == nil {
+            current.items[index].id = original.items[index].id
+        }
+        return current == original
     }
 }

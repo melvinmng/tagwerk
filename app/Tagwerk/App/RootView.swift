@@ -13,7 +13,7 @@ struct RootView: View {
     @State private var selectedTab = 0
     @Environment(\.scenePhase) private var scenePhase
     @State private var editingTask: TaskItem?
-    @State private var openEvent: CalendarEvent?
+    @State private var openEvent: DayEntry?
     @State private var recurringEdit: RecurringEdit?
     @State private var sheetCoordinator = RootSheetCoordinator()
     /// "Abschließen" of the session capsule asks "Bis wohin gelesen?" in a sheet.
@@ -126,7 +126,10 @@ struct RootView: View {
                              guard !environment.voiceMode.isRunning else { return }
                              editingTask = environment.taskList.items.first { $0.id == id }
                          },
-                         onOpenEvent: { event in if !environment.voiceMode.isRunning { openEvent = event } },
+                         onOpenEvent: { event in
+                             guard !environment.voiceMode.isRunning else { return }
+                             openEvent = .event(event, environment.planning.linkedTask(eventID: event.id)?.id)
+                         },
                          onShowTask: showTask,
                          onEditRecurring: { item, day in
                              if !environment.voiceMode.isRunning { recurringEdit = RecurringEdit(item: item, day: day) }
@@ -197,7 +200,13 @@ struct RootView: View {
     }
 
     private var tabsWithTools: some View {
-        tabsWithAccessories
+        @Bindable var focus = environment.focus
+        return tabsWithAccessories
+        .alert("Lernfokus nicht gestartet", isPresented: $focus.studyStartFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Prüfe, ob ein Fokus läuft, der Lernplan aktuell ist und du Zugriff auf die Lerneinheit und ihre Quellen hast.")
+        }
         .sheet(isPresented: assistantPresented) {
             ChatView(assistant: environment.assistant)
                 .modifier(UITestAppearance())
@@ -221,9 +230,11 @@ struct RootView: View {
                               onBegin: { flow.begin(selected: $0, draft: session) }, onCancel: { flow.cancel() })
             }
         }
-        .sheet(item: startRequest) { request in
+        .sheet(item: startRequest, onDismiss: { Task { await environment.focus.startSubmitted() } }) { request in
             FocusStartSheet(request: request, base: environment.settings.focusTimerSettings,
-                            lastMinutes: environment.settings.focusLastStartMinutes)
+                            lastMinutes: environment.settings.focusLastStartMinutes,
+                            suggestion: environment.modules.isEnabled(.experiments)
+                                ? environment.planning.experiments.focusSuggestion : nil)
                 .modifier(UITestAppearance())
         }
         .sheet(isPresented: searchPresented, onDismiss: { environment.closeSearch() }) {
@@ -265,9 +276,12 @@ struct RootView: View {
             if presented { editingTask = nil; openEvent = nil; recurringEdit = nil; environment.routines.sheet = nil; environment.closeSearch(); environment.assistant.isPresented = false }
         }
         .modifier(PlanRefresh(planning: environment.planning, selected: selectedTab == 0))
-        .onChange(of: environment.notificationNavigator.receivedCount) { _, _ in openNotificationTarget() }
+        .onChange(of: environment.notificationNavigator.receivedCount, initial: true) { _, _ in openNotificationTarget() }
         .onChange(of: environment.router.receivedCount) { _, _ in openRouterTarget() }
-        .onChange(of: environment.settings.setupCompleted) { _, _ in openRouterTarget() }
+        .onChange(of: environment.settings.setupCompleted) { _, _ in
+            openNotificationTarget()
+            openRouterTarget()
+        }
         .sheet(item: $calendarImport) { CalendarImportSheet(request: $0) }
         .onOpenURL { url in
             if url.isFileURL && url.pathExtension.lowercased() == "ics" {
@@ -309,9 +323,7 @@ struct RootView: View {
         .sheet(item: $editingTask) { task in
             AppTaskEditorSheet(item: task, onShowDay: showDay)
         }
-        .sheet(item: $openEvent) { event in
-            EventEntrySheet(event: event, onShowTask: showTask)
-        }
+        .modifier(PlanEntryPresentation(entry: $openEvent, model: environment.planning, onShowTask: showTask))
         .sheet(item: routinesSheet) { sheet in
             switch sheet {
             case .evening(let day):
@@ -324,7 +336,12 @@ struct RootView: View {
             case .leftover:
                 LeftoverSheet(planning: environment.planning, taskList: environment.taskList, onFinished: { _ in })
                     .undoCapsuleHost(.sheet)
-            case .week: WeekPlanningSheet(model: environment.makeWeekPlanningModel())
+            case .week:
+                WeekPlanningSheet(model: environment.makeWeekPlanningModel()).modifier(UITestAppearance())
+            case .resumeWeek(let week):
+                WeekPlanningSheet(model: environment.makeWeekPlanningModel(resumeWeek: week)).modifier(UITestAppearance())
+            case .recallStudy:
+                RecallStudyView(fromWidget: true).modifier(UITestAppearance())
             case .advice:
                 // A sheet is a hierarchy of its own, like the wrap-up: the text size of the UI tests has to reach it.
                 AdviceSheet(model: environment.advice).modifier(UITestAppearance())
@@ -393,6 +410,13 @@ struct RootView: View {
         environment.goalPlanning.dismissed()
         environment.shareInbox.dismissCurrent()
         switch route {
+        case .decisionReviews:
+            if environment.modules.isEnabled(.decisions) {
+                environment.pluginPath = [.decisions]
+                selectedTab = 4
+            } else {
+                environment.openDisabledModule(.decisions)
+            }
         case .task(let id): showTask(id)
         case .tasksTab:
             environment.tasksPath = []
@@ -430,6 +454,18 @@ struct RootView: View {
         case .planUnplanned:
             environment.planning.showUnplanned()
             selectedTab = 0
+        case .recallStudy:
+            presentRoutine(afterSheetClosed: hadOpenSheet) {
+                guard environment.recallWidget.isAllowed else {
+                    environment.openSettings(SettingsTarget(path: SettingsDestination.modules.path, anchor: nil, focusedModule: .recall))
+                    return
+                }
+                selectedTab = 4
+                environment.pluginPath = [.recall]
+                if let count = environment.recallWidget.refresh(), count > 0 {
+                    environment.routines.sheet = .recallStudy
+                }
+            }
         case .adviceToday:
             if environment.advice.isEnabled, environment.advice.currentCard != nil {
                 showToday()

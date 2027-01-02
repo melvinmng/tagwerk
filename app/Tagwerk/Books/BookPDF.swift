@@ -27,11 +27,22 @@ enum BookPDF {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func document(_ url: URL) throws -> PDFDocument {
-        guard let pdf = PDFDocument(url: url) else { throw Failure.unreadable }
+    static func allowsStudyLink(_ url: URL) -> Bool { (try? document(url)) != nil }
+
+    static func document(_ url: URL) throws -> PDFDocument {
+        try checked(PDFDocument(url: url))
+    }
+
+    private static func checked(_ document: PDFDocument?) throws -> PDFDocument {
+        guard let pdf = document else { throw Failure.unreadable }
         guard !pdf.isLocked, !pdf.isEncrypted, pdf.allowsCopying else { throw Failure.protected }
         guard pdf.pageCount > 0 else { throw Failure.unreadable }
         return pdf
+    }
+
+    /// Check the same PDF restrictions as import and extraction without reading page text.
+    static func accessiblePageCount(_ url: URL) throws -> Int {
+        try document(url).pageCount
     }
 
     static func scan(_ source: URL, to copy: URL, day: PlanDay) throws -> ReadingBook {
@@ -75,7 +86,19 @@ enum BookPDF {
     }
 
     static func text(_ url: URL, pages: ClosedRange<Int>) throws -> String {
-        let pdf = try document(url)
+        try text(document(url), pages: pages)
+    }
+
+    /// Use exactly the bytes whose identity was checked, even if a download replaces the file.
+    static func studyText(_ url: URL, bookID: String, pages: ClosedRange<Int>) throws -> String {
+        try Task.checkCancellation()
+        let bytes = try Data(contentsOf: url)
+        guard SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == bookID else { throw Failure.damaged }
+        try Task.checkCancellation()
+        return try text(checked(PDFDocument(data: bytes)), pages: pages)
+    }
+
+    private static func text(_ pdf: PDFDocument, pages: ClosedRange<Int>) throws -> String {
         guard pages.lowerBound > 0, pages.upperBound <= pdf.pageCount else { throw Failure.damaged }
         var text = ""
         for page in pages {

@@ -43,6 +43,7 @@ struct HabitListView: View {
                     }
                     .tint(.primary)
                     .accessibilityLabel(Text(verbatim: habit.name))
+                    .groupedListRow()
                     .accessibilityValue(Text(verbatim: caption(habit, includeActive: true)))
                     .accessibilityActions { pauseButton(for: habit) }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {

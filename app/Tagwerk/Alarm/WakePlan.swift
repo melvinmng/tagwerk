@@ -140,6 +140,15 @@ struct WakePlan: Identifiable, Codable, Equatable {
         return draft
     }
 
+    /// The date picker edits a calendar day. Weekly schedules hide that field entirely.
+    func hasEditorChanges(from openingDraft: WakePlan, calendar: Calendar = .current) -> Bool {
+        var baseline = openingDraft
+        if !weekdays.isEmpty || calendar.isDate(date, inSameDayAs: baseline.date) {
+            baseline.date = date
+        }
+        return self != baseline
+    }
+
     /// Only changes to the alarm's settings turn it on. The editor takes a
     /// new baseline after an explicit switch action, so switching off still works.
     func activatingEdits(since baseline: WakePlan, now: Date, calendar: Calendar = .current) -> WakePlan {

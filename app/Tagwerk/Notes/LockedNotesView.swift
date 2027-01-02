@@ -40,6 +40,7 @@ struct LockedNotesView: View {
                             Section {
                                 ForEach(trash, id: \.id) { note in
                                     trashedRow(note, store: store)
+                                        .groupedListRow()
                                 }
                             } header: {
                                 Label("Zuletzt gelöscht", systemImage: "trash")

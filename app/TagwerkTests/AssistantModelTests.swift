@@ -25,7 +25,7 @@ struct AssistantModelTests {
         taskList = TaskListModel(providers: [local], now: testNow, calendar: calendar)
     }
 
-    private func make(language: VoiceLanguage = .german) async -> (AssistantModel, PlanningModel, ChatStore) {
+    private func make(language: VoiceLanguage = .german, chatStore: ChatStore? = nil) async -> (AssistantModel, PlanningModel, ChatStore) {
         await taskList.reload()
         let planStore = PlanStore(context: container.mainContext)
         let blocks = BlockPlanner(store: calendarStore, planStore: planStore, links: EventLinkStore(context: container.mainContext),
@@ -38,7 +38,7 @@ struct AssistantModelTests {
         let calendarStore = self.calendarStore
         let tools = AppTools(taskList: taskList, planning: planning, planner: nil,
                              events: { calendarStore.events(in: $0, calendarIDs: nil) })
-        let store = ChatStore(context: container.mainContext)
+        let store = chatStore ?? ChatStore(context: container.mainContext)
         let model = AssistantModel(responder: responder, tools: tools, model: { "gpt-test" }, store: store,
                                    planning: planning, now: testNow)
         model.language = { language }
@@ -529,6 +529,79 @@ struct AssistantModelTests {
         await model.confirmAll()
         #expect(taskList.items.isEmpty)
         #expect(responder.calls.count == 2)
+    }
+
+    @Test func clear_failedSavePreservesChatAndRetryClearsOnlyThatChat() async throws {
+        var attempts = 0
+        let store = ChatStore(context: container.mainContext) { writer in
+            attempts += 1
+            if attempts == 1 { throw CocoaError(.fileWriteUnknown) }
+            try writer.save()
+        }
+        let (model, _, _) = await make(chatStore: store)
+        let key = ChatStore.assistantKey
+        let history: [InputItem] = [.user("Hallo"), .assistant("Hi")]
+        let times = ["c1": testNow()]
+        let marks = [SpokenMark(index: 0, text: "Hallo")]
+        store.save(history, actionTimes: times, for: key, now: testNow())
+        store.saveSpokenMarks(marks, for: key)
+        store.save([.user("Andere Nachricht")], actionTimes: times, for: ChatStore.notesKey, now: testNow())
+        model.open(context: .settings)
+
+        model.clear()
+        #expect(model.clearFailed)
+        #expect(model.conversation?.history == history)
+        #expect(model.actionTimes == times)
+        #expect(model.spokenMarks == marks)
+        try container.mainContext.save()
+        let persisted = ChatStore(context: ModelContext(container))
+        #expect(persisted.history(for: key) == history)
+        #expect(persisted.spokenMarks(for: key) == marks)
+        #expect(persisted.actionTimes(for: key) == times)
+
+        model.clear()
+        #expect(attempts == 2)
+        #expect(!model.clearFailed)
+        #expect(model.conversation?.history.isEmpty == true)
+        #expect(model.actionTimes.isEmpty)
+        #expect(model.spokenMarks.isEmpty)
+        let fresh = ChatStore(context: ModelContext(container))
+        let (reopened, _, _) = await make(chatStore: fresh)
+        reopened.open(context: .settings)
+        #expect(reopened.conversation?.history.isEmpty == true)
+        #expect(reopened.actionTimes.isEmpty)
+        #expect(reopened.spokenMarks.isEmpty)
+        #expect(fresh.history(for: ChatStore.notesKey) == [.user("Andere Nachricht")])
+        #expect(fresh.actionTimes(for: ChatStore.notesKey) == times)
+    }
+
+    @Test func clear_failureDoesNotFollowTheUserToAnotherChat() async throws {
+        let store = ChatStore(context: container.mainContext) { _ in throw CocoaError(.fileWriteUnknown) }
+        let (model, _, _) = await make(chatStore: store)
+        store.save([.user("Hallo")], actionTimes: [:], for: ChatStore.assistantKey, now: testNow())
+        model.open(context: .settings)
+        model.clear()
+        #expect(model.clearFailed)
+        model.open(task: try #require(taskList.items.first))
+        #expect(!model.clearFailed)
+        model.open(context: .settings)
+        #expect(model.conversation?.history == [.user("Hallo")])
+    }
+
+    @Test func clear_removesPendingAndDuplicateRecordsBeforeAnotherSave() throws {
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        let key = ChatStore.assistantKey
+        context.insert(ChatThreadRecord(key: key))
+        context.insert(ChatThreadRecord(key: ChatStore.notesKey))
+        try context.save()
+        context.insert(ChatThreadRecord(key: key))
+
+        try ChatStore(context: context).delete(key)
+        try context.save()
+
+        let remaining = try ModelContext(container).fetch(FetchDescriptor<ChatThreadRecord>())
+        #expect(remaining.map(\.key) == [ChatStore.notesKey])
     }
 
     @Test func clear_deletesTheStoredChat() async throws {

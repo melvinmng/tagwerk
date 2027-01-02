@@ -237,23 +237,23 @@ struct FocusButtons: View {
     private var buttons: some View {
         if isDone {
             // The phase is over: "Erledigt" closes the session also without a task.
-            Button(intent: FocusCompleteIntent()) { Label("Erledigt", systemImage: "checkmark") }
+            Button(intent: FocusCompleteIntent(sessionID: attributes.sessionID)) { Label("Erledigt", systemImage: "checkmark") }
             if let next = state.nextKind, next == .shortBreak || next == .longBreak, let minutes = state.nextPhaseMinutes {
-                Button(intent: FocusShowCurrentIntent()) { Label("Pause starten · \(minutes) min", systemImage: "cup.and.saucer.fill") }
+                Button(intent: FocusShowCurrentIntent(sessionID: attributes.sessionID)) { Label("Pause starten · \(minutes) min", systemImage: "cup.and.saucer.fill") }
             } else {
-                Button(intent: FocusContinueIntent()) { Label("Weiter", systemImage: "forward.fill") }
+                Button(intent: FocusContinueIntent(sessionID: attributes.sessionID)) { Label("Weiter", systemImage: "forward.fill") }
             }
         } else {
             if state.kind == .work || state.pausedRemaining != nil {
-                Button(intent: FocusPauseIntent()) {
+                Button(intent: FocusPauseIntent(sessionID: attributes.sessionID)) {
                     Label(state.pausedRemaining == nil ? "Pausieren" : "Fortsetzen",
                           systemImage: state.pausedRemaining == nil ? "pause.fill" : "play.fill")
                 }
             } else {
-                Button(intent: FocusContinueIntent()) { Label("Pause überspringen", systemImage: "forward.fill") }
+                Button(intent: FocusContinueIntent(sessionID: attributes.sessionID)) { Label("Pause überspringen", systemImage: "forward.fill") }
             }
             if showsDone {
-                Button(intent: FocusCompleteIntent()) { Label("Erledigt", systemImage: "checkmark") }
+                Button(intent: FocusCompleteIntent(sessionID: attributes.sessionID)) { Label("Erledigt", systemImage: "checkmark") }
             }
         }
     }

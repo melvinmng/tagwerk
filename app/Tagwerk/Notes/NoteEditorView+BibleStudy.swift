@@ -48,12 +48,12 @@ extension NoteEditorView {
         guard let title = checkboxTaskTitleAtCursor, case .selection(let range)? = selection?.indices else { return }
         let line = text[..<range.lowerBound].lazy.filter(\.isNewline).count + 1
         guard let index = MarkdownText.checkboxIndex(atLine: line, in: text) else { return }
-        saveText()
+        guard saveIfCurrent() else { return }
         checkboxTask = CheckboxTaskDraft(index: index, title: title)
     }
 
     func isCurrentCheckboxTask(_ draft: CheckboxTaskDraft) -> Bool {
-        guard isLoaded, !wasDeleted else { return false }
+        guard isLoaded, !wasDeleted, !hasConflict else { return false }
         if let source = draft.freeNote {
             return source.noteID == noteID && source.isCurrent(in: store, editorText: text)
         }

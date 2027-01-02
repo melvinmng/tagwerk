@@ -25,18 +25,39 @@ extension NoteEditorView {
                     } label: { Label("Bewegen", systemImage: "folder") }
                 }
             }
+            if let note, isLoaded, !wasDeleted, environment.modules.isEnabled(.recall),
+               environment.modules.isEnabled(.notes), !note.isLocked, !store.isPrivate(note),
+               let source = try? RecallSource(kind: .note, id: noteID), environment.recall.canDetach(source) {
+                Button {
+                    guard isLoaded, !wasDeleted, environment.recall.canDetach(source),
+                          case .present(let current) = store.noteState(id: noteID),
+                          current.text == lastSavedText || current.text == text else {
+                        failureText = recallMessage(RecallStore.Failure.changed)
+                        return
+                    }
+                    guard saveIfCurrent() else { return }
+                    guard current.text == text,
+                          let proposal = RecallNoteProposal.make(noteID: noteID, notes: store, recall: environment.recall) else {
+                        failureText = String(localized: "Dieser Text kann nicht als Lernkarte übernommen werden.")
+                        return
+                    }
+                    isTextFocused = false
+                    recallProposal = proposal
+                } label: { Label("Als Lernkarte sichern", systemImage: "rectangle.stack.badge.plus") }
+                .accessibilityIdentifier("recall.fromNote")
+            }
             if let note { lockItems(note) }
             if let note, isRecipeNote(note) {
                 Button {
                     // The recipe sheet reads the saved text of the note.
-                    saveText()
+                    guard saveIfCurrent() else { return }
                     isAddingToShopping = true
                 } label: { Label("Zutaten auf die Einkaufsliste", systemImage: "cart.badge.plus") }
             }
             if let note, RecipeTranslationModel.isOffered(note, store: store) {
                 Button {
                     // The translation reads the saved text of the note.
-                    saveText()
+                    guard saveIfCurrent() else { return }
                     translation = RecipeTranslationModel(noteID: noteID, store: store, translator: environment.recipeTranslator,
                                                          recipeLanguage: environment.settings.resolvedRecipeLanguage)
                 } label: { Label("Übersetzen …", systemImage: "globe") }
@@ -53,7 +74,7 @@ extension NoteEditorView {
             Section {
                 // The trash is the way back, so deleting does not ask.
                 Button(role: .destructive) {
-                    saveText()
+                    guard saveIfCurrent() else { return }
                     wasDeleted = true
                     store.trash(noteID, undo: environment.undo)
                     dismiss()
@@ -73,13 +94,13 @@ extension NoteEditorView {
         let privateFolders = store.privateFolderIDs()
         if note.isLocked {
             Button {
-                saveText()
+                guard saveIfCurrent() else { return }
                 lock.removeLock([noteID], store: store)
             } label: { Label("Sperre aufheben", systemImage: "lock.open") }
             Text(NoteLock.assistantNotice(isUnlocked: !store.lockHoldsBack(true)))
         } else if lock.canLock(note, privateFolderIDs: privateFolders) {
             Button {
-                saveText()
+                guard saveIfCurrent() else { return }
                 lock.requestLock([noteID], store: store, introFor: { lockIntroIDs = $0 })
                 // Without the explanation the note is locked now: the page closes. With it, the sheet locks later.
                 if !lock.needsIntro { dismiss() }

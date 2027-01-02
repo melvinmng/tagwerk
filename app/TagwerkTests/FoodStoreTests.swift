@@ -24,13 +24,14 @@ struct FoodStoreTests {
         #expect(store.food(food.id) == food)
     }
 
-    @Test func save_sameIdentityReplaces() {
+    @Test func save_matchingOriginalReplaces() {
         let store = makeStore()
         var food = FoodValue(name: "Skyr", reference: .per100g, kcal: 62)
-        store.save(food)
+        let original = food
+        #expect(store.save(original))
         food.kcal = 65
         food.name = "  Skyr natur  "
-        store.save(food)
+        #expect(store.save(food, replacing: original) == .success)
         #expect(store.foods().count == 1)
         #expect(store.foods().first?.kcal == 65)
         #expect(store.foods().first?.name == "Skyr natur", "the name is trimmed")
@@ -82,13 +83,77 @@ struct FoodStoreTests {
         edited.kcal = 65
 
         shouldFail = true
-        #expect(!store.save(edited))
+        #expect(store.save(edited, replacing: original) == .failed)
         #expect(store.food(original.id) == original)
         #expect(store.foods() == [original])
 
         shouldFail = false
-        #expect(store.save(edited))
+        #expect(store.save(edited, replacing: original) == .success)
         #expect(store.foods() == [edited])
+    }
+
+    @Test func changedSourceBlocksStaleEditAndDeletionWithoutUndo() {
+        let store = makeStore()
+        let original = product()
+        #expect(store.save(original))
+        #expect(store.foods() == [original])
+        var newer = original
+        newer.sourceNote = "Updated source"
+        #expect(makeStore().save(newer, replacing: original) == .success)
+
+        var draft = original
+        draft.name = "Skyr natur"
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        #expect(store.save(draft, replacing: original) == .conflict)
+        #expect(store.delete(original, undo: undo) == .conflict)
+        #expect(undo.notice == nil)
+        #expect(store.foods() == [newer])
+        #expect(store.food(original.id) == newer)
+    }
+
+    @Test func deletedFoodCannotBeRecreatedByAnOpenEditor() {
+        let store = makeStore()
+        let original = product()
+        #expect(store.save(original))
+        #expect(makeStore().delete(original) == .success)
+        var edited = original
+        edited.kcal = 77
+        #expect(store.save(edited, replacing: original) == .conflict)
+        #expect(store.delete(original) == .conflict)
+        #expect(store.isEmpty)
+    }
+
+    @Test func barcodeDraftInsertsOnceAndCannotOverwriteAnExistingFood() throws {
+        let store = makeStore()
+        let seed = BarcodeScanModel.foodSeed(barcode: "4008400404127", withLabelPhoto: false)
+        var food = try #require(seed.food)
+        food.name = "Skyr"
+        food.kcal = 62
+        #expect(store.save(food, replacing: seed.storedOriginal) == .success)
+        #expect(store.food(barcode: "4008400404127") == food)
+        var duplicate = food
+        duplicate.kcal = 80
+        #expect(store.save(duplicate, replacing: nil) == .conflict)
+        #expect(store.foods() == [food])
+    }
+
+    @Test func failedDeletionCanBeRetriedAndOnlySuccessfulDeletionOffersUndo() {
+        let original = product()
+        #expect(makeStore().save(original))
+        var shouldFail = true
+        let store = FoodStore(container: container, saveContext: { context in
+            if shouldFail { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        })
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        #expect(store.delete(original, undo: undo) == .failed)
+        #expect(undo.notice == nil)
+        #expect(store.food(original.id) == original)
+        shouldFail = false
+        #expect(store.delete(original, undo: undo) == .success)
+        #expect(store.isEmpty)
+        undo.notice?.action()
+        #expect(store.food(original.id) == original)
     }
 
     @Test func delete_removesOnlyThatFood() {
@@ -97,7 +162,7 @@ struct FoodStoreTests {
         let second = FoodValue(name: "B", reference: .per100g, kcal: 2)
         store.save(first)
         store.save(second)
-        store.delete(first.id)
+        #expect(store.delete(first) == .success)
         #expect(store.foods().map(\.name) == ["B"])
     }
 

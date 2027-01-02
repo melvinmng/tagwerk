@@ -4,7 +4,7 @@ import Foundation
 public enum NotificationBudget {
     /// iOS keeps this many pending notifications per app and drops the rest.
     public static let system = 64
-    /// Task and deadline reminders, planned on a rolling basis ("tagwerk.task.", "tagwerk.event.").
+    /// Task, deadline and decision review reminders share a rolling plan.
     public static let tasksAndDeadlines = 44
     /// Routine reminders ("tagwerk.routine."): the evening points for the next three days (four points a day), the
     /// repeating morning start and the weekly planning, and Bible Study for the next three days (BS7).

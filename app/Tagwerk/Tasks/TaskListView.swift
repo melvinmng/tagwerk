@@ -20,7 +20,7 @@ struct TaskListView: View {
     /// The task whose follow-up date is being moved ("Nachfassen" swipe action).
     @State private var movingFollowUp: TaskItem?
     @State private var pickingDateFor: TaskItem?
-    @State private var editing: TaskItem?
+    @State private var editing: InboxEdit?
     @State private var editingContainers: [TaskContainer] = []
     @State private var openingTaskID: TaskID?
     @State private var gitHubLogin: GitHubLoginModel?
@@ -46,6 +46,7 @@ struct TaskListView: View {
     }
 
     var body: some View {
+        let profile = model.activeTaskProfile
         let sections = model.sections
         let followUps = model.followUpItems
         let followUpHints = model.followUpDetached
@@ -69,7 +70,10 @@ struct TaskListView: View {
         NavigationStack(path: Bindable(environment).tasksPath) {
             ScrollViewReader { proxy in
             List(selection: $selection) {
-                if model.availableFilters.count > 2 {
+                if let profile {
+                    FocusTaskFilterSummary(name: profile.name, filter: profile.filter)
+                        .accessibilityIdentifier("tasks.focus.filter")
+                } else if model.availableFilters.count > 2 {
                     Section {
                         if typeSize.isAccessibilitySize {
                             FormChoiceRow(title: "Quelle", selection: filterSelection($model.filter), options: model.availableFilters,
@@ -87,13 +91,14 @@ struct TaskListView: View {
                     }
                 }
 
-                if model.filter == .remote, model.remoteSources.count > 1 {
+                if profile == nil, model.filter == .remote, model.remoteSources.count > 1 {
                     Picker("Dienst", selection: filterSelection($model.remoteFilter)) {
                         Text("Beide Dienste").tag(TaskSource?.none)
                         Text("GitHub").tag(Optional(TaskSource.github))
                         Text("Jira").tag(Optional(TaskSource.jira))
                     }
                     .accessibilityIdentifier("remote.service")
+                    .groupedListRow()
                 }
                 if model.shownSources.contains(.jira), let jira = model.provider(for: .jira) as? JiraTaskProvider {
                     if let warning = jira.scopeWarning { Text(warning).foregroundStyle(.orangeText) }
@@ -123,6 +128,7 @@ struct TaskListView: View {
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Wartend · \(waitingCount)")
+                    .groupedListRow()
                 }
 
                 ForEach(problemSources, id: \.self) { source in
@@ -139,6 +145,7 @@ struct TaskListView: View {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
                     )
+                    .groupedListRow()
                 }
 
                 // Shared items that were offered several times without a decision (#165).
@@ -162,6 +169,11 @@ struct TaskListView: View {
                     Group {
                         if !model.loadingSources.isDisjoint(with: model.shownSources) {
                             ProgressView("Aufgaben werden geladen …")
+                        } else if profile != nil {
+                            Text("Keine offene Aufgabe passt zu diesem Profil.")
+                                .foregroundStyle(.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("tasks.focus.empty")
                         } else if model.filter == .remote && model.shownSources.contains(.jira) && model.provider(for: .jira) != nil {
                             ContentUnavailableView("Keine offenen Vorgänge in deiner Auswahl", systemImage: "checkmark.circle")
                         } else if model.filter == .remote {
@@ -234,7 +246,11 @@ struct TaskListView: View {
             // Initial too: after a cold start the list may appear only after the task was marked.
             .onChange(of: model.highlightedTaskID, initial: true) { _, id in
                 guard let id else { return }
-                model.filter = .all
+                model.revealAllSources()
+                if model.activeTaskProfile != nil, !model.listItems.contains(where: { $0.id == id }) {
+                    model.clearHighlight()
+                    return
+                }
                 // A resting task sits in the closed section: open it first, so the row exists when the list scrolls to it.
                 let opensWaiting = !environment.settings.waitingSectionExpanded && model.dormantItems.contains { $0.id == id }
                 if opensWaiting { environment.settings.waitingSectionExpanded = true }
@@ -313,13 +329,13 @@ struct TaskListView: View {
                 await model.refreshFromTaskList()
                 // Only an explicit pull checks for new unassigned work after a confirmed empty inbox.
                 if environment.modules.isEnabled(.remote), let jira = environment.activeJiraInboxSource,
-                   model.sourceStates[.jira] == .loaded, !jira.inbox.isLoading, !Task.isCancelled {
-                    await jira.inbox.load(jira)
+                   model.sourceStates[.jira] == .loaded, !Task.isCancelled {
+                    await jira.inbox.refreshForNavigation(jira, manual: true)
                 }
                 await environment.shopping.reload()
             }
             .task {
-                await model.reload()
+                await model.refreshForNavigation()
                 await environment.shopping.reload()
             }
             .sheet(isPresented: $isCreating) { NewTaskSheet(model: model, usageSource: .taskList) }
@@ -328,12 +344,14 @@ struct TaskListView: View {
                 MailTaskFlow(model: environment.makeMailTaskModel(text: mail.text), onFinished: {})
             }
             .alert("Die Zwischenablage enthält keinen Text.", isPresented: $showsEmptyClipboard) { Button("OK") {} }
-            .sheet(item: $editing) { item in
+            .sheet(item: $editing) { request in
+                let item = request.item
                 if let provider = model.provider(for: item.id.source) {
                     TaskEditorView(item: item, provider: provider, calendar: model.calendar,
                                    containers: editingContainers,
                                    addComment: commentAction(for: provider),
                                    isReadOnly: model.sourceStates[item.id.source]?.isOffline == true,
+                                   inboxIntent: request.intent,
                                    onDelete: { version in AppTelemetry.client.record(.tasksDelete); Task { await model.delete(item.id, version: version) } },
                                    planning: environment.planning,
                                    onShowDay: onShowDay) { saved, requested in
@@ -400,6 +418,7 @@ struct TaskListView: View {
     private func detachedRow(_ mark: WaitingMarkValue) -> some View {
         DetachedWaitingRow(mark: mark, today: model.waitingToday, calendar: model.calendar,
                            onRemove: { environment.waiting.removeDetached(mark) })
+            .groupedListRow()
             .modifier(ListReadingRow(scope: model.filter, rowID: mark.taskKey, anchor: readingAnchor))
             .id(mark.taskKey)
     }
@@ -415,7 +434,7 @@ struct TaskListView: View {
                 ? await model.containers(for: item.id.source) : []
             guard openingTaskID == item.id else { return }
             editingContainers = containers
-            editing = item
+            editing = InboxEdit(item: item)
         }
     }
 
@@ -430,6 +449,7 @@ struct TaskListView: View {
             else if item.id.source == .jira { openOrSelect(item) }
             else { showsOfflineInfo = true }
         }
+        .groupedListRow()
         .modifier(ListReadingRow(scope: model.filter, rowID: item.id, anchor: readingAnchor))
         .tag(item.id)
         .id(item.id)
@@ -482,13 +502,13 @@ struct TaskListView: View {
                 }
                 .tint(.orange)
             } else if model.isWritable(item) {
-                if item.id.source != .jira || item.editableFields.contains(.due) {
+                if !item.id.source.isRemote || item.editableFields.contains(.due) {
                     Button { reschedulingItem = item } label: {
                         Label("Verschieben", systemImage: "calendar")
                     }
                     .tint(.orange)
                 }
-                if item.id.source != .jira {
+                if item.id.source != .jira, item.id.source != .github || item.canToggleCompletion {
                     Button { deleting = item } label: {
                         Label(Self.deleteTitle(for: item), systemImage: "trash")
                     }
@@ -637,7 +657,7 @@ struct TaskListView: View {
 
     /// Time of the cached GitHub data while GitHub is offline.
     private var gitHubOfflineSince: Date? {
-        guard model.filter != .remote || model.shownSources.contains(.github) else { return nil }
+        guard model.shownSources.contains(.github) || (model.activeTaskProfile == nil && model.filter != .remote) else { return nil }
         if case .offline(let since, _) = model.sourceStates[.github] { return since }
         return nil
     }
@@ -703,6 +723,11 @@ struct TaskListView: View {
                 return environment.planning.recurringItem(for: item, on: today).map { recurring in { open(recurring, today) } }
             },
             isWritable: model.isWritable(item),
+            editGitHub: { request in
+                openingTaskID = nil
+                editingContainers = []
+                editing = request
+            },
             plannedText: environment.planning.plannedText(for: item.id),
             setStatus: { projectID, status in Task { await model.setStatus(item.id, subContainerID: projectID, to: status) } },
             waitingAnswer: { environment.waiting.askAnswer(item, surface: .taskList) }

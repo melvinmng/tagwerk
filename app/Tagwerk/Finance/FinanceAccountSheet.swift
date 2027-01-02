@@ -1,6 +1,15 @@
 import SwiftUI
 import TagwerkCore
 
+struct FinanceAccountForm: Equatable {
+    var name = ""
+    var kind = FinanceAccountKind.checking
+    var countsAsLiquid = true
+    var note = ""
+    var firstBalance = ""
+    var firstBalanceDay: PlanDay?
+}
+
 /// The sheet that creates an account or changes one: name, kind, whether it counts as liquid, a note and, for a new account, the
 /// first balance and its date. There is no field for an IBAN or a bank.
 struct FinanceAccountSheet: View {
@@ -9,19 +18,14 @@ struct FinanceAccountSheet: View {
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var kind = FinanceAccountKind.checking
-    @State private var countsAsLiquid = true
+    @State private var form = FinanceAccountForm()
+    @State private var initialForm: FinanceAccountForm?
     /// Once the user touched the switch, a change of the kind no longer resets it.
     @State private var liquidTouched = false
-    @State private var note = ""
-    @State private var firstBalance = ""
-    @State private var firstBalanceDay: PlanDay?
-    @State private var didLoad = false
 
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !MoneyField.isInvalid(firstBalance, allowsNegative: true)
+        !form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !MoneyField.isInvalid(form.firstBalance, allowsNegative: true)
     }
 
     private func nameHint(for match: FinanceModel.AccountNameMatch) -> Text {
@@ -36,16 +40,16 @@ struct FinanceAccountSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(form: "Name", text: $name)
+                    TextField(form: "Name", text: $form.name)
                         .accessibilityIdentifier(AccessibilityID.Finance.accountName)
-                    if let match = environment.finance.accountNameMatch(name, excluding: accountID) {
+                    if let match = environment.finance.accountNameMatch(form.name, excluding: accountID) {
                         nameHint(for: match)
                             .font(.footnote)
                             .foregroundStyle(.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier(AccessibilityID.Finance.accountNameHint)
                     }
-                    Picker("Art", selection: $kind) {
+                    Picker("Art", selection: $form.kind) {
                         ForEach(FinanceAccountKind.allCases, id: \.self) { Text(FinanceText.kindName($0)).tag($0) }
                     }
                     .pickerStyle(.menu)
@@ -53,7 +57,7 @@ struct FinanceAccountSheet: View {
                 }
                 if accountID == nil {
                     Section {
-                        MoneyField(title: Text("Erster Stand"), text: $firstBalance, allowsNegative: true,
+                        MoneyField(title: Text("Erster Stand"), text: $form.firstBalance, allowsNegative: true,
                                    identifier: AccessibilityID.Finance.accountFirstBalance)
                         firstBalanceDatePicker
                     } footer: {
@@ -63,14 +67,14 @@ struct FinanceAccountSheet: View {
                 }
 
                 Section {
-                    Toggle("Zählt als liquide", isOn: Binding(get: { countsAsLiquid }, set: { countsAsLiquid = $0; liquidTouched = true }))
+                    Toggle("Zählt als liquide", isOn: Binding(get: { form.countsAsLiquid }, set: { form.countsAsLiquid = $0; liquidTouched = true }))
                         .accessibilityIdentifier(AccessibilityID.Finance.accountLiquid)
                 } footer: {
                     WrappingTextLabel(text: String(localized: "Liquide Konten sind das Geld, das du kurzfristig ausgeben kannst, etwa Girokonto und Tagesgeld."), style: .footnote, color: UIColor(Color.secondaryText))
                 }
 
                 Section {
-                    TextField(form: "Notiz", text: $note, axis: .vertical)
+                    TextField(form: "Notiz", text: $form.note, axis: .vertical)
                         .lineLimit(1...4)
                         .accessibilityIdentifier(AccessibilityID.Finance.accountNote)
                 } footer: {
@@ -78,11 +82,12 @@ struct FinanceAccountSheet: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .modifier(FinanceSheetActions(title: accountID == nil ? Text("Neues Konto") : Text("Konto ändern"),
+            .modifier(FinanceDraftActions(title: accountID == nil ? Text("Neues Konto") : Text("Konto ändern"),
                                           cancelID: AccessibilityID.Finance.accountCancel,
-                                          saveID: AccessibilityID.Finance.accountSave, canSave: canSave, save: save))
-            .onChange(of: kind) { _, newKind in
-                if !liquidTouched { countsAsLiquid = newKind.countsAsLiquidByDefault }
+                                          saveID: AccessibilityID.Finance.accountSave, canSave: canSave,
+                                          hasChanges: initialForm != nil && form != initialForm, save: save))
+            .onChange(of: form.kind) { _, newKind in
+                if !liquidTouched { form.countsAsLiquid = newKind.countsAsLiquidByDefault }
             }
             .onAppear(perform: load)
         }
@@ -93,8 +98,8 @@ struct FinanceAccountSheet: View {
         let store = environment.financeStore
         let calendar = store.calendar
         let date = Binding(
-            get: { (firstBalanceDay ?? store.today).startDate(in: calendar) },
-            set: { firstBalanceDay = PlanDay(date: $0, calendar: calendar) }
+            get: { (form.firstBalanceDay ?? store.today).startDate(in: calendar) },
+            set: { form.firstBalanceDay = PlanDay(date: $0, calendar: calendar) }
         )
         return DatePicker("Datum", selection: date, in: ...store.today.startDate(in: calendar), displayedComponents: .date)
             .environment(\.calendar, calendar)
@@ -102,22 +107,24 @@ struct FinanceAccountSheet: View {
     }
 
     private func load() {
-        guard !didLoad else { return }
-        didLoad = true
-        guard let accountID, let record = environment.financeStore.account(accountID) else { return }
-        name = record.name
-        kind = record.kind
-        countsAsLiquid = record.countsAsLiquid
-        liquidTouched = true
-        note = record.note
+        guard initialForm == nil else { return }
+        let store = environment.financeStore
+        if let accountID, let record = store.account(accountID) {
+            form = FinanceAccountForm(name: record.name, kind: record.kind, countsAsLiquid: record.countsAsLiquid, note: record.note)
+            liquidTouched = true
+        } else if accountID == nil {
+            form.firstBalanceDay = store.today
+        }
+        initialForm = form
     }
 
     private func save() {
         guard canSave else { return }
-        let amount = firstBalance.trimmingCharacters(in: .whitespacesAndNewlines)
+        let amount = form.firstBalance.trimmingCharacters(in: .whitespacesAndNewlines)
         let cents = MoneyField.cents(from: amount, allowsNegative: true)
-        guard environment.finance.saveAccount(id: accountID, name: name, kind: kind, countsAsLiquid: countsAsLiquid, note: note,
-                                              firstBalanceCents: cents, firstBalanceDay: firstBalanceDay) else { return }
+        guard environment.finance.saveAccount(id: accountID, name: form.name, kind: form.kind,
+                                              countsAsLiquid: form.countsAsLiquid, note: form.note,
+                                              firstBalanceCents: cents, firstBalanceDay: form.firstBalanceDay) else { return }
         dismiss()
     }
 }

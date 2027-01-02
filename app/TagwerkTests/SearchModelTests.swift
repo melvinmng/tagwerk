@@ -19,6 +19,7 @@ final class SearchProbe {
     private(set) var planReads = 0
     private(set) var deadlineBatches: [[String]] = []
     var completed: [CompletedTask] = []
+    var books: [BookSearchItem] = []
     var notes: [NoteSearchItem] = []
     var shopping: [ShoppingSearchItem] = []
     /// What the settings index answers for a text; the texts asked are recorded.
@@ -26,6 +27,9 @@ final class SearchProbe {
     private(set) var settingsTexts: [String] = []
     /// The repositories and projects of the GitHub account; `nil` = GitHub not connected. The reads are counted.
     var githubTargets: [GitHubTargetSearchItem]?
+    var githubTargetLoadFails = false
+    var githubTargetsEnabled = true
+    var githubTargetGate: Gate?
     private(set) var githubTargetReads = 0
     var gate: Gate?
     /// `nil` = GitHub not connected.
@@ -72,9 +76,12 @@ final class SearchProbe {
             })
         sources.selectedCalendars = { self.selectedCalendars }
         if githubTargets != nil {
+            sources.githubTargetsEnabled = { self.githubTargetsEnabled }
             sources.githubTargets = {
                 self.githubTargetReads += 1
-                return self.githubTargets ?? []
+                let response = self.githubTargetLoadFails ? nil : self.githubTargets
+                await self.githubTargetGate?.wait()
+                return response
             }
         }
         if checkedOff != nil {
@@ -122,12 +129,32 @@ struct SearchModelTests {
             case .completed(let group, _): group.latest.item.title
             case .online(let issue): issue.title
             case .note(let note, _): note.text.split(separator: "\n").first.map(String.init) ?? note.text
+            case .book(let item, _): item.title
             case .friend(let item, _): item.name
             case .shopping(let item, _): item.name
             case .setting(let item): item.title
             case .githubTarget(let item): item.title
             }
         }
+    }
+
+    @Test func removedBookMetadataCannotReturnFromABackgroundMatch() async {
+        let gate = Gate()
+        var sources = probe.sources()
+        sources.books = { probe.books }
+        let model = SearchModel(sources: sources, now: testNow, calendar: calendar, sleep: { delay in
+            if delay != SearchModel.debounce { await gate.wait() }
+        })
+        model.text = "warm"
+        await model.settle()
+        probe.books = (0..<120).map { BookSearchItem(bookID: String($0), bookTitle: "Nordlicht", pages: 1...8) }
+        model.text = "Nordlicht"
+        await gate.waitUntilEntered()
+        probe.books = []
+        gate.open()
+        await model.settle()
+        #expect(model.results.isEmpty)
+        #expect(probe.onlineTexts.isEmpty)
     }
 
     @Test func delayedMatchPublishesOnlyTheLatestQueryAndDiscardsClosedWork() async {
@@ -440,6 +467,7 @@ struct SearchModelTests {
         model.text = "statistik"
         await model.settle()
         #expect(probe.githubTargetReads == 0)
+        #expect(!model.showsGitHubTargetRetry)
         #expect(!model.results.sections.map(\.kind).contains(.githubTargets))
     }
 
@@ -463,6 +491,68 @@ struct SearchModelTests {
         await model.settle()
         #expect(!model.results.sections.map(\.kind).contains(.githubTargets))
         #expect(model.onlineState == .idle)
+        #expect(!model.showsGitHubTargetRetry)
+    }
+
+    @Test func failedCatalogRetriesOnlyOnRequestAndMatchesTheLatestText() async {
+        probe.githubTargets = []
+        probe.githubTargetLoadFails = true
+        let model = probe.model()
+        model.text = "stat"
+        await model.settle()
+        #expect(model.showsGitHubTargetRetry)
+        #expect(titles(model.results) == ["Statistik lernen"])
+        model.filter = .tasks
+        #expect(!model.showsGitHubTargetRetry)
+        model.retryGitHubTargets()
+        model.filter = .all
+        model.text = "stati"
+        await model.settle()
+        #expect(probe.githubTargetReads == 1)
+        model.retryGitHubTargets()
+        await model.settle()
+        #expect(model.showsGitHubTargetRetry)
+        let gate = Gate()
+        probe.githubTargetGate = gate
+        probe.githubTargetLoadFails = false
+        probe.githubTargets = [repository("octo/statistik-app"), repository("octo/mathe-app")]
+        model.retryGitHubTargets()
+        await gate.waitUntilEntered()
+        #expect(model.isLoadingGitHubTargets)
+        #expect(!model.showsGitHubTargetRetry)
+        #expect(titles(model.results) == ["Statistik lernen"])
+        model.retryGitHubTargets()
+        model.text = "mathe"
+        gate.open()
+        await model.settle()
+        #expect(probe.githubTargetReads == 3)
+        #expect(!model.showsGitHubTargetRetry)
+        #expect(titles(model.results) == ["mathe-app", "Mathe Übung"])
+        #expect(probe.onlineTexts.isEmpty)
+    }
+
+    @Test func disabledModuleAndSignOutSuppressCatalogRetry() async {
+        probe.githubTargets = []
+        probe.githubTargetLoadFails = true
+        let model = probe.model()
+        model.text = "statistik"
+        await model.settle()
+        #expect(model.showsGitHubTargetRetry)
+        probe.githubTargetsEnabled = false
+        #expect(!model.showsGitHubTargetRetry)
+        model.retryGitHubTargets()
+        #expect(!model.isLoadingGitHubTargets)
+        probe.githubTargetsEnabled = true
+        let gate = Gate()
+        probe.githubTargetGate = gate
+        model.retryGitHubTargets()
+        await gate.waitUntilEntered()
+        model.gitHubSignedOut()
+        gate.open()
+        await model.settle()
+        #expect(!model.showsGitHubTargetRetry)
+        #expect(!model.isLoadingGitHubTargets)
+        #expect(titles(model.results) == ["Statistik lernen"])
     }
 
     @Test func githubTargetsAreForgottenWhenTheSheetCloses() async {

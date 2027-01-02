@@ -80,9 +80,59 @@ final class TaskListModel {
         [.github, .jira].filter { provider(for: $0) != nil }
     }
 
-    var shownSources: Set<TaskSource> {
+    /// Read the published session directly. Choosing a profile or dismissing a draft never changes the list.
+    @ObservationIgnored weak var focusTimer: FocusTimerModel?
+    @ObservationIgnored var focusSourceAllowed: (TaskSource) -> Bool = { _ in true }
+
+    var activeTaskProfile: (name: String, filter: FocusTaskFilter)? {
+        guard let profile = focusTimer?.session?.profile, let criteria = profile.taskFilter, !criteria.isEmpty else { return nil }
+        return (profile.name, criteria)
+    }
+
+    /// The manual selection also limits project summaries. A session must never broaden that access.
+    var manualSources: Set<TaskSource> {
         if filter == .remote, remoteSources.count > 1, let remoteFilter, remoteFilter.isRemote { return [remoteFilter] }
         return filter.sources
+    }
+
+    var shownSources: Set<TaskSource> {
+        guard let criteria = activeTaskProfile?.filter else { return manualSources }
+        let sources = criteria.sources.isEmpty ? Set(TaskSource.allCases) : criteria.sources
+        return sources.filter { focusSourceAllowed($0) }
+    }
+
+    /// Navigation may reset the manual picker only when that picker owns the list.
+    func revealAllSources() {
+        if activeTaskProfile == nil { filter = .all }
+    }
+
+    /// Only list rows use this projection. Planning, reminder scheduling and inboxes still see the full inventory.
+    var listItems: [TaskItem] {
+        if let profile = activeTaskProfile { return focusItems(matching: profile.filter) }
+        let sources = manualSources
+        return items.filter { sources.contains($0.id.source) }
+    }
+
+    private var readableFocusSources: Set<TaskSource> {
+        Set(TaskSource.allCases.filter { focusSourceAllowed($0) && isShown($0) })
+    }
+
+    func focusItems(matching criteria: FocusTaskFilter) -> [TaskItem] {
+        let readable = readableFocusSources
+        return items.filter { readable.contains($0.id.source) && criteria.matches($0) }
+    }
+
+    /// Resolve titles only from currently readable rows, without loading a provider or retaining names after sign-out.
+    func focusProjectNames(for keys: Set<String>) -> [String] {
+        let readable = readableFocusSources
+        var names: [String: String] = [:]
+        for item in items where readable.contains(item.id.source) {
+            for (key, container) in zip(ProjectProgressReference.keys(of: item), [item.container] + item.subContainers)
+                where keys.contains(key) {
+                names[key] = container.name
+            }
+        }
+        return keys.map { names[$0] ?? String(localized: "Unbekanntes Projekt") }.sorted()
     }
 
     func creationTarget(available: Set<TaskSource>) -> TaskSource {
@@ -183,11 +233,13 @@ final class TaskListModel {
     @ObservationIgnored var onDeleted: ((TaskID) -> Void)?
     /// Called whenever a written task leaves the user's lists (handed over, in no project, done in the selection), on every path.
     @ObservationIgnored var onUnlisted: ((TaskItem, UnlistedReason) -> Void)?
+    @ObservationIgnored let confirmedBatches: ConfirmedTaskBatchService
     let now: () -> Date
     let calendar: Calendar
 
     init(providers: [any TaskProvider], now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk) {
         self.providers = providers
+        self.confirmedBatches = ConfirmedTaskBatchService(now: now)
         self.now = now
         self.calendar = calendar
         for provider in providers { observeJira(provider) }
@@ -224,9 +276,8 @@ final class TaskListModel {
     /// (`waitingItems`, `followUpItems`), so every task shows up once.
     var sections: [(TaskSection, [TaskItem])] {
         let today = waitingToday
-        let visible = items.filter { item in
-            guard shownSources.contains(item.id.source) else { return false }
-            guard !waitingMarks.isEmpty else { return true }
+        let rows = listItems
+        let visible = waitingMarks.isEmpty ? rows : rows.filter { item in
             let state = waitingState(of: item, today: today)
             return state != .dormant && state != .followUpDue
         }
@@ -234,7 +285,10 @@ final class TaskListModel {
     }
 
     /// Open tasks without the resting ones: what every "today" place reads. Without waiting marks this is `items`.
-    var activeItems: [TaskItem] {
+    var activeItems: [TaskItem] { activeItems(in: items) }
+
+    /// Apply the same waiting rules when a planning read supplies fresher reminder due dates.
+    func activeItems(in items: [TaskItem]) -> [TaskItem] {
         guard !waitingMarks.isEmpty else { return items }
         let today = waitingToday
         return items.filter { waitingState(of: $0, today: today) != .dormant }
@@ -273,11 +327,41 @@ final class TaskListModel {
         providers.first { $0.source == source }
     }
 
+    private struct RemoteScope: Equatable {
+        let provider: ObjectIdentifier
+        let account: String?
+        let selection: Set<String>?
+
+        @MainActor init(_ source: any TaskProvider) {
+            provider = ObjectIdentifier(source)
+            let github = source as? GitHubTaskProvider
+            let jira = source as? JiraTaskProvider
+            account = github?.account.uuidString ?? jira?.account.namespace
+            selection = github?.refreshSelection ?? jira?.selection
+        }
+    }
+
+    private struct Flight {
+        let generation: Int
+        let scope: RemoteScope
+        let task: Task<Void, Never>
+    }
+
+    @ObservationIgnored private var flights: [TaskSource: Flight] = [:]
+    @ObservationIgnored private var loadedScopes: [TaskSource: RemoteScope] = [:]
+    static let navigationAge: TimeInterval = 30 * 60
+
+    /// Entry and pull share remote work. Explicit invalidations after edits or setup
+    /// retain the original generation semantics and supersede any older snapshot.
+    func refreshForNavigation(only sources: Set<TaskSource>? = nil, manual: Bool = false) async {
+        await reload(only: sources, navigation: true, manual: manual)
+    }
+
     /// Only a pull-to-refresh of the task list is a measured synchronization. Never observe background loads.
     func refreshFromTaskList() async {
         let sources = remoteSources
         let measurement = sources.isEmpty ? nil : AppTelemetry.client.begin()
-        await reload()
+        await refreshForNavigation(manual: true)
         guard let measurement else { return }
         let states = sources.compactMap { sourceStates[$0] }
         if Task.isCancelled {
@@ -296,10 +380,32 @@ final class TaskListModel {
     /// Loads the given sources (all when `nil`) concurrently and publishes each source as soon as
     /// it answers, so a slow source never delays the others.
     func reload(only sources: Set<TaskSource>? = nil) async {
+        await reload(only: sources, navigation: false, manual: false)
+    }
+
+    private func reload(only sources: Set<TaskSource>?, navigation: Bool, manual: Bool) async {
         let targets = providers.filter { sources?.contains($0.source) ?? true }
-        let loads = targets.map { provider in
-            let generation = nextGeneration(for: provider.source)
-            return Task { await self.load(provider, generation: generation) }
+        let loads = targets.compactMap { provider -> Task<Void, Never>? in
+            let source = provider.source
+            let scope = RemoteScope(provider)
+            if navigation, source.isRemote {
+                if let flight = flights[source], flight.generation == generations[source], flight.scope == scope {
+                    return flight.task
+                }
+                if !manual, sourceStates[source] == .loaded, loadedScopes[source] == scope,
+                   let last = lastLoaded[source], (provider as? JiraTaskProvider)?.scopeWarning == nil {
+                    let age = now().timeIntervalSince(last)
+                    if (0..<Self.navigationAge).contains(age) { return nil }
+                    if (provider as? GitHubTaskProvider)?.shouldDeferAutomaticRead == true { return nil }
+                }
+            }
+            let generation = nextGeneration(for: source)
+            let task = Task {
+                await self.load(provider, generation: generation)
+                if self.flights[source]?.generation == generation { self.flights[source] = nil }
+            }
+            if source.isRemote { flights[source] = Flight(generation: generation, scope: scope, task: task) }
+            return task
         }
         for load in loads { await load.value }
 
@@ -390,6 +496,7 @@ final class TaskListModel {
             } else {
                 sourceStates[source] = .loaded
                 lastLoaded[source] = now()
+                if source.isRemote { loadedScopes[source] = RemoteScope(provider) }
                 onSourceLoadedLive?(source, loaded)
             }
         case .failure(TaskWriteError.signedOut):
@@ -408,6 +515,7 @@ final class TaskListModel {
     @discardableResult
     private func nextGeneration(for source: TaskSource) -> Int {
         let next = (generations[source] ?? 0) + 1
+        loadedScopes[source] = nil
         generations[source] = next
         return next
     }
@@ -964,14 +1072,35 @@ final class TaskListModel {
         return updated
     }
 
+    /// The batch transaction already saved tasks, ratings and activity. Only update the list here.
+    func didCreateLocalBatch(_ created: [TaskItem]) {
+        nextGeneration(for: .local)
+        items.append(contentsOf: created)
+        refreshReminderMarks()
+        refreshWaitingMarks()
+    }
+
+    /// Only called after a confirmed local undo has committed. No provider deletion is dispatched.
+    func didUndoLocalBatch(_ ids: Set<TaskID>) {
+        nextGeneration(for: .local)
+        items.removeAll { ids.contains($0.id) }
+        for id in ids { onDeleted?(id) }
+        refreshReminderMarks()
+        refreshWaitingMarks()
+    }
+
     func createReturning(_ draft: TaskDraft, in source: TaskSource) async throws -> TaskItem {
         guard let provider = provider(for: source) else { throw TaskWriteError.accessDenied }
         let created = try await provider.create(draft)
-        nextGeneration(for: source)
-        onActivity?([TaskActivityRules.created(created, at: now())])
-        // No capsule and no warning: the assistant reports number, link and dropped people in its answer.
-        await settle(created, provider: provider, announce: false)
+        await didCreateTask(created, provider: provider)
         return created
+    }
+
+    func didCreateTask(_ created: TaskItem, provider: any TaskProvider) async {
+        guard self.provider(for: provider.source) === provider else { return }
+        nextGeneration(for: provider.source)
+        onActivity?([TaskActivityRules.created(created, at: now())])
+        await settle(created, provider: provider, announce: false)
     }
 
     func completeReturning(_ id: TaskID) async throws -> TaskItem {

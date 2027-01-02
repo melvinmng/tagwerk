@@ -205,8 +205,9 @@ struct TrendModelTests {
         #expect(model.markedWeightIDs == [scale.id])
         #expect(model.summary.latest?.kilograms == scale.kilograms)
 
+        let original = mine
         mine.date = morning
-        await model.capture.saveWeight(mine, isNew: false)
+        await model.capture.saveWeight(mine, original: original)
         await model.reload()
         #expect(model.measurementList.map(\.kilograms) == [83, 81, 80, 82])
         #expect(model.markedWeightIDs == [mine.id])

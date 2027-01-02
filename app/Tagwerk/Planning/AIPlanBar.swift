@@ -328,6 +328,7 @@ struct PlanResultSheet: View {
 struct UnscheduledRow: View {
     @Environment(AppEnvironment.self) private var environment
     let entry: UnscheduledTask
+    var day: PlanDay? = nil
     var onOpen: ((TaskItem) -> Void)? = nil
 
     var body: some View {
@@ -340,7 +341,7 @@ struct UnscheduledRow: View {
     }
 
     private func content(opensTask: Bool) -> some View {
-        let facts = environment.planning.facts(for: entry)
+        let facts = environment.planning.facts(for: entry, on: day)
         return HStack {
             VStack(alignment: .leading, spacing: 3) {
                 WrappingTextLabel(text: entry.title, style: .headline)

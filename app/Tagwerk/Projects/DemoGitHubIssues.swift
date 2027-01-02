@@ -45,6 +45,13 @@ final class DemoGitHubIssues {
                 editableFields: [.title, .notes, .assignees], labels: fact.labels, assignees: fact.assignees,
                 statuses: [SubContainerStatus(subContainerID: "PVT_demo_tagwerk", subContainerName: "Beispiel-Projekt",
                                               current: fact.status, options: [], isWritable: true)])
+            item.canToggleCompletion = item.isCompleted ? fact.canReopen : fact.canClose
+            if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubStages") {
+                item.editableFields.insert(.status)
+                item.statuses = [SubContainerStatus(subContainerID: DemoGitHubTaskProvider.projectID,
+                    subContainerName: "Beispiel-Projekt", current: fact.status,
+                    options: ["Ready", "Review", "Done"], isWritable: true)]
+            }
             if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubNoAssignment") {
                 item.editableFields.remove(.assignees)
             }
@@ -82,8 +89,12 @@ final class DemoGitHubIssues {
         if case .set(let title) = edit.title { issue.item.title = title }
         if case .set(let notes) = edit.notes { issue.item.notes = notes }
         if case .set(let due) = edit.due { issue.item.due = due }
+        if let status = edit.statusChanges[DemoGitHubTaskProvider.projectID] {
+            issue.item.statuses[0].current = status
+        }
         if case .set(let completed) = edit.isCompleted, completed != issue.item.isCompleted {
             issue.item.isCompleted = completed
+            issue.item.gitHubCloseReason = completed ? edit.gitHubCloseReason : nil
             issue.completedAt = completed ? now() : nil
         }
         if case .set(let change) = edit.assignees {

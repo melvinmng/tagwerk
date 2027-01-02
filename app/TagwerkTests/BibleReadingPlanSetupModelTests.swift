@@ -122,6 +122,88 @@ struct BibleReadingPlanSetupModelTests {
         #expect(record.plan?.sections.count == 29)
     }
 
+    private func storeFailingFirstSave() -> NoteStore {
+        var shouldFail = true
+        return NoteStore(context: container.mainContext, saveContext: { context in
+            if shouldFail {
+                shouldFail = false
+                throw CocoaError(.fileWriteOutOfSpace)
+            }
+            try context.save()
+        })
+    }
+
+    @Test func failedCreationKeepsDraftAndRetryPersistsOnePlan() throws {
+        let writer = storeFailingFirstSave()
+        let model = BibleReadingPlanSetupModel(store: writer, today: today, calendar: calendar)
+        model.select(romans)
+        model.usesWholeBook = false
+        model.setFromChapter(3)
+        model.setToChapter(8)
+        model.chapterAmount = 2
+        model.apply(.weekend)
+        let start = today.adding(days: 3, calendar: calendar)
+        model.startDay = start
+        let note = NoteRecord(text: "Pending note")
+        container.mainContext.insert(note)
+        var changes = 0
+        writer.onBibleStudyChanged = { changes += 1 }
+
+        #expect(model.save() == nil)
+        #expect(writer.readingPlans().isEmpty)
+        #expect(writer.revision == 0 && changes == 0)
+        #expect(model.canSave && model.book == romans && !model.usesWholeBook)
+        #expect(model.fromChapter == 3 && model.toChapter == 8 && model.chapterAmount == 2)
+        #expect(model.startDay == start && model.weekdayPreset == .weekend)
+
+        let id = try #require(model.save())
+        #expect(!model.canSave && model.save() == nil)
+        #expect(writer.revision == 1 && changes == 1)
+        let reader = ModelContext(container)
+        let plans = try reader.fetch(FetchDescriptor<BibleReadingPlanRecord>())
+        #expect(plans.map(\.id) == [id])
+        #expect(plans.first?.plan?.sections.count == 3)
+        #expect(plans.first?.startDayKey == start.dayKey && plans.first?.weekdays == [1, 7])
+        let notes = try reader.fetch(FetchDescriptor<NoteRecord>())
+        #expect(notes.map(\.id) == [note.id])
+    }
+
+    @Test func failedPaceChangeRestoresRecordAndRetryReportsSuccessOnce() throws {
+        let record = try #require(store.createReadingPlan(book: romans, fromChapter: 1, toChapter: 16, unit: .chapters,
+                                                          amount: 1, weekdays: [2, 4], startDay: today))
+        store.markReadingPlanRead(record, throughSection: 3)
+        let original = BibleReadingPlanBackup(record)
+        let writer = storeFailingFirstSave()
+        let later = today.adding(days: 7, calendar: calendar)
+        let model = BibleReadingPlanSetupModel(editing: record, store: writer, today: later, calendar: calendar)
+        model.unit = .verses
+        model.verseAmount = 20
+        model.apply(.workweek)
+        let count = model.sectionCount
+        var changes = 0
+        writer.onBibleStudyChanged = { [weak model] in
+            changes += 1
+            if changes == 1 { #expect(model?.save() == nil) }
+        }
+
+        #expect(model.save() == nil)
+        #expect(writer.revision == 0 && changes == 0)
+        #expect(BibleReadingPlanBackup(record) == original)
+        #expect(model.canSave && model.unit == .verses && model.verseAmount == 20)
+        #expect(model.weekdayPreset == .workweek && model.sectionCount == count)
+
+        #expect(model.save() == record.id)
+        #expect(!model.canSave && model.save() == nil)
+        #expect(writer.revision == 1 && changes == 1)
+        let reader = ModelContext(container)
+        let plans = try reader.fetch(FetchDescriptor<BibleReadingPlanRecord>())
+        #expect(plans.map(\.id) == [original.id])
+        let saved = try #require(plans.first)
+        #expect(saved.unit == .verses && saved.amount == 20 && saved.weekdays == Set(2...6))
+        #expect(saved.anchorDayKey == later.dayKey && saved.anchorSection == 4)
+        #expect(saved.readChapter == original.readChapter && saved.readVerse == original.readVerse)
+    }
+
     @Test func edit_startsWithStoredPaceAndSavesIt() throws {
         let record = try #require(store.createReadingPlan(book: romans, fromChapter: 1, toChapter: 16, unit: .chapters, amount: 2,
                                                           weekdays: [2, 4], startDay: today))

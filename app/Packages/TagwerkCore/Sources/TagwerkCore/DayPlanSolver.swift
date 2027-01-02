@@ -66,9 +66,10 @@ struct DayPlanSolver: Sendable {
         varietyWeight = request.rules.variety.weight
         if input.scope == .day, let day = input.days.first, day.day >= input.today {
             let from = day.day == input.today ? input.nowMinutes : nil
+            let minimum = min(DayPlannerConstants.minimumBlockMinutes, candidates.map(\.minutes).min() ?? .max)
             initialGaps = freeGaps(day, fromMinutes: from).compactMap { range in
                 let start = DayPlanSolver.roundedUp(range.lowerBound)
-                return range.upperBound - start >= DayPlannerConstants.minimumBlockMinutes
+                return range.upperBound - start >= minimum
                     ? DayGap(start: start, end: range.upperBound) : nil
             }
             fixedSlots = day.blocks.map { range in

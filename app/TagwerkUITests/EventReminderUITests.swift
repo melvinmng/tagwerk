@@ -24,8 +24,7 @@ final class EventReminderUITests: UITestCase {
 
     /// The sheet opens half high and the list builds the row only when it comes near the screen: drag the sheet up until the row can be hit.
     private func revealReminderRow(file: StaticString = #filePath, line: UInt = #line) {
-        dragUpUntilHittable(reminderRow)
-        XCTAssertTrue(reminderRow.exists && reminderRow.isHittable, "The row \"Erinnerungen\" is missing", file: file, line: line)
+        revealEventReminderControl(reminderRow, file: file, line: line)
     }
 
     /// Opens the detail sheet of the demo appointment "Sprechstunde" from the day view.
@@ -351,5 +350,20 @@ final class EventReminderUITests: UITestCase {
 
     func testAuditDeadlineReminderPageLargestTextAndDark() throws {
         try auditDeadlinePage(prefix: "AX5/dark ", types: [.textClipped, .contrast])
+    }
+}
+
+extension UITestCase {
+    /// The form cell can report a hit at its bottom-screen sliver while the button is entirely below it.
+    func revealEventReminderControl(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        dragUpUntilHittable(row)
+        waitUntilScreenIsStable(file: file, line: line)
+        // Start inside the form even when the sheet is still at its medium detent.
+        if row.exists && row.frame.maxY > app.frame.maxY {
+            dragPage(towardsTop: false)
+            waitUntilScreenIsStable(file: file, line: line)
+        }
+        dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: "Event reminders", file: file, line: line)
+        XCTAssertTrue(row.exists && row.isHittable, "The reminders row is missing", file: file, line: line)
     }
 }

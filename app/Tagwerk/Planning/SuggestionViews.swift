@@ -15,7 +15,13 @@ extension PlanSuggestion {
 extension AppEnvironment {
     /// ✓ on a suggestion: a placement by rules is applied by the day planner, everything else by the AI planner.
     func acceptSuggestion(_ suggestion: PlanSuggestion) async {
-        if suggestion.isRuleBased { _ = await dayPlanner.accept(suggestion) } else { await planner.accept(suggestion) }
+        if suggestion.isRuleBased {
+            if let outcome = await dayPlanner.accept(suggestion), outcome.applied == 0 {
+                AccessibilityNotification.Announcement(outcome.announcement).post()
+            }
+        } else {
+            await planner.accept(suggestion)
+        }
     }
 
     /// ✕ on a suggestion: a placement by rules becomes "von dir abgelehnt" in its preview.
@@ -542,6 +548,9 @@ struct SuggestionDetail: View {
             Label {
                 WrappingTextLabel(text: current.reason, color: UIColor(Color.assistantAccent))
             } icon: { Image(systemName: "questionmark.circle").foregroundStyle(.assistantAccent) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: current.reason))
+            .accessibilityIdentifier("dayPlanner.detail.reason")
             if let warning = environment.dayPlanner.warningText(for: current) {
                 Label {
                     WrappingTextLabel(text: warning, color: UIColor(Color.orangeText))
@@ -628,13 +637,13 @@ struct SuggestionMoveSection: View {
 
     var body: some View {
         Section {
-            if !suggestion.isMovement {
+            if !suggestion.isMovement && !suggestion.isStudyBlock {
                 DatePicker("Tag", selection: dayBinding, in: environment.planning.today.startDate(in: calendar)..., displayedComponents: .date)
             }
             if suggestion.kind == .block, let start = suggestion.startMinutes, let minutes = suggestion.minutes {
                 DatePicker("Beginn", selection: startBinding(start), displayedComponents: .hourAndMinute)
                 // Moving the suggestion plans again, so the typed value is applied when the field closes.
-                if !suggestion.isMovement {
+                if !suggestion.isMovement && !suggestion.isStudyBlock {
                     ValueStepper("Dauer", value: durationBinding(minutes), in: 15...(6 * 60), step: 15, kind: .durationMinutes,
                                  unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
                 }
@@ -658,7 +667,7 @@ struct SuggestionMoveSection: View {
         } header: {
             Text("Von Hand ändern").foregroundStyle(.secondaryText)
         } footer: {
-            if !suggestion.isMovement && (suggestion.kind == .block || suggestion.kind == .move) {
+            if !suggestion.isMovement && !suggestion.isStudyBlock && (suggestion.kind == .block || suggestion.kind == .move) {
                 WrappingTextLabel.footnote("Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst.")
             } else {
                 WrappingTextLabel.footnote("Es bleibt ein Vorschlag, bis du ihn übernimmst.")
@@ -804,18 +813,31 @@ struct SuggestionConversation: View {
 /// The task as a card (mockup VT1): priority, due date with distance, source, effort bar; the whole card
 /// opens the editor.
 struct TaskCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let task: TaskItem
     let facts: SuggestionFacts
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+            if typeSize.isAccessibilitySize {
                 if let priority = facts.priority { PriorityMark(mark: priority) }
                 if let due = facts.due {
-                    FactCapsule(text: [due.text, facts.dueDistance].compactMap { $0 }.uniqued().joined(separator: " · "),
-                                symbol: "flag.fill", urgency: due.urgency)
+                    let text = [due.text, facts.dueDistance].compactMap { $0 }.uniqued().joined(separator: " · ")
+                    Label {
+                        WrappingTextLabel(text: text, style: .caption1)
+                    } icon: {
+                        Image(systemName: "flag.fill").foregroundStyle(due.urgency.textColor)
+                    }
                 }
-                Spacer(minLength: 0)
+            } else {
+                HStack(spacing: 6) {
+                    if let priority = facts.priority { PriorityMark(mark: priority) }
+                    if let due = facts.due {
+                        FactCapsule(text: [due.text, facts.dueDistance].compactMap { $0 }.uniqued().joined(separator: " · "),
+                                    symbol: "flag.fill", urgency: due.urgency)
+                    }
+                    Spacer(minLength: 0)
+                }
             }
             Text(([task.container.name] + task.subContainers.map(\.name)).joined(separator: " · "))
                 .font(.caption).foregroundStyle(.secondaryText)
@@ -837,13 +859,17 @@ struct TaskCard: View {
 
 /// Planned (green), this suggestion (blue) and open (grey) of the task's effort.
 struct EffortBar: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let bar: SuggestionFacts.Bar
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout())
+            layout {
                 Text("Aufwand \(CapacityText.duration(bar.total))").font(.caption.weight(.semibold))
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text("danach \(CapacityText.duration(min(bar.total, bar.planned + bar.suggested))) von \(CapacityText.duration(bar.total)) geplant")
                     .font(.caption).foregroundStyle(.secondaryText)
             }

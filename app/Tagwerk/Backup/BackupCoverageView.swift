@@ -27,16 +27,36 @@ struct BackupCoverageView: View {
             }
             Section {
                 ForEach(backedUp, id: \.self) { Text($0) }
+                if environment.settings.backupEncryptionEnabled {
+                    Text(BackupCoverage.focusProfiles(encrypted: true))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(BackupCoverage.readingPlans(encrypted: true))
+                    WrappingTextLabel(text: BackupCoverage.decisions(encrypted: true), identifier: "backup.decisions")
+                    Text("Eigene Lernstapel und Lernkarten mit Bewertungsverlauf")
+                    Text(BackupCoverage.playbooks(encrypted: true))
+                    Text("Lernziele mit Einheiten und Abrufbewertungen")
+                }
             } header: {
                 Text("Gesichert")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Alles in einer einzelnen Datei. Beim Wiederherstellen werden die gesicherten Daten ersetzt.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Alles in einer einzelnen Datei. Beim Wiederherstellen werden die gesicherten Daten ersetzt.")
             }
 
             Section {
+                if !environment.settings.backupEncryptionEnabled {
+                    WrappingTextLabel(text: BackupCoverage.decisions(encrypted: false), identifier: "backup.decisions")
+                    Text(BackupCoverage.focusProfiles(encrypted: false))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 ForEach(notBackedUp, id: \.self) { Text($0) }
+                if !environment.settings.backupEncryptionEnabled {
+                    Text(BackupCoverage.readingPlans(encrypted: false))
+                    Text("Eigene Lernstapel, Lernkarten und Bewertungen sind nur mit Backup-Passwort gesichert.")
+                    Text(BackupCoverage.playbooks(encrypted: false))
+                    Text("Lernziele werden nur mit Backup-Passwort gesichert.")
+                }
+                Text("Buch-PDFs bleiben separat. Importiere nach der Wiederherstellung dieselbe Datei, um sie wieder zu verknüpfen.")
             } header: {
                 Text("Nicht gesichert")
                     .foregroundStyle(.secondaryText)
@@ -47,6 +67,8 @@ struct BackupCoverageView: View {
 
             Section {
                 ForEach(Self.deviceBound, id: \.self) { Text($0) }
+                Text("Die Sperre für Entscheidungen und Verknüpfungen mit Erinnerungslisten bleiben auf diesem Gerät.")
+                    .fixedSize(horizontal: false, vertical: true)
             } header: {
                 Text("An dieses Gerät gebunden")
                     .foregroundStyle(.secondaryText)
@@ -62,10 +84,14 @@ struct BackupCoverageView: View {
 
     private var backedUp: [String] {
         Self.backedUpBase + (finance == .backedUp ? [String(localized: "Finanzen (verschlüsselt)")] : [])
+            + (environment.settings.backupEncryptionEnabled ? [String(localized: "Schlafverlauf aus Tagwerk (verschlüsselt)"),
+                                                              String(localized: "Experimente mit Fragen, Tagespaaren und Fazit (verschlüsselt)")] : [])
     }
 
     private var notBackedUp: [String] {
         Self.notBackedUpBase + (finance == .notBackedUp ? [String(localized: "Finanzen: nur in einer verschlüsselten Sicherung")] : [])
+            + (environment.settings.backupEncryptionEnabled ? [] : [String(localized: "Schlafverlauf aus Tagwerk nur mit Verschlüsselung"),
+                                                                   String(localized: "Persönliche Experimente nur mit Verschlüsselung")])
     }
 
     private static var backedUpBase: [String] {
@@ -88,6 +114,7 @@ struct BackupCoverageView: View {
     private static var deviceBound: [String] {
         [String(localized: "Anmeldung bei ChatGPT, GitHub und Jira"),
          String(localized: "Zugriff auf Kalender, Erinnerungen und Health"),
+         String(localized: "Bildschirmzeit-Freigabe, App-Auswahl und laufender Fokus"),
          String(localized: "Das Passwort der Sicherung: Tagwerk speichert nur den Schlüssel im Schlüsselbund dieses iPhones, nie das Passwort"),
          String(localized: "Der Sicherungsordner dieses iPhones")]
     }

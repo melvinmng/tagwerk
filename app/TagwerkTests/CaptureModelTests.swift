@@ -129,7 +129,7 @@ struct CaptureModelTests {
         health.setGroupAccess(.asked, for: .foreignNutrition)
         health.addForeignNutrition(day: clock.now.addingTimeInterval(-3600), kilocalories: 400, source: "Yazio")
         let model = makeWithBudget(health, plans: [plan(from: PlanDay(year: 2026, month: 11, day: 1), kcal: 2300)])
-        await model.saveMeal(meal("Müsli", at: clock.now.addingTimeInterval(-7200)), estimatedAt: nil, isNew: true)
+        await model.saveMeal(meal("Müsli", at: clock.now.addingTimeInterval(-7200)), estimatedAt: nil, original: nil)
         settings.countsForeignNutrition = false
         await model.reload()
         #expect(model.figures.totals.kcal == 400, "own meal only (the 400 kcal meal helper)")
@@ -398,10 +398,12 @@ struct CaptureModelTests {
         #expect(model.figures.totals.waterMilliliters == 575)
         // Read the destination before saving to exercise invalidation of the neighbouring preview.
         #expect(model.page(for: destination).figures.totals.waterMilliliters == 600)
-        var moved = try #require(model.drinks.first { $0.id == id })
+        let original = try #require(model.drinks.first { $0.id == id })
+        var moved = original
         moved.date = destination.date(wallMinutes: 615, calendar: calendar)
 
-        await model.updateDrink(moved)
+        let result = await model.updateDrink(moved, original: original)
+        #expect(result == .saved)
 
         #expect(model.day == source)
         #expect(model.figures.totals.waterMilliliters == 200)
@@ -413,6 +415,24 @@ struct CaptureModelTests {
         model.show(destination)
         #expect(model.figures.totals.waterMilliliters == 975)
         #expect(model.drinks.filter { $0.id == id } == [moved])
+    }
+
+    @Test func staleDrinkEditRefreshesTheDayWithoutSendingAnotherHealthEntry() async throws {
+        let health = FakeHealthStore()
+        let model = make(health)
+        await model.addWater(250, offersUndo: false)
+        let original = try #require(model.drinks.first)
+        var newer = original
+        newer.milliliters = 375
+        #expect(store.updateDrink(newer, original: original) == .saved)
+        var draft = original
+        draft.date = now.addingTimeInterval(-3600)
+        let result = await model.updateDrink(draft, original: original)
+        #expect(result == .conflict)
+        #expect(model.drinks == [newer])
+        #expect(model.intake.waterMilliliters == 375)
+        #expect(health.drinks.map(\.version) == [1])
+        #expect(store.unsyncedEntries().map(\.version) == [2])
     }
 
     @Test func addWater_updatesTotal_andUndoRemovesIt() async {
@@ -549,6 +569,66 @@ struct CaptureModelTests {
         #expect(model.undo?.text == "Müsli erfasst")
     }
 
+    @Test func deletedMealStaysDeletedWithDraftAndPendingDeletionIntact() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        let source = meal("Müsli", at: now)
+        store.addMeal(source, estimatedAt: now)
+        var draft = MealDraft(meal: source, estimatedAt: now)
+        draft.items[0].factor = 2
+        store.delete(source.id, healthNotBefore: .distantPast)
+
+        let accepted = await model.saveMeal(draft.value, estimatedAt: draft.estimatedAt, original: draft.original)
+
+        #expect(!accepted)
+        #expect(draft.hasUnsavedChanges && draft.items[0].factor == 2)
+        #expect(!store.exists(source.id))
+        #expect(store.dueDeletions(now: .distantFuture) == [source.id])
+        #expect(store.unsyncedEntries().isEmpty)
+        #expect(health.meals.isEmpty && health.deleted.isEmpty)
+        #expect(model.undo == nil)
+    }
+
+    @Test func staleMealDraftPreservesNewerIngredientsAndHealthVersion() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        let source = meal("Müsli", at: now)
+        store.addMeal(source, estimatedAt: now)
+        var draft = MealDraft(meal: source, estimatedAt: now)
+        draft.title = "Frühstück"
+        var newer = source
+        newer.items[0].fiber = 4
+        #expect(store.updateMeal(newer, original: source, estimatedAt: now))
+        let pending = store.unsyncedEntries()
+
+        let accepted = await model.saveMeal(draft.value, estimatedAt: draft.estimatedAt, original: draft.original)
+
+        #expect(!accepted)
+        #expect(model.meals == [newer])
+        #expect(store.unsyncedEntries() == pending)
+        #expect(health.meals.isEmpty)
+        #expect(model.undo == nil)
+    }
+
+    @Test func manualMealAndUncontestedEditMirrorOncePerVersion() async {
+        let health = FakeHealthStore()
+        let model = make(health)
+        var draft = MealDraft(manualTitle: "Toast", kind: .breakfast, date: now)
+        draft.manualKcal = 100
+        #expect(draft.original == nil)
+        let created = await model.saveMeal(draft.value, estimatedAt: nil, original: draft.original)
+        #expect(created)
+        #expect(model.undo != nil)
+
+        var edit = MealDraft(meal: draft.value, estimatedAt: nil)
+        edit.manualKcal = 120
+        let accepted = await model.saveMeal(edit.value, estimatedAt: nil, original: edit.original)
+        #expect(accepted)
+        #expect(model.meals == [edit.value])
+        #expect(health.meals.map(\.version) == [1, 2])
+        #expect(store.unsyncedEntries().isEmpty)
+    }
+
     @Test func mealCopyForToday_keepsTheHistoricalEntryAndOnlySavesOnConfirmation() async {
         let source = meal("Müsli", at: now.addingTimeInterval(-40 * 86_400))
         store.addMeal(source, estimatedAt: source.date)
@@ -568,7 +648,9 @@ struct CaptureModelTests {
         #expect(store.meals(on: model.today, calendar: calendar).isEmpty)
         #expect(model.undo == nil)
 
-        await model.saveMeal(draft.value, estimatedAt: draft.estimatedAt, isNew: true)
+        #expect(draft.original == nil)
+        let accepted = await model.saveMeal(draft.value, estimatedAt: draft.estimatedAt, original: draft.original)
+        #expect(accepted)
         #expect(store.meals(on: model.today, calendar: calendar) == [draft.value])
         #expect(model.todayIntake.kcal == 600)
         #expect(model.meals == [source])
@@ -690,7 +772,7 @@ struct CaptureModelTests {
         health.onStepsRead = { _ in
             guard once.fire() else { return }
             health.steps = [latest]
-            await model.reload()
+            await Task { @MainActor in await model.reload() }.value
             health.failStepReads = failOlderRead
         }
         defer { health.onStepsRead = nil }
@@ -711,9 +793,11 @@ struct CaptureModelTests {
         let once = Once()
         health.onStepsRead = { interval in
             guard interval.start == latest[0].start, once.fire() else { return }
-            await model.go(to: today)
-            health.steps = latest
-            await model.go(to: yesterday)
+            await Task { @MainActor in
+                await model.go(to: today)
+                health.steps = latest
+                await model.go(to: yesterday)
+            }.value
         }
         defer { health.onStepsRead = nil }
         await model.reload()
@@ -742,21 +826,31 @@ struct CaptureModelTests {
         #expect(model.todaySteps == 300)
     }
 
-    @Test func steps_newerEmptyReadStaysEmptyAfterLateSuccessAndFailedRetry() async {
+    @Test func steps_newerEmptyReadStaysEmptyAfterLateSuccessAndFailedRetry() async throws {
         let health = FakeHealthStore()
         let model = make(health)
+        let day = try #require(calendar.dateInterval(of: .day, for: now))
         health.steps = [steps(100)]
         await model.reload()
+        #expect(model.steps == 100)
+        #expect(model.todaySteps == 100)
         let once = Once()
-        health.onStepsRead = { _ in
-            guard once.fire() else { return }
+        // The stale reload can cancel its async-let reads. A new user reload must
+        // run independently of that cancellation, even when triggered by the fake.
+        health.onStepsRead = { interval in
+            guard interval == day, once.fire() else { return }
             health.steps = []
-            await model.reload()
+            await Task { @MainActor in await model.reload() }.value
+            #expect(model.steps == nil)
+            #expect(model.todaySteps == nil)
         }
         defer { health.onStepsRead = nil }
         await model.reload()
+        #expect(model.steps == nil)
+        #expect(model.todaySteps == nil)
         health.failStepReads = true
         await model.reload()
+        #expect(health.stepsReads.filter { $0 == day }.count == 4)
         #expect(model.steps == nil)
         #expect(model.todaySteps == nil)
     }
@@ -787,7 +881,7 @@ struct CaptureModelTests {
             guard once.fire() else { return }
             clock.now = next.start.addingTimeInterval(60)
             health.steps = [next]
-            await model.reload()
+            await Task { @MainActor in await model.reload() }.value
         }
         defer { health.onStepsRead = nil }
         await model.reload()
@@ -809,7 +903,7 @@ struct CaptureModelTests {
         health.onStepsAccessRead = {
             guard once.fire() else { return }
             health.currentStepsAccess = status
-            await model.reload()
+            await Task { @MainActor in await model.reload() }.value
         }
         defer { health.onStepsAccessRead = nil }
         await model.reload()

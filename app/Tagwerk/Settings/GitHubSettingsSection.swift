@@ -74,11 +74,15 @@ struct GitHubProjectsPage: View {
         if environment.isGitHubActive {
             let settings = environment.settings
             let session = environment.gitHub.account
-            let key = isDemo ? "github:demo" : environment.gitHub.viewerID.map { "github:" + $0 }
+            let key = selectionKey
             let selection = RemoteSelection(active: settings.selectedProjectIDs.map(Set.init),
                                             remembered: key.flatMap { settings.rememberedSelection(for: $0) })
             let group = RemoteSelectionPage.Group(id: "github", title: String(localized: "Projekte"), entries: projectItems)
-            RemoteSelectionPage(source: .github, groups: [group], selection: selection, canEdit: key != nil) {
+            RemoteSelectionPage(source: .github, groups: [group], selection: selection, canEdit: key != nil, currentAvailableIDs: {
+                guard environment.isGitHubActive, environment.gitHub.account == session,
+                      key == selectionKey else { return nil }
+                return isDemo ? [DemoGitHubTaskProvider.projectID] : Set(environment.gitHub.projects.map(\.id))
+            }) {
                 await environment.taskList.reload(only: [.github])
             } commit: { original, draft in
                 guard environment.isGitHubActive, environment.gitHub.account == session,
@@ -98,6 +102,10 @@ struct GitHubProjectsPage: View {
             Form { GitHubLoginView(model: environment.makeGitHubLoginModel()) }
                 .navigationTitle("Projekte")
         }
+    }
+
+    private var selectionKey: String? {
+        isDemo ? "github:demo" : environment.gitHub.viewerID.map { "github:" + $0 }
     }
 
     private var isDemo: Bool { environment.taskList.provider(for: .github) is DemoGitHubTaskProvider }

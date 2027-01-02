@@ -167,6 +167,30 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "21,43")).firstMatch.exists)
     }
 
+    func testLinkedGoalDeletionExplainsPaymentAndSupportsCancelAndUndo() {
+        openForecastArea("goals")
+        let goal = element("financeGoals.goal.Urlaub")
+        let prompt = app.alerts["Sparziel löschen?"]
+        for action in ["Abbrechen", "Löschen"] {
+            XCTAssertTrue(goal.fastWaitForExistence(timeout: Self.timeout))
+            goal.swipeLeft()
+            app.buttons["Löschen"].firstMatch.tap()
+            XCTAssertTrue(prompt.fastWaitForExistence(timeout: Self.timeout))
+            let message = "1 verknüpfte Zahlung bleibt erhalten. Die Zuordnung zu „Urlaub“ wird entfernt."
+            XCTAssertTrue(prompt.staticTexts[message].exists)
+            prompt.buttons[action].tap()
+            eventually("The confirmation should close") { !prompt.exists }
+        }
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(goal.exists)
+        undo.tap()
+        XCTAssertTrue(goal.fastWaitForExistence(timeout: Self.timeout))
+        eventually("The savings rate should contribute to the restored goal") {
+            self.app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "21,43")).firstMatch.exists
+        }
+    }
+
     func testGoalSourcesShowManualEntryLatestBalanceAndArchivedAccountWithoutBalance() {
         openForecastArea("goals")
         for (title, source) in [
@@ -197,7 +221,17 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         eventually("The preview should use the unsaved amount") {
             remaining.label.hasPrefix("700,00") && rate.label.hasPrefix("100,00")
         }
-        app.buttons["financeGoal.cancel"].tap()
+        app.navigationBars["Sparziel ändern"].swipeDown()
+        let cancel = app.buttons["financeGoal.cancel"]
+        cancel.tap()
+        let prompt = app.alerts["Ungesicherte Änderungen verwerfen?"]
+        XCTAssertTrue(prompt.fastWaitForExistence(timeout: Self.timeout))
+        prompt.buttons["Weiter bearbeiten"].firstMatch.tap()
+        waitUntilGone(prompt)
+        XCTAssertTrue(remaining.label.hasPrefix("700,00"))
+        cancel.tap()
+        XCTAssertTrue(prompt.fastWaitForExistence(timeout: Self.timeout))
+        prompt.buttons["Verwerfen"].firstMatch.tap()
         waitUntilGone(saved)
         goal.tap()
         XCTAssertTrue(rate.fastWaitForExistence(timeout: Self.timeout))
@@ -444,6 +478,14 @@ final class FinanceForecastLargeTextUITests: FinanceForecastUITestCase {
         XCTAssertGreaterThanOrEqual(save.frame.height, Self.minimumTapTarget)
         XCTAssertFalse(save.frame.intersects(cancel.frame))
         try AuditAllowlist.audit(app, screen: "AX5/dark Finanzen › Sparziel ändern", for: [.textClipped])
+        replaceText(of: field, with: "Reise")
+        cancel.tap()
+        let prompt = app.alerts["Ungesicherte Änderungen verwerfen?"]
+        XCTAssertTrue(prompt.fastWaitForExistence(timeout: Self.timeout))
+        prompt.buttons["Weiter bearbeiten"].firstMatch.tap()
+        waitUntilGone(prompt)
+        XCTAssertEqual(field.value as? String, "Reise")
+        replaceText(of: field, with: "Urlaub")
         cancel.tap()
         waitUntilGone(field)
     }

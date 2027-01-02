@@ -1020,9 +1020,10 @@ struct FocusSessionBackup: BackupEntity {
 
     init(_ record: FocusSessionRecord) {
         id = record.id
-        taskKey = record.taskKey
-        blockEventID = record.blockEventID
-        title = record.title
+        // Reading context stays on the device. Export only an anonymous focus interval.
+        taskKey = record.readingID == nil ? record.taskKey : nil
+        blockEventID = record.readingID == nil ? record.blockEventID : nil
+        title = record.readingID == nil ? record.title : ""
         start = record.start
         pausesJSON = record.pausesJSON
         pausedSince = record.pausedSince
@@ -1404,5 +1405,66 @@ struct FoodBackup: BackupEntity {
         record.barcode = barcode
         record.sourceNote = sourceNote
         return record
+    }
+}
+
+/// The origin is mandatory on the wire. Imported or unrecognized samples may
+/// neither become Tagwerk recordings nor be replaced by a colliding UUID.
+struct SleepNightBackup: BackupEntity {
+    static let modelName = "SleepNightRecord"
+    let source: String
+    let night: Night
+
+    init(_ record: SleepNightRecord) {
+        source = record.sourceRaw
+        night = record.night
+    }
+
+    private init(_ night: Night) {
+        source = SleepNightRecord.tagwerk
+        self.night = night
+    }
+
+    func makeRecord() -> SleepNightRecord {
+        let record = SleepNightRecord(night)
+        record.sourceRaw = source
+        return record
+    }
+
+    @MainActor
+    static func collect(in context: ModelContext) throws -> [Self] {
+        try SleepHistoryStore(context: context).nights().map(Self.init)
+    }
+
+    static func validate(_ values: [Self]) throws {
+        var seen = Set<UUID>()
+        for value in values {
+            guard value.source == SleepNightRecord.tagwerk, value.night.isValid,
+                  seen.insert(value.night.id).inserted else { throw SleepHistoryStore.Failure.invalidData }
+        }
+    }
+
+    /// Stage the replacement in the caller's transaction, including explicit empty arrays.
+    @MainActor
+    static func replace(_ values: [Self], in context: ModelContext) throws {
+        try validate(values)
+        var incoming = Dictionary(uniqueKeysWithValues: values.map { ($0.night.id, $0) })
+        let records = try context.fetch(FetchDescriptor<SleepNightRecord>())
+        for record in records where record.sourceRaw != SleepNightRecord.tagwerk && incoming[record.id] != nil {
+            throw SleepHistoryStore.Failure.conflictingID
+        }
+        for record in records where record.sourceRaw == SleepNightRecord.tagwerk {
+            guard let value = incoming.removeValue(forKey: record.id) else {
+                context.delete(record)
+                continue
+            }
+            if value.night != record.night {
+                record.start = value.night.start
+                record.end = value.night.end
+                record.snores = value.night.snores
+                record.timeZoneID = value.night.timeZoneID
+            }
+        }
+        for value in incoming.values { context.insert(value.makeRecord()) }
     }
 }

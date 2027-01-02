@@ -11,14 +11,19 @@ import TagwerkCore
 @MainActor
 struct CloudSyncTests {
     @MainActor
-    private final class Database: CloudDatabase {
+    final class Database: CloudDatabase {
         var owner = "first"
         var snapshot: CloudSnapshot?
         var files: [UUID: Data] = [:]
         var offline = false
         var accountChecks = 0
         var writes = 0
+        var readerCeiling: Int? = nil
+        var assetOperations = 0
+        var publishAttempts = 0
         var afterNextLoad: (() -> Void)?
+        var afterNextDownload: (() -> Void)?
+        var afterNextPublish: (() -> Void)?
 
         func account() async throws -> String {
             accountChecks += 1
@@ -27,6 +32,13 @@ struct CloudSyncTests {
         }
 
         func load() async throws -> CloudSnapshot? {
+            // Model the version check in the released reader before returning
+            // any rows to reconciliation. Build 23 accepts only version 1.
+            if let readerCeiling, let snapshot {
+                let payload = try PropertyListEncoder().encode(snapshot)
+                let decoded = try PropertyListDecoder().decode(CloudSnapshot.self, from: payload)
+                guard (1...readerCeiling).contains(decoded.version) else { throw CloudFailure.newerVersion }
+            }
             let loaded = snapshot
             let action = afterNextLoad
             afterNextLoad = nil
@@ -36,30 +48,41 @@ struct CloudSyncTests {
 
         func removeAsset(_ id: UUID, account: String) async throws {
             guard owner == account else { throw CloudFailure.accountChanged }
+            assetOperations += 1
             files[id] = nil
         }
 
         func download(_ id: UUID, to destination: URL) async throws {
+            assetOperations += 1
             guard let file = files[id] else { throw CloudFailure.invalidData }
             try file.write(to: destination)
+            let action = afterNextDownload
+            afterNextDownload = nil
+            action?()
         }
 
         func publish(_ value: CloudSnapshot, uploads: [UUID: URL], replacing previous: CloudSnapshot?,
                      account: String) async throws {
+            publishAttempts += 1
             guard account == owner, previous == snapshot else { throw CloudFailure.changed }
             for (id, file) in uploads { files[id] = try Data(contentsOf: file) }
             snapshot = try CloudSnapshot.decode(PropertyListEncoder().encode(value))
             writes += 1
+            let action = afterNextPublish
+            afterNextPublish = nil
+            action?()
         }
     }
 
     @MainActor
-    private final class Device {
+    final class Device {
         let container: ModelContainer
         let settings: AppSettings
         let store: CloudLocalStore
+        let decisionLock: DecisionLock
         let files: NoteAttachmentStore
         let sync: CloudSync
+        let experiments: ExperimentStore
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let suite = UUID().uuidString
         var context: ModelContext { container.mainContext }
@@ -70,16 +93,304 @@ struct CloudSyncTests {
             settings = try AppSettings.current(in: context)
             settings.migrateVoiceAnswerLanguageIfNeeded()
             files = NoteAttachmentStore(context: context, directory: directory.appending(path: "files"))
-            store = CloudLocalStore(context: context, settings: settings, attachments: files, canProtect: { canProtect })
+            let lock = DecisionLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+            decisionLock = lock
+            store = CloudLocalStore(context: context, settings: settings, attachments: files,
+                                    decisionsChanged: { lock.externalChange() }, canProtect: { canProtect })
             let defaults = try #require(UserDefaults(suiteName: suite))
             if let enabled { defaults.set(enabled, forKey: "tagwerk.cloud.enabled") }
+            experiments = ExperimentSamples.open(container)
             sync = CloudSync(local: store, database: database, defaults: defaults,
-                             checkpointURL: directory.appending(path: "checkpoint"), freshInstall: freshInstall)
+                             checkpointURL: directory.appending(path: "checkpoint"), freshInstall: freshInstall,
+                             refresh: { [experiments] in experiments.reload() })
         }
 
         func cleanUp() {
             UserDefaults.standard.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func installBook(_ title: String, in library: BookLibrary) throws -> ReadingBook {
+        let copy = library.temporary()
+        try Data(title.utf8).write(to: copy)
+        let day = PlanDay(year: 2026, month: 12, day: 31)
+        let book = ReadingBook(id: try BookPDF.digest(copy), title: title, pages: 24, last: 24,
+                               chapters: [.init(title: "Chapter", start: 1)], position: .init(read: 0, next: day))
+        try library.install(book, copy: copy)
+        return book
+    }
+
+    @Test(arguments: [true, false])
+    func legacyBookManifestAndOfflinePauseMigrateWithoutReplacingAssets(pauseOffline: Bool) async throws {
+        struct LegacyLibrary: Encodable {
+            let books: [String: ReadingBook]
+            let active: String?
+            let owner: String
+            let baseline: CloudRows
+            let files: [String: UUID]
+            let cleanup: Set<UUID> = []
+        }
+
+        let db = Database()
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let folder = device.directory.appending(path: "library")
+        let seed = BookLibrary(folder: folder)
+        var alpha = try installBook("Alpha", in: seed)
+        let beta = try installBook("Beta", in: seed)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let first = "BookFile/" + alpha.id
+        let second = "BookFile/" + beta.id
+        let assets = [first: UUID(), second: UUID()]
+        var old = CloudSnapshot(rows: ["library/version": Data([1]), "library/active": Data(alpha.id.utf8),
+                                      first: try encoder.encode(alpha), second: try encoder.encode(beta)], files: assets)
+        let local = LegacyLibrary(books: [alpha.id: alpha, beta.id: beta], active: pauseOffline ? nil : alpha.id,
+                                  owner: db.owner, baseline: old.rows.mapValues(CloudSnapshot.digest), files: assets)
+        try PropertyListEncoder().encode(local).write(to: folder.appending(path: "library.plist"))
+        for (key, asset) in assets { db.files[asset] = Data((key == first ? "Alpha" : "Beta").utf8) }
+        alpha.recordSession(through: 8, on: alpha.position.next, calendar: .tagwerk)
+        old.rows[first] = try encoder.encode(alpha)
+        db.snapshot = old
+
+        let library = BookLibrary(folder: folder)
+        library.connect(db, cloud: device.sync)
+        library.requestSync()
+        await library.waitForSync()
+        #expect(library.review == nil && library.syncError == nil && !library.pending)
+        #expect(library.activeIDs == (pauseOffline ? [] : Set([alpha.id])))
+        #expect(library.book(alpha.id) == alpha)
+        #expect(library.book(beta.id) == beta)
+        let current = try #require(db.snapshot)
+        #expect(current.files == assets)
+        #expect(current.rows["library/version"] == Data([2]))
+        #expect(current.rows["library/active"] == nil)
+        #expect(current.rows["library/activeIDs"] == (try encoder.encode(library.activeIDs.sorted())))
+        let restored = BookLibrary(folder: folder)
+        #expect(try restored.snapshot() == library.snapshot())
+        #expect(restored.uploaded(alpha.id) && restored.stored(alpha.id) && !restored.pending)
+        library.requestSync()
+        await library.waitForSync()
+        #expect(db.writes == 1)
+    }
+
+    @Test func independentImportsPausesAndProgressMergeByBook() async throws {
+        let db = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let left = BookLibrary(folder: first.directory.appending(path: "library"))
+        let right = BookLibrary(folder: second.directory.appending(path: "library"))
+        let alpha = try installBook("Alpha", in: left)
+        let beta = try installBook("Beta", in: right)
+        left.connect(db, cloud: first.sync)
+        right.connect(db, cloud: second.sync)
+        left.requestSync()
+        await left.waitForSync()
+        right.requestSync()
+        await right.waitForSync()
+        left.requestSync()
+        await left.waitForSync()
+        #expect(left.activeIDs == [alpha.id, beta.id])
+        #expect(try left.snapshot() == right.snapshot())
+        let assets = try #require(db.snapshot?.files)
+        #expect(assets.count == 2)
+
+        left.update(alpha, activate: false)
+        await left.waitForSync()
+        // The second device has not seen the pause. Its independent progress must survive.
+        right.update(alpha) { $0.recordSession(through: 8, on: alpha.position.next, calendar: .tagwerk, readingSeconds: 731) }
+        right.update(beta, activate: false)
+        await right.waitForSync()
+        #expect(right.activeIDs.isEmpty && right.review == nil)
+        left.requestSync()
+        await left.waitForSync()
+        let progressed = try #require(left.book(alpha.id))
+        #expect(progressed.position.read == 8 && progressed.history == [alpha.position])
+        #expect(progressed.readingSeconds(on: alpha.position.next) == 731)
+        #expect(left.activeIDs.isEmpty)
+        left.resume(progressed, on: alpha.position.next)
+        await left.waitForSync()
+        right.resume(beta, on: beta.position.next)
+        await right.waitForSync()
+        #expect(right.activeIDs == [alpha.id, beta.id])
+        #expect(db.snapshot?.files == assets)
+        right.update(beta, delete: true)
+        await right.waitForSync()
+        left.requestSync()
+        await left.waitForSync()
+        #expect(left.activeBooks == [progressed])
+        #expect(left.book(beta.id) == nil)
+        #expect(left.stored(alpha.id) && left.uploaded(alpha.id))
+        #expect(db.files.count == 1)
+        #expect(try left.snapshot() == right.snapshot())
+    }
+
+    @Test(arguments: [true, false])
+    func deleteAgainstPauseOrProgressKeepsBothRowsOfSurvivingBook(pause: Bool) async throws {
+        let db = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let source = BookLibrary(folder: first.directory.appending(path: "library"))
+        let target = BookLibrary(folder: second.directory.appending(path: "library"))
+        let book = try installBook("Alpha", in: source)
+        let other = try installBook("Beta", in: source)
+        source.connect(db, cloud: first.sync)
+        target.connect(db, cloud: second.sync)
+        source.requestSync()
+        await source.waitForSync()
+        target.requestSync()
+        await target.waitForSync()
+        if pause {
+            source.update(book, activate: false)
+        } else {
+            source.update(book) { $0.recordSession(through: 8, on: book.position.next, calendar: .tagwerk) }
+        }
+        await source.waitForSync()
+        let confirmed = db.snapshot
+        target.update(book, delete: true)
+        await target.waitForSync()
+        let conflict = try #require(target.conflict)
+        #expect(conflict.bookIDs == [book.id])
+        #expect(conflict.local.books[book.id] == nil)
+        #expect(try conflict.remote == source.snapshot())
+        #expect(db.snapshot == confirmed)
+        target.requestSync(CloudResolution(review: conflict.review, choice: .remote))
+        await target.waitForSync()
+        #expect(target.review == nil && !target.pending)
+        #expect(try source.snapshot() == target.snapshot())
+        #expect(target.activeIDs.contains(book.id) == !pause)
+        #expect(target.activeIDs.contains(other.id))
+        #expect(db.snapshot == confirmed)
+        #expect(db.files.count == 2)
+    }
+
+    @Test func confirmedRemoteDeletionSurvivesConcurrentPauseOfAnotherBook() async throws {
+        let db = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let source = BookLibrary(folder: first.directory.appending(path: "library"))
+        let target = BookLibrary(folder: second.directory.appending(path: "library"))
+        source.connect(db, cloud: first.sync)
+        target.connect(db, cloud: second.sync)
+        let book = try installBook("Alpha", in: source)
+        await source.waitForSync()
+        target.requestSync()
+        await target.waitForSync()
+        source.update(book, delete: true)
+        await source.waitForSync()
+        target.update(book) { $0.recordSession(through: 8, on: book.position.next, calendar: .tagwerk) }
+        let other = try installBook("Beta", in: target)
+        await target.waitForSync()
+        let review = try #require(target.review)
+        db.afterNextPublish = { target.update(other, activate: false) }
+        target.requestSync(CloudResolution(review: review, choice: .remote))
+        await target.waitForSync()
+        #expect(target.syncError == nil && target.review == nil && !target.pending)
+        #expect(target.book(book.id) == nil && target.activeIDs.isEmpty)
+        #expect(target.book(other.id) == other && target.uploaded(other.id))
+        source.requestSync()
+        await source.waitForSync()
+        #expect(try source.snapshot() == target.snapshot())
+        #expect(db.files.count == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func remoteDeletionAndMissingFilePreserveLocalProgressUntilReimport(concurrentPause: Bool) async throws {
+        let db = Database()
+        let first = try Device(Database())
+        let second = try Device(Database())
+        defer { first.cleanUp(); second.cleanUp() }
+        let source = BookLibrary(folder: first.directory.appending(path: "library"))
+        let target = BookLibrary(folder: second.directory.appending(path: "library"))
+        source.connect(db, cloud: first.sync)
+        target.connect(db, cloud: second.sync)
+        let book = try installBook("Alpha", in: source)
+        await source.waitForSync()
+        target.requestSync()
+        await target.waitForSync()
+        #expect(!target.stored(book.id))
+        source.update(book, delete: true)
+        await source.waitForSync()
+        #expect(db.files.isEmpty)
+        target.update(book) { $0.recordSession(through: 8, on: book.position.next, calendar: .tagwerk) }
+        await target.waitForSync()
+        let local = try target.snapshot()
+        let other: ReadingBook
+        if concurrentPause {
+            other = try installBook("Beta", in: target)
+            await target.waitForSync()
+            db.afterNextPublish = { target.update(other, activate: false) }
+        } else {
+            let review = try #require(target.review)
+            let writes = db.writes
+            target.requestSync(CloudResolution(review: review, choice: .local))
+            await target.waitForSync()
+            #expect(db.writes == writes && target.syncError == nil)
+            #expect(try target.snapshot() == local)
+            other = try installBook("Beta", in: target)
+        }
+        if concurrentPause {
+            let review = try #require(target.review)
+            target.requestSync(CloudResolution(review: review, choice: .local))
+        }
+        await target.waitForSync()
+        #expect(target.review == nil && target.syncError == nil)
+        #expect(target.activeIDs.contains(other.id) == !concurrentPause)
+        #expect(target.uploaded(other.id) && !target.uploaded(book.id))
+        #expect(db.files.count == 1 && target.hasPlansAwaitingPDF)
+        let copy = target.temporary()
+        try Data("Alpha".utf8).write(to: copy)
+        var scanned = book
+        scanned.title = ""
+        scanned.chapters[0].title = ""
+        try target.install(scanned, copy: copy)
+        await target.waitForSync()
+        #expect(target.syncError == nil && !target.pending && !target.hasPlansAwaitingPDF)
+        source.requestSync()
+        await source.waitForSync()
+        #expect(try source.snapshot() == target.snapshot())
+        #expect(source.book(book.id) == local.books[book.id])
+        #expect(source.book(book.id)?.position.read == 8)
+        #expect(db.files.count == 2)
+    }
+
+    @Test func pauseDuringInitialUploadSurvivesAcknowledgementAndRelaunch() async throws {
+        let db = Database()
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let folder = device.directory.appending(path: "library")
+        let library = BookLibrary(folder: folder)
+        let alpha = try installBook("Alpha", in: library)
+        let beta = try installBook("Beta", in: library)
+        library.connect(db, cloud: device.sync)
+        db.afterNextPublish = { library.update(alpha, activate: false) }
+        library.requestSync()
+        await library.waitForSync()
+        let restored = BookLibrary(folder: folder)
+        #expect(restored.activeBooks == [beta])
+        #expect(restored.book(alpha.id) == alpha)
+        #expect(db.files.count == 2 && db.writes == 2)
+        #expect(!restored.pending && library.review == nil)
+        #expect(db.snapshot?.rows["library/activeIDs"] == (try JSONEncoder().encode([beta.id])))
+    }
+
+    @Test func malformedAndFutureSelectionsCannotReplaceLocalBooks() async throws {
+        let db = Database()
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let library = BookLibrary(folder: device.directory.appending(path: "library"))
+        let book = try installBook("Alpha", in: library)
+        library.connect(db, cloud: device.sync)
+        for version in [2, 3] {
+            db.snapshot = CloudSnapshot(rows: ["library/version": Data([UInt8(version)])])
+            library.requestSync()
+            await library.waitForSync()
+            #expect(library.syncError != nil && db.writes == 0)
+            #expect(library.activeBooks == [book] && library.stored(book.id))
         }
     }
 
@@ -184,6 +495,64 @@ struct CloudSyncTests {
         #expect(database.files.count == 1)
     }
 
+    @Test func restoredPlansWithoutPDFsDoNotBlockOtherUploadsAndRejoinAfterImport() async throws {
+        let db = Database()
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let source = BookLibrary(folder: device.directory.appending(path: "source"))
+        let old = try installBook("Island", in: source)
+        try source.saveUpdate(old) { $0.recordSession(through: 7, on: old.position.next, calendar: .tagwerk) }
+        let library = BookLibrary(folder: device.directory.appending(path: "library"))
+        library.connect(db, cloud: device.sync)
+        try library.stageMetadataRestore(source.backupMetadata()).commit()
+        let other = try installBook("Coast", in: library)
+        await library.waitForSync()
+        #expect(library.uploaded(other.id))
+        #expect(!library.uploaded(old.id))
+        #expect(library.book(old.id)?.position.read == 7)
+        #expect(!library.pending)
+        _ = try installBook("Island", in: library)
+        await library.waitForSync()
+        #expect(library.uploaded(old.id))
+        #expect(library.activeIDs == [old.id, other.id])
+        let data = try #require(db.snapshot?.rows["BookFile/" + old.id])
+        #expect(try JSONDecoder().decode(ReadingBook.self, from: data) == source.book(old.id))
+    }
+
+    @Test func bookQuotesSyncAsOneSearchableFreeNoteAcrossTitleChanges() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        let library = BookLibrary(folder: first.directory.appending(path: "library"))
+        var book = try installBook("Island", in: library)
+        let source = NoteStore(context: first.context)
+        let target = NoteStore(context: second.context)
+        let passage = try #require(BookPassage(text: "Harbor [west]\n> Coast", pages: 4...4))
+        let id = try #require(source.appendQuote(passage, to: book))
+        #expect(id == book.noteID)
+        await first.sync.sync()
+        await second.sync.sync()
+        let note = try #require(target.note(id: id))
+        #expect(note.kind == .free && note.bookKey == book.noteKey)
+        let result = AppEnvironment.searchItem(for: note, folderNames: [:])
+        #expect(result.text.contains("Harbor [west]"))
+        #expect(result.text.contains(passage.reference))
+        let original = note.text
+        book.title = "Renamed"
+        let next = try #require(BookPassage(text: "Lighthouse", pages: 6...7))
+        #expect(target.appendQuote(next, to: book) == id)
+        #expect(target.count == 1)
+        #expect(note.text.hasPrefix(original))
+        await second.sync.sync()
+        await first.sync.sync()
+        let returned = try #require(source.note(id: id))
+        #expect(returned.text == note.text)
+        #expect(returned.text.contains(next.reference))
+        #expect(returned.text.contains("Lighthouse"))
+        #expect(db.files.isEmpty)
+    }
+
     @Test func privateBooksDownloadOnDemandAndRetainProgress() async throws {
         let db = Database()
         let first = try Device(Database())
@@ -216,6 +585,14 @@ struct CloudSyncTests {
         #expect(target.active?.position.read == 8)
         #expect(target.active?.position.next == PlanDay(year: 2027, month: 1, day: 3))
         #expect(db.files.count == 1)
+        let originalFiles = db.snapshot?.files
+        try source.saveReaderPage(12, for: item, replacing: nil)
+        await source.waitForSync()
+        target.requestSync()
+        await target.waitForSync()
+        #expect(target.active?.lastViewedPage == 12)
+        #expect(target.active?.position.read == 8)
+        #expect(db.snapshot?.files == originalFiles)
         let changed = try #require(target.active)
         target.update(changed, delete: true)
         await target.waitForSync()
@@ -461,6 +838,71 @@ struct CloudSyncTests {
         #expect(existing.sync.failure == .missingSnapshot && db.writes == 1)
     }
 
+    enum HeadAfterDownload: CaseIterable {
+        case changed, replacedFile, deleted, unchanged
+    }
+
+    @Test(arguments: HeadAfterDownload.allCases)
+    func automaticAttachmentImportRechecksCloudBeforeApplying(head: HeadAfterDownload) async throws {
+        let db = Database()
+        let source = try Device(db)
+        let target = try Device(db)
+        defer { source.cleanUp(); target.cleanUp() }
+        source.settings.bufferMinutes = 12
+        await source.sync.sync()
+        await target.sync.sync()
+        let lastSync = try #require(target.sync.lastSync)
+        let checkpointURL = target.directory.appending(path: "checkpoint")
+        let checkpoint = try Data(contentsOf: checkpointURL)
+
+        let note = NoteRecord(text: "Plan")
+        source.context.insert(note)
+        let bytes = Data([1, 2, 3])
+        let attachment = try source.files.addData(bytes, fileName: "plan.pdf", type: .pdf, role: .plain, to: note.id)
+        source.settings.bufferMinutes = 15
+        await source.sync.sync()
+        try #require(source.sync.failure == nil)
+        let writes = db.writes
+        let updated = try JSONEncoder().encode(25)
+        let fileKey = try #require(db.snapshot?.files.keys.first)
+        db.afterNextDownload = {
+            switch head {
+            case .changed: db.snapshot?.rows["settings/bufferMinutes"] = updated
+            case .replacedFile:
+                let replacement = UUID()
+                db.files[replacement] = bytes
+                db.snapshot?.files[fileKey] = replacement
+            case .deleted: db.snapshot = nil
+            case .unchanged: break
+            }
+        }
+
+        await target.sync.sync()
+        try #require(db.afterNextDownload == nil)
+        #expect(db.writes == writes)
+        if head != .unchanged {
+            #expect(target.settings.bufferMinutes == 12)
+            #expect(try target.context.fetchCount(FetchDescriptor<NoteRecord>()) == 0)
+            #expect(target.files.records().isEmpty)
+            #expect(target.sync.lastSync == lastSync)
+            #expect(try Data(contentsOf: checkpointURL) == checkpoint)
+
+            // Run the next reconciliation explicitly without waiting for the debounce timer.
+            await target.sync.sync()
+            #expect(db.writes == writes)
+            if head == .deleted {
+                #expect(target.sync.failure == .missingSnapshot)
+                #expect(try Data(contentsOf: checkpointURL) == checkpoint)
+                return
+            }
+        }
+        #expect(target.sync.failure == nil)
+        #expect(target.settings.bufferMinutes == (head == .changed ? 25 : 15))
+        #expect(try target.context.fetchCount(FetchDescriptor<NoteRecord>()) == 1)
+        #expect(target.files.data(for: attachment.id) == bytes)
+        #expect(try Data(contentsOf: checkpointURL) != checkpoint)
+    }
+
     @Test func unreadableAttachmentAndLockedNotesFailWithoutPartialImport() async throws {
         let db = Database()
         let source = try Device(db)
@@ -646,7 +1088,7 @@ struct CloudSyncTests {
     @Test func conflictLabelsExcludePrivateDetailsAndEqualLabelsDoNotIdentifyRows() {
         let local = Data(#"{"text":"Private text","name":"Secret","filename":"Secret","title":"Secret"}"#.utf8)
         let remote = Data(#"{"text":"Changed","name":"Other"}"#.utf8)
-        let keys = ["NoteRecord/1", "NoteFolderRecord/1", "NoteAttachmentRecord/1", "FinanceAccountRecord/1"]
+        let keys = ["NoteRecord/1", "NoteFolderRecord/1", "NoteAttachmentRecord/1", "FinanceAccountRecord/1", "DecisionRecord/1"]
         for key in keys {
             guard case .needsReview(let review) = CloudMerge.merge(local: [key: local], remote: [key: remote],
                                                                    baseline: nil, defaults: [:]) else {
@@ -693,6 +1135,421 @@ struct CloudSyncTests {
         #expect(rows.isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func downgradedReadersMustRejectNewTablesBeforeUsingAnInheritedCheckpoint(withDeck: Bool) throws {
+        var base: CloudRows = ["settings/example": Data([0])]
+        if withDeck { base["RecallDeckRecord/deck"] = Data([1]) }
+        #expect(CloudSnapshot.requiredVersion(for: base) == (withDeck ? 2 : 1))
+        for table in ["SleepNightRecord", "ExperimentRecord", "StudyGoalRecord", "PlaybookRecord"] {
+            var rows = base
+            let key = table + "/example"
+            rows[key] = Data([2])
+            let hashes = rows.mapValues(CloudSnapshot.digest)
+            // Demonstrate the loss a version-1 or deck-only client would cause if allowed to merge.
+            guard case .merged(let legacy) = CloudMerge.merge(local: base, remote: rows, baseline: hashes,
+                                                              defaults: [:]) else {
+                Issue.record("Expected an apparent local deletion")
+                return
+            }
+            #expect(legacy[key] == nil)
+            let current = CloudSnapshot(version: CloudSnapshot.requiredVersion(for: rows), rows: rows)
+            #expect(current.version == 3)
+            #expect(try CloudSnapshot.decode(PropertyListEncoder().encode(current)) == current)
+            let older = CloudSnapshot(rows: rows)
+            #expect(try CloudSnapshot.decode(PropertyListEncoder().encode(older)).rows == rows)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func profileReaderCannotDropOtherPrivateTablesAfterDowngrade(emptyCatalog: Bool) throws {
+        let encoder = PropertyListEncoder()
+        for table in ["SleepNightRecord", "ExperimentRecord", "StudyGoalRecord", "PlaybookRecord"] {
+            var rows: CloudRows = [table + "/example": Data([1])]
+            if !emptyCatalog { rows["FocusProfile/profile"] = Data([2]) }
+            let old = CloudSnapshot(version: 4, rows: rows, focusProfilesVersion: 1)
+            let restored = try CloudSnapshot.decode(encoder.encode(old))
+            let current = CloudSnapshot.forSync(rows: restored.rows, tracksPlaybooks: false,
+                                                tracksProfiles: restored.focusProfilesVersion != nil)
+            #expect(current.version == 5 && current.focusProfilesVersion == 1)
+            #expect(try CloudSnapshot.decode(encoder.encode(current)) == current)
+            #expect(current.rows == rows)
+        }
+    }
+
+    @Test func mixedPrivateTablesPreserveTheHighestVersionAndBothDeletionMarkers() throws {
+        let encoder = PropertyListEncoder()
+        let base: CloudRows = ["RecallDeckRecord/deck": Data([1]), "DecisionRecord/card": Data([2]),
+                               "PlaybookRecord/plan": Data([3]), "SleepNightRecord/night": Data([4])]
+        for version in [1, 2] {
+            let legacy = CloudSnapshot(version: version, rows: base)
+            #expect(throws: CloudFailure.newerVersion) { try CloudSnapshot.decode(encoder.encode(legacy)) }
+        }
+        #expect(CloudSnapshot.requiredVersion(for: base) == 5)
+        let interim = CloudSnapshot(version: 3, rows: base)
+        #expect(try CloudSnapshot.decode(encoder.encode(interim)) == interim)
+        let tracked = CloudSnapshot.forSync(rows: base, tracksPlaybooks: true, tracksProfiles: true)
+        #expect(tracked.version == 5 && tracked.focusProfilesVersion == 1)
+        #expect(try CloudSnapshot.decode(encoder.encode(tracked)) == tracked)
+        var mixed = base
+        mixed["FocusProfile/profile"] = Data([5])
+        for rows in [mixed, Dictionary(uniqueKeysWithValues: mixed.sorted { $0.key > $1.key })] {
+            let snapshot = CloudSnapshot.forSync(rows: rows, tracksPlaybooks: true, tracksProfiles: false)
+            #expect(snapshot.version == 5 && snapshot.playbooksVersion == 1 && snapshot.focusProfilesVersion == 1)
+            #expect(try CloudSnapshot.decode(encoder.encode(snapshot)) == snapshot)
+        }
+        let unmarked = CloudSnapshot(version: 5, rows: mixed)
+        #expect(throws: CloudFailure.invalidData) { try CloudSnapshot.decode(encoder.encode(unmarked)) }
+        let empty = CloudSnapshot.forSync(rows: ["settings/example": Data([0])], tracksPlaybooks: true, tracksProfiles: true)
+        #expect(empty.version == 4 && empty.playbooksVersion == 1 && empty.focusProfilesVersion == 1)
+        #expect(try CloudSnapshot.decode(encoder.encode(empty)) == empty)
+    }
+
+    @Test func privateSnapshotSyncsOnlyTagwerkNightsAndPropagatesEditsAndDeletions() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        // An older device's initial snapshot has no sleep rows.
+        first.context.insert(LocalTask(title: "Baseline"))
+        await first.sync.sync()
+        let history = SleepHistoryStore(context: second.context)
+        let original = Night(start: testNow(), end: testNow().addingTimeInterval(3600), snores: 13, timeZoneID: "Europe/Berlin")
+        let foreign = SleepNightRecord(Night(start: original.start, end: original.end, snores: 42))
+        foreign.sourceRaw = "healthKit"
+        second.context.insert(foreign)
+        try history.insert([original])
+        await second.sync.sync()
+        #expect(second.sync.failure == nil)
+        #expect(db.snapshot?.version == 3)
+        let key = "SleepNightRecord/" + original.id.uuidString
+        let rows = try #require(db.snapshot?.rows)
+        #expect(rows.keys.filter { $0.hasPrefix("SleepNightRecord/") } == [key])
+        let data = try #require(rows[key])
+        #expect(try JSONDecoder().decode(SleepNightBackup.self, from: data).night == original)
+        #expect(!String(decoding: data, as: UTF8.self).contains(foreign.id.uuidString))
+        await first.sync.sync()
+        let other = SleepHistoryStore(context: first.context)
+        #expect(try other.nights() == [original])
+        let shorter = try #require(original.shortened(to: original.end.addingTimeInterval(-120)))
+        try other.setEnd(of: original, to: shorter.end)
+        await first.sync.sync()
+        await second.sync.sync()
+        #expect(try history.nights() == [shorter])
+        try other.remove([shorter])
+        await first.sync.sync()
+        await second.sync.sync()
+        #expect(try history.nights().isEmpty)
+        #expect(try second.context.fetch(FetchDescriptor<SleepNightRecord>()).map(\.id) == [foreign.id])
+        #expect(db.snapshot?.rows[key] == nil)
+    }
+
+    @Test func studyGoalsMergeSeparatelyAndConcurrentRatingsRequireAFreshChoice() async throws {
+        let db = Database()
+        let a = try Device(db)
+        let b = try Device(db)
+        defer { a.cleanUp(); b.cleanUp() }
+        a.context.insert(LocalTask(title: "Earlier snapshot"))
+        await a.sync.sync()
+        try #require(db.snapshot != nil)
+        let first = try StudyGoalBackupTests.sample()
+        let second = try StudyGoalBackupTests.sample()
+        a.context.insert(try StudyGoalBackup(first).makeRecord())
+        b.context.insert(try StudyGoalBackup(second).makeRecord())
+        await a.sync.sync()
+        await b.sync.sync()
+        await a.sync.sync()
+        #expect(a.sync.failure == nil && b.sync.failure == nil)
+        #expect(try StudyGoalBackup.collect(in: a.context).count == 2)
+        #expect(try StudyGoalBackup.collect(in: b.context).count == 2)
+        a.settings.studyGoalsModuleEnabled = true
+        b.settings.studyGoalsModuleEnabled = true
+        let local = StudyGoalStore(context: a.context, settings: a.settings)
+        let other = StudyGoalStore(context: b.context, settings: b.settings)
+        let unit = first.goal.units[0].id
+        let day = PlanDay(year: 2028, month: 5, day: 1)
+        try local.record(.init(unitID: unit, day: day, rating: .hard), in: first)
+        try other.record(.init(unitID: unit, day: day, rating: .easy), in: first)
+        await a.sync.sync()
+        await b.sync.sync()
+        #expect(b.sync.failure == .conflict)
+        let review = try #require(b.sync.review)
+        #expect(review.items.count == 1)
+        #expect(review.items.first?.title == String(localized: "Lernziel"))
+        let before = try #require(local.load().first { $0.id == first.id })
+        try local.delete(before)
+        await a.sync.sync()
+        await b.sync.sync(resolution: CloudResolution(review: review, choice: .remote))
+        #expect(b.sync.failure == .conflict)
+        #expect(try other.load().first { $0.id == first.id }?.answers.last?.rating == .easy)
+        let updated = try #require(b.sync.review)
+        #expect(updated.items.first?.remoteState == .deleted)
+        await b.sync.sync(resolution: CloudResolution(review: updated, choice: .remote))
+        #expect(b.sync.failure == nil)
+        #expect(try other.load() == [second])
+    }
+
+    @Test func invalidStudyRowsNeverRepublishOrReplaceNewerLocalAnswers() async throws {
+        let db = Database()
+        let device = try Device(db)
+        defer { device.cleanUp() }
+        let value = try StudyGoalBackup(StudyGoalBackupTests.sample())
+        device.context.insert(value.makeRecord())
+        await device.sync.sync()
+        let published = db.writes
+        db.snapshot?.rows[value.cloudKey] = Data()
+        device.context.insert(LocalTask(title: "Unrelated change"))
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.writes == published)
+        #expect(try StudyGoalBackup.collect(in: device.context) == [value])
+        db.snapshot?.rows[value.cloudKey] = Data(#"{"version":3}"#.utf8)
+        await device.sync.sync()
+        #expect(device.sync.failure == .newerVersion && db.writes == published)
+        var stale = try device.store.read()
+        stale[value.cloudKey] = nil
+        var latest = try value.archive()
+        try latest.record(.init(unitID: latest.goal.units[0].id, day: .init(year: 2028, month: 5, day: 1), rating: .hard))
+        try StudyGoalBackup.replace([StudyGoalBackup(latest)], in: device.context)
+        try device.context.save()
+        #expect(throws: CloudFailure.changed) { try device.store.apply(stale, downloads: [:]) }
+        #expect(try StudyGoalBackup.collect(in: device.context).first?.archive() == latest)
+    }
+
+    @Test func invalidSleepRowsAreRejectedBeforePublishAndConflictLabelsArePrivate() async throws {
+        let db = Database()
+        let device = try Device(db)
+        defer { device.cleanUp() }
+        let original = Night(start: testNow(), end: testNow().addingTimeInterval(3600), snores: 99)
+        let history = SleepHistoryStore(context: device.context)
+        try history.insert([original])
+        await device.sync.sync()
+        let writes = db.writes
+        let key = "SleepNightRecord/" + original.id.uuidString
+        let record = SleepNightRecord(original)
+        record.sourceRaw = "healthKit"
+        db.snapshot?.rows[key] = try JSONEncoder().encode(SleepNightBackup(record))
+        device.context.insert(LocalTask(title: "Unrelated local edit"))
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.writes == writes)
+        #expect(try history.nights() == [original])
+        let other = Night(start: original.start, end: original.end, snores: nil)
+        db.snapshot?.rows[key] = try JSONEncoder().encode(SleepNightBackup(SleepNightRecord(other)))
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.writes == writes)
+        #expect(try history.nights() == [original])
+        let labels = CloudConflictDescriber.describe(keys: [key], local: [key: Data(#"{"title":"private"}"#.utf8)], remote: [:])
+        #expect(labels.first?.title == "Schlafverlauf" && labels.first?.category == "Schlafverlauf")
+    }
+
+    @Test func staleSnapshotCannotDeleteANightRecordedDuringDownload() throws {
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let history = SleepHistoryStore(context: device.context)
+        let first = Night(start: testNow(), end: testNow().addingTimeInterval(3600), snores: nil)
+        let later = Night(start: first.end, end: first.end.addingTimeInterval(3600), snores: 0)
+        try history.insert([first])
+        device.store.enableChangeTracking()
+        var incoming = try device.store.read()
+        incoming["SleepNightRecord/" + first.id.uuidString] = nil
+        // No save observer has run yet, so the incremental cache still holds only the first row.
+        try history.insert([later])
+        #expect(throws: CloudFailure.changed) { try device.store.apply(incoming, downloads: [:]) }
+        #expect(try history.nights() == [later, first])
+        #expect(try device.store.read()["SleepNightRecord/" + later.id.uuidString] != nil)
+    }
+
+    @Test func privateExperimentsSyncFromOlderSnapshotAndObserveSeparateWriter() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        first.context.insert(LocalTask(title: "Baseline"))
+        await first.sync.sync()
+        try #require(db.snapshot != nil)
+        let ids = try ExperimentSamples.insert(in: second.container)
+        second.experiments.reload()
+        first.sync.observe(first.context, experiments: first.experiments)
+        second.sync.observe(second.context, experiments: second.experiments)
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(first.sync.failure == nil && second.sync.failure == nil)
+        #expect(first.experiments.experiments == second.experiments.experiments)
+        let rows = try #require(db.snapshot?.rows)
+        #expect(db.snapshot?.version == 3)
+        let full = "ExperimentRecord/" + ids.full.uuidString
+        let sparse = "ExperimentRecord/" + ids.sparse.uuidString
+        #expect(Set(rows.keys.filter { $0.hasPrefix("Experiment") }) == [full, sparse])
+        let data = try #require(rows[sparse])
+        let decoded = try JSONDecoder().decode(ExperimentBackup.self, from: data)
+        #expect(decoded.details.drawSeed == UInt64.max && decoded.days.count == 4)
+        #expect(first.experiments.experiment(ids.full)?.rated == 2)
+        let writes = db.writes
+        await first.sync.sync()
+        await second.sync.sync()
+        #expect(db.writes == writes)
+        #expect(try first.context.fetchCount(FetchDescriptor<ExperimentDayRecord>()) == 12)
+
+        // Independent edits to two experiments merge. This store has its own ModelContext.
+        try first.experiments.record(.rating(2), id: ids.sparse, on: ExperimentSamples.second)
+        try second.experiments.conclude(ids.full, with: .tryB)
+        await first.sync.sync()
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(first.sync.failure == nil && second.sync.failure == nil)
+        #expect(first.experiments.experiments == second.experiments.experiments)
+        #expect(first.experiments.experiment(ids.full)?.details.conclusion == .tryB)
+        #expect(second.experiments.active?.entry(on: ExperimentSamples.second)?.rating == 2)
+        try first.experiments.delete(ids.sparse)
+        await first.sync.sync()
+        await second.sync.sync()
+        #expect(second.experiments.active == nil && second.experiments.experiments.map(\.id) == [ids.full])
+        #expect(try second.context.fetchCount(FetchDescriptor<ExperimentDayRecord>()) == 8)
+        #expect(db.snapshot?.rows[sparse] == nil && db.snapshot?.rows[full] != nil)
+    }
+
+    @Test func competingEditsAndDeletionsRequireReviewOfTheWholePrivateExperiment() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        let ids = try ExperimentSamples.insert(in: first.container)
+        first.experiments.reload()
+        await first.sync.sync()
+        await second.sync.sync()
+        try first.experiments.record(.rating(4), id: ids.sparse, on: ExperimentSamples.second)
+        try second.experiments.record(.rating(1), id: ids.sparse, on: ExperimentSamples.second)
+        await first.sync.sync()
+        let writes = db.writes
+        await second.sync.sync()
+        let review = try #require(second.sync.review)
+        #expect(second.sync.failure == .conflict && db.writes == writes)
+        #expect(review.items.count == 1 && review.items.first?.title == "Experiment")
+        #expect(review.items.first?.category == "Experiment")
+        #expect(!String(describing: review.items).contains(ExperimentSamples.question))
+        let key = "ExperimentRecord/" + ids.sparse.uuidString
+        let labels = CloudConflictDescriber.describe(keys: [key], local: [key: Data(#"{"title":"private"}"#.utf8)], remote: [:])
+        #expect(labels.first?.title == "Experiment")
+        await second.sync.sync(resolution: CloudResolution(review: review, choice: .remote))
+        #expect(second.experiments.active?.entry(on: ExperimentSamples.second)?.rating == 4)
+        #expect(second.experiments.active?.days.count == 4)
+
+        try first.experiments.delete(ids.sparse)
+        try second.experiments.record(.rating(5), id: ids.sparse, on: ExperimentSamples.second)
+        await first.sync.sync()
+        await second.sync.sync()
+        let deletion = try #require(second.sync.review)
+        #expect(deletion.items.first?.remoteState == .deleted)
+        #expect(!deletion.matches(review))
+        await second.sync.sync(resolution: CloudResolution(review: deletion, choice: .local))
+        await first.sync.sync()
+        #expect(first.experiments.active?.entry(on: ExperimentSamples.second)?.rating == 5)
+        #expect(first.experiments.experiments == second.experiments.experiments)
+        #expect(try first.context.fetchCount(FetchDescriptor<ExperimentDayRecord>()) == 12)
+    }
+
+    @Test func invalidExperimentIDsPairsAndUnreadableLocalRowsCannotBeRepublished() async throws {
+        let db = Database()
+        let device = try Device(db)
+        defer { device.cleanUp() }
+        let ids = try ExperimentSamples.insert(in: device.container)
+        await device.sync.sync()
+        let current = try #require(db.snapshot)
+        let writes = db.writes
+        let values = try ExperimentBackup.collect(in: device.context)
+        let sparse = try #require(values.first { $0.id == ids.sparse })
+        let key = "ExperimentRecord/" + ids.sparse.uuidString
+        let incomplete = ExperimentBackup(id: ids.sparse, details: sparse.details, days: Array(sparse.days.dropLast()))
+        let alias = ExperimentBackup(id: UUID(), details: sparse.details, days: sparse.days)
+        let collision = ExperimentBackup(id: ids.sparse, details: .init(plan: sparse.details.plan,
+            createdAt: testNow(), drawSeed: sparse.details.drawSeed), days: sparse.days)
+        device.context.insert(LocalTask(title: "Unrelated change"))
+        for invalid in [incomplete, alias, collision] {
+            db.snapshot = current
+            db.snapshot?.rows[key] = try JSONEncoder().encode(invalid)
+            await device.sync.sync()
+            #expect(device.sync.failure == .invalidData && db.writes == writes)
+            #expect(try ExperimentBackup.collect(in: device.context) == values)
+        }
+        db.snapshot = current
+        db.snapshot?.rows["ExperimentDayRecord/orphan"] = Data()
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.writes == writes)
+
+        db.snapshot = current
+        let row = try #require(device.context.fetch(FetchDescriptor<ExperimentDayRecord>()).first)
+        row.dayData = Data()
+        try device.context.save()
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.snapshot == current && db.writes == writes)
+        #expect(ExperimentSamples.open(device.container).loadFailed)
+    }
+
+    @Test func consecutiveOfflineDrawsSyncWhenOnlyBerlinHasReachedTheNextRoutineDay() async throws {
+        let db = Database()
+        let west = try Device(db)
+        let east = try Device(db)
+        defer { west.cleanUp(); east.cleanUp() }
+        let berlin = testCalendar()
+        var pacific = berlin
+        pacific.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let clock = ExperimentSamples.Clock()
+        clock.now = ExperimentSamples.start.date(wallMinutes: 600, calendar: pacific)
+        let local = ExperimentStore(container: west.container, now: { clock.now }, calendar: pacific)
+        let earlier = try local.start(ExperimentSamples.focusPlan(start: ExperimentSamples.start, calendar: pacific)) { true }
+        clock.now = ExperimentSamples.next.date(wallMinutes: 600, calendar: berlin)
+        let later = try east.experiments.start(ExperimentSamples.focusPlan(start: ExperimentSamples.next, calendar: berlin)) { true }
+        #expect(local.today == ExperimentSamples.second && east.experiments.today == ExperimentSamples.next)
+        await west.sync.sync()
+        await east.sync.sync()
+        await west.sync.sync()
+        local.reload()
+        #expect(west.sync.failure == nil && east.sync.failure == nil)
+        #expect(!local.loadFailed && local.experiments == east.experiments.experiments)
+        #expect(local.active?.id == earlier && local.focusSuggestion == .b)
+        #expect(east.experiments.active?.id == later && east.experiments.focusSuggestion == .a)
+        #expect(local.openExperiments.map(\.id) == [earlier, later])
+        let writes = db.writes
+        await east.sync.sync()
+        #expect(db.writes == writes)
+    }
+
+    @Test func simultaneousOfflineStartsWaitForOneStopAndKeepBothHistories() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        let left = try ExperimentSamples.insert(in: first.container)
+        let right = try ExperimentSamples.insert(in: second.container)
+        second.experiments.reload()
+        await first.sync.sync()
+        let published = try #require(db.snapshot)
+        await second.sync.sync()
+        #expect(second.sync.failure == .overlappingExperiments && db.snapshot == published)
+        #expect(second.experiments.active?.id == right.sparse)
+        try second.experiments.stop(right.sparse)
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(first.sync.failure == nil && second.sync.failure == nil)
+        #expect(first.experiments.active?.id == left.sparse && second.experiments.active?.id == left.sparse)
+        #expect(first.experiments.experiments.count == 4 && second.experiments.experiments.count == 4)
+        #expect(first.experiments.experiment(right.sparse)?.rated == 1)
+    }
+
+    @Test func staleCloudReadCannotReplaceANewObservation() throws {
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let ids = try ExperimentSamples.insert(in: device.container)
+        device.experiments.reload()
+        device.store.enableChangeTracking()
+        var incoming = try device.store.read()
+        let key = "ExperimentRecord/" + ids.sparse.uuidString
+        incoming[key] = nil
+        try device.experiments.record(.rating(5), id: ids.sparse, on: ExperimentSamples.second)
+        #expect(throws: CloudFailure.changed) { try device.store.apply(incoming, downloads: [:]) }
+        #expect(ExperimentSamples.open(device.container).active?.entry(on: ExperimentSamples.second)?.rating == 5)
+        #expect(try device.store.read()[key] != nil)
+        #expect(device.store.markDirty(entityNames: ["ExperimentDayRecord"]))
+    }
+
     @Test func observedStorePerformsIncrementalReadsOnlyForDirtyTables() async throws {
         let db = Database()
         let device = try Device(db)
@@ -712,5 +1569,281 @@ struct CloudSyncTests {
         device.context.insert(LocalTask(title: "Zweite Aufgabe"))
         await device.sync.sync()
         #expect(device.store.tableFetchCount == initialFetches + 1)
+        #expect(db.snapshot?.rows.keys.filter { $0.hasPrefix("LocalTask/") }.count == 2)
+
+        let links = EventLinkStore(context: device.context)
+        let task = TaskID(source: .local, rawValue: UUID().uuidString)
+        try #require(links.link(eventID: "event", to: task))
+        await device.sync.sync()
+        try #require(db.snapshot?.rows["EventTaskLink/event"] != nil)
+        try #require(links.unlink(eventID: "event"))
+        let beforeUnlink = device.store.tableFetchCount
+        await device.sync.sync()
+        #expect(device.store.tableFetchCount == beforeUnlink + 1)
+        #expect(db.snapshot?.rows["EventTaskLink/event"] == nil)
+        #expect(db.snapshot?.rows.keys.filter { $0.hasPrefix("LocalTask/") }.count == 2)
+    }
+}
+
+extension CloudSyncTests {
+    @Test func playbookEditsInSeparateContextsSyncByIDAndLegacySnapshotsPreserveLocalTemplates() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        first.sync.observe(first.context)
+        second.sync.observe(second.context)
+        let a = PlaybookStore(container: first.container)
+        let b = PlaybookStore(container: second.container)
+        first.context.insert(LocalTask(title: "Baseline"))
+        await first.sync.sync()
+        let legacy = try #require(db.snapshot)
+        #expect(legacy.playbooksVersion == nil)
+        let initial = PlaybookTemplate(title: "Initial", steps: [
+            PlaybookStep(title: "Prepare", offsetDays: -2, movesToPreviousWorkday: true, source: .github),
+            PlaybookStep(title: "Follow up", offsetDays: 3, source: .reminders)
+        ], holidays: [PlanDay(year: 2027, month: 12, day: 31), PlanDay(year: 2027, month: 1, day: 1)])
+        try a.save(initial)
+        await first.sync.sync()
+        let key = "PlaybookRecord/" + initial.id.uuidString
+        let firstRow = try #require(db.snapshot?.rows[key])
+        #expect(db.snapshot?.playbooksVersion == 1)
+        await second.sync.sync()
+        #expect(try b.templates() == [initial])
+        #expect(try second.store.read(forceFullRefresh: true)[key] == firstRow)
+
+        // Even with a checkpoint, missing support must not look like deletion of the last row.
+        db.snapshot = legacy
+        await first.sync.sync()
+        #expect(try a.templates() == [initial])
+        #expect(db.snapshot?.rows[key] == firstRow)
+        var edited = initial
+        edited.steps.reverse()
+        let independent = PlaybookTemplate(title: "Another", steps: [PlaybookStep(title: "Other")])
+        try a.save(edited, replacing: initial)
+        try b.save(independent)
+        let localBytes = try #require(try second.context.fetch(FetchDescriptor<PlaybookRecord>()).first { $0.id == independent.id }?.payload)
+        await first.sync.sync()
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(first.sync.failure == nil && second.sync.failure == nil)
+        #expect(try a.templates() == [independent, edited])
+        #expect(try b.templates() == [independent, edited])
+        #expect(try second.context.fetch(FetchDescriptor<PlaybookRecord>()).first { $0.id == independent.id }?.payload == localBytes)
+        let writes = db.writes
+        await second.sync.sync()
+        #expect(db.writes == writes)
+        try b.delete(edited)
+        try b.delete(independent)
+        await second.sync.sync()
+        await first.sync.sync()
+        #expect(try a.templates().isEmpty)
+        #expect(db.snapshot?.playbooksVersion == 1 && db.snapshot?.rows[key] == nil)
+    }
+
+    @Test func playbookConflictRedactsContentAndRequiresFreshReviewAfterDeletion() async throws {
+        let db = Database()
+        let first = try Device(db)
+        let second = try Device(db)
+        defer { first.cleanUp(); second.cleanUp() }
+        let a = PlaybookStore(container: first.container)
+        let b = PlaybookStore(container: second.container)
+        let initial = PlaybookTemplate(title: "Private title", steps: [PlaybookStep(title: "Private step", note: "Private note")])
+        try a.save(initial)
+        await first.sync.sync()
+        await second.sync.sync()
+        var here = initial
+        here.steps[0].offsetDays = -1
+        var there = initial
+        there.steps[0].offsetDays = 1
+        try a.save(here, replacing: initial)
+        try b.save(there, replacing: initial)
+        await first.sync.sync()
+        await second.sync.sync()
+        let original = try #require(second.sync.review)
+        let item = try #require(original.items.first)
+        #expect(item.category == "Playbook" && item.title == "Playbook")
+        #expect(item.localState == .modified && item.remoteState == .modified)
+        try a.delete(here)
+        await first.sync.sync()
+        await second.sync.sync(resolution: CloudResolution(review: original, choice: .remote))
+        #expect(second.sync.failure == .conflict)
+        #expect(try b.templates() == [there])
+        let current = try #require(second.sync.review)
+        #expect(current.items.first?.remoteState == .deleted)
+        await second.sync.sync(resolution: CloudResolution(review: current, choice: .local))
+        await first.sync.sync()
+        #expect(try a.templates() == [there])
+    }
+
+    @Test func invalidPlaybookRowsBlockPublicationAndNeverOverwriteLocalContent() async throws {
+        let db = Database()
+        let device = try Device(db)
+        defer { device.cleanUp() }
+        let store = PlaybookStore(container: device.container)
+        let original = PlaybookTemplate(title: "Original", steps: [PlaybookStep(title: "Step")])
+        try store.save(original)
+        await device.sync.sync()
+        let snapshot = try #require(db.snapshot)
+        let key = "PlaybookRecord/" + original.id.uuidString
+        let row = try #require(snapshot.rows[key])
+        var extra = try #require(try JSONSerialization.jsonObject(with: row) as? [String: Any])
+        extra["deviceOnly"] = "Synthetic marker"
+        let unexpected = try JSONSerialization.data(withJSONObject: extra, options: .sortedKeys)
+        let writes = db.writes
+        device.context.insert(LocalTask(title: "Separate change"))
+        for (invalidKey, bytes) in [("PlaybookRecord", row), ("PlaybookRecord/" + UUID().uuidString, row),
+                                    (key, Data([0])), (key, unexpected)] {
+            db.snapshot = snapshot
+            db.snapshot?.rows[invalidKey] = bytes
+            await device.sync.sync()
+            #expect(device.sync.failure == .invalidData && db.writes == writes)
+            #expect(try store.templates() == [original])
+        }
+        db.snapshot = snapshot
+        db.snapshot?.playbooksVersion = 2
+        await device.sync.sync()
+        #expect(device.sync.failure == .newerVersion && db.writes == writes)
+        db.snapshot = snapshot
+        device.context.insert(PlaybookRecord(id: UUID(), payload: Data([0])))
+        await device.sync.sync()
+        #expect(device.sync.failure == .invalidData && db.writes == writes)
+    }
+
+    @Test func staleCloudReadCannotDeleteAPlaybookSavedDuringDownload() throws {
+        let device = try Device(Database())
+        defer { device.cleanUp() }
+        let store = PlaybookStore(container: device.container)
+        let first = PlaybookTemplate(title: "First", steps: [PlaybookStep(title: "Step")])
+        let later = PlaybookTemplate(title: "Later", steps: [PlaybookStep(title: "Step")])
+        try store.save(first)
+        device.store.enableChangeTracking()
+        var incoming = try device.store.read()
+        incoming["PlaybookRecord/" + first.id.uuidString] = nil
+        try store.save(later)
+        #expect(throws: CloudFailure.changed) { try device.store.apply(incoming, downloads: [:]) }
+        #expect(try store.templates() == [first, later])
+    }
+}
+
+extension CloudSyncTests {
+    @Test func incompatibleCounterHeadPreservesCheckpointAndAssetsUntilUpgrade() async throws {
+        let db = Database()
+        let writer = try Device(db)
+        let reader = try Device(db)
+        defer { writer.cleanUp(); reader.cleanUp() }
+        writer.context.insert(LocalTask(title: "Retained task"))
+        await writer.sync.sync()
+        await reader.sync.sync()
+        try #require(reader.sync.failure == nil)
+        let checkpoint = reader.directory.appending(path: "checkpoint")
+        let bytes = try Data(contentsOf: checkpoint)
+        let local = try reader.store.read()
+        let root = CounterRow(.counter, label: "Example")
+        writer.context.insert(root.makeRecord())
+        await writer.sync.sync()
+        try #require(writer.sync.failure == nil)
+        var head = try #require(db.snapshot)
+        try #require(head.version == 6)
+        for version in 1...5 {
+            var mislabeled = head
+            mislabeled.version = version
+            let data = try PropertyListEncoder().encode(mislabeled)
+            #expect(throws: CloudFailure.newerVersion) { try CloudSnapshot.decode(data) }
+        }
+        // The rejected payload must not even request its referenced asset.
+        let asset = UUID()
+        let key = "NoteAttachmentRecord/" + asset.uuidString
+        head.files[key] = asset
+        head.rows[key] = Data([1])
+        db.files[asset] = Data([2])
+        db.snapshot = head
+        let attempts = db.publishAttempts
+        let operations = db.assetOperations
+        for ceiling in 1...5 {
+            db.readerCeiling = ceiling
+            await reader.sync.sync()
+            #expect(reader.sync.failure == .newerVersion)
+            #expect(try reader.store.read() == local)
+            #expect(try Data(contentsOf: checkpoint) == bytes)
+            #expect(db.snapshot == head && db.files == [asset: Data([2])])
+            #expect(db.publishAttempts == attempts && db.assetOperations == operations)
+        }
+    }
+
+    @Test func replacedStoreDefersBaselineResetAcrossRejectedHeadAndRestart() async throws {
+        let db = Database()
+        let writer = try Device(db)
+        let empty = try Device(db)
+        defer { writer.cleanUp(); empty.cleanUp() }
+        writer.context.insert(LocalTask(title: "Restore me"))
+        await writer.sync.sync()
+        let checkpoint = writer.directory.appending(path: "checkpoint")
+        let old = try Data(contentsOf: checkpoint)
+        writer.context.insert(CounterRow(.counter, label: "Example").makeRecord())
+        await writer.sync.sync()
+        try #require(db.snapshot?.version == 6)
+        try old.write(to: checkpoint)
+        let defaults = try #require(UserDefaults(suiteName: empty.suite))
+        db.readerCeiling = 1
+        let first = CloudSync(local: empty.store, database: db, defaults: defaults,
+                              checkpointURL: checkpoint, freshInstall: true)
+        await first.sync()
+        #expect(first.failure == .newerVersion)
+        #expect(try Data(contentsOf: checkpoint) == old)
+        db.readerCeiling = nil
+        let upgraded = CloudSync(local: empty.store, database: db, defaults: defaults,
+                                 checkpointURL: checkpoint, freshInstall: false)
+        await upgraded.sync()
+        #expect(upgraded.failure == nil)
+        #expect(try empty.context.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Restore me"])
+        #expect(try empty.context.fetchCount(FetchDescriptor<CounterRecord>()) == 1)
+    }
+
+    @Test func counterOfflineEventsMergeWithExistingDataAndResetNeedsReview() async throws {
+        let db = Database()
+        let a = try Device(db)
+        let b = try Device(db)
+        defer { a.cleanUp(); b.cleanUp() }
+        let root = CounterRow(.counter, label: "Steps", amount: "3")
+        a.context.insert(LocalTask(title: "Retained task"))
+        a.context.insert(root.makeRecord())
+        await a.sync.sync()
+        await b.sync.sync()
+        try #require(a.sync.failure == nil && b.sync.failure == nil)
+        let left = CounterRow(.tap, owner: root.id, amount: "3")
+        let right = CounterRow(.tap, owner: root.id, amount: "10")
+        db.offline = true
+        a.context.insert(left.makeRecord())
+        b.context.insert(right.makeRecord())
+        try a.context.save()
+        try b.context.save()
+        await a.sync.sync()
+        await b.sync.sync()
+        #expect(a.sync.failure == .unavailable && b.sync.failure == .unavailable)
+        db.offline = false
+        await b.sync.sync()
+        await a.sync.sync()
+        await b.sync.sync()
+        for device in [a, b] {
+            try #require(device.sync.failure == nil)
+            let rows = try device.context.fetch(FetchDescriptor<CounterRecord>()).map(CounterRow.init)
+            #expect(Set(rows.map(\.id)) == Set([root.id, left.id, right.id]))
+            #expect(CounterRow.sum(CounterRow.active(rows)) == "13")
+            #expect(try device.context.fetch(FetchDescriptor<LocalTask>()).map(\.title) == ["Retained task"])
+        }
+        a.context.insert(CounterRow(.reset, owner: root.id, amount: "0").makeRecord())
+        b.context.insert(CounterRow(.tap, owner: root.id, amount: "5").makeRecord())
+        await a.sync.sync()
+        try #require(a.sync.failure == nil)
+        let resetHead = db.snapshot
+        await b.sync.sync()
+        #expect(b.sync.failure == .conflict && db.snapshot == resetHead)
+        let review = try #require(b.sync.review)
+        await b.sync.sync(resolution: CloudResolution(review: review, choice: .remote))
+        #expect(b.sync.failure == nil)
+        let final = try b.context.fetch(FetchDescriptor<CounterRecord>()).map(CounterRow.init)
+        #expect(final.contains { $0.kind == .reset })
+        #expect(final.filter { $0.kind == .tap }.count == 2)
     }
 }

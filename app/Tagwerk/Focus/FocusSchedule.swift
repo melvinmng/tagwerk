@@ -39,10 +39,10 @@ final class FocusSchedule {
         loaded = (request, timeline)
     }
 
-    func rows(for request: Request?, blockEventID: String?, at date: Date) -> [FocusUpNextRow] {
-        guard let loaded, loaded.request == request else { return [] }
+    func upNext(for request: Request?, blockEventID: String?, at date: Date) -> FocusUpNext {
+        guard let loaded, loaded.request == request else { return .empty }
         let start = loaded.request.dayStart
-        return FocusUpNext.rows(timeline: loaded.timeline, blockEventID: blockEventID,
+        return FocusUpNext.make(timeline: loaded.timeline, blockEventID: blockEventID,
                                 nowMinutes: Int(date.timeIntervalSince(start) / 60), dayStart: start)
     }
 }

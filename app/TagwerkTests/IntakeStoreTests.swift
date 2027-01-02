@@ -33,13 +33,64 @@ struct IntakeStoreTests {
         #expect(store.estimatedAt(meal: lunch.id) == noon)
     }
 
+    @Test(arguments: [false, true])
+    func mealChangedOrDeletedInAnotherContextRejectsEdit(deleted: Bool) {
+        let original = meal()
+        store.addMeal(original, estimatedAt: noon)
+        let writer = IntakeStore(context: ModelContext(container))
+        var newer = original
+        newer.items[0].factor = 2
+        if deleted {
+            writer.delete(original.id, healthNotBefore: .distantPast)
+        } else {
+            #expect(writer.updateMeal(newer, original: original, estimatedAt: noon))
+        }
+        var draft = original
+        draft.title = "Porridge"
+        #expect(!store.updateMeal(draft, original: original, estimatedAt: noon))
+        let reader = IntakeStore(context: ModelContext(container))
+        #expect(reader.meals(on: today, calendar: calendar) == (deleted ? [] : [newer]))
+    }
+
+    @Test func mealEditChecksIdentityAndEstimateTimeBeforeChangingHealthState() {
+        let original = meal()
+        store.addMeal(original, estimatedAt: noon)
+        store.markSynced(original.id, version: 1)
+        var draft = original
+        draft.title = "Porridge"
+        #expect(!store.updateMeal(draft, original: original, estimatedAt: nil))
+        var other = original
+        other.items[0].id = UUID()
+        #expect(!store.updateMeal(draft, original: other, estimatedAt: noon))
+        draft.id = UUID()
+        #expect(!store.updateMeal(draft, original: original, estimatedAt: noon))
+        #expect(store.meals(on: today, calendar: calendar) == [original])
+        #expect(store.healthSynced(original.id))
+        #expect(store.estimatedAt(meal: original.id) == noon)
+    }
+
+    @Test func legacyMealWithoutItemIDsRemainsEditable() throws {
+        let record = MealRecord(meal(), estimatedAt: noon)
+        var items = try #require(JSONSerialization.jsonObject(with: record.itemsData) as? [[String: Any]])
+        items[0].removeValue(forKey: "id")
+        record.itemsData = try JSONSerialization.data(withJSONObject: items)
+        container.mainContext.insert(record)
+        try container.mainContext.save()
+        let original = record.value
+        var draft = original
+        draft.title = "Porridge"
+        #expect(store.updateMeal(draft, original: original, estimatedAt: noon))
+        #expect(store.meals(on: today, calendar: calendar) == [draft])
+    }
+
     @Test func update_bumpsVersion_marksUnsynced() {
         var lunch = meal()
         store.addMeal(lunch, estimatedAt: nil)
         store.markSynced(lunch.id, version: 1)
         #expect(store.unsyncedEntries().isEmpty)
+        let original = lunch
         lunch.title = "Porridge"
-        store.updateMeal(lunch, estimatedAt: nil)
+        #expect(store.updateMeal(lunch, original: original, estimatedAt: nil))
         let unsynced = store.unsyncedEntries()
         #expect(unsynced.count == 1)
         #expect(unsynced.first?.version == 2)
@@ -52,9 +103,10 @@ struct IntakeStoreTests {
     func mealFactor_survivesStorageAndScalesTotals(factor: Double) throws {
         var lunch = meal()
         store.addMeal(lunch, estimatedAt: noon)
+        let original = lunch
         lunch.items[0].factor = factor
         lunch.items[0].nutrients = NutrientValues(fiber: 16, sugar: 8, saturatedFat: 4)
-        store.updateMeal(lunch, estimatedAt: noon)
+        #expect(store.updateMeal(lunch, original: original, estimatedAt: noon))
 
         let reader = IntakeStore(context: ModelContext(container))
         let saved = try #require(reader.meals(on: today, calendar: calendar).first)
@@ -98,6 +150,26 @@ struct IntakeStoreTests {
         store.addWorkout(run)
         #expect(store.workouts(in: DateInterval(start: noon.addingTimeInterval(-60), duration: 3600)) == [run])
         #expect(store.latestWorkout() == run)
+    }
+
+    @Test(arguments: [false, true])
+    func drinkChangedOrDeletedInAnotherContextRejectsEdit(deleted: Bool) {
+        let original = DrinkValue(id: UUID(), date: noon, milliliters: 250)
+        store.addDrink(original)
+        let writer = IntakeStore(context: ModelContext(container))
+        var newer = original
+        newer.date = noon.addingTimeInterval(60)
+        if deleted {
+            writer.delete(original.id, healthNotBefore: .distantPast)
+        } else {
+            #expect(writer.updateDrink(newer, original: original) == .saved)
+        }
+        var draft = original
+        draft.milliliters = 500
+        #expect(store.updateDrink(draft, original: original) == .conflict)
+        let reader = IntakeStore(context: ModelContext(container))
+        #expect(reader.drinks(on: today, calendar: calendar) == (deleted ? [] : [newer]))
+        #expect(reader.unsyncedEntries().map(\.version) == (deleted ? [] : [2]))
     }
 
     @Test func drinksInInterval_returnsOnlyDrinksInside() {
@@ -234,14 +306,29 @@ struct HealthMirrorTests {
         #expect(undetermined.authorizationRequests == 0)
     }
 
-    @Test func update_sendsHigherVersion() async {
-        var entry = drink()
-        store.addDrink(entry)
+    @Test func drinkEditPreservesHealthStateUntilRetrySucceeds() async {
+        let original = drink()
+        store.addDrink(original)
         await mirror().sync()
-        entry.milliliters = 500
-        store.updateDrink(entry)
+        #expect(store.updateDrink(original, original: original) == .unchanged)
+        #expect(store.updateDrink(drink(500), original: original) == .conflict)
+        var draft = original
+        draft.milliliters = 500
+        draft.date = current.addingTimeInterval(-60)
+        let result = store.updateDrink(draft, original: original) { _ in
+            throw CocoaError(.fileWriteUnknown)
+        }
+        #expect(result == .failed)
+        #expect(store.healthSynced(original.id))
+        #expect(store.drinks(in: DateInterval(start: draft.date, duration: 120)) == [original])
+        await mirror().sync()
+        #expect(health.drinks.map(\.version) == [1])
+
+        #expect(store.updateDrink(draft, original: original) == .saved)
         await mirror().sync()
         #expect(health.drinks.map(\.version) == [1, 2])
+        #expect(health.drinks.last?.id == original.id)
+        #expect(health.drinks.last?.date == draft.date)
         #expect(health.drinks.last?.milliliters == 500)
     }
 

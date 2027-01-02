@@ -103,3 +103,9 @@ final class FriendSuggestionDismissal {
         self.start = start
     }
 }
+
+extension FriendContactRecord {
+    var editVersion: FriendContactVersion {
+        FriendContactVersion(id: id, friendID: friendID, dayKey: dayKey, kindRaw: kindRaw, note: note)
+    }
+}

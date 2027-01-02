@@ -109,17 +109,19 @@ extension PlanningModel {
         case .current:
             blocked = blockedMinutes(of: task.id, on: target)
         case .loaded:
-            if recurrenceRules[task.id] != nil {
-                let window = blockLookupWindow(of: task.id, on: target)
-                blocked = (recurringBlocks[task.id] ?? []).reduce(0) { total, block in
-                    window.contains(block.start) ? total + Int(block.duration / 60) : total
-                }
-            } else {
-                blocked = blockedMinutesByTask[task.id] ?? 0
-            }
+            blocked = loadedBlockedMinutes(of: task.id, on: target)
         }
         return blockMinutes(estimate: estimate, alreadyBlocked: blocked,
                             defaultMinutes: settings.defaultTaskMinutes, largestFreeSlot: slot)
+    }
+
+    /// Reuse the reload snapshot, counting only blocks for the occurrence being planned.
+    func loadedBlockedMinutes(of id: TaskID, on day: PlanDay) -> Int {
+        guard recurrenceRules[id] != nil else { return blockedMinutesByTask[id] ?? 0 }
+        let window = blockLookupWindow(of: id, on: day)
+        return (recurringBlocks[id] ?? []).reduce(0) { total, block in
+            window.contains(block.start) ? total + Int(block.duration / 60) : total
+        }
     }
 
     private func loadedEffort(of task: TaskItem, on day: PlanDay) -> Int? {
@@ -166,9 +168,7 @@ extension PlanningModel {
         }
     }
 
-    /// Minutes of the task's blocks that count as work on it for `day` (default: today): for recurring
-    /// reminders only the blocks of that day's occurrence (daily: that day, weekly: the six days before and
-    /// that day …), otherwise the last 60 days and the future.
+    /// Count work within the occurrence's session, or from 60 days before today for ordinary tasks.
     func blockedMinutes(of id: TaskID, on day: PlanDay? = nil) -> Int {
         let window = sessionWindow(of: id, on: day ?? today)
         return blockedMinutes(in: blocks.futureBlocks(for: id, after: window.lowerBound), window: window)
@@ -178,14 +178,19 @@ extension PlanningModel {
         events.filter { window.contains($0.start) }.reduce(0) { $0 + Int($1.end.timeIntervalSince($1.start) / 60) }
     }
 
-    /// The period whose blocks count for `day`: the occurrence of a recurring reminder (ending with `day`),
-    /// else from 60 days before today on without end.
+    /// A previous local occurrence closes its session even when completing it advanced the stored rule.
     func sessionWindow(of id: TaskID, on day: PlanDay) -> Range<Date> {
-        if let rule = recurrenceRules[id],
-           let start = TagwerkCore.sessionWindowStart(for: rule, today: day, calendar: calendar) {
-            return start.startDate(in: calendar)..<day.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        guard let rule = recurrenceRules[id],
+              var start = TagwerkCore.sessionWindowStart(for: rule, today: day, calendar: calendar) else {
+            return today.adding(days: -60, calendar: calendar).startDate(in: calendar)..<Date.distantFuture
         }
-        return today.adding(days: -60, calendar: calendar).startDate(in: calendar)..<Date.distantFuture
+        if let occurrenceStart = localSessionStarts[id]?[day] {
+            start = occurrenceStart
+        } else if let previous = previousLocalOccurrences[id], previous < day {
+            // Preparation on a day between occurrences also belongs to the new session.
+            start = max(start, previous.adding(days: 1, calendar: calendar))
+        }
+        return start.startDate(in: calendar)..<day.adding(days: 1, calendar: calendar).startDate(in: calendar)
     }
 
     /// The effort of a task on `day` (default: today): the day's recurring effort for recurring reminders
@@ -636,6 +641,19 @@ extension PlanningModel {
         return calendarStore.events(in: interval, calendarIDs: [draft.calendarID]).contains {
             $0.start == draft.start && $0.end == draft.end && $0.title == draft.title && !$0.isCancelled
         }
+    }
+
+    var importCalendars: [ListInfo] {
+        guard calendarStore.calendarAccessState == .fullAccess else { return [] }
+        return writableCalendars.filter(\.isWritable)
+    }
+
+    /// The preview can be stale. Keep both reads and the write on the main actor without a suspension point.
+    func importEvent(_ draft: EventDraft) async throws -> CalendarEvent? {
+        guard importCalendars.contains(where: { $0.id == draft.calendarID }), !containsCopy(draft) else { return nil }
+        let created = try calendarStore.createEvent(draft)
+        await reload()
+        return created
     }
 
     func createEvent(_ draft: EventDraft) async -> CalendarEvent? {

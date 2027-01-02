@@ -443,9 +443,56 @@ final class ShoppingModel {
         await reload()
     }
 
+    enum EditorError: Error {
+        case conflict
+    }
+
+    struct EditorSnapshot {
+        fileprivate let item: ShoppingItem
+        fileprivate let record: ReminderRecord?
+
+        func hasReminderChanges(name: String, quantity: String) -> Bool {
+            name != item.name || (!item.hasLongNotes && quantity != (item.quantity ?? ""))
+        }
+    }
+
+    /// Keep the full notes and original list even if a reload replaces the displayed records.
+    func editorSnapshot(for item: ShoppingItem) -> EditorSnapshot {
+        let records = item.isCompleted ? completedRecords : openRecords
+        return EditorSnapshot(item: item, record: records.first { $0.id == item.id })
+    }
+
+    private func currentRecord(for snapshot: EditorSnapshot) throws -> ReminderRecord {
+        let current = try shoppingRecord(snapshot.item.id)
+        guard let original = snapshot.record, original.listID == current.listID,
+              Self.item(current) == snapshot.item, original.notes == current.notes else {
+            throw EditorError.conflict
+        }
+        return current
+    }
+
+    func saveEdit(_ snapshot: EditorSnapshot, name: String, quantity: String, category: FieldChange<UUID?>) async throws {
+        var record = try currentRecord(for: snapshot)
+        let needsWrite = snapshot.hasReminderChanges(name: name, quantity: quantity)
+        if needsWrite {
+            record = try saveChanges(to: record, name: name, quantity: quantity)
+        }
+        // Use the returned title before reload can suspend or replace the list.
+        if case .set(let categoryID) = category {
+            categories.assign(nameKey: ShoppingName.key(record.title), to: categoryID, manual: true)
+            if !needsWrite { refreshSections() }
+        }
+        if needsWrite { await reload() }
+    }
+
     /// Renames the item and sets its quantity. The quantity is ignored when the notes hold more than one line.
     func update(id: String, name: String, quantity: String?) async throws {
-        var record = try shoppingRecord(id)
+        _ = try saveChanges(to: shoppingRecord(id), name: name, quantity: quantity)
+        await reload()
+    }
+
+    private func saveChanges(to original: ReminderRecord, name: String, quantity: String?) throws -> ReminderRecord {
+        var record = original
         // A quantity-only edit must preserve the full title of a manually named recipe ingredient.
         if name != record.title {
             let trimmedName = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ShoppingInputParser.maxNameLength))
@@ -455,8 +502,7 @@ final class ShoppingModel {
             let trimmedQuantity = quantity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             record.notes = trimmedQuantity.isEmpty ? nil : trimmedQuantity
         }
-        _ = try store.save(record, recurrence: .unchanged)
-        await reload()
+        return try store.save(record, recurrence: .unchanged)
     }
 
     // MARK: Renaming
@@ -576,11 +622,22 @@ final class ShoppingModel {
         return report
     }
 
-    func delete(id: String, undo: UndoCenter? = nil) async throws {
-        let item = try shoppingRecord(id)
-        try store.delete(id: id)
-        offerDeletionUndo([item], undo: undo)
+    func delete(_ snapshot: EditorSnapshot, undo: UndoCenter) async throws {
+        let current = try currentRecord(for: snapshot)
+        // Deletion also removes fields that are not editable in the sheet.
+        guard current == snapshot.record else { throw EditorError.conflict }
+        try deleteRecord(current, undo: undo)
         await reload()
+    }
+
+    func delete(id: String, undo: UndoCenter? = nil) async throws {
+        try deleteRecord(shoppingRecord(id), undo: undo)
+        await reload()
+    }
+
+    private func deleteRecord(_ item: ReminderRecord, undo: UndoCenter?) throws {
+        try store.delete(id: item.id)
+        offerDeletionUndo([item], undo: undo)
     }
 
     /// Keep a single offer for a whole action. Only records actually removed by this action belong to it.
@@ -658,34 +715,54 @@ final class ShoppingModel {
         return DeletionPlan(scope: scope, listID: listID, itemIDs: ids, completedCount: completed.count)
     }
 
+    /// Each confirmed ID contributes to exactly one outcome. Later additions are outside the plan.
+    struct DeletionReport: Equatable {
+        var deleted = 0
+        var skipped = 0
+        var failed = 0
+    }
+
     /// Immediate actions for callers without a confirmation dialog.
     @discardableResult
-    func removeAllCompleted(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
-        guard let listID = settings.shoppingListID else { return 0 }
+    func removeAllCompleted(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> DeletionReport {
+        guard let listID = settings.shoppingListID else { return DeletionReport() }
         if state != .ready { await reload() }
-        guard let plan = await prepareDeletion(.completed, in: listID) else { return 0 }
+        guard let plan = await prepareDeletion(.completed, in: listID) else { return DeletionReport() }
         return await remove(plan, undo: undo, didRestore: didRestore)
     }
 
     @discardableResult
-    func clearList(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
+    func clearList(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> DeletionReport {
         guard state == .ready, let listID = settings.shoppingListID,
-              let plan = await prepareDeletion(.entireList, in: listID) else { return 0 }
+              let plan = await prepareDeletion(.entireList, in: listID) else { return DeletionReport() }
         return await remove(plan, undo: undo, didRestore: didRestore)
     }
 
     @discardableResult
-    func remove(_ plan: DeletionPlan, undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
-        guard canDelete(in: plan.listID) else { return 0 }
+    func remove(_ plan: DeletionPlan, undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> DeletionReport {
+        guard canDelete(in: plan.listID) else { return DeletionReport(skipped: plan.count) }
         var deleted: [ReminderRecord] = []
+        var skipped = 0
+        var failed = 0
         for id in plan.itemIDs {
-            guard let fresh = try? shoppingRecord(id), fresh.id == id, fresh.listID == plan.listID,
-                  plan.scope == .entireList || fresh.isCompleted else { continue }
-            if (try? store.delete(id: id)) != nil { deleted.append(fresh) }
+            do {
+                let fresh = try shoppingRecord(id)
+                guard fresh.id == id, fresh.listID == plan.listID, plan.scope == .entireList || fresh.isCompleted else {
+                    skipped += 1
+                    continue
+                }
+                try store.delete(id: id)
+                deleted.append(fresh)
+            } catch TaskWriteError.notFound {
+                // A reminder may disappear between the fresh lookup and the delete.
+                skipped += 1
+            } catch {
+                failed += 1
+            }
         }
         offerDeletionUndo(deleted, undo: undo, didRestore: didRestore)
         await reload()
-        return deleted.count
+        return DeletionReport(deleted: deleted.count, skipped: skipped, failed: failed)
     }
 
     /// Remembers the category for the item's name; it then applies to every item of that name.

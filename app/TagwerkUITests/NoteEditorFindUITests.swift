@@ -1,7 +1,7 @@
 import XCTest
 
 /// Find runs in the note's own text editor. The first authentication enables protection, the next denies
-/// automatic unlocking, and the final one allows the user to reopen the note.
+/// the first manual unlock after relocking, and the final one allows the user to reopen the note.
 final class NoteEditorFindUITests: NoteLockUITestCase {
     override var authenticationAnswers: String { "succeed,fail,succeed" }
 
@@ -63,6 +63,12 @@ final class NoteEditorFindUITests: NoteLockUITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["lock.note"].fastWaitForExistence(timeout: Self.timeout))
         waitUntilGone(findField)
         XCTAssertFalse(app.textViews.firstMatch.exists)
+        // The editor never automatically reauthenticates after an explicit lock.
+        tapButton("lock.open")
+        waitUntilScreenIsStable()
+        XCTAssertTrue(app.descendants(matching: .any)["lock.note"].exists)
+        XCTAssertFalse(pageText(Self.giftPreview).exists)
+        XCTAssertFalse(findField.exists)
         tapButton("lock.open")
         XCTAssertTrue(pageText(Self.giftPreview).fastWaitForExistence(timeout: 3 * Self.timeout))
         tapButton("Mehr")

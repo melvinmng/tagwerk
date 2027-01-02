@@ -21,6 +21,13 @@ final class DayPlanner {
         var total: Int
         /// The placements that failed the check against fresh data (`code == "failedOnApply"`).
         var failed: [UnscheduledTask]
+
+        var announcement: String {
+            if applied > 0, applied == total { return DayPlanText.appliedAnnouncement }
+            let count = DayPlanText.appliedCount(applied: applied, total: total)
+            guard let first = failed.first else { return count }
+            return [count, first.title, first.reason].joined(separator: ", ")
+        }
     }
 
     /// The state of an applied plan on the day, read from the calendar as it is now.
@@ -87,30 +94,41 @@ final class DayPlanner {
         lastUndoNotice = nil
         notice = nil
         await planning.reload()
+        if day == planning.today { await planning.studyCandidates.refresh(in: planning) }
         guard let plan = planning.days.first(where: { $0.day == day }), planning.scope == .day, planning.anchor == day,
               !plan.isPast, !plan.capacity.isDayOff, plan.planInput != nil else {
             notice = DayPlanText.noBlocksHint
             return
         }
+        let study = planning.studyCandidates.inputs(for: day, planning: planning)
+        let studyKeys = Set(study.map(\.id))
         let previous = openBatch(on: day)
         var pinned: [PlanSuggestion] = []
         var rejected: [UnscheduledTask] = []
         if recompute, let previous {
-            pinned = previous.suggestions.filter { $0.kind == .block && $0.isMovedByUser }
+            pinned = previous.suggestions.filter {
+                $0.kind == .block && $0.isMovedByUser && (!$0.isStudyBlock || studyKeys.contains($0.taskKey))
+            }
             if pinned.contains(where: { planning.conflictsWithReservation($0) }) {
                 notice = PlanningModel.reservationConflict
                 return
             }
-            rejected = previous.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }
+            rejected = previous.unscheduled.filter {
+                $0.code == UnscheduledCode.rejectedByUser && !StudyBlockLink.matches($0.taskKey)
+            }
         }
         let excluded = Set(pinned.map(\.taskKey) + rejected.map(\.taskKey))
-        let keys = candidateKeys(in: plan).subtracting(excluded)
+        let keys = candidateKeys(in: plan).union(excluded)
         guard var request = makeRequest(plan: plan, keys: keys, pinned: pinned) else { return }
-        // A task whose blocks already hold its whole effort has nothing left to plan.
-        request.input.tasks.removeAll { $0.remainingMinutes == 0 }
+        // Keep the user's decisions fixed, but resolve their effort from the same snapshot as the other tasks.
+        let fixedTasks = extractFixedTasks(excluded, from: &request)
+        for index in rejected.indices {
+            let task = fixedTasks[rejected[index].taskKey]
+            rejected[index].adjustedRemainingMinutes = task?.remainingMinutes
+        }
         if excluded.contains(MovementRule.key(for: day)) { request.input.days[0].hasMovement = true }
         let waiting = planning.taskList.separateWaitingTasks(from: &request.input)
-        let extras = waiting.isEmpty ? Set<String>() : addUnassigned(to: &request, plan: plan, excluding: keys.union(excluded))
+        let extras = waiting.isEmpty ? Set<String>() : addUnassigned(to: &request, plan: plan, excluding: keys)
         runCount += 1
         let work = request
         let capacity = planning.localCapacity(plan)
@@ -141,7 +159,8 @@ final class DayPlanner {
         var titles = Dictionary(request.input.tasks.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         let tasks = Dictionary(request.input.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         guard let inputDay = request.input.days.first else { return }
-        guard inputDay.reservation == planning.experiments.buffer(on: day) else {
+        guard inputDay.reservation == planning.experiments.buffer(on: day),
+              study == planning.studyCandidates.inputs(for: day, planning: planning) else {
             notice = String(localized: "Die freie Zeit hat sich geändert. Bitte plane den Tag erneut.")
             return
         }
@@ -150,22 +169,33 @@ final class DayPlanner {
             var kept = suggestion
             kept.dependsOn = nil
             kept.previousPosition = nil
+            let adjusted = fixedTasks[suggestion.taskKey]?.expectedMinutes
+            if kept.adjustedTotalMinutes != nil || adjusted != nil {
+                kept.placementReason = kept.placementReason ?? kept.reason
+                kept.adjustedTotalMinutes = adjusted
+                kept.reason = DayPlanText.manualBlockReason(adjusted: adjusted != nil)
+            }
             return kept
         }
         for placement in proposal.placements {
+            let task = tasks[placement.taskKey]
+            let reason = DayPlanText.reason(for: placement, endMinutes: inputDay.wallMinutes(forElapsed: placement.end),
+                                            deadlineMinutes: task.flatMap(Self.deadlineMinutes),
+                                            recoveryMinutes: request.rules.recoveryMinutes, calendar: planning.calendar,
+                                            movement: request.rules.movement)
             suggestions.append(PlanSuggestion(
                 id: UUID(), kind: .block, taskKey: placement.taskKey, title: titles[placement.taskKey] ?? placement.taskKey, day: day,
                 startMinutes: inputDay.wallMinutes(forElapsed: placement.start), minutes: placement.minutes,
-                reason: DayPlanText.reason(for: placement, endMinutes: inputDay.wallMinutes(forElapsed: placement.end),
-                                           deadlineMinutes: tasks[placement.taskKey].flatMap(Self.deadlineMinutes),
-                                           recoveryMinutes: request.rules.recoveryMinutes, calendar: planning.calendar,
-                                           movement: request.rules.movement),
-                reasonCode: placement.reason.rawValue, load: placement.load))
+                reason: DayPlanText.explainEffort(reason, adjusted: task?.expectedMinutes != nil),
+                reasonCode: placement.reason.rawValue, load: placement.load, adjustedTotalMinutes: task?.expectedMinutes,
+                placementReason: task?.expectedMinutes == nil ? nil : reason))
         }
         suggestions.sort { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }
-        let leftOver = proposal.leftOver.map {
-            UnscheduledTask(taskKey: $0.taskKey, title: titles[$0.taskKey] ?? $0.taskKey, reason: DayPlanText.leftOver($0.reason),
-                            code: $0.reason.code)
+        let leftOver = proposal.leftOver.map { entry in
+            let task = tasks[entry.taskKey]
+            let reason = DayPlanText.explainEffort(DayPlanText.leftOver(entry.reason), adjusted: task?.expectedMinutes != nil)
+            return UnscheduledTask(taskKey: entry.taskKey, title: titles[entry.taskKey] ?? entry.taskKey, reason: reason,
+                                   code: entry.reason.code, adjustedRemainingMinutes: task?.remainingMinutes)
         }
         var batch = SuggestionBatch(id: UUID(), scope: .day, days: [day], createdAt: planning.now(), suggestions: suggestions,
                                     unscheduled: rejected + leftOver, risks: [], estimates: [:], origin: .rules,
@@ -175,7 +205,7 @@ final class DayPlanner {
             batch.warnings = warnings(of: batch, request: all, inheriting: proposal.warnings)
         }
         batch.waitingKeys = waiting
-        batch.basis = signature(of: plan, request: request)
+        batch.basis = signature(of: plan, request: request, fixedTasks: fixedTasks)
         store.replace(with: batch)
         if !proposal.placements.isEmpty { outcome = .dayGenerated }
         await planning.reload()
@@ -183,6 +213,13 @@ final class DayPlanner {
     }
 
     // MARK: The request
+
+    /// Both proposal and staleness checks need the same separation of manual decisions and open work.
+    private func extractFixedTasks(_ keys: Set<String>, from request: inout DayPlanRequest) -> [String: PlanInputTask] {
+        let fixed = request.input.tasks.filter { keys.contains($0.id) }
+        request.input.tasks.removeAll { keys.contains($0.id) || $0.remainingMinutes == 0 }
+        return Dictionary(fixed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
 
     /// Once a task has a block on this day, the rule-based planner keeps it as fixed work.
     private func candidateKeys(in plan: DayPlan) -> Set<String> {
@@ -192,7 +229,8 @@ final class DayPlanner {
         let planned = plan.blocks.compactMap { event in
             (plan.links[event.id] ?? event.url.flatMap(TaskLinkURL.parse))?.key
         }
-        return Set(candidates.map { $0.id.key }).subtracting(planned)
+        let study = planning.studyCandidates.inputs(for: plan.day, planning: planning)
+        return Set(candidates.map { $0.id.key }).subtracting(planned).union(study.map(\.id))
     }
 
     /// Reuse the bounded candidate selection, with no lookahead or access to tasks assigned elsewhere.
@@ -205,7 +243,7 @@ final class DayPlanner {
         }.map { $0.id.key }).subtracting(keys).subtracting(elsewhere)
         guard !available.isEmpty else { return [] }
         let excluded = Set(planning.taskList.items.filter { !available.contains($0.id.key) }.map(\.id))
-        let input = planner.makeInput(scope: .day, only: nil, excluding: excluded)
+        let input = planner.makeInput(scope: .day, only: nil, excluding: excluded, forRulePlanner: true)
         let extras = input.tasks.filter { available.contains($0.id) && $0.plannedDay == nil && $0.remainingMinutes != 0 }
         request.input.tasks += extras
         for task in extras { request.loads.taskLoads[task.id] = task.ratedLoad?.level }
@@ -216,9 +254,10 @@ final class DayPlanner {
     private func makeRequest(plan: DayPlan, keys: Set<String>, pinned: [PlanSuggestion]) -> DayPlanRequest? {
         guard plan.planInput != nil else { return nil }
         let ids = Set(keys.compactMap { TaskID(key: $0) })
-        var input = planner.makeInput(scope: .day, only: ids)
+        var input = planner.makeInput(scope: .day, only: ids, forRulePlanner: true)
         guard !input.days.isEmpty else { return nil }
         input.days[0] = planning.localPlanningInput(input.days[0])
+        input.tasks += planning.studyCandidates.inputs(for: plan.day, planning: planning).filter { keys.contains($0.id) }
         let rules = settings.dayPlannerRules
         let ratings = settings.dayPlannerSettings
         let relevant = ids.union(plan.blocks.compactMap { plan.links[$0.id] })
@@ -283,7 +322,7 @@ final class DayPlanner {
     }
 
     /// The warnings of `batch` after a change of its suggestions; the batch itself is not stored here.
-    private func refreshedWarnings(of batch: SuggestionBatch) -> [DayPlanWarning] {
+    func refreshedWarnings(of batch: SuggestionBatch) -> [DayPlanWarning] {
         guard let day = batch.days.first, let plan = planning.days.first(where: { $0.day == day }),
               let request = makeRequest(plan: plan, keys: Set(batch.taskKeys), pinned: []) else { return batch.warnings }
         return warnings(of: batch, request: request, inheriting: [])
@@ -293,7 +332,7 @@ final class DayPlanner {
 
     /// A text that changes when something the proposal was computed from changes: hours, lunch, events, blocks, the open tasks
     /// of the day with their effort and demand, and the rules.
-    private func signature(of plan: DayPlan, request: DayPlanRequest) -> String {
+    private func signature(of plan: DayPlan, request: DayPlanRequest, fixedTasks: [String: PlanInputTask]) -> String {
         guard let day = plan.planInput else { return "" }
         var parts: [String] = []
         parts.append("hours:\(day.hours.map { "\($0.startMinutes)-\($0.endMinutes)" } ?? "off")")
@@ -307,9 +346,13 @@ final class DayPlanner {
             let load = request.loads.taskLoads[task.id]?.rawValue ?? "-"
             let due = Self.deadlineSignature(task.due)
             let anchor = Self.deadlineSignature(task.anchor)
-            return "\(task.id)=\(effort)/\(priority)/\(load)/\(due)/\(anchor)"
+            let history = task.expectedMinutes.map { "/history=\($0)" } ?? ""
+            return "\(task.id)=\(effort)/\(priority)/\(load)/\(due)/\(anchor)\(history)"
         }
         parts.append("tasks:" + tasks.joined(separator: ","))
+        for task in fixedTasks.values.sorted(by: { $0.id.utf8.lexicographicallyPrecedes($1.id.utf8) }) {
+            parts.append("fixed:\(task.id)=\(task.expectedMinutes ?? -1)/\(task.remainingMinutes ?? -1)")
+        }
         let rules = request.rules
         let movement = rules.movement
         parts.append("movement:\(movement.isEnabled)/\(movement.durationMinutes)/\(movement.windowStartMinutes)/\(movement.windowEndMinutes)/\(movement.weekdays.sorted())/\(day.hasMovement)")
@@ -329,18 +372,17 @@ final class DayPlanner {
 
     /// The signature of the day as it is now, for the keys of `batch`. `nil` when the day is not shown.
     private func currentSignature(of batch: SuggestionBatch) -> String? {
-        guard let day = batch.days.first, let plan = planning.days.first(where: { $0.day == day }),
-              var request = makeRequest(plan: plan, keys: candidateKeys(in: plan), pinned: []) else { return nil }
-        request.input.tasks.removeAll { $0.remainingMinutes == 0 }
-        // The batch was computed without the fixed suggestions and rejected tasks; compare like with like.
+        guard let day = batch.days.first, let plan = planning.days.first(where: { $0.day == day }) else { return nil }
         let excluded = Set(batch.suggestions.filter(\.isMovedByUser).map(\.taskKey)
                            + batch.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }.map(\.taskKey))
-        request.input.tasks.removeAll { excluded.contains($0.id) }
+        let keys = candidateKeys(in: plan).union(excluded)
+        guard var request = makeRequest(plan: plan, keys: keys, pinned: []) else { return nil }
+        let fixedTasks = extractFixedTasks(excluded, from: &request)
         let waiting = planning.taskList.separateWaitingTasks(from: &request.input)
         if !waiting.isEmpty {
-            _ = addUnassigned(to: &request, plan: plan, excluding: candidateKeys(in: plan).union(excluded))
+            _ = addUnassigned(to: &request, plan: plan, excluding: keys)
         }
-        return signature(of: plan, request: request)
+        return signature(of: plan, request: request, fixedTasks: fixedTasks)
     }
 
     /// Whether the data changed since the proposal. A stale preview stays as it is; this only shows the hint and the button
@@ -372,10 +414,17 @@ final class DayPlanner {
         guard var batch = store.batches().first(where: { $0.origin == .rules && $0.suggestions.contains { $0.id == suggestion.id } })
         else { return }
         AppTelemetry.client.record(.proposalDiscarded)
+        if suggestion.isStudyBlock { planning.studyCandidates.remove(suggestion.taskKey) }
         batch.suggestions.removeAll { $0.id == suggestion.id }
         if !batch.unscheduled.contains(where: { $0.taskKey == suggestion.taskKey }) {
+            let task = planning.taskList.items.first { $0.id.key == suggestion.taskKey }
+            let total = suggestion.adjustedTotalMinutes ?? task.flatMap { planning.effortMinutes(of: $0, on: suggestion.day) }
+            let remaining = suggestion.taskID.flatMap { id in
+                total.map { max(0, $0 - planning.loadedBlockedMinutes(of: id, on: suggestion.day)) }
+            }
             batch.unscheduled.append(UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
-                                                     reason: DayPlanText.rejectedByUserReason, code: UnscheduledCode.rejectedByUser))
+                                                     reason: DayPlanText.rejectedByUserReason, code: UnscheduledCode.rejectedByUser,
+                                                     adjustedRemainingMinutes: remaining))
         }
         batch.revisionUndo = nil
         batch.warnings = refreshedWarnings(of: batch)
@@ -387,7 +436,10 @@ final class DayPlanner {
     func discard(day: PlanDay) async {
         let batches = store.batches().filter { $0.origin == .rules && $0.days.contains(day) }
         if batches.contains(where: { !$0.suggestions.isEmpty }) { AppTelemetry.client.record(.proposalDiscarded) }
-        for batch in batches { store.remove(batch.id) }
+        for batch in batches {
+            for key in batch.taskKeys where StudyBlockLink.matches(key) { planning.studyCandidates.remove(key) }
+            store.remove(batch.id)
+        }
         lastApply = nil
         await planning.reload()
     }
@@ -434,47 +486,33 @@ final class DayPlanner {
     /// "Anwenden": every placement of the preview is checked against fresh data and then written; what no longer fits is not
     /// written and is named in the result. The undo state is stored.
     @discardableResult
-    func apply(day: PlanDay) async -> ApplyOutcome? {
-        await planning.reload()
-        guard let batch = openBatch(on: day) else { return nil }
-        let blocks = batch.suggestions.filter { $0.kind == .block }
-        let before = previousAssignments(for: blocks)
-        await planner.acceptAll(scope: .day)
-        let created = planner.lastAcceptAll?.createdBlocks ?? []
-        planner.clearAcceptUndo()
-        return await finishApply(day: day, batch: batch, attempted: blocks, created: created, before: before)
+    func apply(day: PlanDay, confirmed: SuggestionBatch? = nil) async -> ApplyOutcome? {
+        guard let batch = confirmed ?? openBatch(on: day), batch.days == [day] else { return nil }
+        let blocks = batch.suggestions.filter { $0.kind == .block && $0.day == day }
+        return await apply(blocks, in: batch, on: day)
     }
 
     /// ✓ on one placement.
     @discardableResult
     func accept(_ suggestion: PlanSuggestion) async -> ApplyOutcome? {
-        await planning.reload()
-        guard let batch = store.batches().first(where: { $0.origin == .rules && $0.suggestions.contains { $0.id == suggestion.id } }),
-              let day = batch.days.first else { return nil }
-        let before = previousAssignments(for: [suggestion])
-        await planner.accept(suggestion)
-        let created = planner.lastAcceptAll?.createdBlocks ?? []
-        planner.clearAcceptUndo()
-        return await finishApply(day: day, batch: batch, attempted: [suggestion], created: created, before: before)
-    }
-
-    private func previousAssignments(for suggestions: [PlanSuggestion]) -> [AppliedDayPlan.Assignment] {
-        suggestions.compactMap { suggestion in
-            suggestion.taskID.map { AppliedDayPlan.Assignment(taskKey: suggestion.taskKey, day: planning.planStore.assignment(for: $0)) }
+        let day = suggestion.fromDay ?? suggestion.day
+        guard let batch = openBatch(on: day), batch.suggestions.contains(suggestion) else { return nil }
+        if suggestion.kind == .move {
+            // Moving to another day is a separate, explicitly confirmed action with its own undo.
+            await planner.accept(suggestion)
+            return nil
         }
+        return await apply([suggestion], in: batch, on: day)
     }
 
-    private func finishApply(day: PlanDay, batch: SuggestionBatch, attempted: [PlanSuggestion], created: [CalendarEvent],
-                             before: [AppliedDayPlan.Assignment]) async -> ApplyOutcome {
-        let current = store.batches().first { $0.id == batch.id }
-        let createdKeys = Set(created.compactMap { appliedKey(for: $0) })
-        var failed: [UnscheduledTask] = []
-        for suggestion in attempted where !createdKeys.contains(suggestion.taskKey) {
-            // A write error leaves the suggestion in the batch for another try; a failed check moved it to "nicht eingeplant".
-            if current?.suggestions.contains(where: { $0.id == suggestion.id }) == true { continue }
-            let detail = current?.unscheduled.first { $0.taskKey == suggestion.taskKey }?.reason ?? ""
-            failed.append(UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
-                                          reason: DayPlanText.failedOnApplyReason(detail), code: UnscheduledCode.failedOnApply))
+    private func apply(_ attempted: [PlanSuggestion], in batch: SuggestionBatch, on day: PlanDay) async -> ApplyOutcome? {
+        guard let result = await planner.acceptRuleBlocks(attempted, in: batch) else { return nil }
+        let created = result.undo.createdBlocks
+        let failed = attempted.compactMap { suggestion -> UnscheduledTask? in
+            guard var entry = result.failures[suggestion.id] else { return nil }
+            entry.reason = DayPlanText.failedOnApplyReason(entry.reason)
+            entry.code = UnscheduledCode.failedOnApply
+            return entry
         }
         if !created.isEmpty {
             // Blocks of the same preview add up (one by one with ✓ or all at once); another preview starts a new plan.
@@ -483,10 +521,11 @@ final class DayPlanner {
             for event in created {
                 guard let key = appliedKey(for: event) else { continue }
                 plan.blocks.append(AppliedDayPlan.Block(taskKey: key, eventID: event.id, start: event.start,
-                                                        minutes: Int(event.end.timeIntervalSince(event.start) / 60)))
+                                                        minutes: Int(event.end.timeIntervalSince(event.start) / 60),
+                                                        revision: AppliedDayPlan.Block.revision(of: event)))
             }
-            for assignment in before where !plan.previousAssignments.contains(where: { $0.taskKey == assignment.taskKey }) {
-                plan.previousAssignments.append(assignment)
+            for (id, previous) in result.undo.assignments where !plan.previousAssignments.contains(where: { $0.taskKey == id.key }) {
+                plan.previousAssignments.append(AppliedDayPlan.Assignment(taskKey: id.key, day: previous))
             }
             planning.appliedPlans.save(plan)
         }
@@ -528,25 +567,24 @@ final class DayPlanner {
     }
 
     private func appliedKey(for event: CalendarEvent) -> String? {
+        if let key = StudyBlock.key(of: event) { return key }
         if MovementRule.isMovementURL(event.url) { return event.url?.absoluteString }
         return event.url.flatMap(TaskLinkURL.parse)?.key
     }
 
     private func state(of block: AppliedDayPlan.Block, in plan: DayPlan) -> BlockState {
-        let events = block.taskKey == MovementRule.key(for: plan.day) ? plan.events : plan.blocks
+        let standalone = block.taskKey == MovementRule.key(for: plan.day) || StudyBlockLink.matches(block.taskKey)
+        let events = standalone ? plan.events : plan.blocks
         let mine = events.filter { event in
             (plan.links[event.id]?.key ?? appliedKey(for: event)) == block.taskKey
         }
-        func matchesTime(_ event: CalendarEvent) -> Bool {
-            abs(event.start.timeIntervalSince(block.start)) < 1 && abs(event.end.timeIntervalSince(block.end)) < 1
-        }
         if let original = mine.first(where: { $0.id == block.eventID }) {
-            return matchesTime(original) ? .unchanged(original) : .changed
+            return block.isUnedited(original) ? .unchanged(original) : .changed
         }
         // The original can still exist outside this day, or have been moved to another calendar or relinked.
         if planning.event(id: block.eventID) != nil { return .changed }
-        // Calendar identifiers can change during sync. Use the original task and time when the match is unique.
-        let matches = mine.filter(matchesTime)
+        // Calendar identifiers can change during sync. Require a unique match of both content and time.
+        let matches = mine.filter(block.isUnedited)
         if matches.count == 1, let match = matches.first { return .unchanged(match) }
         return mine.isEmpty ? .gone : .changed
     }

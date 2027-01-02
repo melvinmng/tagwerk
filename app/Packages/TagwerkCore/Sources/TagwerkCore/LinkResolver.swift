@@ -23,51 +23,68 @@ public struct ResolvedLink: Sendable, Hashable {
 /// Links calendar events to tasks in the order of design §6.4: URL field, manual link, then an
 /// unambiguous `#<number>` of a GitHub issue or an exactly matching reminder/local title.
 public func resolveLinks(events: [CalendarEvent], tasks: [TaskItem], manual: [String: TaskID]) -> [ResolvedLink] {
-    var issuesByNumber: [Int: [TaskID]] = [:]
-    var jiraKeys: [String: [TaskID]] = [:]
-    var titles: [String: [TaskID]] = [:]
-    for task in tasks {
-        if task.id.source == .github, let number = issueNumber(task) {
-            issuesByNumber[number, default: []].append(task.id)
-        } else if let key = task.jiraKey {
-            jiraKeys[key.uppercased(), default: []].append(task.id)
-        } else if !task.id.source.isRemote {
-            titles[normalizedTitle(task.title), default: []].append(task.id)
-        }
-    }
+    let index = EventTaskIndex(tasks)
     return events.compactMap { event in
-        guard !MovementRule.isMovementURL(event.url) else { return nil }
+        guard !MovementRule.isMovementURL(event.url), !StudyBlockLink.matches(event.url?.absoluteString ?? "") else { return nil }
         if let url = event.url, let id = TaskLinkURL.parse(url) {
             return ResolvedLink(eventID: event.id, taskID: id, origin: .url)
         }
         if let id = manual[event.id] {
             return ResolvedLink(eventID: event.id, taskID: id, origin: .manual)
         }
-        if let number = referencedIssueNumber(in: event.title), let matches = issuesByNumber[number], matches.count == 1 {
-            return ResolvedLink(eventID: event.id, taskID: matches[0], origin: .automatic)
-        }
-        if let matches = titles[normalizedTitle(event.title)], matches.count == 1 {
-            return ResolvedLink(eventID: event.id, taskID: matches[0], origin: .automatic)
-        }
-        if !jiraKeys.isEmpty {
-            let tokens = event.title.uppercased().split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "_" }
-            let matches = Set(tokens.flatMap { jiraKeys[String($0)] ?? [] })
-            if matches.count == 1, let match = matches.first {
-                return ResolvedLink(eventID: event.id, taskID: match, origin: .automatic)
-            }
-        }
-        return nil
+        guard let id = index.match(event.title) else { return nil }
+        return ResolvedLink(eventID: event.id, taskID: id, origin: .automatic)
     }
 }
 
-private func issueNumber(_ task: TaskItem) -> Int? {
-    task.url.flatMap { Int($0.lastPathComponent) }
-}
+/// The event sheet and the meeting briefing must agree before exposing a task action.
+struct EventTaskIndex {
+    private var issues: [String: [(id: TaskID, repository: String?)]] = [:]
+    private var jira: [String: Set<TaskID>] = [:]
+    private var titles: [String: Set<TaskID>] = [:]
 
-/// The number after the first "#" that is followed by digits.
-private func referencedIssueNumber(in title: String) -> Int? {
-    guard let range = title.range(of: #"#(\d+)"#, options: .regularExpression) else { return nil }
-    return Int(title[range].dropFirst())
+    init(_ tasks: [TaskItem]) {
+        for task in tasks {
+            switch task.id.source {
+            case .github:
+                guard let url = task.url else { continue }
+                let path = url.path.split(separator: "/").suffix(4)
+                let route = path.dropLast().last
+                let repository = path.count == 4 && (route == "issues" || route == "pull")
+                    ? path.prefix(2).joined(separator: "/").lowercased() : nil
+                issues[url.lastPathComponent, default: []].append((task.id, repository))
+            case .jira:
+                if let key = task.jiraKey { jira[key.uppercased(), default: []].insert(task.id) }
+            case .local, .reminders:
+                titles[normalizedTitle(task.title), default: []].insert(task.id)
+            }
+        }
+    }
+
+    func match(_ title: String) -> TaskID? {
+        let subject = normalizedTitle(title)
+        guard !subject.isEmpty else { return nil }
+        var matches = titles[subject] ?? []
+        if title.contains("#") {
+            let references = title.matches(of: /(?:([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+))?#([0-9]+)/)
+            let numbers = Set(references.map { String($0.2) })
+            let repositories = Set(references.compactMap { $0.1?.lowercased() })
+            guard numbers.count <= 1, repositories.count <= 1 else { return nil }
+            if let number = numbers.first {
+                let repository = repositories.first
+                for issue in issues[number] ?? [] where repository == nil || repository == issue.repository {
+                    matches.insert(issue.id)
+                }
+            }
+        }
+        if !jira.isEmpty {
+            let tokens = title.uppercased().split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "_" }
+            for token in tokens {
+                if let ids = jira[String(token)] { matches.formUnion(ids) }
+            }
+        }
+        return matches.count == 1 ? matches.first : nil
+    }
 }
 
 func normalizedTitle(_ title: String) -> String {

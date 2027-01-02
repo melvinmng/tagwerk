@@ -13,6 +13,7 @@ struct BibleReadingPlanSheet: View {
     let onSaved: (UUID) -> Void
 
     @State private var model: BibleReadingPlanSetupModel?
+    @State private var saveFailed = false
     @State private var isPickingBook = false
 
     var body: some View {
@@ -32,6 +33,9 @@ struct BibleReadingPlanSheet: View {
             }
             .onAppear { if model == nil { model = makeModel() } }
         }
+        .alert("Speichern fehlgeschlagen. Bitte erneut versuchen.", isPresented: $saveFailed) {
+            Button("OK", role: .cancel) {}
+        }
         .formSheetPresentation(requiresFullHeight: true)
     }
 
@@ -46,7 +50,11 @@ struct BibleReadingPlanSheet: View {
     }
 
     private func save() {
-        guard let id = model?.save() else { return }
+        guard let model, model.canSave else { return }
+        guard let id = model.save() else {
+            saveFailed = true
+            return
+        }
         dismiss()
         onSaved(id)
     }

@@ -68,27 +68,53 @@ struct GitHubInboxMenu: View {
     var claim: (() -> Void)?
     var assign: (() -> Void)?
     var plan: (() -> Void)?
+    var viewer: String?
+    var showsOpen = true
 
     var body: some View {
-        Button("Issue öffnen", systemImage: "doc.text") { edit(InboxEdit(item: issue)) }
+        if showsOpen {
+            Button("Issue öffnen", systemImage: "doc.text") { edit(InboxEdit(item: issue)) }
+        }
         if !readOnly {
             if issue.editableFields.contains(.assignees) {
-                if let claim { Button("Mir zuweisen", systemImage: "person.badge.plus", action: claim) }
+                if let claim {
+                    Button("Mir zuweisen", systemImage: "person.badge.plus", action: claim)
+                } else if let viewer, !AssigneeRules.contains(issue.assignees, viewer) {
+                    Button("Mir zuweisen", systemImage: "person.badge.plus") {
+                        edit(InboxEdit(item: issue, intent: .claim))
+                    }
+                }
                 Button("Zuweisen", systemImage: "person.2") {
                     if let assign { assign() }
                     else { edit(InboxEdit(item: issue, intent: .people)) }
                 }
             }
             if let plan { Button("Persönlich planen", systemImage: "calendar.badge.plus", action: plan) }
-            ForEach(issue.statuses, id: \.subContainerID) { status in
-                if status.isWritable, !GitHubMapping.isDone(status.current),
-                   let option = status.options.first(where: { GitHubMapping.isDone($0) }) {
+            ForEach(TaskContextMenu.statusRows(of: issue), id: \.subContainerID) { status in
+                Menu(status.subContainerName) {
+                    ForEach(status.options, id: \.self) { option in
+                        Button {
+                            edit(InboxEdit(item: issue, intent: .projectStatus(project: status.subContainerID, option: option)))
+                        } label: {
+                            if option == status.current { Label(option, systemImage: "checkmark") }
+                            else { Text(option) }
+                        }
+                        .disabled(option == status.current || !issue.allowsGitHubStatus(option, in: status.subContainerID))
+                    }
+                }
+                if !GitHubMapping.isDone(status.current),
+                   let option = status.options.first(where: { GitHubMapping.isDone($0) }),
+                   issue.allowsGitHubStatus(option, in: status.subContainerID) {
                     Button("Erledigt in \(status.subContainerName)", systemImage: "checkmark") {
-                        edit(InboxEdit(item: issue, intent: .done(project: status.subContainerID, option: option)))
+                        edit(InboxEdit(item: issue, intent: .projectStatus(project: status.subContainerID, option: option)))
                     }
                 }
             }
-            if issue.canToggleCompletion {
+            if issue.canToggleCompletion && issue.isCompleted {
+                Button("Wieder öffnen", systemImage: "arrow.uturn.backward") {
+                    edit(InboxEdit(item: issue, intent: .reopen))
+                }
+            } else if issue.canToggleCompletion {
                 Button("Als erledigt schließen", systemImage: "checkmark.circle") {
                     edit(InboxEdit(item: issue, intent: .close(.completed)))
                 }
@@ -185,6 +211,7 @@ struct GitHubInboxView: View {
                                 edit: { editing = $0 }, claim: { claim(issue) }, assign: { selected = issue }
                             )
                         )
+                        .groupedListRow()
                     }
                 } header: {
                     Text(verbatim: group.id).textCase(nil).foregroundStyle(.secondaryText)
@@ -203,7 +230,8 @@ struct GitHubInboxView: View {
         .alert("Zuweisung fehlgeschlagen", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") {}
         } message: { Text(verbatim: failure ?? "") }
-        .refreshable { await list.reload(only: [.github]) }
+        .task { await list.refreshForNavigation(only: [.github]) }
+        .refreshable { await list.refreshForNavigation(only: [.github], manual: true) }
     }
 
     private func claim(_ issue: TaskItem) {

@@ -9,6 +9,7 @@ struct PlanView: View {
     let onOpenEvent: (CalendarEvent) -> Void
     let onShowTask: (TaskID) -> Void
     let onEditRecurring: (RecurringItem, PlanDay) -> Void
+    @State private var gitHubEdit: InboxEdit?
     @State private var deleting: TaskItem?
     @State private var planningDateFor: TaskItem?
     @State private var dueDateFor: TaskItem?
@@ -153,9 +154,20 @@ struct PlanView: View {
             .background(Color(.systemGroupedBackground))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
             .safeAreaInset(edge: .top, spacing: 0) {
-                PlanControlRow(model: model, width: windowWidth)
-                    .background(Color(.systemBackground))
-                    .overlay(alignment: .bottom) { Divider() }
+                VStack(spacing: 0) {
+                    if environment.routines.weekToResume != nil {
+                        Button { environment.routines.resumeWeek() } label: {
+                            Label("Zurück zur Wochenplanung", systemImage: "arrow.uturn.backward")
+                                .font(.subheadline.weight(.semibold))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .accessibilityIdentifier(AccessibilityID.WeekPlanning.resume)
+                    }
+                    PlanControlRow(model: model, width: windowWidth)
+                }
+                .background(Color(.systemBackground))
+                .overlay(alignment: .bottom) { Divider() }
             }
             .opaqueNavigationBar(Color(.systemBackground))
             .modifier(notices)
@@ -196,6 +208,9 @@ struct PlanView: View {
                     Button(TaskListView.deleteTitle(for: item), role: .destructive) {
                         AppTelemetry.client.record(.tasksDelete); Task { await model.taskList.delete(item.id); await model.reload() }
                     }
+                }
+                .sheet(item: $gitHubEdit) { request in
+                    AppTaskEditorSheet(item: request.item, allowsComments: true, respectsOffline: true, inboxIntent: request.intent)
                 }
                 .sheet(item: $planningDateFor) { item in
                     RescheduleDateSheet(item: item, planning: true, plannedDay: model.plannedDay(of: item.id),
@@ -242,6 +257,7 @@ struct PlanView: View {
                 { onEditRecurring(recurring, model.anchor) }
             },
             isWritable: writable,
+            editGitHub: { gitHubEdit = $0 },
             plannedText: model.plannedText(for: item.id),
             setStatus: { projectID, status in
                 Task {

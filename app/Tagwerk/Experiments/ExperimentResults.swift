@@ -11,16 +11,15 @@ struct ExperimentResults: View {
 
     var body: some View {
         Section {
+            let counts = experiment.counts(today: today)
             Text(experiment.coverage).font(.headline)
                 .accessibilityIdentifier("experiment.coverage")
-            LabeledContent("Vollständige Paare", value: String(localized: "\(results.compared + results.excluded) von \(results.pairs.count)"))
-            if missing > 0 { count(String(localized: "Ohne Bewertung"), missing) }
+            LabeledContent("Vollständige Paare", value: String(localized: "\(results.compared + results.excluded) von \(experiment.dayCount / 2)"))
+            count(String(localized: "Ohne Bewertung"), counts.missing)
             count(String(localized: "Ausgelassen"), experiment.days.filter { $0.omission == .skipped }.count)
             count(experiment.plan.kind.cancelled, experiment.days.filter { $0.omission == .cancelled }.count)
-            count(String(localized: "Nach Abbruch"), experiment.days.filter { experiment.afterStop($0.day) }.count)
-            count(String(localized: "Noch offen"), experiment.days.filter {
-                $0.day >= today && $0.rating == nil && $0.omission == nil && !experiment.afterStop($0.day)
-            }.count)
+            count(String(localized: "Nach Abbruch"), counts.stopped)
+            count(String(localized: "Noch offen"), counts.open)
         } header: {
             Text("Bisherige Einträge").foregroundStyle(.secondaryText)
         }
@@ -94,12 +93,6 @@ struct ExperimentResults: View {
                     .foregroundStyle(.secondaryText)
             }
         }
-    }
-
-    private var missing: Int {
-        experiment.days.filter {
-            $0.day < today && $0.rating == nil && $0.omission == nil && !experiment.afterStop($0.day)
-        }.count
     }
 
     @ViewBuilder

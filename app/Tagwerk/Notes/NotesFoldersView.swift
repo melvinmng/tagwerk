@@ -33,6 +33,7 @@ struct NotesFoldersView: View {
                     }
                     ForEach(matches) { match in
                         folderRow(match.node, count: counts[match.id] ?? 0, path: match.path)
+                            .groupedListRow()
                     }
                 }
             } else {
@@ -102,7 +103,7 @@ struct NotesFoldersView: View {
         Section {
             scopeRow(.all, symbol: "tray.full", title: "Alle Notizen", count: store.count)
             scopeRow(.standard, symbol: "note.text", title: "Notizen", count: store.notes(.own).count)
-            ForEach(NoteFolderSections.pinned(tree)) { folderRow($0, count: counts[$0.id] ?? 0) }
+            ForEach(NoteFolderSections.pinned(tree)) { folderRow($0, count: counts[$0.id] ?? 0).groupedListRow() }
         }
         ForEach(sections, id: \.kind) { section in
             switch section.kind {
@@ -119,7 +120,7 @@ struct NotesFoldersView: View {
     /// "Meine Ordner": the heading carries the plus button, so a new folder is one tap away even without a folder.
     private func ownSection(_ folders: [NoteFolderNode], counts: [UUID: Int]) -> some View {
         Section {
-            ForEach(folders) { folderRow($0, count: counts[$0.id] ?? 0) }
+            ForEach(folders) { folderRow($0, count: counts[$0.id] ?? 0).groupedListRow() }
         } header: {
             HStack {
                 Text("Meine Ordner").foregroundStyle(.secondaryText)
@@ -153,7 +154,7 @@ struct NotesFoldersView: View {
     /// "Persönlich": journal and Bible Study; a folder that does not exist yet is created when it is first opened.
     private func personalSection(_ folders: [NoteFolderNode], counts: [UUID: Int]) -> some View {
         Section {
-            ForEach(folders) { folderRow($0, count: counts[$0.id] ?? 0) }
+            ForEach(folders) { folderRow($0, count: counts[$0.id] ?? 0).groupedListRow() }
             if store.folder(role: .journal) == nil {
                 Button { openJournal() } label: {
                     rowLabel(symbol: Self.symbol(for: .journal), title: Text("Tagebuch mit Gott"), count: 0, depth: 1, role: .journal)

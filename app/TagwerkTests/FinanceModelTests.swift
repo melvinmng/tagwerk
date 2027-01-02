@@ -507,11 +507,13 @@ struct FinanceModelTests {
         let middle = try #require(store.setBalance(accountID: id, day: middleDay, cents: -100))
         #expect(changes() == [0, -300, nil])
 
-        #expect(model.correctBalance(id: middle.id, accountID: id, dayKey: middle.dayKey, text: "3"))
+        #expect(model.correctBalance(id: middle.id, accountID: id, dayKey: middle.dayKey,
+                                     expectedCents: -100, text: "3"))
         #expect(changes() == [-400, 100, nil])
-        let deleted = try #require(model.deleteBalance(middle))
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.deleteBalance(middle.id, date: middle.dayKey, undo: undo)
         #expect(changes() == [-300, nil])
-        model.restore(deleted)
+        undo.perform()
         #expect(changes() == [-400, 100, nil])
     }
 
@@ -534,9 +536,11 @@ struct FinanceModelTests {
         let createdAt = target.createdAt
         let locale = Locale(identifier: "de_DE")
 
-        #expect(model.correctBalance(id: targetID, accountID: account.id, dayKey: dayKey, text: "−12,34", locale: locale))
+        #expect(model.correctBalance(id: targetID, accountID: account.id, dayKey: dayKey,
+                                     expectedCents: 400, text: "−12,34", locale: locale))
         #expect(store.balance(targetID, accountID: account.id, dayKey: dayKey)?.amountCents == -1234)
-        #expect(model.correctBalance(id: targetID, accountID: account.id, dayKey: dayKey, text: "0", locale: locale))
+        #expect(model.correctBalance(id: targetID, accountID: account.id, dayKey: dayKey,
+                                     expectedCents: -1234, text: "0", locale: locale))
 
         let corrected = try #require(store.balance(targetID, accountID: account.id, dayKey: dayKey))
         #expect(corrected.amountCents == 0)
@@ -548,6 +552,69 @@ struct FinanceModelTests {
         #expect(store.latestBalance(of: otherAccount.id)?.amountCents == 300)
     }
 
+    @Test func correctBalance_rejectsChangedAmountEvenWhenDraftMatchesCurrentValue() throws {
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let target = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
+        let updated = try #require(store.setBalance(accountID: account.id, day: today, cents: 200))
+        try #require(updated.id == target.id)
+        let revision = store.revision
+
+        for draft in ["3", "2"] {
+            #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey,
+                                          expectedCents: 100, text: draft))
+        }
+        #expect(target.amountCents == 200)
+        #expect(store.revision == revision)
+    }
+
+    @Test func correctBalance_rechecksThePersistedAmountAcrossContexts() throws {
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let target = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
+        let id = target.id
+        let key = target.dayKey
+        let other = ModelContext(container)
+        let descriptor = FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate { $0.id == id })
+        let changed = try #require(try other.fetch(descriptor).first)
+        changed.amountCents = 200
+        try other.save()
+        #expect(!store.correctBalance(id: id, accountID: account.id, day: today, expectedCents: 100, cents: 300))
+        #expect(try store.storedBalanceAmount(id: id, accountID: account.id, dayKey: key) == 200)
+        other.delete(changed)
+        try other.save()
+        #expect(!store.correctBalance(id: id, accountID: account.id, day: today, expectedCents: 200, cents: 300))
+        #expect(try store.storedBalanceAmount(id: id, accountID: account.id, dayKey: key) == nil)
+    }
+
+    @Test func correctBalance_restoresOnlyTheAmountAndAllowsRetryAfterSaveFailure() throws {
+        settings.financeLockEnabled = false
+        let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
+        let target = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
+        var attempts = 0
+        let clock = self.clock
+        let retryStore = FinanceStore(context: container.mainContext, now: { clock.now }, calendar: calendar,
+                                      saveBalanceCorrection: { context in
+            attempts += 1
+            if attempts == 1 { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        })
+        let editor = FinanceModel(store: retryStore, lock: lock, settings: settings, calendar: calendar)
+        account.note = "Pending edit"
+        func save() -> Bool {
+            editor.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey,
+                                  expectedCents: 100, text: "3")
+        }
+
+        #expect(!save())
+        #expect(target.amountCents == 100)
+        #expect(account.note == "Pending edit")
+        #expect(retryStore.revision == 0)
+        #expect(save())
+        #expect(target.amountCents == 300)
+        #expect(attempts == 2)
+        #expect(retryStore.revision == 1)
+    }
+
     @Test func correctBalance_rejectsMissingOrReplacedRecords() throws {
         settings.financeLockEnabled = false
         let account = try #require(store.addAccount(name: "Girokonto", kind: .checking))
@@ -557,12 +624,14 @@ struct FinanceModelTests {
         store.deleteBalance(removedID)
         let revision = store.revision
 
-        #expect(!model.correctBalance(id: removedID, accountID: account.id, dayKey: dayKey, text: "1"))
+        #expect(!model.correctBalance(id: removedID, accountID: account.id, dayKey: dayKey,
+                                      expectedCents: 100, text: "1"))
         #expect(store.balances(of: account.id).isEmpty)
         #expect(store.revision == revision)
 
         let replacement = try #require(store.setBalance(accountID: account.id, day: today, cents: 200))
-        #expect(!model.correctBalance(id: removedID, accountID: account.id, dayKey: dayKey, text: "1"))
+        #expect(!model.correctBalance(id: removedID, accountID: account.id, dayKey: dayKey,
+                                      expectedCents: 100, text: "1"))
         #expect(store.balances(of: account.id).map(\.id) == [replacement.id])
         #expect(store.latestBalance(of: account.id)?.amountCents == 200)
     }
@@ -575,11 +644,13 @@ struct FinanceModelTests {
         let revision = store.revision
 
         for text in ["", " ", "12,345", "-"] {
-            #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey, text: text, locale: locale))
+            #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey,
+                                          expectedCents: 100, text: text, locale: locale))
         }
         lock.lockNow()
         #expect(lock.isConcealed)
-        #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey, text: "2", locale: locale))
+        #expect(!model.correctBalance(id: target.id, accountID: account.id, dayKey: target.dayKey,
+                                      expectedCents: 100, text: "2", locale: locale))
 
         #expect(store.balances(of: account.id).map(\.amountCents) == [100])
         #expect(store.revision == revision)
@@ -589,10 +660,96 @@ struct FinanceModelTests {
         let ids = addDemoAccounts()
         store.setBalance(accountID: ids["Girokonto"]!, day: today, cents: 219_840)
         let newest = try #require(store.latestBalance(of: ids["Girokonto"]!))
-        let deleted = try #require(model.deleteBalance(newest))
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let originalID = newest.id
+        model.deleteBalance(originalID, date: newest.dayKey, undo: undo)
+        #expect(undo.notice?.showsAction == true)
         #expect(store.latestBalance(of: ids["Girokonto"]!)?.amountCents == 234_018)
-        model.restore(deleted)
+        undo.perform()
+        #expect(store.latestBalance(of: ids["Girokonto"]!)?.id == originalID)
         #expect(store.latestBalance(of: ids["Girokonto"]!)?.amountCents == 219_840)
         #expect(store.balances(of: ids["Girokonto"]!).count == 2)
+    }
+
+    @Test func balanceUndo_allowsSameDayOnAnotherAccountAndPreservesPendingEdits() throws {
+        let first = try #require(store.addAccount(name: "A", kind: .checking))
+        let second = try #require(store.addAccount(name: "B", kind: .checking))
+        let original = try #require(store.setBalance(accountID: first.id, day: today, cents: -100))
+        let id = original.id
+        store.setBalance(accountID: second.id, day: today, cents: 200)
+        let revision = store.revision
+        second.name = "Pending"
+        #expect(store.deleteBalance(id) == nil)
+        #expect(store.revision == revision)
+        #expect(second.name == "Pending")
+        #expect(container.mainContext.hasChanges)
+        try container.mainContext.save()
+
+        let deleted = try #require(store.deleteBalance(id))
+        #expect(store.restoreBalance(deleted) == .restored)
+        #expect(store.latestBalance(of: first.id)?.amountCents == -100)
+        #expect(store.latestBalance(of: second.id)?.amountCents == 200)
+    }
+
+    @Test func balanceUndo_keepsReplacementAndReportsConflict() throws {
+        let account = try #require(store.addAccount(name: "A", kind: .checking))
+        let original = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.deleteBalance(original.id, date: original.dayKey, undo: undo)
+        let replacement = try #require(store.setBalance(accountID: account.id, day: today, cents: -200))
+        let revision = store.revision
+        undo.perform()
+        #expect(store.balances(of: account.id).map(\.id) == [replacement.id])
+        #expect(replacement.amountCents == -200)
+        #expect(store.revision == revision)
+        #expect(undo.notice?.showsAction == false)
+        #expect(undo.notice?.title == String(localized: "Für diesen Tag gibt es bereits einen Stand. Er bleibt unverändert."))
+    }
+
+    @Test func balanceUndo_reportsMissingAccountWithoutInsertingOrphan() throws {
+        let account = try #require(store.addAccount(name: "A", kind: .checking))
+        let id = account.id
+        let original = try #require(store.setBalance(accountID: id, day: today, cents: 100))
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.deleteBalance(original.id, date: original.dayKey, undo: undo)
+        store.deleteAccount(id)
+        let revision = store.revision
+        undo.perform()
+        #expect(store.balances(of: id).isEmpty)
+        #expect(store.revision == revision)
+        #expect(undo.notice?.showsAction == false)
+        #expect(undo.notice?.title == String(localized: "Das Konto gibt es nicht mehr."))
+    }
+
+    @Test func balanceHistory_rollsBackFailedDeleteAndRestore() throws {
+        let account = try #require(store.addAccount(name: "A", kind: .checking))
+        let original = try #require(store.setBalance(accountID: account.id, day: today, cents: 100))
+        let id = original.id
+        let date = original.dayKey
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let clock = self.clock
+        var attempt = 0
+        let failing = FinanceStore(context: container.mainContext, now: { clock.now }, calendar: calendar,
+                                   saveHistoryChange: { context in
+            attempt += 1
+            guard attempt == 2 else { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        })
+        let failingModel = FinanceModel(store: failing, lock: lock, settings: settings, calendar: calendar)
+        failingModel.deleteBalance(id, date: date, undo: undo)
+        #expect(undo.notice?.showsAction == false)
+        #expect(undo.notice?.title == String(localized: "Löschen fehlgeschlagen. Bitte erneut versuchen."))
+        #expect(store.balances(of: account.id).map(\.id) == [id])
+        #expect(failing.revision == 0)
+
+        failingModel.deleteBalance(id, date: date, undo: undo)
+        #expect(undo.notice?.showsAction == true)
+        #expect(failing.revision == 1)
+        undo.perform()
+        #expect(undo.notice?.showsAction == false)
+        #expect(undo.notice?.title == String(localized: "Der Stand konnte nicht wiederhergestellt werden."))
+        #expect(store.balances(of: account.id).isEmpty)
+        #expect(failing.revision == 1)
+        #expect(!container.mainContext.hasChanges)
     }
 }

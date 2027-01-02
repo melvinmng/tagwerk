@@ -66,12 +66,17 @@ final class AppEnvironment {
         allowsLocalOnly: { [ai] in ai.hasLocalFallback })
     /// Notes stored on this device only (phase 5); never sent to ChatGPT.
     let notes: NoteStore
+    let recall: RecallStore
+    let recallWidget: RecallWidgetSync
     let backup: BackupService
+    let sleepSession: SleepSession
     private(set) var cloud: CloudSync?
     /// The lock session of the notes (NL1a): hides locked notes and private folders until the device owner is checked.
     let noteLock: NoteLock
     /// The lock session of the finance area; separate from the one of the notes.
     let financeLock: FinanceLock
+    let decisionLock: DecisionLock
+    let decisions: DecisionStore
     let taskList: TaskListModel
     let financeTasks: FinanceTasks
     /// The one confirmation capsule ("Erledigt", "Vergeben", the plan's "Verschoben" …) with its timer; drawn by `undoCapsuleHost`.
@@ -154,10 +159,8 @@ final class AppEnvironment {
     @ObservationIgnored private(set) lazy var friendEvening = FriendEveningModel(
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
         isEnabled: { [settings] in settings.friendEveningQuestionEnabled })
+    let books: BookLibrary
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
-    let books = UITestMode.isActive
-        ? BookLibrary(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
-        : BookLibrary()
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.
     let advice: AdviceModel
@@ -316,22 +319,36 @@ final class AppEnvironment {
         return FoodStore(container: container)
     }
 
-    init(modelContainer: ModelContainer, freshInstall: Bool = false,
+    init(modelContainer: ModelContainer, freshInstall: Bool = false, sleepDefaults: UserDefaults? = nil,
          notificationCenter: (any NotificationCenterClient)? = nil,
+         focusProfiles: FocusProfileStore = FocusProfileStore(),
          health: (any HealthStoring)? = nil, snapshotWriter: WidgetSnapshotWriter? = nil,
          reminderStore: (any ReminderStore)? = nil, eventSearcher: (any EventSearching)? = nil,
          focusNotificationCenter: (any FocusNotificationCenter)? = nil, focusShield: FocusShieldController = FocusShieldController(),
          travelTimes: TravelTimeService? = nil, addressSuggester: (any AddressSuggesting)? = nil, shareInbox: ShareInbox? = nil,
          controlState: ControlState? = nil, controlReloader: ControlReloading? = nil,
-         adviceWidgetReloader: @escaping (String) -> Void = { _ in },
+         widgetReloader: @escaping (String) -> Void = { _ in },
          deviceOwnerAuthenticator: (any DeviceOwnerAuthenticating)? = nil,
+         bookLibrary: BookLibrary? = nil,
          routineClock: @escaping () -> Date = Date.init) throws {
+        self.books = bookLibrary ?? (UITestMode.isActive
+            ? BookLibrary(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+            : BookLibrary())
         self.modelContainer = modelContainer
         self.routineClock = routineClock
         self.controlState = controlState
         self.snapshotWriter = snapshotWriter ?? WidgetSnapshotWriter(directory: nil, reload: {})
         let context = modelContainer.mainContext
         let settings = try AppSettings.current(in: context)
+        // Only production bootstrap passes the real timer and migration source.
+        guard let defaults = sleepDefaults ?? UserDefaults(suiteName: UUID().uuidString) else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        let healthStore = health ?? HealthKitStore()
+        let sleepSession = SleepSession(history: SleepHistoryStore(context: context), defaults: defaults,
+                                        sleepHealth: healthStore as? any SleepHealthStoring)
+        self.sleepSession = sleepSession
+        if settings.alarmModuleEnabled == false { sleepSession.healthSync.disableAll() }
         settings.migrateWorkoutGoalIfNeeded()
         settings.migrateVoiceAnswerLanguageIfNeeded()
         let gateway = EventKitGateway()
@@ -349,20 +366,39 @@ final class AppEnvironment {
         self.eventSearcher = searcher
         self.remindersProvider = reminders
         let attachments = NoteAttachmentStore(context: context)
-        let noteStore = NoteStore(context: context, attachments: attachments)
+        let draftDirectory = modelContainer.configurations.first?.isStoredInMemoryOnly == false
+            ? URL.applicationSupportDirectory.appending(path: "NoteEditorDrafts", directoryHint: .isDirectory) : nil
+        let noteStore = NoteStore(context: context, attachments: attachments, draftDirectory: draftDirectory)
         // The fixed folders must exist before the first frame; a restore may bring notes without them.
         noteStore.ensureDefaultFolders()
         attachments.purgeOrphans(existingNoteIDs: Set(noteStore.allNotes().map(\.id)))
         self.notes = noteStore
         let authenticator: any DeviceOwnerAuthenticating = deviceOwnerAuthenticator ?? Self.makeDeviceOwnerAuthenticator()
-        self.noteLock = NoteLock(settings: settings, authenticator: authenticator)
+        let noteLock = NoteLock(settings: settings, authenticator: authenticator)
+        self.noteLock = noteLock
+        let recall = RecallStore(context: context, sources: RecallSources(notes: noteStore, lock: noteLock, books: books, settings: settings))
+        self.recall = recall
+        self.recallWidget = RecallWidgetSync(
+            state: UITestMode.isActive ? ControlState(defaults: defaults) : controlState,
+            canShare: { settings.setupCompleted && settings.recallModuleEnabled },
+            visibleCards: { try recall.library(forWidget: true).cards },
+            now: { UITestMode.now() }, reload: widgetReloader)
         let financeLock = FinanceLock(settings: settings, authenticator: authenticator)
         self.financeLock = financeLock
+        let decisionLock = DecisionLock(settings: settings, authenticator: authenticator)
+        self.decisionLock = decisionLock
+        self.decisions = DecisionStore(container: context.container, lock: decisionLock)
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() },
-                                    wakePlansProvider: { WakeStore.shared.plans },
+                                    decisionsChanged: { decisionLock.externalChange() },
+                                    books: books, focusProfiles: focusProfiles,
+                                    requireSleepHistory: { try sleepSession.requireCompleteHistory() },
+                                    wakePlansProvider: { try WakeStore.shared.plansForBackup() },
                                     wakePlansRestorer: { try WakeStore.shared.restorePlans($0) },
-                                    afterRestore: { [noteStore] in
+                                    afterRestore: { [noteStore, recall] in
+            recall.noteExternalChange()
+            if settings.alarmModuleEnabled == false { sleepSession.healthSync.disableAll() }
+            sleepSession.reloadHistory(afterReplacement: true)
             noteStore.ensureDefaultFolders()
             noteStore.save()
         })
@@ -555,8 +591,8 @@ final class AppEnvironment {
             eventsWithReminders: { [planning = self.planning] interval in
                 gateway.calendarAccessState == .fullAccess ? gateway.events(in: interval, calendarIDs: planning.readableCalendarIDs()) : nil
             },
+            decisionReviewDays: { [decisions = self.decisions] in try decisions.pendingReviews().map(\.day) },
             followUps: { [taskList] in taskList.followUpReminders })
-        let healthStore = health ?? HealthKitStore()
         let intake = IntakeStore(context: context)
         let mirror = HealthMirror(store: intake, health: healthStore)
         self.health = healthStore
@@ -609,12 +645,17 @@ final class AppEnvironment {
         self.financeTasks = financeTasks
         let waitingStore = WaitingStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         self.waitingStore = waitingStore
-        // The habit sources of the routines read the evening wrap-ups, the journal and the Bible Study sessions.
+        // All local habit sources use the same calendar window.
         let routineDays = self.routineStore
         let noteDays = self.notes
+        let library = self.books
         self.habits = HabitsModel(store: HabitStore(context: context), intake: intake, health: healthStore, settings: settings,
                                   daySources: HabitDaySources(closedDays: { routineDays.closedDays(in: $0) },
                                                               journalDays: { noteDays.journalDays(in: $0) },
+                                                              readingDays: { window in
+                                                                  guard settings.booksModuleEnabled else { return [] }
+                                                                  return ReadingBook.readingDays(in: library.books, during: window)
+                                                              },
                                                               bibleStudyDays: { noteDays.completedSessionDays(in: $0) }),
                                   now: { UITestMode.now() })
         let lookupTransport: any HTTPTransport
@@ -662,7 +703,7 @@ final class AppEnvironment {
         let routinesModel = self.routines
         self.advice = AdviceModel(
             settings: settings, deck: AdviceDeck.shared(for: .current), calendar: .tagwerk, controlState: controlState,
-            reloadWidget: { adviceWidgetReloader(AdviceWidgetKind.identifier) }, openSheet: { routinesModel.sheet = .advice })
+            reloadWidget: { widgetReloader(AdviceWidgetKind.identifier) }, openSheet: { routinesModel.sheet = .advice })
         // The Bible Study reminder reads the sessions of the notes: which days are done and where reading goes on.
         let bibleStudyNotes = self.notes
         self.routineNotifications = RoutineNotificationScheduler(
@@ -695,8 +736,14 @@ final class AppEnvironment {
         let focus = FocusTimerModel(store: focusStore, settings: { settings.focusTimerSettings }, activity: FocusActivityController(),
                                     notifications: FocusNotificationScheduler(center: focusNotificationCenter),
                                     controlState: controlState, controlReloader: controlReloader,
+                                    profiles: focusProfiles, taskLoad: { item in
+                                        settings.dayPlannerSettings.rating(inContainer: item.container.id,
+                                                                           stored: planning.taskLoads.stored(for: item.id))?.level
+                                    },
                                     shield: focusShield, asksDurationAtStart: { settings.focusAsksDurationAtStart })
         self.focus = focus
+        taskList.focusTimer = focus
+        library.readingTimer = focus
         focus.postponeTask = { key in
             guard let id = TaskID(key: key) else { return }
             await planning.assign(id, to: planning.planDay(for: .tomorrow), moveBlocks: true)
@@ -746,7 +793,10 @@ final class AppEnvironment {
             now: { UITestMode.now() })
         self.projectProgress = projectProgress
         let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || UITestMode.isActive
-        let hasAlarms: @MainActor @Sendable () -> Bool = { isTestHost ? false : !WakeStore.shared.plans.isEmpty }
+        let hasAlarms: @MainActor @Sendable () -> Bool = {
+            sleepSession.start != nil || !sleepSession.nights.isEmpty || sleepSession.historyError
+                || (!isTestHost && !WakeStore.shared.plans.isEmpty)
+        }
         let hasActiveAlarms: @MainActor @Sendable () -> Bool = { isTestHost ? false : WakeStore.shared.plans.contains(where: \.enabled) }
         self.modules = ModuleController(
             settings: settings,
@@ -756,6 +806,21 @@ final class AppEnvironment {
             hasFinanceData: { financeStore.hasData },
             onChanged: { [weak self] module, enabled in
                 guard let self else { return }
+                if module == .recall && !enabled {
+                    self.recallWidget.setEnabled(false)
+                    if self.routines.sheet == .recallStudy { self.routines.closeSheet() }
+                    self.pluginPath.removeAll { $0 == .recall }
+                }
+                if module == .counter && !enabled { self.pluginPath.removeAll { $0 == .counter } }
+                if module == .studyGoals && !enabled {
+                    self.pluginPath.removeAll { $0 == .studyGoals }
+                    if self.dayPlanner.withdrawStudy() { Task { await self.planning.reload() } }
+                }
+                if module == .decisions && !enabled {
+                    self.decisionLock.lockNow()
+                    self.pluginPath.removeAll { $0 == .decisions }
+                }
+                if module == .alarm && !enabled { sleepSession.healthSync.disableAll() }
                 if module == .remote {
                     Task {
                         if enabled {
@@ -770,6 +835,13 @@ final class AppEnvironment {
                 self.writeSnapshot()
             }
         )
+        taskList.focusSourceAllowed = { [weak self] source in
+            if source.isRemote {
+                guard let self, modules.isEnabled(.remote) else { return false }
+                return source != .jira || self.taskList.provider(for: .jira) == nil || activeJiraInboxSource != nil
+            }
+            return source != .reminders || reminderStore.accessState == .fullAccess
+        }
         self.modules.hasBooks = { [weak self] in self?.books.books.isEmpty == false }
         self.modules.classifyInitialInstall(freshInstall: freshInstall, isUITest: UITestMode.isActive,
                                             uiTestArguments: ProcessInfo.processInfo.arguments)
@@ -818,6 +890,11 @@ final class AppEnvironment {
         }
         // "Erledigt" on the Live Activity can start the app in the background, where no list is loaded yet: the tasks
         // are loaded first (with GitHub registered), because completing needs the displayed item and its version.
+        focus.validateStudy = { [weak self] target in
+            guard let self else { throw StudyGoalStore.Failure.sourceUnavailable }
+            let sources = StudySources(environment: self)
+            try sources.store.validateReview(target, books: self.books, planning: self.planning) { sources.task($0) != nil }
+        }
         focus.completeTask = { [weak self] key in
             guard let self, let id = TaskID(key: key) else { return }
             if !taskList.items.contains(where: { $0.id == id }) { await loadTasksInBackground() }
@@ -1124,7 +1201,7 @@ final class AppEnvironment {
     /// pushed on the tab "Aufgaben".
     func showWaiting() {
         // The day hint counts all sources, including rows hidden by a previous task filter.
-        taskList.filter = .all
+        taskList.revealAllSources()
         settings.waitingSectionExpanded = true
         tasksPath = []
         requestedTab = 1
@@ -1234,21 +1311,30 @@ final class AppEnvironment {
         guard let attachments = notes.attachments else { return }
         let context = modelContainer.mainContext
         let store = CloudLocalStore(context: context, settings: settings, attachments: attachments,
+                                    decisionsChanged: { [decisionLock] in decisionLock.externalChange() },
+                                    focusProfiles: focus.profiles,
+                                    requireSleepHistory: { [sleepSession] in try sleepSession.requireCompleteHistory() },
                                     canProtect: { [noteLock] in noteLock.canAuthenticate })
         let service = CloudSync(local: store, database: PrivateCloudDatabase(identifier: identifier), freshInstall: freshInstall,
                                 flush: { [notes] in notes.flushPendingEdits() }, refresh: { [weak self] in
             guard let self else { return }
+            self.recall.noteExternalChange()
             self.notes.ensureDefaultFolders()
             await self.reloadAfterRestore()
         })
         books.connect(PrivateCloudDatabase(identifier: identifier, headName: "reading-books-v1"), cloud: service)
-        service.observe(context)
+        service.observe(context, experiments: planning.experiments)
+        decisions.onChange = { [weak service] in service?.decisionsDidChange() }
         cloud = service
     }
 
     /// After a restore replaced the data: everything that keeps a copy in memory reads again.
     func reloadAfterRestore() async {
         // Invalidate derived data before any of the asynchronous reloads can yield to a view.
+        if !modules.isEnabled(.alarm) { sleepSession.healthSync.disableAll() }
+        dayPlanner.withdrawStudy()
+        sleepSession.reloadHistory()
+        planning.experiments.reload()
         friendsStore.noteExternalChange()
         financeStore.noteExternalChange()
         if jira.restoreSelection() { projectProgress.clearJira() }
@@ -1272,6 +1358,7 @@ final class AppEnvironment {
 
     func restartSetup() {
         settings.setupCompleted = false
+        recallWidget.setEnabled(false)
     }
 
     /// Keeps GitHub from staying offline: retries with growing pauses while it is offline or failing,
@@ -1361,8 +1448,15 @@ final class AppEnvironment {
         routineStore.replaceLegacySuggestion()
         // Once per installation: "Helle Lichter ausmachen" of an untouched five-point list reminds 60 minutes before bedtime.
         if !settings.lightsOffsetUpgradeDone {
+            let context = modelContainer.mainContext
+            let wasClean = !context.hasChanges
             settings.lightsOffsetUpgradeDone = true
-            routineStore.upgradeLightsOffset()
+            // An empty or customized checklist skips saveItem. Persist the marker before
+            // the next guarded transaction, without committing another editor's changes.
+            if !routineStore.upgradeLightsOffset(), wasClean {
+                do { try context.save() }
+                catch { context.rollback() }
+            }
         }
         let changes = Observations { @MainActor [weak self] () -> Int in
             guard let self else { return 0 }
@@ -1390,14 +1484,16 @@ final class AppEnvironment {
         }
     }
 
-    /// The habit sources of the routines (a closed wrap-up, a written journal entry, a completed Bible Study session) live in
-    /// other stores. Every write there bumps a `revision` (the notes bump `habitRevision`, so the autosave of a free note does not run this); the habits read their facts again, so the rows and the counter follow
-    /// without opening the tab or relaunching.
+    /// Observe the source stores directly so undo and remote changes also refresh the counter.
     func startHabitSourceUpdates() {
         guard habitSourceUpdates == nil else { return }
         let changes = Observations { @MainActor [weak self] () -> Int in
             guard let self else { return 0 }
             var hasher = Hasher()
+            if settings.booksModuleEnabled {
+                let window = HabitRules.window(today: habits.today, calendar: habits.calendar)
+                hasher.combine(ReadingBook.readingDays(in: books.books, during: window))
+            }
             hasher.combine(notes.habitRevision)
             hasher.combine(routineStore.revision)
             return hasher.finalize()
@@ -1459,6 +1555,12 @@ final class AppEnvironment {
             hasher.combine(taskList.waitingMarks)
             hasher.combine(taskList.detachedWaitingMarks)
             hasher.combine(settings.waitingFollowUpNotifications)
+            let reviewsOn = settings.decisionsModuleEnabled && settings.decisionReviewNotifications
+            hasher.combine(reviewsOn)
+            if reviewsOn {
+                hasher.combine(decisions.revision)
+                hasher.combine(decisionLock.externalRevision)
+            }
             // Quiet hours; the bedtime counts while the window starts at it.
             hasher.combine(settings.quietHoursEnabled)
             hasher.combine(settings.quietHoursStartsAtBedtime)
@@ -1485,7 +1587,7 @@ final class AppEnvironment {
     }
 
     /// The weekly review (phase 4); completed reminders only from the selected lists and with full access.
-    func makeWeekReviewModel() -> WeekReviewModel {
+    func makeWeekReviewModel(includeSleep: Bool = true, fromWeekPlanning: Bool = false) -> WeekReviewModel {
         let reminderStore = self.reminderStore
         let settings = self.settings
         let local = LocalTaskProvider(context: modelContainer.mainContext)
@@ -1498,7 +1600,7 @@ final class AppEnvironment {
             jiraClosedDates = { interval in try await source.closedIssueDates(in: interval) }
         }
         return WeekReviewModel(store: intake, health: health, settings: settings, budgets: budgets, calendar: capture.calendar,
-                               now: { UITestMode.now() }, weights: capture.weights,
+                               now: { UITestMode.now() }, weights: capture.weights, sleep: includeSleep ? sleepSession : nil,
                                completedReminders: { [weak self] interval in
                                    await reminderStore.completionDates(in: interval, listIDs: self?.taskReminderListIDs())
                                },
@@ -1506,6 +1608,7 @@ final class AppEnvironment {
                                habits: habits, routineStore: routineStore,
                                openPlanWeek: { [weak self] week in
                                    guard let self else { return }
+                                   if fromWeekPlanning { routines.pauseWeek(week) }
                                    planning.scope = .week
                                    planning.anchor = week
                                    requestedTab = 0
@@ -1514,17 +1617,13 @@ final class AppEnvironment {
                                closedIssueDates: closedIssueDates, jiraClosedDates: jiraClosedDates)
     }
 
-    /// The guided weekly planning (#164): the weekly review moved to the reviewed week, plus the deadlines of the planned one.
-    func makeWeekPlanningModel() -> WeekPlanningModel {
-        let taskList = self.taskList, planning = self.planning
-        return WeekPlanningModel(
-            weekReview: makeWeekReviewModel(), calendar: capture.calendar, now: { UITestMode.now() },
-            tasks: { taskList.items.filter { !$0.isCompleted } },
-            deadlineEvents: { range in
-                await planning.planInputs(in: range).flatMap { day in
-                    day.events.filter(\.deadline).map { WeekPlanningModel.DeadlineEvent(title: $0.title, day: day.day) }
-                }
-            })
+    var deadlineCapacity: DeadlineCapacityService {
+        DeadlineCapacityService(planning: planning, expectations: { [effort] in effort.expectedMinutes(for: $0, asOf: $1) })
+    }
+
+    func makeWeekPlanningModel(resumeWeek: PlanDay? = nil) -> WeekPlanningModel {
+        WeekPlanningModel(weekReview: makeWeekReviewModel(includeSleep: false, fromWeekPlanning: true), calendar: planning.calendar,
+                          now: planning.now, capacityService: deadlineCapacity, resumeWeek: resumeWeek)
     }
 
 }

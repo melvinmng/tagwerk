@@ -12,14 +12,25 @@ final class WeekReviewModel {
     private(set) var review: WeekReview?
     /// The "Schritte" section appears only after the step sheet was shown.
     private(set) var showsSteps = false
+    private(set) var stepsReadFailed = false
+    private(set) var workoutsReadFailed = false
     /// Phase 7: the habits active in the shown week and the written reflection (empty without a routine store).
     private(set) var habitSummaries: [HabitWeekSummary] = []
-    var reflection = WeekReflection()
-    private(set) var isLoadingReflection = false
+    var reflection = WeekReflection() {
+        didSet {
+            if reflection == savedReflection { lastSaveFailed = false }
+        }
+    }
+    private var savedReflection = WeekReflection()
+    private var loadedReflectionWeekStart: PlanDay?
+    private(set) var reflectionLoadFailed = false
+    private var lastSaveFailed = false
+    var canEditReflection: Bool { loadedReflectionWeekStart == weekStart && routineStore != nil }
+    var hasUnsavedReflection: Bool { canEditReflection && reflection != savedReflection }
+    var reflectionSaveFailed: Bool { lastSaveFailed && hasUnsavedReflection }
     /// Whether the GitHub issues closed in the shown week are part of "Erledigt" (D6): the local numbers show first.
     private(set) var gitHub: RemoteClosed = .notConnected
     private(set) var jira: RemoteClosed = .notConnected
-    @ObservationIgnored private var loadedReflectionWeekStart: PlanDay?
     @ObservationIgnored private var reloadID = 0
     /// The weight figures of a week and the target weight that held then.
     struct WeekWeight: Equatable {
@@ -33,8 +44,24 @@ final class WeekReviewModel {
     /// The weight of the shown week; `nil` without a weight store and until Health answered. Figures of another week than the one
     /// on screen are never returned, so a page change does not flash the figures of the week that was left.
     var weekWeight: WeekWeight? { loadedWeight?.weekStart == review?.weekStart ? loadedWeight : nil }
-    /// Nothing recorded in the week: no entry, no workout, no completed task and no weight.
-    var isWeekEmpty: Bool { (review?.isEmpty ?? false) && (weekWeight?.figures.measurementCount ?? 0) == 0 }
+    private let sleepReview: SleepWeekReview?
+    private var showsSleep: Bool { settings.alarmModuleEnabled != false && settings.captureModuleEnabled != false }
+    var weekSleep: SleepWeekReview? {
+        guard showsSleep, sleepReview?.weekStart == weekStart.startDate(in: calendar) else { return nil }
+        return sleepReview
+    }
+    var isWeekEmpty: Bool {
+        (review?.isEmpty ?? false) && (weekWeight?.figures.measurementCount ?? 0) == 0 && weekSleep?.figures?.isEmpty != false
+    }
+
+    func refreshSleep() async {
+        guard showsSleep, let sleepReview else { return }
+        let start = weekStart.startDate(in: calendar)
+        let end = weekStart.adding(days: 7, calendar: calendar).startDate(in: calendar)
+        await sleepReview.load(in: DateInterval(start: start, end: end), calendar: calendar, now: now())
+    }
+
+    func clearSleepHealth() { sleepReview?.clearHealth() }
 
     private let store: IntakeStore
     private let health: any HealthStoring
@@ -57,6 +84,7 @@ final class WeekReviewModel {
 
     init(store: IntakeStore, health: any HealthStoring, settings: AppSettings, budgets: DayBudgets? = nil,
          calendar: Calendar = .tagwerk, now: @escaping () -> Date = Date.init, weights: WeightStore? = nil,
+         sleep: SleepSession? = nil,
          completedReminders: @escaping (DateInterval) async -> [Date],
          completedLocalTasks: @escaping (DateInterval) -> [Date],
          habits: HabitsModel? = nil, routineStore: RoutineStore? = nil, openPlanWeek: ((PlanDay) -> Void)? = nil,
@@ -65,6 +93,7 @@ final class WeekReviewModel {
         self.jiraClosedDates = jiraClosedDates
         self.closedIssueDates = closedIssueDates
         self.weights = weights
+        self.sleepReview = sleep.map { SleepWeekReview(session: $0) }
         self.habits = habits
         self.routineStore = routineStore
         self.openPlanWeek = openPlanWeek
@@ -87,21 +116,21 @@ final class WeekReviewModel {
     var title: String { WeekReview.title(weekStart: weekStart, calendar: calendar) }
 
     func goBack() async {
-        saveReflection()
+        guard saveReflection() else { return }
         weekStart = weekStart.adding(days: -7, calendar: calendar)
         await reload()
     }
 
     func goForward() async {
         guard canGoForward else { return }
-        saveReflection()
+        guard saveReflection() else { return }
         weekStart = weekStart.adding(days: 7, calendar: calendar)
         await reload()
     }
 
     /// Jumps to the week containing a chosen day; later weeks show the current week (only back in time).
     func go(toWeekOf target: PlanDay) async {
-        saveReflection()
+        guard saveReflection() else { return }
         let start = PlanDay(date: IntakeRules.weekStart(containing: target.startDate(in: calendar), calendar: calendar),
                             calendar: calendar)
         weekStart = min(start, currentWeekStart)
@@ -109,14 +138,31 @@ final class WeekReviewModel {
     }
 
     private func loadReflectionSynchronously(for week: PlanDay) {
-        isLoadingReflection = true
-        defer { isLoadingReflection = false }
-        if let routineStore {
-            reflection = routineStore.reflection(weekStart: week)
-        } else {
-            reflection = WeekReflection()
+        guard !hasUnsavedReflection else { return }
+        lastSaveFailed = false
+        do {
+            savedReflection = try routineStore?.loadReflection(weekStart: week) ?? WeekReflection()
+            loadedReflectionWeekStart = week
+            reflectionLoadFailed = false
+        } catch {
+            savedReflection = WeekReflection()
+            loadedReflectionWeekStart = nil
+            reflectionLoadFailed = true
         }
-        loadedReflectionWeekStart = week
+        reflection = savedReflection
+    }
+
+    func retryReflection() {
+        if reflectionLoadFailed {
+            loadReflectionSynchronously(for: weekStart)
+        } else {
+            saveReflection()
+        }
+    }
+
+    func discardReflection() {
+        reflection = savedReflection
+        lastSaveFailed = false
     }
 
     private func loadHabitSummaries(for week: PlanDay) {
@@ -126,43 +172,77 @@ final class WeekReviewModel {
     }
 
     /// Writes the reflection of the shown week.
-    func saveReflection() {
-        guard loadedReflectionWeekStart == weekStart else { return }
-        routineStore?.saveReflection(reflection, weekStart: weekStart, at: now())
+    @discardableResult
+    func saveReflection() -> Bool {
+        guard hasUnsavedReflection else { return true }
+        guard routineStore?.saveReflection(reflection, weekStart: weekStart, at: now()) == true else {
+            lastSaveFailed = true
+            return false
+        }
+        savedReflection = reflection
+        lastSaveFailed = false
+        return true
     }
 
     /// "Woche planen": opens "Planen" in the week view of the following week.
-    func planNextWeek() {
+    @discardableResult
+    func planNextWeek() -> Bool {
+        guard saveReflection() else { return false }
         openPlanWeek?(weekStart.adding(days: 7, calendar: calendar))
+        return true
+    }
+
+    func retryHealthReads(for week: PlanDay) async {
+        guard week == weekStart, stepsReadFailed || workoutsReadFailed else { return }
+        await reload(keepingReflection: true)
     }
 
     func reload() async {
+        await reload(keepingReflection: false)
+    }
+
+    private func reload(keepingReflection: Bool) async {
         let requested = weekStart
         reloadID &+= 1
         let currentReloadID = reloadID
-        loadReflectionSynchronously(for: requested)
+        if review?.weekStart != requested {
+            stepsReadFailed = false
+            workoutsReadFailed = false
+        }
+        // A retry can precede the editor's debounced save.
+        if !keepingReflection { loadReflectionSynchronously(for: requested) }
         let start = requested.startDate(in: calendar)
         let interval = DateInterval(start: start, end: requested.adding(days: 7, calendar: calendar).startDate(in: calendar))
         let days = (0..<7).map { requested.adding(days: $0, calendar: calendar) }
         let meals = store.meals(in: interval)
         let drinks = store.drinks(in: interval)
         var workouts = store.workouts(in: interval)
+        var failedWorkouts = false
         if await health.access().wasAsked {
             guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
-            let foreign = (try? await health.foreignWorkouts(in: interval)) ?? []
-            workouts += foreign.map { workout in
-                WorkoutValue(id: workout.id.uuidString, activity: workout.activity ?? .other, start: workout.start,
-                             minutes: max(0, Int(workout.end.timeIntervalSince(workout.start) / 60)),
-                             kilocalories: workout.kilocalories, sourceName: workout.sourceName, isOwn: false)
+            do {
+                let foreign = try await health.foreignWorkouts(in: interval)
+                workouts += foreign.map { workout in
+                    WorkoutValue(id: workout.id.uuidString, activity: workout.activity ?? .other, start: workout.start,
+                                 minutes: max(0, Int(workout.end.timeIntervalSince(workout.start) / 60)),
+                                 kilocalories: workout.kilocalories, sourceName: workout.sourceName, isOwn: false)
+                }
+            } catch {
+                failedWorkouts = true
             }
         }
         guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
         let stepsAsked = await health.stepsAccess() == .asked
         guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
         var steps: [PlanDay: Int] = [:]
+        var failedSteps = false
         if stepsAsked {
-            let sums = (try? await health.dailySteps(in: interval, calendar: calendar)) ?? []
-            for sum in sums { steps[PlanDay(date: sum.start, calendar: calendar)] = sum.count }
+            do {
+                let sums = try await health.dailySteps(in: interval, calendar: calendar)
+                for sum in sums { steps[PlanDay(date: sum.start, calendar: calendar)] = sum.count }
+            } catch {
+                failedSteps = true
+            }
         }
         guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
         // Active energy and other apps' nutrition of the week go into the store; each day then reads its own figures from there, so a
@@ -195,6 +275,8 @@ final class WeekReviewModel {
         } else {
             goalAge = nil
         }
+        stepsReadFailed = failedSteps
+        workoutsReadFailed = failedWorkouts
         showsSteps = stepsAsked
         loadHabitSummaries(for: requested)
         /// `completedDates` are the completions of reminders, local tasks and (once they arrived) closed GitHub issues.
@@ -204,6 +286,8 @@ final class WeekReviewModel {
                             plans: plans, calendar: calendar)
         }
         review = makeReview(completedDates: completed)
+        await refreshSleep()
+        guard currentReloadID == reloadID, !Task.isCancelled, weekStart == requested else { return }
         // The weight comes after the local numbers: Health may answer late, and the review should not wait for it.
         if let weights {
             // The mean, the mean of the week before and the trend's earlier mean reach back 34 days from the reference day.

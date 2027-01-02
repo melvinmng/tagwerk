@@ -11,6 +11,8 @@ final class FocusSessionRecord {
     var taskKey: String? = nil
     /// Identifier of the time block the session was started from.
     var blockEventID: String? = nil
+    /// Device-local link to an unfinished reading section. Never exported with focus history.
+    var readingID: UUID? = nil
     var title: String = ""
     var start: Date = Date.distantPast
     /// JSON of `[DateInterval]`, the finished pauses.
@@ -20,6 +22,9 @@ final class FocusSessionRecord {
     var skipsJSON: Data? = nil
     /// JSON of `FocusTimerSettings` as they were at the start.
     var settingsJSON: Data? = nil
+    /// Device-only context for resuming a profile. No Screen Time tokens are stored in the model.
+    var profileJSON: Data? = nil
+
     var endedAt: Date? = nil
     /// `FocusOutcome` raw value; `nil` while the session runs.
     var outcomeRaw: String? = nil
@@ -27,13 +32,28 @@ final class FocusSessionRecord {
     /// Identifier of the Live Activity that shows this session.
     var activityID: String? = nil
 
-    init(id: UUID = UUID(), taskKey: String?, blockEventID: String?, title: String, state: FocusTimerState) {
+    init(id: UUID = UUID(), taskKey: String?, blockEventID: String?, title: String, state: FocusTimerState, profile: FocusProfileRun? = nil) {
         self.id = id
         self.taskKey = taskKey
         self.blockEventID = blockEventID
         self.title = title
+        if let profile { profileJSON = (try? JSONEncoder().encode(profile)) ?? Data() }
         self.start = state.start
         apply(state)
+    }
+
+    var profile: FocusProfileRun? {
+        guard let profileJSON else { return nil }
+        // Corruption must not turn a profile session into one with the global shield.
+        return (try? JSONDecoder().decode(FocusProfileRun.self, from: profileJSON))
+            ?? FocusProfileRun(name: "", load: nil, selectionID: nil)
+    }
+
+    /// Resuming needs the filter, completed focus history does not.
+    func discardTaskFilter() {
+        guard let profile, profile.taskFilter != nil else { return }
+        let history = FocusProfileRun(name: profile.name, load: profile.load, selectionID: profile.selectionID)
+        profileJSON = try? JSONEncoder().encode(history)
     }
 
     var isRunning: Bool { outcomeRaw == nil && endedAt == nil }

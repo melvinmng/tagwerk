@@ -86,13 +86,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk entsperrt damit gesperrte Notizen, private Ordner und den Bereich Finanzen."
+            "value": "Tagwerk entsperrt damit gesperrte Notizen, private Ordner, Finanzen und Entscheidungen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk uses this to unlock locked notes, private folders and the Finance area."
+            "value": "Tagwerk uses this to unlock locked notes, private folders, finances and decisions."
           }
         }
       }
@@ -102,13 +102,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk zeigt deine Trainings, Schritte, Aktivitätsenergie, dein Gewicht und deine Körperdaten aus Health im Tab „Erfassen“ und liest auf Wunsch Ernährungseinträge anderer Apps."
+            "value": "Tagwerk zeigt deine Trainings, Schritte, Aktivitätsenergie, dein Gewicht und deine Körperdaten aus Health im Tab „Erfassen“ und liest auf Wunsch Ernährungseinträge anderer Apps. Auf Wunsch zeigt der Wochenrückblick Schlafzeiten aus Health und von der Apple Watch."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk shows your workouts, steps, active energy, weight and body data from Health in the “Log” tab and, on request, reads nutrition entries of other apps."
+            "value": "Tagwerk shows your workouts, steps, active energy, weight and body data from Health in the “Log” tab and, on request, reads nutrition entries of other apps. If enabled, the weekly review shows sleep from Health and Apple Watch."
           }
         }
       }
@@ -118,13 +118,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk speichert deine Mahlzeiten mit ihren Nährwerten, dein Wasser, deine Trainings und dein Gewicht in Health."
+            "value": "Tagwerk speichert deine Mahlzeiten mit ihren Nährwerten, dein Wasser, deine Trainings und dein Gewicht in Health. Auf Wunsch sichert Tagwerk die Dauer deiner Schlaftimer als Bettzeit."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk saves your meals with their nutrients, your water, workouts and weight in Health."
+            "value": "Tagwerk saves your meals with their nutrients, your water, workouts and weight in Health. If enabled, Tagwerk saves your sleep timer intervals as time in bed."
           }
         }
       }

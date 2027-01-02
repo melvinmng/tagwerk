@@ -86,6 +86,16 @@ struct AppRouterTests {
         #expect(router.takeCapturePrefill() == nil)
     }
 
+    @Test func recallLinkRequiresTheModuleAndCarriesNoCardOrAction() {
+        let router = AppRouter()
+        #expect(AppRouter.requiredModule(for: .recallStudy) == .recall)
+        #expect(router.open(URL(string: "tagwerk://recall/study?card=demo&rating=easy")!))
+        #expect(router.takeRequest(setupCompleted: false) == nil)
+        #expect(router.takeRequest(setupCompleted: true, isModuleEnabled: { _ in false })
+                == AppRouter.Request(route: .recallStudy, prefill: nil))
+        #expect(router.takeRequest(setupCompleted: true) == nil)
+    }
+
     @Test func router_secondAdviceRequest_countsAgain() {
         let router = AppRouter()
         router.open(.adviceToday)

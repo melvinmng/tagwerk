@@ -404,3 +404,28 @@ public enum HealthMapping {
         sums.compactMap { sum in sum.count.map { DailySteps(start: sum.start, count: Int($0.rounded())) } }
     }
 }
+
+extension HealthMapping {
+    static func sleepIdentifier(_ id: UUID) -> String { "tagwerk.sleep.\(id.uuidString)" }
+
+    static func sleepMetadata(id: UUID, version: Int, timeZoneID: String?) -> [String: Any] {
+        var result = metadata(syncIdentifier: sleepIdentifier(id), entryID: id, version: version,
+                              estimated: false, userEntered: true)
+        if let timeZoneID { result[HKMetadataKeyTimeZone] = timeZoneID }
+        return result
+    }
+
+    static func foreignSleep(value: Int, start: Date, end: Date, metadata: [String: Any]?,
+                             sourceBundleID: String, ownBundleID: String?) -> HealthSleepInterval? {
+        guard start < end, !isOwn(metadata: metadata, sourceBundleID: sourceBundleID, ownBundleID: ownBundleID),
+              let category = HKCategoryValueSleepAnalysis(rawValue: value) else { return nil }
+        let state: HealthSleepInterval.State
+        switch category {
+        case .inBed: state = .inBed
+        case .awake: state = .awake
+        case .asleepUnspecified, .asleepCore, .asleepDeep, .asleepREM: state = .asleep
+        @unknown default: return nil
+        }
+        return HealthSleepInterval(state: state, start: start, end: end, timeZoneID: metadata?[HKMetadataKeyTimeZone] as? String)
+    }
+}

@@ -21,7 +21,7 @@ final class NotificationScheduler {
 
     /// Deadline events ahead are read this far.
     static let eventHorizonDays = 60
-    /// iOS keeps 64 pending requests per app; Tagwerk plans at most this many task and deadline notifications and shares
+    /// iOS keeps 64 pending requests per app; Tagwerk plans at most this many task, deadline and review notifications and shares
     /// the rest with the routines and other features (`NotificationBudget`).
     static let limit = NotificationBudget.tasksAndDeadlines
     /// Earliest start of a refill run, so a run that is due right now does not ask for "immediately".
@@ -44,6 +44,7 @@ final class NotificationScheduler {
     /// The follow-up days of the waiting marks of the sources that are shown (plan waiting-for S3). Only read while the switch
     /// "Wiedervorlagen" is on.
     @ObservationIgnored private let followUps: @MainActor () -> [FollowUpReminder]
+    @ObservationIgnored private let decisionReviewDays: @MainActor () throws -> [PlanDay]
     /// Per-entry reminder lists (plan P4); `nil` plans every entry with the defaults.
     @ObservationIgnored private let reminderOverrides: ReminderOverrideStore?
     @ObservationIgnored private let now: () -> Date
@@ -68,9 +69,11 @@ final class NotificationScheduler {
          locale: @escaping () -> Locale = { .current }, reminderOverrides: ReminderOverrideStore? = nil,
          eventsWithReminders: @escaping (DateInterval) -> [CalendarEvent]? = { _ in [] },
          waitForRetry: @escaping @MainActor () async -> Void = { try? await Task.sleep(for: .seconds(5)) },
+         decisionReviewDays: @escaping @MainActor () throws -> [PlanDay] = { [] },
          followUps: @escaping @MainActor () -> [FollowUpReminder] = { [] }) {
         self.waitForRetry = waitForRetry
         self.followUps = followUps
+        self.decisionReviewDays = decisionReviewDays
         self.reminderOverrides = reminderOverrides
         self.eventsWithReminders = eventsWithReminders
         self.center = center
@@ -156,9 +159,14 @@ final class NotificationScheduler {
 
     private func performReschedule(generation: Int, retrying: Set<String>? = nil) async {
         await refreshAuthorization()
-        guard authorization == .authorized else { return }
-        // Only task and deadline notifications belong to this plan. The routine reminders and other features have their own
-        // prefixes, schedulers and places in the budget and are left alone.
+        guard authorization == .authorized else {
+            // Do not retain obsolete review requests while delivery is disabled.
+            nextRefill = nil
+            let ids = await center.pendingRequests().map(\.id).filter { $0.hasPrefix(PlannedNotification.decisionReviewIdentifierPrefix) }
+            if !ids.isEmpty { await center.removePending(ids) }
+            return
+        }
+        // Routine reminders and other features have their own schedulers and places in the budget.
         let ours = await center.pendingRequests().filter { PlannedNotification.isBudgeted($0.id) }
 
         guard generation == self.generation else { return }
@@ -180,8 +188,12 @@ final class NotificationScheduler {
         // The switch "Wiedervorlagen" is independent of the source switches (plan A4): switched off, every follow-up request goes,
         // even one of a source that is not loaded right now.
         let followUpsOn = settings.waitingFollowUpNotifications
+        // A temporary store failure preserves existing reminders and their budget slots. Opting out clears them.
+        let reviewsOn = settings.decisionsModuleEnabled && settings.decisionReviewNotifications
+        let reviewDays: [PlanDay]? = reviewsOn ? (try? decisionReviewDays()) : []
         let kept = ours.filter { request in
             guard let fireDate = request.fireDate, fireDate > current else { return false }
+            if request.id.hasPrefix(PlannedNotification.decisionReviewIdentifierPrefix) { return reviewDays == nil }
             if PlannedNotification.isFollowUp(request.id) {
                 return followUpsOn && !knownSources.contains { request.id.hasPrefix(PlannedNotification.identifierPrefix(for: $0)) }
             }
@@ -213,7 +225,8 @@ final class NotificationScheduler {
         // Only the marks of sources that are replaceable now: the others keep their pending requests until they load again (A6).
         let dueFollowUps = followUpsOn ? followUps().filter { knownSources.contains($0.taskID.source) } : []
         let result = notificationPlanResult(tasks: tasks, deadlineEvents: events ?? [], eventReminders: listedEvents ?? [],
-                                            followUps: dueFollowUps, rules: rules, now: current, calendar: calendar, locale: locale)
+                                            followUps: dueFollowUps, decisionReviewDays: reviewDays ?? [],
+                                            rules: rules, now: current, calendar: calendar, locale: locale)
         let wanted = result.notifications
         // More wanted than the budget holds: the later ones follow when earlier ones have fired (rolling plan).
         if result.omittedCount > 0, let lastFire = wanted.last?.fireDate ?? kept.compactMap(\.fireDate).max() {

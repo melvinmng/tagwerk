@@ -64,8 +64,8 @@ extension NoteStore {
 
     // MARK: Writing
 
-    /// Creates a plan from `fromChapter` to the end of `toChapter`. `nil` while another plan runs (LP6) and for a range that
-    /// gives no sections. The first section is planned for `startDay`.
+    /// Creates a plan from `fromChapter` to the end of `toChapter`. `nil` while another plan runs (LP6) or when the range is
+    /// empty or the save fails. The first section is planned for `startDay`.
     @discardableResult
     func createReadingPlan(book: BibleBook, fromChapter: Int, toChapter: Int, unit: BibleReadingUnit, amount: Int,
                            weekdays: Set<Int>, startDay: PlanDay) -> BibleReadingPlanRecord? {
@@ -76,18 +76,25 @@ extension NoteStore {
         let record = BibleReadingPlanRecord(book: book.key, unit: unit, amount: amount, startDayKey: startDay.dayKey, createdAt: now())
         record.apply(BibleReadingPlan(book: book.number, sections: sections, weekdays: weekdays, anchorDay: startDay))
         context.insert(record)
-        if saveReadingPlans() {
-            // A new plan replaces the previous one in the overview. Never revive two running plans.
-            dismissReadingPlanUndo?()
-            dismissReadingPlanUndo = nil
+        guard saveReadingPlans() else {
+            // Cancel only this insertion so a later save cannot persist a second plan.
+            context.delete(record)
+            readingPlansCache.invalidate()
+            return nil
         }
+        // A new plan replaces the previous one in the overview. Never revive two running plans.
+        dismissReadingPlanUndo?()
+        dismissReadingPlanUndo = nil
         return record
     }
 
     /// Changes the pace: the sections read stay, the rest is cut again when the split or the amount changed, and the schedule
     /// starts again at `today` (no backlog after a change).
-    func updateReadingPlan(_ record: BibleReadingPlanRecord, unit: BibleReadingUnit, amount: Int, weekdays: Set<Int>, today: PlanDay) {
-        guard var plan = record.plan else { return }
+    @discardableResult
+    func updateReadingPlan(_ record: BibleReadingPlanRecord, unit: BibleReadingUnit, amount: Int,
+                           weekdays: Set<Int>, today: PlanDay) -> Bool {
+        guard activeReadingPlan === record, var plan = record.plan else { return false }
+        let previous = BibleReadingPlanBackup(record)
         if unit != record.unit || amount != record.amount {
             plan.resplit(unit: unit, amount: amount)
             record.unitRaw = unit.rawValue
@@ -96,7 +103,19 @@ extension NoteStore {
         plan.weekdays = weekdays
         plan.redistribute(from: today)
         record.apply(plan)
-        saveReadingPlanChange(record.id)
+        guard saveReadingPlanChange(record.id) else {
+            // Restore the exact section bytes and position without rolling back unrelated edits.
+            record.unitRaw = previous.unitRaw
+            record.amount = previous.amount
+            record.sectionsData = previous.sectionsData
+            record.readChapter = previous.readChapter
+            record.readVerse = previous.readVerse
+            record.weekdayMask = previous.weekdayMask
+            record.anchorDayKey = previous.anchorDayKey
+            record.anchorSection = previous.anchorSection
+            return false
+        }
+        return true
     }
 
     /// Marks the sections up to `index` as read (only a running plan). The last section closes the plan.
@@ -233,10 +252,6 @@ extension NoteStore {
 
     @discardableResult
     private func saveReadingPlans() -> Bool {
-        let previous = revision
-        save(affectsHabits: false)
-        guard revision != previous else { return false }
-        onBibleStudyChanged?()
-        return true
+        save(affectsHabits: false, affectsBibleStudy: true)
     }
 }

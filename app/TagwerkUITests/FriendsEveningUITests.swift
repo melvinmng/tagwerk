@@ -125,6 +125,18 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
         XCTAssertTrue(row("Jonas").label.contains("Melde dich"), "Jonas did not come back to red: \(row("Jonas").label)")
     }
 
+    func testUndoRestoresTheMarkedChipInTheEveningSheet() {
+        openEvening()
+        scrollChipIntoView("Jonas")
+        chip("Jonas").tap()
+        eventually("Meeting missing") { self.chipValue("Jonas") == "eingetragen" }
+        chip("Jonas").tap()
+        eventually("Meeting still marked") { self.chipValue("Jonas") == "nicht eingetragen" }
+        XCTAssertTrue(undoButton.fastWaitForExistence(timeout: Self.timeout))
+        undoButton.tap()
+        eventually("Undo did not restore the meeting") { self.chipValue("Jonas") == "eingetragen" }
+    }
+
     func testChipStaysInPlaceWhileItIsTapped() {
         openEvening()
         scrollToChip("Jonas")

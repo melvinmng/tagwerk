@@ -28,8 +28,7 @@ final class EventReminderMarkUITests: UITestCase {
         XCTAssertTrue(card.fastWaitForExistence(timeout: Self.timeout), "\(title) is not in the day", file: file, line: line)
         card.tap()
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.fastWaitForExistence(timeout: Self.timeout), "The sheet did not open", file: file, line: line)
-        dragUpUntilHittable(reminderRow)
-        XCTAssertTrue(reminderRow.exists && reminderRow.isHittable, "The row \"Erinnerungen\" is missing", file: file, line: line)
+        revealEventReminderControl(reminderRow, file: file, line: line)
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].fastWaitForExistence(timeout: Self.timeout), "The page did not open", file: file, line: line)
     }

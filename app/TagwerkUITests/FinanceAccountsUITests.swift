@@ -50,6 +50,41 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertTrue(debt.hasPrefix("Studienkredit, Schulden, minus 3.200,00"), "The debt is not spoken as one: \(debt)")
     }
 
+    func testNewAccountProtectsIncompleteInputUntilCleared() {
+        openFinance()
+        openAccountSheet()
+        let field = app.textFields[AccessibilityID.Finance.accountFirstBalance]
+        enter("12,345", into: field)
+        XCTAssertFalse(app.buttons[AccessibilityID.Finance.accountSave].isEnabled)
+        app.navigationBars["Neues Konto"].swipeDown()
+        XCTAssertEqual(field.value as? String, "12,345")
+        tapButton(AccessibilityID.Finance.accountCancel)
+        let prompt = app.alerts["Ungesicherte Änderungen verwerfen?"]
+        XCTAssertTrue(prompt.fastWaitForExistence(timeout: Self.timeout))
+        prompt.buttons["Weiter bearbeiten"].firstMatch.tap()
+        waitUntilGone(prompt)
+        XCTAssertEqual(field.value as? String, "12,345")
+        replaceText(of: field, with: "0")
+        field.typeText(XCUIKeyboardKey.delete.rawValue)
+        tapButton(AccessibilityID.Finance.accountCancel)
+        waitUntilGone(field)
+        XCTAssertFalse(prompt.exists)
+    }
+
+    func testExistingAccountCancelsWithoutChanges() {
+        openFinance()
+        visibleAccount("Depot").tap()
+        XCTAssertTrue(app.navigationBars["Depot"].fastWaitForExistence(timeout: Self.timeout))
+        app.buttons["Mehr"].tap()
+        app.buttons[AccessibilityID.Finance.historyEdit].tap()
+        let field = app.textFields[AccessibilityID.Finance.accountName]
+        XCTAssertTrue(field.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(field.value as? String, "Depot")
+        tapButton(AccessibilityID.Finance.accountCancel)
+        waitUntilGone(field)
+        XCTAssertFalse(app.alerts["Ungesicherte Änderungen verwerfen?"].exists)
+    }
+
     func testDuplicateAccountNameAllowsCreation() {
         openFinance()
         openAccountSheet()

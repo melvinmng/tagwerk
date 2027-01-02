@@ -25,6 +25,105 @@ public enum ExperimentEntry: Sendable {
     case restore
 }
 
+/// A fixed draw with random access to individual days. Calendar arithmetic is independent of
+/// time-zone changes because the experiment stores civil dates, not instants.
+public struct ExperimentSchedule: RandomAccessCollection, Equatable, Sendable {
+    private let start: PlanDay
+    private let calendar: Calendar
+    private let offsets: [Int]
+    private let draws: [Bool]
+    public let seed: UInt64?
+    public let startIndex = 0
+    public let endIndex: Int
+
+    // Foundation calendar day offsets must fit a signed 32-bit component.
+    public static func valid(weeks: Int, weekdays: Set<Int>) -> Bool {
+        weeks >= 2 && weeks.isMultiple(of: 2) && weeks <= Int(Int32.max) / 7
+            && !weekdays.isEmpty && weekdays.isSubset(of: 1...7)
+    }
+
+    fileprivate init?(start: PlanDay, weekdays: Set<Int>, weeks: Int, calendar: Calendar,
+                      seed: UInt64?, aFirst: () -> Bool) {
+        guard Self.valid(weeks: weeks, weekdays: weekdays) else { return nil }
+        var civil = calendar
+        civil.timeZone = .gmt
+        // Reject unrepresentable offsets before passing them to Foundation. Calendar can
+        // silently clamp dates, so also check the round trip of the final selected day.
+        guard let years = civil.maximumRange(of: .year), years.contains(start.year),
+              (1...12).contains(start.month), (1...31).contains(start.day),
+              PlanDay(date: start.startDate(in: civil), calendar: civil) == start else { return nil }
+        let weekday = start.weekday(in: civil)
+        let offsets = (0..<7).filter { weekdays.contains((weekday - 1 + $0) % 7 + 1) }
+        guard let last = offsets.last else { return nil }
+        let distance = (weeks - 1) * 7 + last
+        let end = start.adding(days: distance, calendar: civil)
+        guard start.days(to: end, calendar: civil) == distance else { return nil }
+        self.start = start
+        self.calendar = civil
+        self.offsets = offsets
+        endIndex = weeks * offsets.count
+        // Small experiments retain the original one-draw-per-pair order and full rows.
+        // For longer ones the persisted seed fixes every assignment before any rating.
+        if let seed {
+            self.seed = seed
+            draws = []
+        } else if endIndex / 2 <= UInt64.bitWidth {
+            self.seed = nil
+            draws = (0..<(endIndex / 2)).map { _ in aFirst() }
+        } else {
+            var bits: UInt64 = 0
+            for _ in 0..<UInt64.bitWidth {
+                bits = (bits << 1) | (aFirst() ? 1 : 0)
+            }
+            self.seed = bits
+            draws = []
+        }
+    }
+
+    public func count(before day: PlanDay) -> Int {
+        guard day > start else { return 0 }
+        let distance = start.days(to: day, calendar: calendar)
+        let fullWeeks = distance / 7
+        return Swift.min(endIndex, fullWeeks * offsets.count + offsets.prefix { $0 < distance % 7 }.count)
+    }
+
+    public func index(of day: PlanDay) -> Int? {
+        let index = count(before: day)
+        return indices.contains(index) && self[index].day == day ? index : nil
+    }
+
+    public subscript(index: Int) -> ExperimentDay {
+        precondition(indices.contains(index))
+        let week = index / offsets.count
+        let slot = index % offsets.count
+        let date = start.adding(days: week * 7 + offsets[slot], calendar: calendar)
+        let first = week.isMultiple(of: 2)
+        let pair = first ? date : date.adding(days: -7, calendar: calendar)
+        let draw = slot * (endIndex / offsets.count / 2) + week / 2
+        let ab = seed.map { Self.aFirst(seed: $0, draw: draw) } ?? draws[draw]
+        return ExperimentDay(day: date, pair: pair, arm: ab == first ? .a : .b)
+    }
+
+    public func pair(containing day: PlanDay) -> [ExperimentDay]? {
+        guard let index = index(of: day) else { return nil }
+        return pair(at: index / (2 * offsets.count) * offsets.count + index % offsets.count)
+    }
+
+    public func pair(at index: Int) -> [ExperimentDay] {
+        precondition((0..<(endIndex / 2)).contains(index))
+        let first = index / offsets.count * 2 * offsets.count + index % offsets.count
+        return [self[first], self[first + offsets.count]]
+    }
+
+    /// Indexed SplitMix64. This mapping is part of the persisted draw and must stay stable.
+    private static func aFirst(seed: UInt64, draw: Int) -> Bool {
+        var value = seed &+ (UInt64(draw) &+ 1) &* 0x9E3779B97F4A7C15
+        value = (value ^ (value >> 30)) &* 0xBF58476D1CE4E5B9
+        value = (value ^ (value >> 27)) &* 0x94D049BB133111EB
+        return (value ^ (value >> 31)).isMultiple(of: 2)
+    }
+}
+
 /// The first date of a pair is its stable key within the experiment. No matching after observing the outcomes.
 public struct ExperimentDay: Identifiable, Codable, Equatable, Sendable {
     public var id: PlanDay { day }
@@ -42,22 +141,9 @@ public struct ExperimentDay: Identifiable, Codable, Equatable, Sendable {
     public private(set) var hadConflict: Bool?
 
     public static func schedule(start: PlanDay, weekdays: Set<Int>, weeks: Int, calendar: Calendar,
-                                aFirst: () -> Bool = { Bool.random() }) -> [Self]? {
-        guard [4, 6].contains(weeks), (1...2).contains(weekdays.count),
-              weekdays.allSatisfy({ (1...7).contains($0) }) else { return nil }
-        var days: [Self] = []
-        for offset in 0..<7 {
-            let first = start.adding(days: offset, calendar: calendar)
-            guard weekdays.contains(first.weekday(in: calendar)) else { continue }
-            for week in stride(from: 0, to: weeks, by: 2) {
-                let date = first.adding(days: week * 7, calendar: calendar)
-                let other = date.adding(days: 7, calendar: calendar)
-                let ab = aFirst()
-                days.append(Self(day: date, pair: date, arm: ab ? .a : .b))
-                days.append(Self(day: other, pair: date, arm: ab ? .b : .a))
-            }
-        }
-        return days.sorted { $0.day < $1.day }
+                                seed: UInt64? = nil, aFirst: () -> Bool = { Bool.random() }) -> ExperimentSchedule? {
+        ExperimentSchedule(start: start, weekdays: weekdays, weeks: weeks, calendar: calendar,
+                           seed: seed, aFirst: aFirst)
     }
 
     /// The caller checks that the original occasion is still editable. Tapping the same value again clears it.

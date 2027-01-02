@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 import TagwerkCore
 import TagwerkFinance
@@ -19,6 +20,7 @@ struct FinancePlannedSheet: View {
     @State private var amount = ""
     @State private var date = Date.now
     @State private var initialValues: FinancePlannedFormValues?
+    @State private var submission = FinancePlannedSubmission()
     @State private var showsDiscardConfirmation = false
 
     private var formValues: FinancePlannedFormValues {
@@ -38,8 +40,7 @@ struct FinancePlannedSheet: View {
     }
 
     private var canSave: Bool {
-        initialValues != nil && !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && (MoneyField.cents(from: amount, allowsNegative: false) ?? 0) > 0
+        initialValues != nil && submission.canSubmit && formValues.saveDraft != nil
     }
 
     var body: some View {
@@ -109,6 +110,11 @@ struct FinancePlannedSheet: View {
             Button("Verwerfen", role: .destructive) { dismiss() }
             Button("Weiter bearbeiten", role: .cancel) {}
         }
+        .alert("Der Einmalposten konnte nicht gesichert werden.", isPresented: $submission.showsError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Deine Eingaben bleiben erhalten. Tippe erneut auf „Sichern“.")
+        }
         .modifier(UITestAppearance())
     }
 
@@ -121,16 +127,36 @@ struct FinancePlannedSheet: View {
     }
 
     private func save() {
-        let model = environment.finance
-        guard canSave, let cents = MoneyField.cents(from: amount, allowsNegative: false) else { return }
-        draft.amountCents = cents
-        draft.dayKey = NoteDayKey.string(PlanDay(date: date, calendar: model.calendar))
-        if case .edit(let recordID) = mode {
-            guard model.store.update(plannedItem: recordID, draft) else { return }
-        } else {
-            model.store.addPlannedItem(draft)
+        guard initialValues != nil else { return }
+        if submission.save(formValues, mode: mode, store: environment.finance.store) {
+            dismiss()
         }
-        dismiss()
+    }
+}
+
+@MainActor
+@Observable
+final class FinancePlannedSubmission {
+    private var savingOrSaved = false
+    var showsError = false
+    var canSubmit: Bool { !savingOrSaved && !showsError }
+
+    func save(_ values: FinancePlannedFormValues, mode: FinancePlannedSheet.Mode, store: FinanceStore) -> Bool {
+        guard canSubmit, let draft = values.saveDraft else { return false }
+        // Keep the gate closed through dismissal, including queued taps after a successful save.
+        savingOrSaved = true
+        let saved: Bool
+        switch mode {
+        case .edit(let id):
+            saved = store.update(plannedItem: id, draft)
+        case .create, .template:
+            saved = store.addPlannedItem(draft) != nil
+        }
+        if !saved {
+            showsError = true
+            savingOrSaved = false
+        }
+        return saved
     }
 }
 
@@ -139,6 +165,15 @@ struct FinancePlannedFormValues: Equatable {
     private let draft: FinancePlannedItemDraft
     private let amount: String
     let day: PlanDay
+
+    var saveDraft: FinancePlannedItemDraft? {
+        guard !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let cents = MoneyField.cents(from: amount, allowsNegative: false), cents > 0 else { return nil }
+        var result = draft
+        result.amountCents = cents
+        result.dayKey = NoteDayKey.string(day)
+        return result
+    }
 
     init(draft: FinancePlannedItemDraft, amount: String, date: Date, calendar: Calendar) {
         self.draft = draft

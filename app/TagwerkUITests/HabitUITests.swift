@@ -273,8 +273,8 @@ final class HabitUITests: UITestCase {
             let info = row.buttons["info.circle"]
             XCTAssertTrue(info.exists, "The habit info button is missing")
             dragUntilClearOfBars(info, towardsTopWhileAbsent: false, what: "Habit info button")
-            XCTAssertGreaterThanOrEqual(info.frame.width, 44)
-            XCTAssertGreaterThanOrEqual(info.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(info.frame.width, Self.minimumTapTarget)
+            XCTAssertGreaterThanOrEqual(info.frame.height, Self.minimumTapTarget)
             info.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(offset).tap()
             XCTAssertTrue(app.navigationBars["Gewohnheit"].fastWaitForExistence(timeout: Self.timeout),
                           "Tapping inside the info target must open the habit")

@@ -20,6 +20,8 @@ public struct CalendarEvent: Sendable, Hashable, Identifiable {
     public var mergedCalendarIDs: [String] = []
     /// Occurrence of a series: changes need a span ("only this" / "this and following").
     public var isRecurring = false
+    /// An edited occurrence can retain its original date without carrying recurrence rules.
+    public var isDetached = false
     /// The calendar allows changes and the event is not someone else's invitation.
     public var isEditable = true
     /// Someone else organizes the event; Tagwerk can read and link it but not change it.

@@ -9,6 +9,26 @@ struct JiraInboxTests {
     private let network = JiraFixture()
     private var issue: JiraJSON { DemoJira.Service.issue(id: "81", changes: ["assignee": .null]) }
 
+    @Test func unassignedNavigationSharesOnlyTheSameScopeAndManualRefreshPassesThrough() async throws {
+        let source = DemoJira.provider(transport: network)
+        _ = try await source.openTasks()
+        let inbox = source.inbox
+        await inbox.refreshForNavigation(source)
+        let fetched = try #require(inbox.fetchedAt)
+        let calls = await network.recorded().count
+        await inbox.refreshForNavigation(source, now: fetched.addingTimeInterval(60))
+        #expect(await network.recorded().count == calls)
+        await inbox.refreshForNavigation(source, manual: true)
+        #expect(await network.recorded().count == calls + 1)
+        let project = try #require(source.catalog.projects.first)
+        await inbox.refreshForNavigation(source, filter: project.id)
+        #expect(inbox.filter == project.id)
+        #expect(await network.recorded().count == calls + 2)
+        source.choose([project.id], persist: false)
+        await inbox.refreshForNavigation(source)
+        #expect(await network.recorded().count == calls + 3)
+    }
+
     @Test(arguments: [true, false])
     func simulatorInboxChecksTheRequestedIssueAndConfirmsTheWrite(claim: Bool) async throws {
         let source = DemoJira.provider(transport: DemoJira.Service(inbox: true))

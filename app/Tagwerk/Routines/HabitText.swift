@@ -71,6 +71,8 @@ enum HabitText {
             return facts.closedDays.contains(day) ? String(localized: "Tagesabschluss abgeschlossen") : nil
         case .journal:
             return facts.journalDays.contains(day) ? String(localized: "Tagebuch geschrieben") : nil
+        case .reading:
+            return facts.readingDays.contains(day) ? String(localized: "Seiten gelesen") : nil
         case .bibleStudy:
             return facts.bibleStudyDays.contains(day) ? String(localized: "Sitzung abgeschlossen") : nil
         }
@@ -107,13 +109,18 @@ enum HabitText {
         case .daylight: String(localized: "Zeit bei Tageslicht")
         case .eveningClosed: String(localized: "Tagesabschluss erledigt")
         case .journal: String(localized: "Tagebuch geschrieben")
+        case .reading: String(localized: "Mindestens eine Buchseite gelesen")
         case .bibleStudy: String(localized: "Bible-Study-Sitzung abgeschlossen")
         }
     }
 
     /// The line under the name of a source in the picker; `nil` where the title says it all.
     static func sourceSubtitle(_ source: HabitSource, owner: Habit? = nil) -> String? {
-        let detail = source == .movement ? String(localized: "Training erfasst oder Schrittziel erreicht") : nil
+        let detail: String? = switch source {
+        case .movement: String(localized: "Training erfasst oder Schrittziel erreicht")
+        case .reading: String(localized: "Zählt den Lesefortschritt aller Pläne, solange das Modul Bücher aktiv ist.")
+        default: nil
+        }
         guard let owner else { return detail }
         return [detail, sourceReservation(owner)].compactMap { $0 }.joined(separator: "\n")
     }
@@ -134,7 +141,7 @@ enum HabitText {
             return share(facts.waterMilliliters[day] ?? 0, of: facts.goalWaterMilliliters)
         case .steps, .movement:
             return share(facts.steps[day] ?? 0, of: facts.goalSteps)
-        case .manual, .workout, .daylight, .eveningClosed, .journal, .bibleStudy:
+        case .manual, .workout, .daylight, .eveningClosed, .journal, .bibleStudy, .reading:
             return nil
         }
     }
@@ -181,6 +188,7 @@ enum HabitText {
         case .daylight: String(localized: "Tageslicht")
         case .eveningClosed: String(localized: "Tagesabschluss")
         case .journal: String(localized: "Tagebuch")
+        case .reading: String(localized: "Leseziel")
         case .bibleStudy: String(localized: "Bible Study")
         }
     }
@@ -210,6 +218,7 @@ enum HabitText {
         case .daylight: String(localized: "Automatisch erfüllt durch das Tageslicht. Lässt sich nicht abwählen.")
         case .eveningClosed: String(localized: "Automatisch erfüllt durch den Tagesabschluss. Lässt sich nicht abwählen.")
         case .journal: String(localized: "Automatisch erfüllt durch das Tagebuch. Lässt sich nicht abwählen.")
+        case .reading: String(localized: "Automatisch erfüllt durch gelesene Buchseiten. Lässt sich nicht abwählen.")
         case .bibleStudy: String(localized: "Automatisch erfüllt durch die Bible-Study-Sitzung. Lässt sich nicht abwählen.")
         }
     }

@@ -27,15 +27,16 @@ enum GitHubTargetSearch {
         return (String(fullName[..<slash]), String(fullName[fullName.index(after: slash)...]))
     }
 
-    /// The source of the search: what is stored on the device; only when nothing is stored yet one request fills the catalog.
-    /// Without a connection the answer is empty and the search shows no hits of this kind, no error.
+    /// A missing catalog is retryable only while credentials still exist. An empty catalog is a successful read.
     @MainActor
-    static func source(provider: GitHubTaskProvider) -> @MainActor () async -> [GitHubTargetSearchItem] {
+    static func source(provider: any GitHubDirectory,
+                       hasCredentials: @escaping @MainActor () async throws -> Bool) -> @MainActor () async -> [GitHubTargetSearchItem]? {
         {
-            let stored = provider.storedCatalog
-            let catalog: GitHubCatalog?
-            if let stored { catalog = stored } else { catalog = await provider.catalog(maxAge: 0) }
-            return catalog.map(items(from:)) ?? []
+            if let stored = provider.storedCatalog { return items(from: stored) }
+            if let catalog = await provider.catalog(maxAge: 0) { return items(from: catalog) }
+            // An unreadable keychain can recover. Only confirmed sign-out suppresses the retry.
+            if (try? await hasCredentials()) == false { return [] }
+            return nil
         }
     }
 }

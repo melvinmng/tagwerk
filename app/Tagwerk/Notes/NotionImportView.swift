@@ -202,7 +202,7 @@ struct NotionImportView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
         .accessibilityValue(String(count))
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .groupedListRow()
     }
 
     /// TB5a: the days whose entry gets the imported text appended, newest first.

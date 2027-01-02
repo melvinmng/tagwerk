@@ -19,6 +19,9 @@ extension AIPlanner {
         guard var batch = batch(containing: suggestion.id),
               let index = batch.suggestions.firstIndex(where: { $0.id == suggestion.id }) else { return Self.suggestionGoneMessage }
         let original = batch.suggestions[index]
+        if original.isStudyBlock, day != original.day || (minutes ?? original.minutes) != original.minutes {
+            return String(localized: "Bitte prüfe den Lernplan erneut.")
+        }
         if original.isMovement && day != original.day { return DayPlanText.movementUnavailable }
         let target: SuggestionPosition
         switch position(for: original, in: batch, day: day, start: start, minutes: minutes) {
@@ -29,7 +32,7 @@ extension AIPlanner {
         revised[index].place(at: target, fromDay: batch.days.first)
         if batch.origin == .rules, planning.conflictsWithReservation(revised[index]) { return PlanningModel.reservationConflict }
         if revised[index].aiPosition == nil { revised[index].aiPosition = original.position }
-        if revised[index].position == revised[index].aiPosition { revised[index].aiPosition = nil }
+        if revised[index].position == revised[index].aiPosition { revised[index].clearManualPosition() }
         revised[index].previousPosition = nil
         let rejected = await newViolations(in: batch, revised: &revised, changed: [original.id])
         if let reason = rejected[original.id] { return reason }
@@ -50,7 +53,7 @@ extension AIPlanner {
             notice = PlanningModel.reservationConflict
             return
         }
-        batch.suggestions[index].aiPosition = nil
+        batch.suggestions[index].clearManualPosition()
         var revised = batch.suggestions
         _ = await newViolations(in: batch, revised: &revised, changed: [])
         batch.suggestions = revised
@@ -77,7 +80,7 @@ extension AIPlanner {
 
     private func revise(batch: SuggestionBatch, about suggestion: PlanSuggestion?, comment: String) async {
         let comment = comment.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard revisingID == nil, !comment.isEmpty else { return }
+        guard !batch.taskKeys.contains(where: StudyBlockLink.matches), revisingID == nil, !comment.isEmpty else { return }
         revisingID = suggestion?.id ?? batch.id
         revisionError = nil
         defer { revisingID = nil }
@@ -203,7 +206,7 @@ extension AIPlanner {
                       let length = minutes ?? earlier?.minutes ?? suggestion.aiPosition?.minutes else {
                     return .failure(PositionError(message: String(localized: "Der Beginn fehlt.")))
                 }
-                guard length >= 15, start >= 0, start + length <= 24 * 60 else {
+                guard length >= (suggestion.isStudyBlock ? 1 : 15), start >= 0, start + length <= 24 * 60 else {
                     return .failure(PositionError(message: String(localized: "Die Zeit ist ungültig.")))
                 }
                 return .success(SuggestionPosition(kind: .block, day: day, startMinutes: start, minutes: length))
@@ -268,9 +271,12 @@ extension AIPlanner {
         if batch.scope == .day {
             let blocks = suggestions.filter { $0.kind == .block && !$0.isMovement }
             guard let day = inputs.first else { return [] }
-            var input = makeInput(scope: .day, only: ids)
+            var input = makeInput(scope: .day, only: ids, forRulePlanner: batch.origin == .rules, on: day.day)
             _ = planning.taskList.separateWaitingTasks(from: &input)
             input.days = [batch.origin == .rules ? planning.localPlanningInput(day) : day]
+            if batch.origin == .rules {
+                input.tasks += planning.studyCandidates.inputs(for: day.day, planning: planning)
+            }
             let output = PlanOutput.day(DayPlanOutput(blocks: blocks.map {
                 PlanBlock(taskId: $0.taskKey, start: Self.time($0.startMinutes ?? 0), minutes: $0.minutes ?? 0, reason: $0.reason)
             }, unscheduled: [], risks: [], estimates: []))

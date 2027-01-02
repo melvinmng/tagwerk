@@ -335,6 +335,7 @@ struct NoteField: View {
     private func changeCard(_ card: NoteFieldModel.ChangeCard) -> some View {
         Section {
             Text("Vielleicht hat dir der Brain Dump Klarheit gegeben.").foregroundStyle(.secondaryText)
+            LocalHelperButton(source: .brainDump(model))
             if card.offersSuggestions {
                 Button {
                     if environment.settings.noteSuggestionConsent { fetchSuggestions() } else { session.asksConsent = true }
@@ -584,5 +585,18 @@ struct FolderSectionHeader: View {
             Text(title).foregroundStyle(.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+extension NoteFieldModel {
+    /// Wait for the ordinary autosave. A missing, changed or protected record fails closed,
+    /// even if the user has temporarily unlocked the note for editing.
+    var localBrainDump: String? {
+        guard kind.allowsSuggestions, !isConcealed, let noteID,
+              case .present(let note) = store.noteState(id: noteID),
+              note.kind == kind, note.dayKey == day.dayKey, note.deletedAt == nil,
+              !note.isLocked, !store.isPrivate(note),
+              note.text == text.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        return note.text
     }
 }

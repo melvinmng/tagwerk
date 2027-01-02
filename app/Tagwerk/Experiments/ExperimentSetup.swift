@@ -26,18 +26,20 @@ struct ExperimentSetup: View {
     @Environment(\.dismiss) private var dismiss
     @State private var templateDefaults: [ExperimentKind: ExperimentPlan]
     @State private var draft: ExperimentPlan
+    @State private var weekText: String
     @State private var drafts: [ExperimentKind: ExperimentPlan] = [:]
     @State private var confirmsDiscard = false
     @State private var confirmsHold = false
     @State private var failed = false
     private let discardTitle: LocalizedStringResource = "Experimententwurf verwerfen?"
 
-    init(planning: PlanningModel) {
+    init(planning: PlanningModel, prefill: ExperimentPlan? = nil) {
         self.planning = planning
         let start = planning.today
         let calendar = planning.calendar
         let initial = ExperimentKind.buffer.draft(start: start, calendar: calendar)
-        _draft = State(initialValue: initial)
+        _draft = State(initialValue: prefill ?? initial)
+        _weekText = State(initialValue: String(prefill?.weeks ?? initial.weeks))
         _templateDefaults = State(initialValue: Dictionary(uniqueKeysWithValues: ExperimentKind.allCases.map { kind in
             (kind, kind == .buffer ? initial : kind.draft(start: start, calendar: calendar))
         }))
@@ -57,6 +59,11 @@ struct ExperimentSetup: View {
         var result = draft
         result.start = max(draft.start, earliest)
         return result
+    }
+
+    private var preview: ExperimentSchedule? {
+        ExperimentDay.schedule(start: scheduled.start, weekdays: draft.weekdays, weeks: draft.weeks,
+                               calendar: calendar, seed: 0)
     }
 
     var body: some View {
@@ -199,17 +206,28 @@ struct ExperimentSetup: View {
                 Text("Für heute ist die erste mögliche Uhrzeit schon vorbei. Der Vergleich beginnt frühestens morgen.")
                     .font(.footnote).foregroundStyle(.secondaryText)
             }
-            Picker("Dauer", selection: $draft.weeks) {
-                Text("4 Wochen").tag(4)
-                Text("6 Wochen").tag(6)
-            }
-            .pickerStyle(.segmented)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Ein oder zwei Wochentage").font(.subheadline.weight(.medium))
-                weekdayButtons
-                if draft.weekdays.count == 2 {
-                    Text("Zum Wechseln zuerst einen Tag abwählen.").font(.footnote).foregroundStyle(.secondaryText)
+                Text("Dauer in Wochen").font(.subheadline.weight(.medium)).accessibilityHidden(true)
+                TextField("Dauer in Wochen", text: Binding(get: { weekText }, set: { text in
+                    weekText = text
+                    draft.weeks = Int(text) ?? 0
+                }))
+                .keyboardType(.numberPad)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Dauer in Wochen")
+                .accessibilityHint("Gib eine gerade Zahl ab 2 ein.")
+                .accessibilityIdentifier("experiment.weeks")
+                if draft.weeks < 2 || !draft.weeks.isMultiple(of: 2) {
+                    Text("Gib eine gerade Zahl ab 2 ein.").font(.footnote).foregroundStyle(.redText)
+                } else if preview == nil {
+                    Text("Das Enddatum liegt außerhalb des Kalenders.").font(.footnote).foregroundStyle(.redText)
+                } else {
+                    Text("Gib eine gerade Zahl ab 2 ein.").font(.footnote).foregroundStyle(.secondaryText)
                 }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Ein bis sieben Wochentage").font(.subheadline.weight(.medium))
+                weekdayButtons
             }
             TextField("Wann sind die Tage vergleichbar?", text: $draft.eligibility, axis: .vertical)
                 .accessibilityIdentifier("experiment.eligibility")
@@ -232,12 +250,12 @@ struct ExperimentSetup: View {
                     if selected { draft.weekdays.remove(weekday) } else { draft.weekdays.insert(weekday) }
                 } label: {
                     Text(short[offset]).font(.subheadline.weight(.medium))
-                        .frame(minWidth: 40, minHeight: 44)
+                        .frame(minWidth: 44, minHeight: 44)
                         .background(selected ? Color.accentColor.opacity(0.17) : Color.clear, in: Capsule())
                         .overlay { if selected { Capsule().strokeBorder(Color.accentColor, lineWidth: 1.5) } }
                 }
                 .buttonStyle(.plain)
-                .disabled(selected ? draft.weekdays.count == 1 : draft.weekdays.count == 2)
+                .disabled(selected && draft.weekdays.count == 1)
                 .accessibilityLabel(full[offset])
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("experiment.weekday.\(weekday)")
@@ -267,14 +285,18 @@ struct ExperimentSetup: View {
 
     private var startSection: some View {
         Section {
-            if let days = ExperimentDay.schedule(start: scheduled.start, weekdays: draft.weekdays, weeks: draft.weeks,
-                                                  calendar: calendar, aFirst: { true }), let last = days.last {
+            let days = preview
+            if let days, let last = days.last {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("\(days.count) Tage · \(days.count / 2) Paare").font(.headline)
+                    if days.count == 2 {
+                        Text("2 Tage · 1 Paar").font(.headline)
+                    } else {
+                        Text("\(days.count) Tage · \(days.count / 2) Paare").font(.headline)
+                    }
                     Text(scheduled.period(through: last.day, calendar: calendar)).foregroundStyle(.secondaryText)
                 }
             }
-            if !draft.isValid {
+            if days != nil && !draft.isValid {
                 Text("Fülle alle Pflichtfelder aus. Die Varianten und die beiden Skalenwerte müssen sich jeweils unterscheiden.")
                     .font(.footnote).foregroundStyle(.orangeText)
             }
@@ -284,7 +306,7 @@ struct ExperimentSetup: View {
                 Label("Experiment starten", systemImage: "play.circle.fill")
                     .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .disabled(!draft.isValid)
+            .disabled(days == nil || !draft.isValid)
             .accessibilityIdentifier("experiment.start")
             .confirmationDialog("Puffer intern frei halten?", isPresented: $confirmsHold, titleVisibility: .visible) {
                 Button("Intern frei halten und starten") { start() }

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SwiftData
 import TagwerkCore
@@ -12,6 +13,27 @@ struct AppliedDayPlan: Codable, Equatable {
         var eventID: String
         var start: Date
         var minutes: Int
+        /// Older records lack an edit check. Keep those events rather than risk deleting later edits.
+        var revision: Data?
+
+        /// The provider's version may be absent or unchanged. Compare the saved content too,
+        /// without copying user text into the undo record. Calendar access rights are transient.
+        static func revision(of event: CalendarEvent) -> Data? {
+            guard !event.isCancelled, !event.isAllDay, !event.isRecurring, !event.isDetached,
+                  !event.isInvitation, event.attendeeNames.isEmpty else { return nil }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            let fields: [String?] = [event.calendarID, event.version, event.title, event.url?.absoluteString,
+                                     event.notes, event.location, event.isBusy ? "busy" : "free",
+                                     event.latitude.map { String($0) }, event.longitude.map { String($0) }]
+            guard let metadata = try? encoder.encode(fields), let alarms = try? encoder.encode(event.alarms) else { return nil }
+            return Data(SHA256.hash(data: metadata + alarms))
+        }
+
+        func isUnedited(_ event: CalendarEvent) -> Bool {
+            guard let revision, revision == Self.revision(of: event) else { return false }
+            return abs(event.start.timeIntervalSince(start)) < 1 && abs(event.end.timeIntervalSince(end)) < 1
+        }
 
         var end: Date { start.addingTimeInterval(TimeInterval(minutes * 60)) }
     }
