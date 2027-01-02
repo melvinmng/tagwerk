@@ -18,6 +18,11 @@ struct CloudSnapshot: Codable, Equatable {
     var focusProfilesVersion: Int?
     /// Retain the reader floor even when the last learning item has been deleted.
     var learningVersion: Int?
+    var learningAssets: LearningCloud.Manifest?
+
+    var assetIDs: Set<UUID> {
+        Set(files.values).union(learningAssets?.assets.map(\.id) ?? [])
+    }
 
     static let learningSnapshotVersion = 7
 
@@ -41,9 +46,14 @@ struct CloudSnapshot: Codable, Equatable {
 
     func validateLearningVersion() throws {
         if version == Self.learningSnapshotVersion {
-            guard learningVersion == 1 else { throw CloudFailure.newerVersion }
+            if let learningAssets {
+                guard learningVersion == LearningCloud.marker else { throw CloudFailure.newerVersion }
+                try learningAssets.validate(in: self)
+            } else {
+                guard learningVersion == 1 else { throw CloudFailure.newerVersion }
+            }
         } else {
-            guard version < Self.learningSnapshotVersion, learningVersion == nil, !Self.usesLearning(rows)
+            guard version < Self.learningSnapshotVersion, learningVersion == nil, learningAssets == nil, !Self.usesLearning(rows)
             else { throw CloudFailure.newerVersion }
         }
     }

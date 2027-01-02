@@ -69,17 +69,24 @@ final class PrivateCloudDatabase: CloudDatabase {
         let record = try await database.record(for: fileID(id))
         guard let url = (record["payload"] as? CKAsset)?.fileURL else { throw CloudFailure.invalidData }
         try FileManager.default.copyItem(at: url, to: destination)
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: destination.path)
     }
 
     func publish(_ snapshot: CloudSnapshot, uploads: [UUID: URL], replacing previous: CloudSnapshot?,
                  account expected: String) async throws {
+        try snapshot.validateLearningVersion()
+        guard (snapshot.learningVersion ?? 0) >= (previous?.learningVersion ?? 0) else {
+            throw CloudFailure.newerVersion
+        }
+        let previousIDs = previous?.assetIDs ?? []
+        guard snapshot.assetIDs.subtracting(previousIDs) == Set(uploads.keys) else { throw CloudFailure.invalidData }
         let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
         try PropertyListEncoder().encode(snapshot).write(to: url, options: [.atomic, .completeFileProtection])
         guard try await account() == expected, previous == cached else { throw CloudFailure.accountChanged }
         let record = current ?? CKRecord(recordType: "TagwerkSnapshot", recordID: head)
         record["payload"] = CKAsset(fileURL: url)
-        let obsolete = Set((previous?.files ?? [:]).values).subtracting(snapshot.files.values)
+        let obsolete = previousIDs.subtracting(snapshot.assetIDs)
         var staged: [UUID] = []
         do {
             for (id, file) in uploads {
@@ -102,7 +109,11 @@ final class PrivateCloudDatabase: CloudDatabase {
         do {
             current = try await database.save(record)
             cached = snapshot
-        } catch let error as CKError where error.code == .serverRecordChanged {
+        } catch {
+            // The attempted save mutated the in-memory record. Re-read the authoritative head on retry.
+            current = nil
+            cached = nil
+            guard (error as? CKError)?.code == .serverRecordChanged else { throw error }
             if (try? await account()) == expected {
                 for id in staged { _ = try? await database.deleteRecord(withID: fileID(id)) }
             }

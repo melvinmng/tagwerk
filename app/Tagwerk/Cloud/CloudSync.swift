@@ -33,6 +33,7 @@ final class CloudSync {
     private var resetMarker: URL { checkpointURL.appendingPathExtension("reset") }
     @ObservationIgnored private var resetHistory = false
     @ObservationIgnored private var lastSyncedRemote: CloudSnapshot?
+    @ObservationIgnored private var learningCache: LearningCloud.Cache = [:]
     @ObservationIgnored weak var books: BookLibrary?
     private static let preference = "tagwerk.cloud.enabled"
 
@@ -145,7 +146,10 @@ final class CloudSync {
         guard !running else { return }
         defaults.set(value, forKey: Self.preference)
         enabled = value
-        if !value { books?.stopSync() }
+        if !value {
+            books?.stopSync()
+            learningCache = [:]
+        }
         failure = nil
         review = nil
         scheduled?.cancel()
@@ -228,11 +232,15 @@ final class CloudSync {
 
         if let remote {
             try remote.validateLearningVersion()
-            if state?.learningVersion != nil && remote.learningVersion == nil { throw CloudFailure.newerVersion }
+            guard (remote.learningVersion ?? 0) >= (state?.learningVersion ?? 0) else {
+                throw CloudFailure.newerVersion
+            }
             if let version = remote.playbooksVersion, version != 1 { throw CloudFailure.newerVersion }
             try FocusProfileCloud.validateVersion(of: remote)
             try RecallCloud.validateKeys(in: remote.rows)
         }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
         if FileManager.default.fileExists(atPath: resetMarker.path) {
             if let remote { _ = try CounterCloud.decode(remote.rows) }
             state?.hashes = nil
@@ -247,6 +255,13 @@ final class CloudSync {
         if !checkingConflicts, !local.hasPendingLocalChanges, let remote, remote == lastSyncedRemote, state?.hashes != nil {
             return
         }
+        var expanded: CloudRows?
+        if let remote, remote.learningAssets != nil {
+            expanded = try await database.expandedRows(for: remote, using: learningCache, in: folder)
+            guard try await database.account() == account else { throw CloudFailure.accountChanged }
+            try Task.checkCancellation()
+            flush()
+        }
         // Reading consumes dirty flags. A failed publish must retry even when the remote did not change.
         lastSyncedRemote = nil
         let original = try local.read(forceFullRefresh: checkingConflicts)
@@ -255,9 +270,10 @@ final class CloudSync {
         let hasLocalPlaybooks = original.keys.contains { $0.hasPrefix(playbookPrefix) }
         var tracksPlaybooks = false
         if let remote {
-            _ = try FocusProfileCloud.catalog(in: remote.rows)
-            try local.checkFocusHistory(in: remote.rows)
-            let playbooks = try CloudLocalStore.playbooks(from: remote.rows)
+            let incoming = expanded ?? remote.rows
+            _ = try FocusProfileCloud.catalog(in: incoming)
+            try local.checkFocusHistory(in: incoming)
+            let playbooks = try CloudLocalStore.playbooks(from: incoming)
             tracksPlaybooks = remote.playbooksVersion != nil || !playbooks.isEmpty
             var baseline = FocusProfileCloud.baseline(state?.hashes, for: remote)
             // The excluded index can disappear while SwiftData and its checkpoint survive.
@@ -269,16 +285,16 @@ final class CloudSync {
                 // Older clients cannot express a playbook deletion, even after a previous sync.
                 baseline = baseline?.filter { !$0.key.hasPrefix(playbookPrefix) }
             }
-            _ = try CloudLocalStore.sleepNights(from: remote.rows)
-            let remoteExperiments = try CloudLocalStore.experiments(from: remote.rows)
+            _ = try CloudLocalStore.sleepNights(from: incoming)
+            let remoteExperiments = try CloudLocalStore.experiments(from: incoming)
             let localExperiments = try CloudLocalStore.experiments(from: original)
             do { try ExperimentBackup.checkIdentities(remoteExperiments, against: localExperiments) }
             catch { throw CloudFailure.invalidData }
-            try CloudLocalStore.studyGoals(from: remote.rows)
-            let here = state?.hashes == nil ? try local.aligned(with: remote.rows) : original
+            try CloudLocalStore.studyGoals(from: incoming)
+            let here = state?.hashes == nil ? try local.aligned(with: incoming) : original
             let initial = try local.defaults()
-            guard local.requiredPreferenceKeys.allSatisfy({ remote.rows[$0] != nil }) else { throw CloudFailure.invalidData }
-            let remoteRows = try DecisionCloud.migrate(remote: remote.rows, local: here, baseline: &baseline, defaults: initial)
+            guard local.requiredPreferenceKeys.allSatisfy({ incoming[$0] != nil }) else { throw CloudFailure.invalidData }
+            let remoteRows = try DecisionCloud.migrate(remote: incoming, local: here, baseline: &baseline, defaults: initial)
             var linked = try RecallCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline)
             linked.formUnion(try CounterCloud.conflicts(here, remoteRows, baseline))
             linked.formUnion(try LocalTaskCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline))
@@ -290,7 +306,7 @@ final class CloudSync {
                 // Individually valid snapshots can still contain two independently started plans.
                 _ = try CloudLocalStore.experiments(from: rows)
                 // Sharing a unit or answer ID across independently edited goals is invalid.
-                if rows != remote.rows && rows != original { try CloudLocalStore.studyGoals(from: rows) }
+                if rows != incoming && rows != original { try CloudLocalStore.studyGoals(from: rows) }
                 merged = rows
             case .needsReview(let current):
                 review = current
@@ -305,8 +321,6 @@ final class CloudSync {
 
         _ = try CounterCloud.decode(merged)
         _ = try RecallCloud.library(in: merged)
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        defer { try? FileManager.default.removeItem(at: folder) }
         // An older installation with a newer checkpoint could otherwise mistake unsupported rows for local deletions.
         // Each decision is independent and both inputs were validated before the merge.
         _ = try local.requiresDecisionProtection(for: merged)
@@ -314,6 +328,9 @@ final class CloudSync {
                                              tracksProfiles: remote?.focusProfilesVersion != nil,
                                              tracksLearning: remote?.learningVersion != nil || state?.learningVersion != nil)
         var uploads: [UUID: URL] = [:]
+        let stagedLearning = try LearningCloud.stage(&snapshot, previous: remote?.learningAssets,
+                                                     requiresAssets: state?.learningVersion == LearningCloud.marker,
+                                                     in: folder, uploads: &uploads)
         var downloads: [String: URL] = [:]
         for (key, value) in merged where CloudSnapshot.isFile(key) {
             if let remote, value == remote.rows[key], let id = remote.files[key] {
@@ -348,7 +365,7 @@ final class CloudSync {
         }
         if merged != original {
             // Pure imports have no conditional publish to detect changes during downloads or review.
-            if resolution != nil || !downloads.isEmpty, snapshot == remote {
+            if resolution != nil || !downloads.isEmpty || expanded != nil, snapshot == remote {
                 guard try await database.load() == remote else { throw CloudFailure.changed }
             }
             guard try await database.account() == account else { throw CloudFailure.accountChanged }
@@ -365,6 +382,7 @@ final class CloudSync {
             if merged != original { await refresh() }
             throw error
         }
+        learningCache = stagedLearning
         lastSyncedRemote = snapshot
         if merged != original { await refresh() }
     }
