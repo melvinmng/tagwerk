@@ -6,7 +6,9 @@ struct LearningOverview: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
     let tree: LearningTree
-    let start: (StudyGoalScope, Bool) -> Void
+    enum Practice { case due, all, ordered }
+    let start: (StudyGoalScope, Practice) -> Void
+    @State private var exam: StudyEditorTarget?
     private enum Editor: Identifiable {
         case outline(UUID), image(UUID)
         var id: UUID {
@@ -34,7 +36,7 @@ struct LearningOverview: View {
                     HStack(spacing: 6) {
                         if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                         if item.count.total > 0 {
-                            Button { start(item.scope, false) } label: {
+                            Button { start(item.scope, .due) } label: {
                                 Text("\(item.count.due) fällig").font(.subheadline.weight(.semibold))
                                     .monospacedDigit().frame(minHeight: 44)
                             }
@@ -64,6 +66,11 @@ struct LearningOverview: View {
             }
         } header: {
             Text("Aktuell im Studium")
+        }
+        .sheet(item: $exam) { target in
+            if environment.modules.isEnabled(.studyGoals) {
+                StudyEditor(target: target, store: StudySources(environment: environment).store)
+            }
         }
         .sheet(item: $editor, onDismiss: {
             if let created {
@@ -140,7 +147,15 @@ struct LearningOverview: View {
         Menu {
             if item.count.total > 0 {
                 Button("Alle Karten üben (\(item.count.total))", systemImage: "rectangle.stack") {
-                    start(item.scope, true)
+                    start(item.scope, .all)
+                }
+                Button("In Reihenfolge üben", systemImage: "list.number") {
+                    start(item.scope, .ordered)
+                }
+                if environment.modules.isEnabled(.studyGoals) {
+                    Button("Prüfung planen", systemImage: "calendar.badge.plus") {
+                        exam = StudyEditorTarget(initialScopes: [item.scope])
+                    }
                 }
             }
             if case .folder(let id) = item.scope {

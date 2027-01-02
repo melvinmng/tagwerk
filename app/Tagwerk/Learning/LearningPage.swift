@@ -31,6 +31,7 @@ struct LearningList<Exams: View>: View {
     @State private var retry = 0
     @State private var scope: StudyGoalScope?
     @State private var includeEarly = false
+    @State private var order: [UUID]?
     @State private var minutes = 0
     @State private var filter = RecallSession.Filter.all
     @ViewBuilder let exams: Exams
@@ -46,6 +47,7 @@ struct LearningList<Exams: View>: View {
                     RecallQueue(due: library.dueCards(on: environment.recallDay), minutes: $minutes,
                                 filter: $filter, summary: tree?.summary) {
                         scope = nil
+                        order = nil
                         includeEarly = false
                         sheet = .study
                     }
@@ -59,9 +61,11 @@ struct LearningList<Exams: View>: View {
                 }
             }
             if let tree, environment.modules.isEnabled(.notes) {
-                LearningOverview(tree: tree) { selected, all in
+                LearningOverview(tree: tree) { selected, mode in
+                    guard let library else { return }
                     scope = selected
-                    includeEarly = all
+                    order = mode == .ordered ? tree.orderedIDs(in: selected, library: library) : nil
+                    includeEarly = mode != .due
                     sheet = .study
                 }
             } else if !enabled {
@@ -84,7 +88,7 @@ struct LearningList<Exams: View>: View {
             case .deck: RecallDeckEditor(deck: nil)
             case .study:
                 RecallStudyView(minutes: minutes, filter: includeEarly ? .everything : (scope == nil ? filter : .all),
-                                scope: scope)
+                                scope: scope, order: order)
             case .transfer: RecallTransferView()
             }
         }

@@ -77,9 +77,11 @@ extension RecallStore {
         let documents = notes.notes().compactMap { note -> LearningTree.Document? in
             guard note.kindRaw == NoteKind.free.rawValue, !note.isLocked, !notes.isPrivate(note),
                   !sources.lock.isConcealed(note, in: notes) else { return nil }
+            let metadata = note.learningData.flatMap { try? JSONDecoder().decode(LearningDocument.self, from: $0) }
+            let stale = note.learningData != nil && (metadata?.version != 1 || metadata?.digest != CloudSnapshot.digest(Data(note.text.utf8)))
             return .init(id: note.id, title: NoteText.title(note.text), folder: note.folderID,
-                         enrolled: note.learningData != nil,
-                         needsReview: LearningDocument.needsReview(note.learningData, text: note.text))
+                         blockIDs: stale ? [] : metadata?.lines.map(\.id) ?? [],
+                         enrolled: note.learningData != nil, needsReview: stale)
         }
         return LearningTree(folders: folders.filter { $0.roleRaw == nil || $0.role != nil }.map(\.info),
                             marked: marked, paused: paused, documents: documents, library: library, day: day)

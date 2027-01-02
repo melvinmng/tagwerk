@@ -4,6 +4,19 @@ import Testing
 @testable import Tagwerk
 
 struct RecallSessionTests {
+    @Test func explicitOrderCannotExpandWhenVisibilityChanges() throws {
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Terms")
+        let first = try library.addCard(deckID: deck, front: "One", back: "1")
+        let second = try library.addCard(deckID: deck, front: "Two", back: "2")
+        let day = PlanDay(year: 2028, month: 3, day: 1)
+        var session = RecallSession(filter: .everything, order: [second, first])
+        #expect(session.next(in: library, on: day, deckID: nil)?.id == second)
+        session.record(second)
+        #expect(session.next(in: library, on: day, deckID: nil, eligible: [second]) == nil)
+        #expect(session.next(in: library, on: day, deckID: nil, eligible: [first])?.id == first)
+    }
+
     @Test func unlimitedPracticeStillFiltersByDueStatus() throws {
         let session = RecallSession(minutes: 0)
         #expect(!session.timed)

@@ -11,11 +11,11 @@ struct RecallStudyView: View {
     @State private var session: RecallSession
 
     init(deckID: UUID? = nil, fromWidget: Bool = false, minutes: Int = 2,
-         filter: RecallSession.Filter = .all, cardIDs: Set<UUID>? = nil, scope: StudyGoalScope? = nil) {
+         filter: RecallSession.Filter = .all, cardIDs: Set<UUID>? = nil, scope: StudyGoalScope? = nil, order: [UUID]? = nil) {
         self.deckID = deckID
         self.scope = scope
         self.fromWidget = fromWidget
-        _session = State(initialValue: RecallSession(minutes: minutes, filter: filter, cardIDs: cardIDs))
+        _session = State(initialValue: RecallSession(minutes: minutes, filter: filter, cardIDs: cardIDs, order: order))
     }
 
     @State private var finished = false
@@ -75,6 +75,7 @@ private struct RecallStudyCard: View {
     @State private var flipped = false
     @State private var opening = false
     @State private var openingPDF = false
+    @State private var invertMasks = false
     @AccessibilityFocusState private var focused: Bool
 
     var body: some View {
@@ -84,7 +85,12 @@ private struct RecallStudyCard: View {
                    LearningImage(source: source, attachmentID: value.attachmentID, digest: value.digest)) {
                 study {
                     LearningMaskedImage(image: image, masks: value.masks, target: value.targetID,
-                                        hideAll: value.hideAll, revealed: flipped)
+                                        hideAll: value.hideAll != invertMasks, revealed: flipped)
+                    if value.masks.count > 1 {
+                        Toggle("Andere Bereiche abdecken", isOn: Binding(
+                            get: { value.hideAll != invertMasks }, set: { invertMasks = value.hideAll != $0 }
+                        )).keyboardShortcut("x", modifiers: [])
+                    }
                 }
             } else {
                 ContentUnavailableView("No accessible image", systemImage: "photo.badge.exclamationmark")

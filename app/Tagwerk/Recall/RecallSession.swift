@@ -11,6 +11,7 @@ struct RecallSession {
         let readyAfter: Int
     }
 
+    let order: [UUID]?
     let timed: Bool
     let deadline: ContinuousClock.Instant
     let filter: Filter
@@ -21,7 +22,8 @@ struct RecallSession {
     private var recentGroups: [UUID?] = []
 
     init(start: ContinuousClock.Instant = .now, minutes: Int = 2,
-         filter: Filter = .all, cardIDs: Set<UUID>? = nil) {
+         filter: Filter = .all, cardIDs: Set<UUID>? = nil, order: [UUID]? = nil) {
+        self.order = order
         timed = minutes > 0 && filter != .everything
         deadline = start.advanced(by: .seconds(60 * min(1_440, max(1, minutes))))
         self.filter = filter
@@ -37,6 +39,12 @@ struct RecallSession {
         func inScope(_ card: RecallCard) -> Bool {
             !card.suspended && (eligible?.contains(card.id) ?? true) && (deckID == nil || deckID == card.deckID) && (cardIDs?.contains(card.id) ?? true)
         }
+        if let order {
+            for id in order where !reviewed.contains(id) {
+                guard let card = library.card(id: id), inScope(card) else { continue }
+                if filter == .everything || card.isDue(on: day) { return card }
+            }
+        }
         var waiting: RecallCard?
         for retry in retries {
             guard let card = library.card(id: retry.cardID), inScope(card),
@@ -44,6 +52,7 @@ struct RecallSession {
             if retry.readyAfter <= events.count { return card }
             if waiting == nil { waiting = card }
         }
+        if order != nil { return waiting }
         var sibling: RecallCard?
         for card in library.cards where inScope(card) && (filter == .everything || card.isDue(on: day)) && !reviewed.contains(card.id) {
             if filter == .unseen && !card.reviews.isEmpty || filter == .reviews && card.reviews.isEmpty { continue }

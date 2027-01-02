@@ -7,6 +7,7 @@ struct StudyEditorTarget: Identifiable {
     var original: StudyGoalArchive?
     var unit: StudyUnit?
     var editsUnit = false
+    var initialScopes: [StudyGoalScope] = []
 }
 
 struct StudyEditor: View {
@@ -33,7 +34,7 @@ struct StudyEditor: View {
         self.target = target
         self.store = store
         let goal = target.original?.goal
-        _scopes = State(initialValue: goal?.scopes ?? [])
+        _scopes = State(initialValue: goal?.scopes ?? target.initialScopes)
         _firstSeconds = State(initialValue: goal?.cardPace?.initialSeconds ?? 45)
         _repeatSeconds = State(initialValue: goal?.cardPace?.reviewSeconds ?? 20)
         _title = State(initialValue: target.editsUnit ? target.unit?.title ?? "" : goal?.title ?? "")

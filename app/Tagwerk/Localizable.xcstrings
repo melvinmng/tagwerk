@@ -9229,6 +9229,16 @@
         }
       }
     },
+    "Andere Bereiche abdecken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide other regions"
+          }
+        }
+      }
+    },
     "Andere Dateien im Ordner rührt Tagwerk nicht an. Gelöscht werden nur ältere Dateien mit dem Namen „Tagwerk-Sicherung-…“.": {
       "localizations": {
         "en": {
@@ -34002,6 +34012,16 @@
         }
       }
     },
+    "In Reihenfolge üben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Practice in order"
+          }
+        }
+      }
+    },
     "In Tagwerk": {
       "localizations": {
         "en": {
@@ -50535,6 +50555,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Complete review"
+          }
+        }
+      }
+    },
+    "Prüfung planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan exam"
           }
         }
       }

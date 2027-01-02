@@ -4,6 +4,27 @@ import Testing
 @testable import Tagwerk
 
 struct LearningTreeTests {
+    @Test func orderedReviewFollowsDocumentLinesInsteadOfCardCreationOrder() throws {
+        let term = NoteFolderInfo(id: UUID(), name: "Semester")
+        let note = UUID()
+        let day = PlanDay(year: 2028, month: 3, day: 1)
+        let blocks = LearningOutline.blocks(markdown: "One == 1\nTwo == 2")
+        let prompts = LearningOutline.parse(blocks)
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Terms")
+        let source = try RecallSource(kind: .note, id: note)
+        for prompt in prompts.reversed() {
+            try library.addCard(deckID: deck, front: prompt.front, back: prompt.back, source: source,
+                                learning: .init(prompt: prompt))
+        }
+        let document = LearningTree.Document(id: note, title: "Test", folder: term.id, blockIDs: blocks.map(\.id))
+        let tree = LearningTree(folders: [term], marked: [term.id], paused: [], documents: [document],
+                                library: library, day: day)
+        let order = tree.orderedIDs(in: .folder(term.id), library: library)
+        #expect(order.compactMap { library.card(id: $0)?.front } == ["One", "Two"])
+        #expect(tree.orderedIDs(in: .note(note), library: library) == order)
+    }
+
     @Test func nestedDocumentsAndDecksCountOnceAndStartingASectionIncludesDescendants() throws {
         let term = NoteFolderInfo(id: UUID(), name: "Semester")
         let subject = NoteFolderInfo(id: UUID(), name: "Statistics", parentID: term.id)

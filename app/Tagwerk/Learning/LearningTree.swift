@@ -7,6 +7,7 @@ struct LearningTree {
         let id: UUID
         let title: String
         let folder: UUID?
+        var blockIDs: [UUID] = []
         var enrolled = true
         var needsReview = false
     }
@@ -123,6 +124,35 @@ struct LearningTree {
             if let values = direct[.folder(item.id)] { result.formUnion(values) }
         }
         return result
+    }
+
+    /// Match the visible tree, then line order inside each document. Keep stable library
+    /// order for directions on one line and for manual cards without a line anchor.
+    func orderedIDs(in scope: StudyGoalScope, library: RecallLibrary) -> [UUID] {
+        let eligible = ids(in: scope)
+        let rows = rows(collapsed: [])
+        let ranks = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($0.element.scope, $0.offset) })
+        var blocks: [UUID: [UUID: Int]] = [:]
+        for group in documents.values {
+            for note in group where !note.blockIDs.isEmpty {
+                blocks[note.id] = Dictionary(note.blockIDs.enumerated().map { ($0.element, $0.offset) },
+                                              uniquingKeysWith: { first, _ in first })
+            }
+        }
+        let folders = Dictionary(uniqueKeysWithValues: library.decks.map { ($0.id, $0.folderID) })
+        var keys: [(row: Int, line: Int, index: Int, id: UUID)] = []
+        for (index, card) in library.cards.enumerated() where eligible.contains(card.id) {
+            var rank = Int.max
+            var line = Int.max
+            if let source = card.source, source.kind == .note {
+                rank = ranks[.note(source.id)] ?? .max
+                if let block = card.learning?.prompt?.blockID { line = blocks[source.id]?[block] ?? .max }
+            } else if let folder = folders[card.deckID] ?? nil {
+                rank = ranks[.folder(folder)] ?? .max
+            }
+            keys.append((rank, line, index, card.id))
+        }
+        return keys.sorted { ($0.row, $0.line, $0.index) < ($1.row, $1.line, $1.index) }.map(\.id)
     }
 
     func rows(collapsed: Set<UUID>) -> [Row] {
