@@ -7,6 +7,18 @@ struct LearningOutlineTests {
         LearningBlock(id: id, depth: depth, text: text)
     }
 
+    @Test func referenceShortcutsPreserveSurroundingTextAndIgnoreAddresses() throws {
+        for (before, after) in [("🌍 [ und Text", "🌍 [[ und Text"), ("Siehe  hier", "Siehe @ hier"), ("", "@")] {
+            let trigger = try #require(LearningLink.trigger(previous: before, current: after))
+            #expect(["[[", "@"].contains(String(after[trigger])))
+            #expect(after.replacingCharacters(in: trigger, with: "Link").contains("Link"))
+        }
+        #expect(LearningLink.trigger(previous: "name", current: "name@") == nil)
+        #expect(LearningLink.trigger(previous: "\\[", current: "\\[[") == nil)
+        #expect(LearningLink.trigger(previous: "x", current: "x[[") == nil)
+        #expect(LearningLink.trigger(previous: "x", current: "y@") == nil)
+    }
+
     @Test func linksPreserveLabelsAndDoNotCreateAccidentalCards() throws {
         let id = UUID()
         let internalLink = LearningLink.document(id, label: "Document")

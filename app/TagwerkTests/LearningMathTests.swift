@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TagwerkCore
 import UIKit
 @testable import Tagwerk
 
@@ -24,6 +25,19 @@ struct LearningMathTests {
             #expect(result.image.size.height > 4)
             #expect(result.baseline.isFinite)
         }
+    }
+
+    @Test func liveReferenceTitlesRespectAccessAndNeverChangeTheStoredLabel() {
+        let id = UUID()
+        let generic = LearningLink.document(id, label: "Dokument")
+        let manual = LearningLink.document(id, label: "Quelle")
+        let input = LearningText.formatted(generic + " / " + manual)
+        let visible = LearningText.resolvingTitles(in: input) { $0 == id ? "Chapter" : nil }
+        #expect(String(visible.characters) == "Chapter / Quelle")
+        #expect(visible.runs.first?.link.flatMap(LearningLink.documentID) == id)
+        let hidden = LearningText.resolvingTitles(in: input) { _ in nil }
+        #expect(String(hidden.characters) == "Dokument / Quelle")
+        #expect(String(input.characters) == "Dokument / Quelle")
     }
 
     @Test func markdownSpansFormulasAndRetainsLinks() throws {

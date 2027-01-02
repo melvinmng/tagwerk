@@ -392,11 +392,10 @@ private struct LearningLines: View {
                     focus = lines.last?.id
                     draft.blocks.replaceSubrange(index...index, with: lines)
                 } else {
+                    let original = draft.blocks[index].text
                     draft.blocks[index].text = newValue
-                    let reference = newValue.hasSuffix("[[") && newValue == block.text + "[" && !newValue.hasSuffix("\\[[")
-                    let mention = newValue == block.text + "@" && (block.text.isEmpty || block.text.last?.isWhitespace == true)
-                    if reference || mention {
-                        link = LearningLinkEntry(referenceAtEndOf: draft.blocks[index])
+                    if let range = LearningLink.trigger(previous: original, current: newValue) {
+                        link = LearningLinkEntry(referenceIn: draft.blocks[index], range: range)
                         focus = nil
                     }
                 }

@@ -19,11 +19,13 @@ struct LearningLinkEntry: Identifiable {
         }
     }
 
-    init(referenceAtEndOf block: LearningBlock) {
+    init(referenceIn block: LearningBlock, range: Range<String.Index>) {
         id = block.id
         original = block.text
-        range = block.text.dropLast(block.text.last == "@" ? 1 : 2).endIndex..<block.text.endIndex
+        self.range = range
     }
+
+    var isReference: Bool { original[range] == "[[" || original[range] == "@" }
 
     /// Only intercept an exact replacement of an existing selection. A typed opening
     /// bracket with an empty selection remains ordinary Markdown until the second bracket.
@@ -56,41 +58,15 @@ struct LearningLinkPicker: View {
     @State private var label = ""
     @State private var query = ""
     @State private var rawLink = false
+    @FocusState private var searchingDocuments: Bool
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Weblink") {
-                    TextField("Linktext", text: $label)
-                        .accessibilityIdentifier("learning.link.label")
-                    TextField("Webadresse", text: $address)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityIdentifier("learning.link.address")
-                    PasteButton(payloadType: String.self) { values in
-                        guard values.count == 1, let value = values.first else { return }
-                        address = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                    }
-                    .accessibilityLabel("Webadresse einfügen")
-                    .accessibilityIdentifier("learning.link.paste")
-                    Toggle("Adresse als Linktext", isOn: $rawLink)
-                    Button("Link einfügen") {
-                        if let value = LearningLink.web(address, label: rawLink ? address : label) { finish(value) }
-                    }
-                    .disabled(LearningLink.webURL(address) == nil)
-                    .accessibilityIdentifier("learning.link.insert")
-                }
-                Section("Dokument verknüpfen") {
-                    TextField("Dokument suchen", text: $query)
-                    ForEach(choices, id: \.id) { note in
-                        Button {
-                            guard environment.recall.availableDocument(note.id) != nil else { return }
-                            let name = label.isEmpty ? String(localized: "Dokument") : label
-                            finish(LearningLink.document(note.id, label: name))
-                        } label: {
-                            Label { Text(verbatim: NoteText.title(note.text)) } icon: { Image(systemName: "doc.text") }
-                        }
-                    }
-                }
+                if entry.isReference { documentSection }
+                webSection
+                if !entry.isReference { documentSection }
             }
             .navigationTitle("Link einfügen")
             .navigationBarTitleDisplayMode(.inline)
@@ -100,9 +76,51 @@ struct LearningLinkPicker: View {
             .onAppear {
                 if LearningLink.webURL(entry.selected) != nil { address = entry.selected }
                 else { label = entry.selected }
+                searchingDocuments = entry.isReference
             }
         }
         .privacySensitive()
+        .opacity(phase == .active ? 1 : 0)
+        .accessibilityHidden(phase != .active)
+    }
+
+    private var webSection: some View {
+        Section("Weblink") {
+            TextField("Linktext", text: $label)
+                .accessibilityIdentifier("learning.link.label")
+            TextField("Webadresse", text: $address)
+                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .accessibilityIdentifier("learning.link.address")
+            PasteButton(payloadType: String.self) { values in
+                guard values.count == 1, let value = values.first else { return }
+                address = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            .accessibilityLabel("Webadresse einfügen")
+            .accessibilityIdentifier("learning.link.paste")
+            Toggle("Adresse als Linktext", isOn: $rawLink)
+            Button("Link einfügen") {
+                if let value = LearningLink.web(address, label: rawLink ? address : label) { finish(value) }
+            }
+            .disabled(LearningLink.webURL(address) == nil)
+            .accessibilityIdentifier("learning.link.insert")
+        }
+    }
+
+    private var documentSection: some View {
+        Section("Dokument verknüpfen") {
+            TextField("Dokument suchen", text: $query)
+                .focused($searchingDocuments)
+                .accessibilityIdentifier("learning.link.search")
+            ForEach(choices, id: \.id) { note in
+                Button {
+                    guard environment.recall.availableDocument(note.id) != nil else { return }
+                    let name = label.isEmpty ? String(localized: "Dokument") : label
+                    finish(LearningLink.document(note.id, label: name))
+                } label: {
+                    Label { Text(verbatim: NoteText.title(note.text)) } icon: { Image(systemName: "doc.text") }
+                }
+            }
+        }
     }
 
     private var choices: [NoteRecord] {
@@ -203,10 +221,35 @@ struct LearningText: View {
         return result
     }
 
+    /// Store the generic label only. A rename, lock or deletion must take effect
+    /// on the next render without rewriting the Markdown or a card's identity.
+    static func resolvingTitles(in value: AttributedString, lookup: (UUID) -> String?) -> AttributedString {
+        var result = AttributedString()
+        for run in value.runs {
+            let slice = value[run.range]
+            guard let url = run.link, let id = LearningLink.documentID(url),
+                  ["Dokument", "Document"].contains(String(slice.characters)),
+                  let title = lookup(id), !title.isEmpty else {
+                result.append(AttributedString(slice))
+                continue
+            }
+            result.append(AttributedString(title, attributes: run.attributes))
+        }
+        return result
+    }
+
+    private func display(_ value: AttributedString) -> Text {
+        guard text.contains("tagwerk-note:") else { return Text(value) }
+        return Text(Self.resolvingTitles(in: value) { id in
+            guard let note = environment.recall.availableDocument(id) else { return nil }
+            return NoteText.title(note.text)
+        })
+    }
+
     @ViewBuilder private var preview: some View {
         let fragments = Self.fragments(text)
         if fragments.count == 1, case .text(let value)? = fragments.first {
-            Text(value)
+            display(value)
         } else {
             mathText(fragments)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -228,7 +271,7 @@ struct LearningText: View {
             case .text(let value):
                 startsWithBreak = value.characters.first?.isNewline == true
                 endsWithBreak = value.characters.last?.isNewline == true
-                fragment = Text(value)
+                fragment = display(value)
             case .formula(let formula):
                 startsWithBreak = false
                 endsWithBreak = false
