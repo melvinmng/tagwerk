@@ -192,6 +192,9 @@ enum DemoData {
             }
             await environment.capture.reload()
             seedNotes(environment)
+            if UITestMode.isActive, ProcessInfo.processInfo.arguments.contains("-TagwerkUITestLearningImage") {
+                try seedLearningImage(environment)
+            }
             if case .layout(.morningGratitude) = UITestMode.screen {
                 environment.routines.setGratitude(["An early walk before the rest of the city woke up",
                                                    "Breakfast with friends", "A quiet evening"], on: environment.planning.today)
@@ -311,6 +314,25 @@ enum DemoData {
     /// Phase 5: three notes (one pinned, one dictated, one evening thought of yesterday, so the filter shows)
     /// and the built-in shopping categories. There is no demo reminder store: the shopping list shows the
     /// simulator's real reminders once a list is chosen.
+    private static func seedLearningImage(_ environment: AppEnvironment) throws {
+        let size = CGSize(width: 320, height: 160)
+        let bytes = UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.9) { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 96, y: 48, width: 128, height: 24))
+        }
+        let note = environment.notes.createBlank()
+        var draft = try environment.recall.outline(noteID: note.id)
+        let id = UUID()
+        draft.pendingImages[id] = bytes
+        draft.blocks = [
+            LearningBlock(depth: 0, text: "Diagram"),
+            LearningBlock(depth: 0, text: MarkdownText.reference(for: id, name: "Chart", isImage: true))
+        ]
+        try environment.recall.saveOutline(draft)
+    }
+
     private static func seedNotes(_ environment: AppEnvironment) {
         environment.shoppingCategories.seedIfNeeded()
         let notes = environment.notes

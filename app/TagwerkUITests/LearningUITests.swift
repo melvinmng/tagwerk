@@ -36,6 +36,34 @@ final class LearningUITests: UITestCase {
         XCTAssertEqual(front.value as? String, "Planet")
     }
 
+    func testCreateOcclusionFromDocumentAndReviewWithoutDrawing() {
+        openPlugins("notes,recall", extra: ["-TagwerkUITestLearningImage"])
+        row("plugins.learning").tap()
+        XCTAssertTrue(row("learning.document").label.contains("Diagram"))
+        row("learning.actions").tap()
+        tapButton("Bildabdeckung")
+        row("learning.addMask").tap()
+        let save = app.buttons["learning.saveMasks"].firstMatch
+        XCTAssertTrue(save.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(save.isEnabled)
+        typeIn("learning.maskQuestion", text: "Color?")
+        typeIn("learning.maskAnswer", text: "Blue")
+        eventually("Missing mask alternatives") { save.isEnabled }
+        save.tap()
+        waitUntilGone(save)
+        row("learning.practice").tap()
+        let side = app.staticTexts["recall.side"].firstMatch
+        eventually("Missing image question") { side.exists && side.value as? String == "Color?" }
+        row("recall.flip").tap()
+        eventually("Missing image answer") { side.exists && side.value as? String == "Blue" }
+        row("recall.rate.easy").tap()
+        tapButton("Fertig")
+        waitUntilGone(side)
+        let practice = row("learning.practice")
+        XCTAssertFalse(practice.isEnabled)
+        XCTAssertTrue(practice.label.contains("0 fällig"))
+    }
+
     func testInsertWebLinkWithDelimiterInLabelAndURLWithoutCreatingACard() {
         openPlugins("notes,recall")
         row("plugins.learning").tap()
