@@ -48015,6 +48015,16 @@
         }
       }
     },
+    "Ohne Ordner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No folder"
+          }
+        }
+      }
+    },
     "Ohne Ordner kann Tagwerk nicht automatisch sichern.": {
       "localizations": {
         "en": {

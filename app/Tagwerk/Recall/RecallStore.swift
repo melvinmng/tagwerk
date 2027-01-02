@@ -68,19 +68,34 @@ final class RecallStore {
         return result
     }
 
+    private func checkDestination(_ folderID: UUID?) throws {
+        guard let folderID else { return }
+        guard let sources, sources.settings.notesModuleEnabled != false,
+              LearningFolders.choices(sources.notes.folders()).contains(where: { $0.id == folderID })
+        else { throw Failure.sourceUnavailable }
+    }
+
     @discardableResult
-    func createDeck(name: String) throws -> UUID {
+    func createDeck(name: String, folderID: UUID? = nil) throws -> UUID {
+        try checkDestination(folderID)
         var incoming = RecallLibrary()
-        let id = try incoming.addDeck(name: name)
+        let id = try incoming.addDeck(name: name, folderID: folderID)
         try insert(incoming)
         return id
     }
 
     func renameDeck(_ expected: RecallDeck, name: String) throws {
+        try updateDeck(expected, name: name, folderID: expected.folderID)
+    }
+
+    func updateDeck(_ expected: RecallDeck, name: String, folderID: UUID?) throws {
+        if folderID != expected.folderID { try checkDestination(folderID) }
         try change { archive, library in
             guard library.decks.contains(expected),
                   let index = archive.decks.firstIndex(where: { $0.id == expected.id }) else { throw Failure.changed }
-            archive.decks[index].name = name
+            let original = archive.decks[index]
+            archive.decks[index] = RecallDeckBackup(id: original.id, position: original.position, name: name,
+                                                   folderID: folderID, importBatchID: original.importBatchID)
         }
     }
 

@@ -212,13 +212,15 @@ struct RecallDeckEditor: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @State private var deck: RecallDeck?
+    @State private var folderID: UUID?
     let created: (UUID) -> Void
     @State private var name: String
     @State private var saved = false
     @State private var failure: String?
 
-    init(deck: RecallDeck?, created: @escaping (UUID) -> Void = { _ in }) {
+    init(deck: RecallDeck?, folderID: UUID? = nil, created: @escaping (UUID) -> Void = { _ in }) {
         _deck = State(initialValue: deck)
+        _folderID = State(initialValue: deck?.folderID ?? folderID)
         self.created = created
         _name = State(initialValue: deck?.name ?? "")
     }
@@ -232,13 +234,28 @@ struct RecallDeckEditor: View {
                         TextField("Stapelname", text: $name, axis: .vertical)
                             .accessibilityIdentifier("recall.name")
                     }
+                    if environment.modules.isEnabled(.notes) {
+                        let choices = LearningFolders.choices(environment.notes.folders())
+                        if !choices.isEmpty || folderID != nil {
+                            Picker("Lernordner", selection: $folderID) {
+                                Text("Ohne Ordner").tag(nil as UUID?)
+                                if let folderID, !choices.contains(where: { $0.id == folderID }) {
+                                    Text("Ordner nicht verfügbar").tag(Optional(folderID))
+                                }
+                                ForEach(choices) { folder in
+                                    Text(verbatim: folder.path).tag(Optional(folder.id))
+                                }
+                            }
+                            .accessibilityIdentifier("learning.deckFolder")
+                        }
+                    }
                     Button("Speichern") {
                         guard !saved else { return }
                         do {
                             if let deck {
-                                try environment.recall.renameDeck(deck, name: name)
+                                try environment.recall.updateDeck(deck, name: name, folderID: folderID)
                             } else {
-                                created(try environment.recall.createDeck(name: name))
+                                created(try environment.recall.createDeck(name: name, folderID: folderID))
                             }
                             saved = true
                             dismiss()

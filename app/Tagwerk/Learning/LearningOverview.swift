@@ -10,10 +10,10 @@ struct LearningOverview: View {
     let start: (StudyGoalScope, Practice) -> Void
     @State private var exam: StudyEditorTarget?
     private enum Editor: Identifiable {
-        case outline(UUID), image(UUID)
+        case outline(UUID), image(UUID), deck(UUID)
         var id: UUID {
             switch self {
-            case .outline(let id), .image(let id): id
+            case .outline(let id), .image(let id), .deck(let id): id
             }
         }
     }
@@ -81,6 +81,7 @@ struct LearningOverview: View {
             switch destination {
             case .outline(let id): LearningOutlineEditor(noteID: id)
             case .image(let id): LearningMediaEditor(noteID: id)
+            case .deck(let id): RecallDeckEditor(deck: nil, folderID: id)
             }
         }
         .alert("Ordner erstellen", isPresented: $creatingFolder) {
@@ -139,6 +140,14 @@ struct LearningOverview: View {
                 .frame(minHeight: 44)
             }
             .accessibilityIdentifier("learning.document")
+        case .deck(let id):
+            NavigationLink {
+                RecallPage(deckID: id)
+            } label: {
+                Label { Text(verbatim: item.title).multilineTextAlignment(.leading) } icon: {
+                    Image(systemName: "rectangle.stack")
+                }.frame(minHeight: 44)
+            }.accessibilityIdentifier("learning.folderDeck")
         default: EmptyView()
         }
     }
@@ -160,6 +169,7 @@ struct LearningOverview: View {
             }
             if case .folder(let id) = item.scope {
                 Button("Dokument erstellen", systemImage: "doc.badge.plus") { newDocument(in: id) }
+                Button("Stapel anlegen", systemImage: "rectangle.stack.badge.plus") { editor = .deck(id) }
                 Button("Neuer Unterordner", systemImage: "folder.badge.plus") { newFolder(in: id) }
                 Button("Lernordner pausieren", systemImage: "pause.circle") { pause(id, true) }
             } else if case .note(let id) = item.scope {
@@ -172,6 +182,7 @@ struct LearningOverview: View {
             Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityLabel("Aktionen für \(item.title)")
+        .accessibilityIdentifier("learning.actions")
     }
 
     private func newDocument(in id: UUID?) {

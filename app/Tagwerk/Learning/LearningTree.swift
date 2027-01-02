@@ -48,6 +48,8 @@ struct LearningTree {
     private var branches: [Branch] = []
     private var offsets: [UUID: Int] = [:]
     private var documents: [UUID?: [Document]] = [:]
+    private var folderDecks: [UUID: [RecallDeck]] = [:]
+    private(set) var groupedDecks = Set<UUID>()
     private var counts: [StudyGoalScope: Count] = [:]
     private var direct: [StudyGoalScope: Set<UUID>] = [:]
     private(set) var summary = Count()
@@ -99,6 +101,17 @@ struct LearningTree {
                 direct[scope, default: []].insert(card.id)
             }
         }
+        // A mixed deck is an independent filter. Its note cards already appear at their
+        // actual document locations and must not inflate a second row in the same folder.
+        let linked = Set(library.cards.compactMap { $0.source?.kind == .note ? $0.deckID : nil })
+        let manual = Set(library.cards.compactMap { $0.learning?.prompt == nil ? $0.deckID : nil })
+        groupedDecks = linked.subtracting(manual)
+        for deck in library.decks where !linked.contains(deck.id) {
+            guard let folder = deck.folderID, let offset = offsets[folder], !branches[offset].paused else { continue }
+            folderDecks[folder, default: []].append(deck)
+            groupedDecks.insert(deck.id)
+            counts[.folder(folder), default: Count()].add(Count())
+        }
         for item in input where notes[item.id]?.count == 1 {
             let branch = item.folder.flatMap { offsets[$0] }.map { branches[$0] }
             guard item.folder == nil || branch?.paused == false else { continue }
@@ -148,7 +161,7 @@ struct LearningTree {
                 rank = ranks[.note(source.id)] ?? .max
                 if let block = card.learning?.prompt?.blockID { line = blocks[source.id]?[block] ?? .max }
             } else if let folder = folders[card.deckID] ?? nil {
-                rank = ranks[.folder(folder)] ?? .max
+                rank = ranks[.deck(card.deckID)] ?? ranks[.folder(folder)] ?? .max
             }
             keys.append((rank, line, index, card.id))
         }
@@ -173,6 +186,10 @@ struct LearningTree {
                                 count: counts[.folder(item.id)] ?? Count()))
                 if collapsed.contains(item.id) { index = item.end; continue }
                 appendNotes(item.id, depth: item.depth + 1)
+                for deck in folderDecks[item.id] ?? [] {
+                    rows.append(Row(scope: .deck(deck.id), title: deck.name, depth: item.depth + 1,
+                                    count: counts[.deck(deck.id)] ?? Count()))
+                }
             }
             index += 1
         }

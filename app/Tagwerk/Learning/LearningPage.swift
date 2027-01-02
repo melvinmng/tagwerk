@@ -72,7 +72,9 @@ struct LearningList<Exams: View>: View {
                 LearningFolderSection()
             }
             exams
-            if let library, !library.decks.isEmpty { decks(library.decks) }
+            if let library, !library.decks.isEmpty {
+                decks(library.decks.filter { tree?.groupedDecks.contains($0.id) != true })
+            }
             if library != nil {
                 Section {
                     Button { sheet = .transfer } label: {

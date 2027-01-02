@@ -36,6 +36,41 @@ final class LearningUITests: UITestCase {
         XCTAssertEqual(front.value as? String, "Planet")
     }
 
+    func testPracticeFolderAndReopenItsDocumentInOrderAfterRating() {
+        openPlugins("notes,recall")
+        row("plugins.learning").tap()
+        row("learning.add").tap()
+        tapButton("Ordner erstellen")
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.fastWaitForExistence(timeout: Self.timeout))
+        let name = alert.textFields.firstMatch
+        name.tap()
+        name.typeText("Winter")
+        alert.buttons["Erstellen"].tap()
+        waitUntilGone(alert)
+        XCTAssertTrue(row("learning.folder").label.contains("Winter"))
+        row("learning.actions").tap()
+        tapButton("Dokument erstellen")
+        let line = app.descendants(matching: .any)["learning.line.0"].firstMatch
+        XCTAssertTrue(line.fastWaitForExistence(timeout: Self.timeout))
+        replaceText(of: line, with: "Orbit == Bahn")
+        tapButton("learning.save")
+        waitUntilGone(line)
+        let practice = row("learning.practice")
+        XCTAssertTrue(practice.label.contains("Winter"))
+        practice.tap()
+        row("recall.flip").tap()
+        row("recall.rate.easy").tap()
+        tapButton("Fertig")
+        let actions = app.buttons.matching(identifier: "learning.actions")
+        eventually("Folder and document should both offer actions") { actions.count == 2 }
+        actions.element(boundBy: 1).tap()
+        tapButton("In Reihenfolge üben")
+        let front = app.staticTexts["recall.side"].firstMatch
+        XCTAssertTrue(front.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(front.value as? String, "Orbit")
+    }
+
     func testBothOffHidesLearningAndEnablingGoalsAloneDoesNotGrantWidgetAccess() {
         openPlugins("none")
         let manage = row("plugins.manageModules")

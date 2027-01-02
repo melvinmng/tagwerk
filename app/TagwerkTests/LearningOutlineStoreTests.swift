@@ -38,6 +38,38 @@ struct LearningOutlineStoreTests {
         #expect(try recall.outline(noteID: note.id).result.unresolved.count == 1)
     }
 
+    @Test func movingAManualDeckChangesItsFolderScopeWithoutLosingReviews() throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let context = container.mainContext
+        let settings = try AppSettings.current(in: context)
+        settings.notesModuleEnabled = true
+        settings.recallModuleEnabled = true
+        let notes = NoteStore(context: context)
+        let lock = NoteLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+        let books = BookLibrary(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+        let recall = RecallStore(context: context, sources: .init(notes: notes, lock: lock, books: books, settings: settings))
+        let parent = try notes.createFolder(name: "Semester", parentID: nil)
+        let child = try notes.createFolder(name: "Course", parentID: parent.id)
+        let deck = try recall.createDeck(name: "Vocabulary", folderID: child.id)
+        let id = try recall.createCard(deckID: deck, front: "A", back: "B")
+        let day = PlanDay(year: 2028, month: 1, day: 1)
+        let event = RecallReview(day: day, rating: .good)
+        let original = try recall.library()
+        try recall.review(#require(original.card(id: id)), event: event)
+        let tree = try recall.tree(in: original, day: day)
+        #expect(tree.ids(in: .folder(parent.id)) == [id])
+        #expect(tree.rows(collapsed: []).last?.scope == .deck(deck))
+        let expected = try #require(original.decks.first)
+        try recall.updateDeck(expected, name: "Moved", folderID: parent.id)
+        let after = try recall.library()
+        #expect(after.card(id: id)?.reviews == [event])
+        #expect(try recall.tree(in: after, day: day).ids(in: .folder(child.id)).isEmpty)
+        try notes.setLearningFolder(parent.id, paused: true)
+        #expect(throws: RecallStore.Failure.sourceUnavailable) {
+            try recall.createDeck(name: "Hidden", folderID: child.id)
+        }
+    }
+
     @Test func identifiedEditsKeepBothHistoriesAndStaleOrLockedWritesFail() throws {
         let container = try ModelContainerFactory.make(inMemory: true)
         let context = container.mainContext
