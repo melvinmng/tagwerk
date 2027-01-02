@@ -309,6 +309,7 @@ private struct LearningLines: View {
                     .frame(minWidth: 44, minHeight: 44)
             }
             .accessibilityLabel("Zeilenaktionen")
+            .accessibilityIdentifier("learning.line.actions.\(index)")
             if let image = inlineImage(block.text) {
                 Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("Bild")
                     .accessibilityIdentifier("learning.inlineImage")
@@ -374,6 +375,14 @@ private struct LearningLines: View {
                 return draft.blocks[index].text
             }, set: { newValue in
                 guard draft.blocks.indices.contains(index), draft.blocks[index].id == block.id else { return }
+                if newValue.contains("[") && selections[block.id] != nil {
+                    let entry = LearningLinkEntry(block: draft.blocks[index], selection: selections[block.id])
+                    if entry.startsReference(replacingWith: newValue) {
+                        link = entry
+                        focus = nil
+                        return
+                    }
+                }
                 draft.decisions.removeAll()
                 if newValue.contains(where: \.isNewline) {
                     var lines = LearningOutline.blocks(markdown: newValue)

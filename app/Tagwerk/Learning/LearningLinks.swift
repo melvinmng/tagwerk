@@ -9,8 +9,11 @@ struct LearningLinkEntry: Identifiable {
     init(block: LearningBlock, selection: TextSelection?) {
         id = block.id
         original = block.text
-        if case .selection(let range)? = selection?.indices {
-            self.range = range
+        if case .selection(let range)? = selection?.indices,
+           range.upperBound <= block.text.endIndex,
+           let lower = range.lowerBound.samePosition(in: block.text),
+           let upper = range.upperBound.samePosition(in: block.text) {
+            self.range = lower..<upper
         } else {
             range = block.text.endIndex..<block.text.endIndex
         }
@@ -20,6 +23,14 @@ struct LearningLinkEntry: Identifiable {
         id = block.id
         original = block.text
         range = block.text.dropLast(block.text.last == "@" ? 1 : 2).endIndex..<block.text.endIndex
+    }
+
+    /// Only intercept an exact replacement of an existing selection. A typed opening
+    /// bracket with an empty selection remains ordinary Markdown until the second bracket.
+    func startsReference(replacingWith text: String) -> Bool {
+        guard !range.isEmpty, text.utf8.count == original.utf8.count - original[range].utf8.count + 1 else { return false }
+        let expected = original.replacingCharacters(in: range, with: "[")
+        return text.utf8.elementsEqual(expected.utf8)
     }
 
     var selected: String {
@@ -51,9 +62,16 @@ struct LearningLinkPicker: View {
             List {
                 Section("Weblink") {
                     TextField("Linktext", text: $label)
+                        .accessibilityIdentifier("learning.link.label")
                     TextField("Webadresse", text: $address)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityIdentifier("learning.link.address")
+                    PasteButton(payloadType: String.self) { values in
+                        guard values.count == 1, let value = values.first else { return }
+                        address = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                    .accessibilityLabel("Webadresse einfügen")
+                    .accessibilityIdentifier("learning.link.paste")
                     Toggle("Adresse als Linktext", isOn: $rawLink)
                     Button("Link einfügen") {
                         if let value = LearningLink.web(address, label: rawLink ? address : label) { finish(value) }

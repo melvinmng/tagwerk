@@ -6755,5 +6755,6 @@
   "Formel im Text": "Inline formula",
   "Formel: %@": "Formula: %@",
   "Formelblock": "Block formula",
-  "Zu viele Kartendaten. Teile den Text auf. Der bisherige Lernstand bleibt erhalten.": "Too much flashcard data. Split the text into smaller sections. Existing study progress is preserved."
+  "Zu viele Kartendaten. Teile den Text auf. Der bisherige Lernstand bleibt erhalten.": "Too much flashcard data. Split the text into smaller sections. Existing study progress is preserved.",
+  "Webadresse einfügen": "Paste web address"
 }

@@ -36,6 +36,27 @@ final class LearningUITests: UITestCase {
         XCTAssertEqual(front.value as? String, "Planet")
     }
 
+    func testInsertWebLinkWithDelimiterInLabelAndURLWithoutCreatingACard() {
+        openPlugins("notes,recall")
+        row("plugins.learning").tap()
+        row("learning.add").tap()
+        tapButton("Dokument erstellen")
+        row("learning.line.actions.0").tap()
+        tapButton("Link einfügen")
+        typeIn("learning.link.label", text: "A == B")
+        typeIn("learning.link.address", text: "https://example.org/a?x==y")
+        tapButton("learning.link.insert")
+        let first = app.descendants(matching: .any)["learning.line.0"].firstMatch
+        eventually("Missing link in outline") {
+            (first.value as? String)?.contains("[A == B](https://example.org/a?x==y)") == true
+        }
+        let count = app.staticTexts["learning.count"].firstMatch
+        XCTAssertTrue(count.label.contains("0"))
+        tapButton("learning.save")
+        waitUntilGone(first)
+        XCTAssertFalse(app.buttons["learning.practice"].exists)
+    }
+
     func testPracticeFolderAndReopenItsDocumentInOrderAfterRating() {
         openPlugins("notes,recall")
         row("plugins.learning").tap()

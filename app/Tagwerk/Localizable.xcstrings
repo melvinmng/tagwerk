@@ -62169,6 +62169,16 @@
         }
       }
     },
+    "Webadresse einfügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste web address"
+          }
+        }
+      }
+    },
     "Weblink": {
       "localizations": {
         "en": {
