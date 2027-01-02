@@ -6551,5 +6551,12 @@
   "Plane Lernzeit bis zur Prüfung und finde heraus, wann du wiederholen solltest.": "Plan your study time before the exam and see when to review.",
   "Modul, Lernziele, Prüfung, Lernstoff, Abruf, Wiederholung, Lernkarten, Stapel, Wiederholen, Import, Export": "Module, Study goals, Exam, Study material, Recall, Review, Flashcards, Decks, Practice, Import, Export",
   "Lege deinen ersten Stapel an": "Create your first deck",
-  "Erste Lernkarte anlegen": "Create your first flashcard"
+  "Erste Lernkarte anlegen": "Create your first flashcard",
+  "Mit der ersten Lerneinheit kann Tagwerk berechnen, wie viel Zeit du bis zur Prüfung brauchst.": "Add your first study unit so Tagwerk can calculate how much time you need before the exam.",
+  "Was schaffe ich bis zur Prüfung?": "How much can I cover before the exam?",
+  "Vergleiche die Minuten für Lernen und Wiederholen mit der freien Zeit in deinem Kalender.": "Compare the minutes you need for study and review with the free time on your calendar.",
+  "Beispiel · Statistik am 18. Juni": "Example · Statistics on June 18",
+  "Für die Einheit „Konfidenzintervalle“ planst du 30 Minuten zum Lernen und 5 Minuten pro Wiederholung ein.": "Allow 30 minutes to study confidence intervals and 5 minutes for each review.",
+  "Wähle die Einheit für heute aus. Erst wenn du den Tagesplan bestätigst, wird die Lernzeit im Kalender gebucht.": "Select the unit for today. Study time is only booked on your calendar when you confirm the day plan.",
+  "Kannst du ein Konfidenzintervall aus dem Kopf erklären? Bewerte nach dem Lernen, wie gut das ging. Deine Bewertung bestimmt den Termin für die nächste Wiederholung.": "Can you explain a confidence interval from memory? After studying, rate how well you did. Your rating determines when you’ll review it next."
 }

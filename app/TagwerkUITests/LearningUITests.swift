@@ -17,6 +17,41 @@ final class LearningUITests: UITestCase {
         return button
     }
 
+    func testGoalsOnlyExampleExplainsBookingAndRecallWithoutCreatingAUnit() {
+        openPlugins("studyGoals")
+        row("plugins.studyGoals").tap()
+        let example = app.descendants(matching: .any)["study.example"].firstMatch
+        dragUntilClearOfBars(example, towardsTopWhileAbsent: false, what: "Exam example")
+        XCTAssertEqual(example.label, "Beispiel · Statistik am 18. Juni")
+        XCTAssertGreaterThanOrEqual(example.frame.height, Self.minimumTapTarget)
+        XCTAssertFalse(app.buttons["recall.newDeck"].exists)
+        example.tap()
+        let time = app.staticTexts["study.example.time"].firstMatch
+        XCTAssertTrue(time.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(time.label.contains("Konfidenzintervalle"))
+        XCTAssertTrue(time.label.contains("30 Minuten"))
+        XCTAssertTrue(time.label.contains("5 Minuten"))
+        let booking = app.staticTexts["study.example.booking"].firstMatch
+        scrollTo(booking)
+        XCTAssertTrue(booking.label.contains("Tagesplan bestätigst"))
+        let recall = app.staticTexts["study.example.recall"].firstMatch
+        scrollTo(recall)
+        XCTAssertTrue(recall.label.contains("aus dem Kopf"))
+        XCTAssertTrue(recall.label.contains("nächste Wiederholung"))
+        XCTAssertFalse(app.buttons["study.addUnit"].exists)
+        XCTAssertFalse(app.buttons["study.select"].exists)
+        let add = app.buttons["study.addGoal"].firstMatch
+        dragUntilClearOfBars(add, towardsTopWhileAbsent: true, what: "Add goal")
+        add.tap()
+        typeIn("study.title", text: "Orbit")
+        tapButton("study.save")
+        let hint = app.staticTexts["study.firstUnit"].firstMatch
+        XCTAssertTrue(hint.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(example.exists)
+        XCTAssertEqual(app.buttons.matching(identifier: "study.addUnit").count, 1)
+        XCTAssertFalse(app.staticTexts["study.summary"].exists)
+    }
+
     func testCardsOnlyDistinguishesTheFirstDeckAndItsFirstCard() {
         openPlugins("recall")
         row("plugins.recall").tap()

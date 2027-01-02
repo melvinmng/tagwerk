@@ -34,13 +34,14 @@ struct StudyGoalsPage: View {
     var body: some View {
         List {
             if let values = try? StudyGoalBackup.validate(records.map(StudyGoalBackup.init)) {
-                Button { editor = StudyEditorTarget() } label: {
-                    Label("Lernziel anlegen", systemImage: "plus")
+                Section("Lernziele") {
+                    Button { editor = StudyEditorTarget() } label: {
+                        FormActionLabel("Lernziel anlegen", systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("study.addGoal")
+                    if values.isEmpty { StudyExamExample() }
                 }
-                .accessibilityIdentifier("study.addGoal")
-                if values.isEmpty {
-                    Text("Lege zuerst eine Prüfung mit Frist an. Teile den Stoff danach in Lerneinheiten auf.")
-                } else {
+                if !values.isEmpty {
                     if values.contains(where: { $0.goal.hasStudyMaterial }) {
                         if let schedule {
                             StudyScheduleSection(schedule: schedule, archives: values) { retry += 1 }
@@ -133,6 +134,12 @@ struct StudyGoalsPage: View {
                 .buttonStyle(.borderless)
                 .fixedSize(horizontal: false, vertical: true)
             }
+            if goal.units.isEmpty {
+                Text("Mit der ersten Lerneinheit kann Tagwerk berechnen, wie viel Zeit du bis zur Prüfung brauchst.")
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("study.firstUnit")
+            }
             Button { editor = StudyEditorTarget(original: value, editsUnit: true) } label: {
                 Label("Einheit hinzufügen", systemImage: "plus")
             }
@@ -213,6 +220,37 @@ struct StudyGoalsPage: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct StudyExamExample: View {
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Was schaffe ich bis zur Prüfung?")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text("Vergleiche die Minuten für Lernen und Wiederholen mit der freien Zeit in deinem Kalender.")
+                .foregroundStyle(.secondaryText)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        Button { expanded.toggle() } label: {
+            FormActionLabel("Beispiel · Statistik am 18. Juni", systemImage: expanded ? "chevron.up" : "chevron.down")
+        }
+        .accessibilityValue(expanded ? Text("Aufgeklappt") : Text("Eingeklappt"))
+        .accessibilityIdentifier("study.example")
+        if expanded {
+            Text("Für die Einheit „Konfidenzintervalle“ planst du 30 Minuten zum Lernen und 5 Minuten pro Wiederholung ein.")
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("study.example.time")
+            Text("Wähle die Einheit für heute aus. Erst wenn du den Tagesplan bestätigst, wird die Lernzeit im Kalender gebucht.")
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("study.example.booking")
+            Text("Kannst du ein Konfidenzintervall aus dem Kopf erklären? Bewerte nach dem Lernen, wie gut das ging. Deine Bewertung bestimmt den Termin für die nächste Wiederholung.")
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("study.example.recall")
+        }
     }
 }
 

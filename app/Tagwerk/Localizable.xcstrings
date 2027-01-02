@@ -13275,6 +13275,16 @@
         }
       }
     },
+    "Beispiel · Statistik am 18. Juni": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example · Statistics on June 18"
+          }
+        }
+      }
+    },
     "Beispiele in Minuten": {
       "localizations": {
         "en": {
@@ -28203,6 +28213,16 @@
         }
       }
     },
+    "Für die Einheit „Konfidenzintervalle“ planst du 30 Minuten zum Lernen und 5 Minuten pro Wiederholung ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow 30 minutes to study confidence intervals and 5 minutes for each review."
+          }
+        }
+      }
+    },
     "Für die KI unsichtbar": {
       "localizations": {
         "en": {
@@ -35034,6 +35054,16 @@
         }
       }
     },
+    "Kannst du ein Konfidenzintervall aus dem Kopf erklären? Bewerte nach dem Lernen, wie gut das ging. Deine Bewertung bestimmt den Termin für die nächste Wiederholung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can you explain a confidence interval from memory? After studying, rate how well you did. Your rating determines when you’ll review it next."
+          }
+        }
+      }
+    },
     "Kapazität, Engpass, Fristen, Projektfortschritt": {
       "localizations": {
         "en": {
@@ -38470,6 +38500,7 @@
       }
     },
     "Lege zuerst eine Prüfung mit Frist an. Teile den Stoff danach in Lerneinheiten auf.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -41853,6 +41884,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check against the package"
+          }
+        }
+      }
+    },
+    "Mit der ersten Lerneinheit kann Tagwerk berechnen, wie viel Zeit du bis zur Prüfung brauchst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your first study unit so Tagwerk can calculate how much time you need before the exam."
           }
         }
       }
@@ -57929,6 +57970,16 @@
         }
       }
     },
+    "Vergleiche die Minuten für Lernen und Wiederholen mit der freien Zeit in deinem Kalender.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare the minutes you need for study and review with the free time on your calendar."
+          }
+        }
+      }
+    },
     "Vergleiche zwei Signale aus bereits vorhandenen Daten auf diesem Gerät.": {
       "localizations": {
         "en": {
@@ -60286,6 +60337,16 @@
         }
       }
     },
+    "Was schaffe ich bis zur Prüfung?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How much can I cover before the exam?"
+          }
+        }
+      }
+    },
     "Was seit dem %@ dazugekommen ist, steht danach nur noch in der Sicherheitskopie, die Tagwerk jetzt anlegt.": {
       "extractionState": "stale",
       "localizations": {
@@ -62446,6 +62507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose “Move to” on a card to put it here."
+          }
+        }
+      }
+    },
+    "Wähle die Einheit für heute aus. Erst wenn du den Tagesplan bestätigst, wird die Lernzeit im Kalender gebucht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select the unit for today. Study time is only booked on your calendar when you confirm the day plan."
           }
         }
       }
