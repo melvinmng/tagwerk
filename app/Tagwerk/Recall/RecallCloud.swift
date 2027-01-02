@@ -57,6 +57,11 @@ enum RecallCloud {
         checkDeletions(here, rows: local, other: remote)
         checkDeletions(there, rows: remote, other: local)
 
+        if let baseline {
+            conflicts.formUnion(try sourceDeletions(here, rows: local, other: remote, baseline: baseline))
+            conflicts.formUnion(try sourceDeletions(there, rows: remote, other: local, baseline: baseline))
+        }
+
         // Independent imports cannot assign the same review to different cards.
         var owners: [UUID: UUID] = [:]
         for card in here.cards {
@@ -80,6 +85,75 @@ enum RecallCloud {
 }
 
 extension RecallCloud {
+    /// A review still belongs to the card even if the user confirms removal of its source.
+    /// Keep the source choice separate so the normal event union runs for either choice.
+    private static func sourceDeletions(_ library: RecallLibrary, rows: CloudRows, other: CloudRows,
+                                        baseline: CloudRows) throws -> Set<String> {
+        let decoder = JSONDecoder()
+        let folderPrefix = NoteFolderBackup.modelName + "/"
+        let notePrefix = NoteBackup.modelName + "/"
+        var notes = Set<UUID>()
+        var decks = Set<UUID>()
+        for card in library.cards {
+            let key = cardPrefix + card.id.uuidString
+            guard let data = rows[key], data != other[key], CloudSnapshot.digest(data) != baseline[key] else { continue }
+            decks.insert(card.deckID)
+            if let source = card.source, source.kind == .note { notes.insert(source.id) }
+        }
+        var pending = library.decks.compactMap { decks.contains($0.id) ? $0.folderID : nil }
+        var conflicts = Set<String>()
+        var removedNotes = Set<UUID>()
+        for id in notes {
+            let key = notePrefix + id.uuidString
+            guard let data = rows[key] else { continue }
+            let note = try decoder.decode(NoteBackup.self, from: data)
+            guard note.deletedAt == nil else { continue }
+            if let folder = note.folderID { pending.append(folder) }
+            guard let previous = baseline[key], other[key].map(CloudSnapshot.digest) != previous else { continue }
+            if let peer = other[key], try decoder.decode(NoteBackup.self, from: peer).deletedAt == nil { continue }
+            conflicts.insert(key)
+            removedNotes.insert(id)
+        }
+
+        // Folder removal also trashes its notes. Restore the removed branch and its files
+        // together, including unchanged siblings, without recursion or a depth limit.
+        var visited = Set<UUID>()
+        while let id = pending.popLast() {
+            let key = folderPrefix + id.uuidString
+            guard visited.insert(id).inserted, let data = rows[key] else { continue }
+            if baseline[key] != nil, other[key] == nil { conflicts.insert(key) }
+            if let parent = try decoder.decode(NoteFolderBackup.self, from: data).parentID { pending.append(parent) }
+        }
+        guard !conflicts.isEmpty else { return [] }
+        if conflicts.contains(where: { $0.hasPrefix(folderPrefix) }) {
+            var children: [UUID: [UUID]] = [:]
+            for (key, data) in rows where key.hasPrefix(folderPrefix) && baseline[key] != nil && other[key] == nil {
+                let folder = try decoder.decode(NoteFolderBackup.self, from: data)
+                if let parent = folder.parentID { children[parent, default: []].append(folder.id) }
+                if conflicts.contains(key) { pending.append(folder.id) }
+            }
+            var removed = Set<UUID>()
+            while let id = pending.popLast() {
+                guard removed.insert(id).inserted else { continue }
+                conflicts.insert(folderPrefix + id.uuidString)
+                pending.append(contentsOf: children[id] ?? [])
+            }
+            for (key, data) in rows where key.hasPrefix(notePrefix) && data != other[key] {
+                let note = try decoder.decode(NoteBackup.self, from: data)
+                guard note.deletedAt == nil, let folder = note.folderID, removed.contains(folder) else { continue }
+                if let peer = other[key], try decoder.decode(NoteBackup.self, from: peer).deletedAt == nil { continue }
+                conflicts.insert(key)
+                removedNotes.insert(note.id)
+            }
+        }
+        for (key, data) in rows where key.hasPrefix(NoteAttachmentBackup.modelName + "/") && other[key] == nil {
+            if let owner = try decoder.decode(NoteAttachmentBackup.self, from: data).noteID, removedNotes.contains(owner) {
+                conflicts.insert(key)
+            }
+        }
+        return conflicts
+    }
+
     /// Preserve both event sequences. Shared events are anchors, not sorting candidates.
     /// Independent same-day tails use timestamps and UUIDs as a deterministic tie breaker.
     static func union(_ left: [RecallReview], _ right: [RecallReview]) throws -> [RecallReview] {

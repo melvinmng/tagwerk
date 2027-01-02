@@ -211,6 +211,68 @@ struct RecallCloudTests {
 }
 
 extension RecallCloudTests {
+    @Test(arguments: [true, false], [true, false])
+    func removedSourceRequiresAChoiceWithoutDiscardingTheVote(removeFolder: Bool, manual: Bool) throws {
+        let root = NoteFolderRecord(name: "Semester")
+        let child = NoteFolderRecord(name: "Class", parentID: root.id)
+        let note = NoteRecord(text: "Private subject")
+        note.folderID = child.id
+        let deck = RecallDeckBackup(id: UUID(), position: 0, name: "Course", folderID: manual ? child.id : nil)
+        let source = manual ? nil : try RecallSource(kind: .note, id: note.id)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let card = UUID()
+        func encoded(_ votes: [RecallReview]) throws -> Data {
+            try encoder.encode(RecallCardBackup(id: card, position: 0, deckID: deck.id, front: "A", back: "B",
+                                                source: source, reviews: votes))
+        }
+        let rootKey = "NoteFolderRecord/" + root.id.uuidString
+        let childKey = "NoteFolderRecord/" + child.id.uuidString
+        let noteKey = "NoteRecord/" + note.id.uuidString
+        let cardKey = "RecallCardRecord/" + card.uuidString
+        let original: CloudRows = [
+            rootKey: try encoder.encode(NoteFolderBackup(root)),
+            childKey: try encoder.encode(NoteFolderBackup(child)),
+            noteKey: try encoder.encode(NoteBackup(note)),
+            "RecallDeckRecord/" + deck.id.uuidString: try encoder.encode(deck),
+            cardKey: try encoded([])
+        ]
+        let baseline = original.mapValues(CloudSnapshot.digest)
+        var deleted = original
+        if removeFolder {
+            deleted[rootKey] = nil
+            deleted[childKey] = nil
+            note.deletedAt = .now
+            deleted[noteKey] = try encoder.encode(NoteBackup(note))
+        } else {
+            deleted[noteKey] = nil
+        }
+        #expect(try RecallCloud.linkedConflicts(local: original, remote: deleted, baseline: baseline).isEmpty)
+        var voted = original
+        let vote = RecallReview(day: day, rating: .easy)
+        voted[cardKey] = try encoded([vote])
+        let keys = try RecallCloud.linkedConflicts(local: voted, remote: deleted, baseline: baseline)
+        #expect(try RecallCloud.linkedConflicts(local: deleted, remote: voted, baseline: baseline) == keys)
+        #expect(try RecallCloud.linkedConflicts(local: voted, remote: deleted, baseline: nil).isEmpty)
+        if manual && !removeFolder {
+            #expect(keys.isEmpty)
+            return
+        }
+        #expect(keys == (removeFolder ? Set([rootKey, childKey, noteKey]) : Set([noteKey])))
+        guard case .needsReview(let review) = CloudMerge.merge(local: voted, remote: deleted, baseline: baseline,
+                                                               defaults: [:], linkedConflicts: keys)
+        else { Issue.record("Missing conflict"); return }
+        #expect(review.items.allSatisfy { !$0.title.contains("Private subject") })
+        for choice in [CloudChoice.local, .remote] {
+            let resolution = CloudResolution(review: review, choice: choice)
+            guard case .merged(let merged) = CloudMerge.merge(local: voted, remote: deleted, baseline: baseline,
+                defaults: [:], resolution: resolution, linkedConflicts: keys) else { Issue.record("Unresolved"); return }
+            let expected = choice == .local ? voted : deleted
+            #expect(keys.allSatisfy { merged[$0] == expected[$0] })
+            #expect(try RecallCloud.library(in: merged).card(id: card)?.reviews == [vote])
+        }
+    }
+
     @Test func unionKeepsLegacyOrderAndRejectsConflictingEventIdentity() throws {
         let start = RecallReview(day: day, rating: .again)
         let end = RecallReview(day: day, rating: .hard)
