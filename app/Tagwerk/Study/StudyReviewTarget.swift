@@ -13,7 +13,7 @@ struct StudyReviewTarget: Identifiable, Equatable, Sendable {
     init?(goalID: UUID, unitID: UUID, original: StudyGoalArchive, booking: StudyBlockFocus? = nil) {
         guard original.id == goalID, let unit = original.goal.units.first(where: { $0.id == unitID }) else { return nil }
         if let booking {
-            guard booking.session.original == original, booking.session.allocation.goalID == goalID,
+            guard booking.session.allocation.cards == nil, booking.session.original == original, booking.session.allocation.goalID == goalID,
                   booking.session.allocation.unitID == unitID else { return nil }
         }
         self.booking = booking

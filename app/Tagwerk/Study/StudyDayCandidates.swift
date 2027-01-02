@@ -9,7 +9,15 @@ enum StudyBlock {
     static var title: String { String(localized: "Lernzeit") }
 
     static func key(day: PlanDay, goalID: UUID, unitID: UUID) -> String {
-        let identity = "\(day.year)-\(day.month)-\(day.day)/\(goalID)/\(unitID)"
+        key(day: day, goalID: goalID, group: unitID.uuidString)
+    }
+
+    static func cardKey(day: PlanDay, goalID: UUID) -> String {
+        key(day: day, goalID: goalID, group: "cards")
+    }
+
+    private static func key(day: PlanDay, goalID: UUID, group: String) -> String {
+        let identity = "\(day.year)-\(day.month)-\(day.day)/\(goalID)/\(group)"
         return StudyBlockLink.prefix + SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -23,7 +31,10 @@ struct StudySession: Equatable, Identifiable {
     let day: PlanDay
     let allocation: StudyPlan.Allocation
     let original: StudyGoalArchive
-    var id: String { StudyBlock.key(day: day, goalID: allocation.goalID, unitID: allocation.unitID) }
+    var id: String {
+        if allocation.activity == .cards { return StudyBlock.cardKey(day: day, goalID: allocation.goalID) }
+        return StudyBlock.key(day: day, goalID: allocation.goalID, unitID: allocation.unitID)
+    }
 
     var input: PlanInputTask {
         let due = DueDate(year: day.year, month: day.month, day: day.day)
@@ -42,6 +53,26 @@ struct StudySession: Equatable, Identifiable {
 final class StudyDayCandidates {
     private(set) var selected: [String: StudySession] = [:]
     @ObservationIgnored private var expectations: ([TaskItem], Date) -> [String: Int] = { _, _ in [:] }
+
+    /// Rebuild from the live library on each read. Omit private, locked, deleted and suspended
+    /// sources across all scopes, including otherwise accessible decks. Deny access by default.
+    @ObservationIgnored var resolveCards: (Set<StudyGoalScope>) throws -> StudyPlan.VisibleCards = { _ in [:] }
+    /// Open these IDs in the canonical queue with the remaining duration in minutes.
+    @ObservationIgnored var openCardQueue: ([UUID], Int) -> Bool = { _, _ in false }
+
+    func visibleCards(for scopes: Set<StudyGoalScope>, settings: AppSettings) throws -> StudyPlan.VisibleCards {
+        guard settings.recallModuleEnabled, !scopes.isEmpty else { return [:] }
+        let visible = try resolveCards(scopes)
+        return visible.filter { scopes.contains($0.key) }.mapValues { $0.sorted { $0.id < $1.id } }
+    }
+
+    fileprivate func stillVisible(_ session: StudySession, settings: AppSettings) -> Bool {
+        guard let block = session.allocation.cards else { return true }
+        let scopes = Set(session.original.goal.scopes ?? [])
+        guard let visible = try? visibleCards(for: scopes, settings: settings) else { return false }
+        let ids = Set(visible.values.joined().map(\.id))
+        return ids.isSuperset(of: block.cardIDs)
+    }
 
     fileprivate func select(_ session: StudySession, using service: DeadlineCapacityService) async throws {
         let current = try await Self.read(service)
@@ -73,7 +104,8 @@ final class StudyDayCandidates {
 
     func inputs(for day: PlanDay, planning: PlanningModel) -> [PlanInputTask] {
         guard planning.settings.studyGoalsModuleEnabled, day == planning.today else { return [] }
-        return selected.values.filter { $0.day == day }.map(\.input).sorted { $0.id < $1.id }
+        return selected.values.filter { $0.day == day && stillVisible($0, settings: planning.settings) }
+            .map(\.input).sorted { $0.id < $1.id }
     }
 }
 
@@ -110,7 +142,7 @@ extension PlanningModel {
     func allowsStudyBlock(_ block: PlanSuggestion, in ruleIDs: Set<UUID>) -> Bool {
         guard block.isStudyBlock, ruleIDs.contains(block.id), settings.studyGoalsModuleEnabled, block.day == today,
               let session = studyCandidates.selected[block.taskKey], session.day == block.day,
-              session.allocation.minutes == block.minutes else { return false }
+              session.allocation.minutes == block.minutes, studyCandidates.stillVisible(session, settings: settings) else { return false }
         return !days.contains { plan in plan.events.contains { StudyBlock.key(of: $0) == block.taskKey } }
     }
 }

@@ -51,6 +51,13 @@ struct StudyBlockFocus: Equatable, Sendable {
             focus.studyStartFailed = true
             return
         }
+        if let block = session.allocation.cards {
+            // Only the canonical review queue can record answers for these IDs.
+            if !service.planning.studyCandidates.openCardQueue(block.cardIDs, session.allocation.minutes) {
+                focus.studyStartFailed = true
+            }
+            return
+        }
         await focus.requestStudyFocus(goalID: session.allocation.goalID, unitID: session.allocation.unitID,
                                       original: session.original, booking: self)
     }

@@ -95,9 +95,9 @@ struct StudySchedule {
 
     /// The immutable snapshot can be projected off the main actor in the caller's task.
     static func calculate(archives: [StudyGoalArchive], snapshot: DeadlineCapacitySnapshot,
-                          excluded: Set<UUID>) async throws -> StudySchedule {
+                          excluded: Set<UUID>, visibleCards: StudyPlan.VisibleCards = [:]) async throws -> StudySchedule {
         try Task.checkCancellation()
-        return try StudySchedule(archives: archives, snapshot: snapshot, excluded: excluded)
+        return try StudySchedule(archives: archives, snapshot: snapshot, excluded: excluded, visibleCards: visibleCards)
     }
 
     /// Capture this value at focus start. Rating the session later must use its original archive.
@@ -107,7 +107,8 @@ struct StudySchedule {
         return match.session
     }
 
-    init(archives: [StudyGoalArchive], snapshot: DeadlineCapacitySnapshot, excluded: Set<UUID> = []) throws {
+    init(archives: [StudyGoalArchive], snapshot: DeadlineCapacitySnapshot, excluded: Set<UUID> = [],
+         visibleCards: StudyPlan.VisibleCards = [:]) throws {
         let calendar = snapshot.calendar
         let first = snapshot.today
         today = first
@@ -130,11 +131,12 @@ struct StudySchedule {
         let bookings = snapshot.studyBookings(for: goals)
         let tomorrow = first.adding(days: 1, calendar: calendar).startDate(in: calendar)
         let todayInput = snapshot.days.first(where: { $0.id == first })?.input
-        let remaining = bookings.mapValues { event in
+        func remaining(_ event: CalendarEvent) -> Int {
             todayInput?.uncontestedMinutes(of: event, asOf: snapshot.asOf, calendar: calendar) ?? 0
         }
         plan = try StudyPlan(goals: goals, today: first, capacities: capacities, calendar: calendar,
-                             taskBudget: tasks, bookedToday: remaining, resolveEvent: resolve)
+                             taskBudget: tasks, bookedToday: bookings.units.mapValues(remaining), visibleCards: visibleCards,
+                             bookedCardMinutes: bookings.cards.mapValues(remaining), resolveEvent: resolve)
         let originals = Dictionary(uniqueKeysWithValues: archives.map { ($0.id, $0) })
         // Focus needs the scheduled activity even if the person starts partway through the block.
         // Only the remaining portion above can count toward the net budget.
@@ -142,7 +144,7 @@ struct StudySchedule {
         for load in plan.goals where load.lastStudyDay != nil {
             guard let original = originals[load.goalID] else { continue }
             for unit in original.goal.units {
-                guard let event = bookings[unit.id] else { continue }
+                guard let event = bookings.units[unit.id] else { continue }
                 let duration = Int(min(tomorrow, event.end).timeIntervalSince(event.start) / 60)
                 guard let allocation = StudyPlan.Allocation.booked(goalID: load.goalID, unit: unit, today: first,
                                                                    minutes: duration) else { continue }
@@ -150,35 +152,45 @@ struct StudySchedule {
                 focus[session.id] = (event, session)
             }
         }
-        focusSessions = focus
         booked = Set(snapshot.studyBlocks.compactMap(StudyBlock.key))
         sessions = plan.days.first(where: { $0.day == first })?.allocations.compactMap { allocation in
             guard let original = originals[allocation.goalID] else { return nil }
             return StudySession(day: first, allocation: allocation, original: original)
         } ?? []
+        for session in sessions where session.allocation.activity == .cards {
+            guard let event = bookings.cards[session.allocation.goalID] else { continue }
+            focus[session.id] = (event, session)
+        }
+        focusSessions = focus
     }
 }
 
 private extension DeadlineCapacitySnapshot {
     /// A confirmed block is still only a reservation. Ignore elapsed time and ambiguous copies.
-    func studyBookings(for goals: [StudyGoal]) -> [UUID: CalendarEvent] {
+    func studyBookings(for goals: [StudyGoal]) -> (units: [UUID: CalendarEvent], cards: [UUID: CalendarEvent]) {
         let pending = studyBlocks.filter {
             !$0.isCancelled && !$0.isAllDay && $0.isBusy && $0.end > asOf
                 && PlanDay(date: $0.start, calendar: calendar) == today
         }
-        guard !pending.isEmpty else { return [:] }
+        guard !pending.isEmpty else { return ([:], [:]) }
         let byKey = Dictionary(grouping: pending, by: { $0.url?.absoluteString })
-        var result: [UUID: CalendarEvent] = [:]
+        func unique(_ key: String) -> CalendarEvent? {
+            guard let matches = byKey[key], matches.count == 1, let event = matches.first,
+                  !pending.contains(where: { $0.id != event.id && $0.end > event.start && $0.start < event.end })
+            else { return nil }
+            return event
+        }
+        var units: [UUID: CalendarEvent] = [:]
+        var cards: [UUID: CalendarEvent] = [:]
         for goal in goals {
             for unit in goal.units {
-                let key = StudyBlock.key(day: today, goalID: goal.id, unitID: unit.id)
-                guard let matches = byKey[key], matches.count == 1, let event = matches.first,
-                      !pending.contains(where: { $0.id != event.id && $0.end > event.start && $0.start < event.end })
-                else { continue }
-                result[unit.id] = event
+                units[unit.id] = unique(StudyBlock.key(day: today, goalID: goal.id, unitID: unit.id))
+            }
+            if goal.scopes?.isEmpty == false {
+                cards[goal.id] = unique(StudyBlock.cardKey(day: today, goalID: goal.id))
             }
         }
-        return result
+        return (units, cards)
     }
 
     func studyCommitments(in capacities: [DeadlineCapacity]) throws -> [StudyTaskBudget.Commitment] {
@@ -219,7 +231,7 @@ private extension DeadlineCapacitySnapshot {
 extension StudyGoalStore {
     func schedule(using service: DeadlineCapacityService) async throws -> StudySchedule {
         func activeGoals() throws -> [StudyGoalArchive] {
-            try load().filter { !$0.goal.units.isEmpty }.sorted { $0.id < $1.id }
+            try load().filter { $0.goal.hasStudyMaterial }.sorted { $0.id < $1.id }
         }
         try Task.checkCancellation()
         let values = try activeGoals()
@@ -231,11 +243,15 @@ extension StudyGoalStore {
         let window = try StudyReadWindow(archives: values, today: first, calendar: calendar,
                                          canReadCalendar: access.calendarAccess == .fullAccess)
         let snapshot = try await service.snapshot(in: window.range, asOf: now, includeStudyEvents: true)
-        let schedule = try await StudySchedule.calculate(archives: values, snapshot: snapshot, excluded: window.excluded)
+        let scopes = Set(values.flatMap { $0.goal.scopes ?? [] })
+        let candidates = service.planning.studyCandidates
+        let cards = try candidates.visibleCards(for: scopes, settings: settings)
+        let schedule = try await StudySchedule.calculate(archives: values, snapshot: snapshot,
+                                                         excluded: window.excluded, visibleCards: cards)
         try Task.checkCancellation()
         guard snapshot.today == first, service.planning.today == first, service.planning.calendar == calendar,
               service.planning.pendingClearToken == revision, service.planning.pageAccess == access,
-              try activeGoals() == values else {
+              try activeGoals() == values, try candidates.visibleCards(for: scopes, settings: settings) == cards else {
             throw Failure.changed
         }
         return schedule

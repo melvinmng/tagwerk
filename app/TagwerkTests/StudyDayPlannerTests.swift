@@ -396,3 +396,48 @@ struct StudyCapacityServiceTests {
         #expect(planning.anchor == harness.today && planning.scope == .day)
     }
 }
+
+extension DayPlannerFlowTests {
+    @Test func cardBlockRechecksAccessAndOpensOnlyItsCanonicalQueue() async throws {
+        settings.studyGoalsModuleEnabled = true
+        settings.recallModuleEnabled = true
+        settings.bufferMinutes = 0
+        local.tasks = []
+        await taskList.reload()
+        await planning.reload()
+        let goals = StudyGoalStore(context: container.mainContext, settings: settings)
+        let service = DeadlineCapacityService(planning: planning)
+        let scope = StudyGoalScope.deck(UUID())
+        let cards = (0..<4).map { _ in StudyPlan.Card(id: UUID()) }
+        let exam = today.adding(days: 1, calendar: calendar)
+        let goal = StudyGoal(title: "Private exam", exam: .manual(exam), units: [], scopes: [scope])
+        try goals.save(goal, replacing: nil)
+        let hidden = try await goals.schedule(using: service)
+        #expect(hidden.sessions.isEmpty)
+        planning.studyCandidates.resolveCards = { _ in [scope: cards] }
+        let schedule = try await goals.schedule(using: service)
+        let session = try #require(schedule.sessions.first)
+        try await dayPlanner.selectStudy(session, using: service)
+        #expect(calendarStore.writes.isEmpty)
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let outcome = try #require(await dayPlanner.apply(day: today))
+        #expect(outcome.applied == 1)
+        let block = try #require(calendarStore.storedEvents.first { StudyBlock.key(of: $0) == session.id })
+        #expect(block.title == StudyBlock.title && block.notes == nil)
+        let selection = try await StudyBlockFocus.resolve(block, using: service)
+        let timer = studyTimer(goals)
+        var opened: [UUID] = []
+        planning.studyCandidates.openCardQueue = { ids, minutes in
+            opened = ids
+            return minutes == 3
+        }
+        await selection.start(using: service, focus: timer)
+        #expect(opened == cards.map(\.id).sorted())
+        #expect(timer.session == nil && timer.pendingStart == nil)
+        #expect(try goals.load().first?.answers.isEmpty == true)
+        opened = []
+        planning.studyCandidates.resolveCards = { _ in [:] }
+        await selection.start(using: service, focus: timer)
+        #expect(opened.isEmpty && timer.studyStartFailed)
+    }
+}

@@ -424,7 +424,7 @@ extension StudyPlan {
             let pace = goal.cardPace ?? StudyCardPace()
             var load = CardLoad(visibleCount: ids.count)
             var blocks: [Int: CardBlock] = [:]
-            let booked = max(0, bookedCardMinutes[goal.id] ?? 0)
+            let booked = bookedCardMinutes[goal.id]
             for id in ids {
                 guard var projection = projections[id] else { continue }
                 var cursor = 0
@@ -442,7 +442,8 @@ extension StudyPlan {
                             let day = days[cursor]
                             defer { cursor += 1 }
                             guard day.day >= earliest else { continue }
-                            let available = day.day == today && booked > 0 ? booked : day.remainingMinutes
+                            // An occupied or expired reservation cannot borrow unrelated free minutes.
+                            let available = day.day == today ? (booked ?? day.remainingMinutes) : day.remainingMinutes
                             let total = try sum(blocks[cursor]?.seconds ?? 0, seconds)
                             guard roundedMinutes(total) <= available else { continue }
                             blocks[cursor, default: .init()].seconds = total
@@ -459,7 +460,7 @@ extension StudyPlan {
                 projections[id] = projection
             }
             for (index, block) in blocks {
-                if days[index].day == today, booked > 0 {
+                if days[index].day == today, booked != nil {
                     days[index].capacityMinutes = try sum(days[index].capacityMinutes, block.minutes)
                 }
                 reserve(.init(goalID: goal.id, unitID: goal.id, activity: .cards, minutes: block.minutes, cards: block),

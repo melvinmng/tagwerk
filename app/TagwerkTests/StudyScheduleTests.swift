@@ -247,3 +247,43 @@ struct StudyScheduleTests {
         #expect(cancelled.plan.unresolvedGoalIDs == [goal.id])
     }
 }
+
+extension StudyScheduleTests {
+    @Test func scopedCardsShareTheBudgetWithoutSharingAManualBookingIdentity() async throws {
+        let scope = StudyGoalScope.deck(UUID())
+        let id = UUID()
+        let unit = StudyUnit(id: id, title: "Unit", initialMinutes: 1, reviewMinutes: 1)
+        let goal = StudyGoal(id: id, title: "Exam", exam: .manual(day(19)), units: [unit], scopes: [scope])
+        let archive = try StudyGoalArchive(goal: goal)
+        let card = StudyPlan.Card(id: UUID())
+        let schedule = try await StudySchedule.calculate(archives: [archive], snapshot: snapshot(), excluded: [],
+                                                         visibleCards: [scope: [card, card]])
+        #expect(schedule.sessions.count == 2)
+        #expect(Set(schedule.sessions.map(\.id)).count == 2)
+        let session = try #require(schedule.sessions.first { $0.allocation.activity == .cards })
+        #expect(session.input.title == StudyBlock.title)
+        #expect(!session.id.contains(id.uuidString))
+        #expect(!session.id.contains(card.id.uuidString))
+        #expect(schedule.plan.days.first?.plannedMinutes == 2)
+        let start = day(18).date(wallMinutes: 540, calendar: calendar)
+        let event = CalendarEvent(id: "study", externalID: nil, calendarID: "test", title: StudyBlock.title,
+                                  start: start, end: start.addingTimeInterval(60), isAllDay: false,
+                                  url: URL(string: session.id), isBusy: true, version: "1")
+        let busy = snapshot(appointments: [event], workEnd: 542)
+        let booked = try StudySchedule(archives: [archive], snapshot: busy, visibleCards: [scope: [card]])
+        #expect(booked.plan.days.first?.capacityMinutes == 2)
+        #expect(booked.plan.shortfallMinutes == 0)
+        #expect(booked.session(for: event) == session)
+        var conflict = event
+        conflict.id = "overlap"
+        conflict.url = nil
+        let overlapping = snapshot(appointments: [event, conflict])
+        let unavailable = try StudySchedule(archives: [archive], snapshot: overlapping, visibleCards: [scope: [card]])
+        #expect(unavailable.session(for: event) == nil)
+        #expect(unavailable.plan.goals.first?.cards?.shortfallSeconds == 45)
+        let locked = try StudySchedule(archives: [archive], snapshot: busy)
+        #expect(locked.session(for: event) == nil)
+        #expect(locked.sessions.map(\.allocation.unitID) == [unit.id])
+        #expect(locked.plan.goals.first?.cards == nil)
+    }
+}
