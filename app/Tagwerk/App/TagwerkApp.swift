@@ -114,7 +114,12 @@ struct TagwerkApp: App {
                 environment.recallWidget.refresh()
             }
             .onChange(of: scenePhase, initial: true) { _, phase in
-                if phase != .inactive { AppTelemetry.client.setActive(phase == .active) }
+                guard phase != .inactive else { return }
+                AppTelemetry.client.setActive(phase == .active) { expire in
+                    let handle = BackgroundTaskHandle(name: "Telemetry delivery", expiration: expire)
+                    guard handle.isValid else { return nil }
+                    return { handle.end() }
+                }
             }
             .task {
                 UITestMode.trace("start task entered")
@@ -242,9 +247,13 @@ struct TagwerkApp: App {
 private final class BackgroundTaskHandle {
     private var identifier = UIBackgroundTaskIdentifier.invalid
 
-    init(name: String) {
+    var isValid: Bool { identifier != .invalid }
+
+    init(name: String, expiration: @escaping @MainActor @Sendable () -> Void = {}) {
         identifier = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
-            self?.end()
+            guard let self, isValid else { return }
+            expiration()
+            end()
         }
     }
 

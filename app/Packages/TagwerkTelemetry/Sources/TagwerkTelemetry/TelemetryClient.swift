@@ -13,6 +13,11 @@ struct TelemetryClock: Sendable {
     }
 }
 
+/// Return nil if the system declines, otherwise return the matching end operation.
+public typealias TelemetryBackgroundStart = @MainActor (
+    _ expire: @escaping @MainActor @Sendable () -> Void
+) -> (@MainActor () -> Void)?
+
 /// One consent, queue, session and upload task per purpose. No common session token exists.
 @MainActor @Observable
 public final class TelemetryLane {
@@ -32,8 +37,10 @@ public final class TelemetryLane {
     @ObservationIgnored private var session: Session?
     @ObservationIgnored private var delivery: Task<Void, Never>?
     @ObservationIgnored private var receiptExpiry: Task<Void, Never>?
+    @ObservationIgnored private var endBackground: (@MainActor () -> Void)?
     @ObservationIgnored private var active = false
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var deliveryGeneration = 0
 
     init(_ channel: TelemetryChannel, release: TelemetryRelease?, transport: (any TelemetryTransport)?,
          directory: URL?, clock: TelemetryClock, automatic: Bool, delay: Duration, pilot: Bool, restore: Bool) {
@@ -75,9 +82,7 @@ public final class TelemetryLane {
         couldNotSave = false
         session = nil
         if !enabled {
-            delivery?.cancel()
-            delivery = nil
-            sending = nil
+            cancelDelivery()
             queue = []
             pendingCount = 0
             clearReceipt()
@@ -87,20 +92,54 @@ public final class TelemetryLane {
 
     func rotate() { session = nil }
 
-    func setActive(_ value: Bool) {
+    private func finishBackground() {
+        let end = endBackground
+        endBackground = nil
+        end?()
+    }
+
+    private func cancelDelivery() {
+        deliveryGeneration += 1
+        delivery?.cancel()
+        delivery = nil
+        sending = nil
+        finishBackground()
+    }
+
+    func setActive(_ value: Bool, background: TelemetryBackgroundStart?) {
         guard value != active else { return }
         active = value
+        prune()
         if value {
-            prune()
+            finishBackground()
             schedule()
-        } else {
-            session = nil
-            generation += 1
-            delivery?.cancel()
-            delivery = nil
-            sending = nil
-            clearReceipt()
+            return
         }
+
+        session = nil
+        generation += 1
+        clearReceipt()
+        // Stop the foreground timer, but adopt an in-flight request without replaying it.
+        if sending == nil { cancelDelivery() }
+        guard automatic, isEnabled, let background, sending != nil || hasDueBatch else {
+            cancelDelivery()
+            return
+        }
+        let epoch = generation
+        endBackground = background { [weak self] in
+            guard let self, !self.active, self.generation == epoch, self.endBackground != nil else { return }
+            self.cancelDelivery()
+        }
+        guard endBackground != nil else {
+            cancelDelivery()
+            return
+        }
+        schedule()
+    }
+
+    private var hasDueBatch: Bool {
+        let now = clock.minute()
+        return queue.contains { $0.dueMinute <= now }
     }
 
     func record(_ signal: Signal?, elapsed: Duration, permission ticket: Int?) {
@@ -181,31 +220,46 @@ public final class TelemetryLane {
     }
 
     private func schedule() {
-        guard automatic, delivery == nil, active, isEnabled, !queue.isEmpty else { return }
+        guard automatic, delivery == nil, isEnabled, !queue.isEmpty, active || endBackground != nil else { return }
+        let wait = active
         delivery = Task { [weak self, delay] in
-            do { try await Task.sleep(for: delay) } catch { return }
+            if wait {
+                do { try await Task.sleep(for: delay) } catch { return }
+            }
             guard let self, !Task.isCancelled else { return }
-            await self.sendOne()
-            guard !Task.isCancelled else { return }
+            // Never sleep or poll for connectivity under a background assertion.
+            while true {
+                let progressed = await self.sendOne()
+                guard !Task.isCancelled else { return }
+                if self.active || !progressed || !self.hasDueBatch { break }
+            }
+            if self.endBackground != nil {
+                await self.storage?.drain()
+                guard !Task.isCancelled else { return }
+                self.finishBackground()
+            }
             self.delivery = nil
             self.schedule()
         }
     }
 
-    /// The batch stays queued until the server confirms the transaction. Replays use identical sequence numbers.
-    func sendOne() async {
+    /// Only a terminal response permits draining another due batch in the same window.
+    @discardableResult
+    func sendOne() async -> Bool {
         prune()
-        guard let token = permission, let transport, !Task.isCancelled,
+        guard isEnabled, active || endBackground != nil, sending == nil, let transport, !Task.isCancelled,
               let envelope = queue.first(where: { $0.dueMinute <= clock.minute() }),
-              let first = envelope.batch.events.first, let data = try? envelope.batch.encoded() else { return }
+              let first = envelope.batch.events.first, let data = try? envelope.batch.encoded() else { return false }
         sending = (envelope.batch.session, first.seq)
+        let attempt = deliveryGeneration
         let result = await transport.deliver(data)
-        guard !Task.isCancelled, token == permission else { return }
+        guard !Task.isCancelled, attempt == deliveryGeneration, isEnabled, active || endBackground != nil else { return false }
         defer { sending = nil }
-        guard let index = sendingIndex else { return }
+        prune()
+        guard let index = sendingIndex else { return false }
         switch result {
         case .accepted:
-            showReceipt(data, day: envelope.day)
+            if active { showReceipt(data, day: envelope.day) }
             queue.remove(at: index)
         case .rejected:
             queue.remove(at: index)
@@ -218,6 +272,7 @@ public final class TelemetryLane {
             queue[index].dueMinute = clock.minute() + minutes[step]
         }
         persist()
+        return result != .retry
     }
 }
 
@@ -251,9 +306,9 @@ public final class TelemetryClient {
         diagnostics.rotate()
     }
 
-    public func setActive(_ active: Bool) {
-        usage.setActive(active)
-        diagnostics.setActive(active)
+    public func setActive(_ active: Bool, background: TelemetryBackgroundStart? = nil) {
+        usage.setActive(active, background: background)
+        diagnostics.setActive(active, background: background)
     }
 
     /// A flow that began before consent, before withdrawal or in a previous foreground period cannot report later.

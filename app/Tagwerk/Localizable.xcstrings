@@ -13155,6 +13155,16 @@
         }
       }
     },
+    "Beim Wechsel in den Hintergrund kann Tagwerk bereits erfasste Meldungen kurz weitersenden. Dabei erfasst es nichts Neues. Scheitert der Versand, versucht es Tagwerk später automatisch erneut, solange deine Freigabe gilt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the app moves to the background, Tagwerk may briefly send queued reports. It collects nothing new there. If delivery fails, Tagwerk automatically tries again later while your permission remains in effect."
+          }
+        }
+      }
+    },
     "Beim nächsten Öffnen in Tagwerk prüfen und speichern.": {
       "localizations": {
         "en": {
@@ -21712,12 +21722,12 @@
         }
       }
     },
-    "Du entscheidest getrennt über Nutzung und Diagnose. Melvin Manning wertet deine freiwillig gesendeten Daten zusammengefasst nach Funktion, Fehlergruppe und App-Build aus, um Tagwerk zu verbessern. Dafür ist deine neue Zustimmung nötig. Frühere Meldungen bleiben ausgeschlossen. Keine Identifizierung, Nutzerprofile oder Werbung.": {
+    "Du entscheidest getrennt über Nutzung und Diagnose. Melvin Manning wertet deine freiwillig gesendeten Daten zusammengefasst nach Funktion, Fehlergruppe und App-Build aus, um Tagwerk zu verbessern. Für den Versand beim Wechsel in den Hintergrund entscheidest du neu. Alte Warteschlangen werden gelöscht. Keine Identifizierung, Nutzerprofile oder Werbung.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You choose separately for usage and diagnostics. Melvin Manning analyses the data you voluntarily send in aggregate by feature, error group and app build to improve Tagwerk. This requires fresh consent. Earlier reports are excluded. No identification, user profiles or advertising."
+            "value": "You choose separately for usage and diagnostics. Melvin Manning analyses the data you voluntarily send in aggregate by feature, error group and app build to improve Tagwerk. Sending reports when the app moves to the background requires a new choice. Previous queues are deleted. No identification, user profiles or advertising."
           }
         }
       }

@@ -14,6 +14,7 @@ final class TelemetryUITests: UITestCase {
         let usage = app.switches["telemetry.usage"].firstMatch
         XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Datenschutz › Tagwerk verbessern", for: [.textClipped])
+        scrollTo(usage)
         setSwitchByDragging(usage, to: true)
         eventually("Usage did not opt in") { usage.value as? String == "1" }
         tab("Aufgaben")
@@ -63,6 +64,27 @@ final class TelemetryUITests: UITestCase {
         XCTAssertFalse(receipt.exists)
     }
 
+    func testHomeSendsQueuedUsageBeforeTheForegroundTimer() {
+        tab("Einstellungen")
+        let privacy = app.buttons["Datenschutz"].firstMatch
+        scrollTo(privacy, maxSwipes: 16)
+        privacy.tap()
+        tapButton("Tagwerk verbessern")
+        let usage = app.switches["telemetry.usage"].firstMatch
+        scrollTo(usage)
+        setSwitchByDragging(usage, to: true)
+        eventually("Usage did not opt in") { usage.value as? String == "1" }
+        tab("Aufgaben")
+        tab("Einstellungen")
+        let pending = app.staticTexts["telemetry.pending.usage"].firstMatch
+        scrollTo(pending)
+        eventually("Missing queued tab events") { pending.label.contains("2") }
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        eventually("Home did not flush pending events") { pending.label.contains("0") }
+        XCTAssertFalse(app.buttons["Letzte Sendung anzeigen"].firstMatch.exists)
+    }
+
     func testIndependentConsentSearchAndWithdrawal() throws {
         tab("Einstellungen")
         let field = adaptiveListSearchField
@@ -79,6 +101,7 @@ final class TelemetryUITests: UITestCase {
         XCTAssertTrue(usage.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertEqual(usage.value as? String, "0")
         XCTAssertEqual(diagnostics.value as? String, "0")
+        scrollTo(usage)
         tapSettingsSwitch(usage)
         eventually("Usage did not opt in") { usage.value as? String == "1" }
         XCTAssertEqual(diagnostics.value as? String, "0")
@@ -168,7 +191,7 @@ final class TelemetryLaunchUITests: UITestCase {
                                            "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"])
         for (id, phrase) in [("privacy", "credentials"), ("purposes", "diagnostics"),
                              ("recipient", "short-lived session ID"), ("aggregation", "in aggregate by feature, error group and app build"),
-                             ("withdrawal", "No advertising")] {
+                             ("delivery", "collects nothing new"), ("withdrawal", "No advertising")] {
             let paragraph = app.staticTexts["telemetry.start." + id].firstMatch
             scrollTo(paragraph, maxSwipes: 20)
             XCTAssertTrue(paragraph.label.contains(phrase))
@@ -204,7 +227,10 @@ final class TelemetryLaunchUITests: UITestCase {
         let scope = app.staticTexts["telemetry.start.aggregation"].firstMatch
         scrollTo(scope)
         XCTAssertTrue(scope.label.contains("zusammengefasst nach Funktion, Fehlergruppe und App-Build"))
-        XCTAssertTrue(scope.label.contains("Frühere Meldungen bleiben ausgeschlossen"))
+        XCTAssertTrue(scope.label.contains("Alte Warteschlangen werden gelöscht"))
+        let delivery = app.staticTexts["telemetry.start.delivery"].firstMatch
+        scrollTo(delivery)
+        XCTAssertTrue(delivery.label.contains("automatisch erneut"))
         let customize = app.buttons["Auswahl anpassen"].firstMatch
         scrollTo(customize, maxSwipes: 15)
         customize.tap()

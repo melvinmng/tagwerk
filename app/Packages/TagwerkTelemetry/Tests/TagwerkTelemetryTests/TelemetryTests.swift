@@ -52,6 +52,131 @@ struct TelemetryTests {
         return client
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func backgroundDrainsOnlyDueBatchesAndNeverCollects() async {
+        let recorder = Recorder()
+        let client = TelemetryClient(release: release, transport: recorder, directory: nil)
+        let ends = AsyncStream<Int>.makeStream()
+        var iterator = ends.stream.makeAsyncIterator()
+        var starts = 0
+        let window: TelemetryBackgroundStart = { _ in
+            starts += 1
+            return { ends.continuation.yield(1) }
+        }
+        client.setActive(true)
+        client.setActive(false, background: window)
+        #expect(starts == 0)
+        client.setActive(true)
+        client.setEnabled(.usage, true)
+        for _ in 0..<21 { client.record(.taskSaved) }
+        let stale = client.begin()
+        client.setActive(false, background: window)
+        client.setActive(false, background: window)
+        client.record(.taskSaved)
+        #expect(client.begin() == nil)
+        _ = await iterator.next()
+        #expect(starts == 1)
+        #expect(await recorder.received.count == 2)
+        #expect(client.usage.pendingCount == 0 && client.usage.lastReceipt == nil)
+        client.setActive(true)
+        stale?.finish(.taskSaved)
+        #expect(client.usage.pendingCount == 0)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func offlineBackgroundRetrySurvivesRestartWithIdenticalBytes() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let time = TimeSource()
+        let offline = Recorder(.retry)
+        let online = Recorder()
+        func launch(_ recorder: Recorder) -> TelemetryClient {
+            let client = TelemetryClient(release: release, transport: recorder, directory: root,
+                                         clock: time.clock(), automatic: true)
+            client.setActive(true)
+            return client
+        }
+        let ends = AsyncStream<Int>.makeStream()
+        var iterator = ends.stream.makeAsyncIterator()
+        var starts = 0
+        let window: TelemetryBackgroundStart = { _ in
+            starts += 1
+            return { ends.continuation.yield(1) }
+        }
+        let first = launch(offline)
+        first.setEnabled(.usage, true)
+        first.record(.taskSaved)
+        first.setActive(false, background: window)
+        _ = await iterator.next()
+        #expect(first.usage.pendingCount == 1 && first.usage.lastReceipt == nil)
+        let next = launch(online)
+        next.setActive(false, background: window)
+        #expect(starts == 1)
+        time.advance(.seconds(60))
+        next.setActive(true)
+        next.setActive(false, background: window)
+        _ = await iterator.next()
+        let sent = await offline.received
+        #expect(sent.count == 1)
+        #expect(await online.received == sent)
+        #expect(launch(online).usage.pendingCount == 0)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func rapidTransitionsAdoptOneRequestAndIgnoreOldExpiration() async {
+        let stream = AsyncStream<String>.makeStream()
+        var iterator = stream.stream.makeAsyncIterator()
+        let client = TelemetryClient(release: release, transport: PausedTransport(events: stream.continuation),
+                                     directory: nil, clock: .live(), automatic: true, delay: .milliseconds(1))
+        var expirations: [@MainActor @Sendable () -> Void] = []
+        var ends = 0
+        let window: TelemetryBackgroundStart = { expire in
+            expirations.append(expire)
+            return { ends += 1 }
+        }
+        client.setActive(true)
+        client.setEnabled(.usage, true)
+        client.record(.calendarSaved)
+        let start = await iterator.next()
+        #expect(start == "started")
+        client.setActive(false, background: window)
+        client.setActive(true)
+        client.setActive(false, background: window)
+        expirations[0]()
+        #expect(ends == 1)
+        expirations[1]()
+        expirations[1]()
+        let stop = await iterator.next()
+        #expect(stop == "cancelled" && ends == 2)
+        #expect(client.usage.pendingCount == 1 && client.usage.lastReceipt == nil)
+        client.setActive(true)
+        client.setActive(false) { _ in nil }
+        #expect(client.usage.pendingCount == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func backgroundWithdrawalCancelsOnlyItsOwnLane() async {
+        let stream = AsyncStream<String>.makeStream()
+        var iterator = stream.stream.makeAsyncIterator()
+        let client = TelemetryClient(release: release, transport: PausedTransport(events: stream.continuation),
+                                     directory: nil)
+        client.setActive(true)
+        client.setEnabled(.usage, true)
+        client.setEnabled(.diagnostics, true)
+        client.record(.syncOffline)
+        var ends = 0
+        client.setActive(false) { _ in { ends += 1 } }
+        _ = await iterator.next()
+        _ = await iterator.next()
+        client.setEnabled(.usage, false)
+        let stop = await iterator.next()
+        #expect(stop == "cancelled" && ends == 1)
+        #expect(client.usage.pendingCount == 0 && client.usage.lastReceipt == nil)
+        #expect(client.diagnostics.pendingCount == 1 && client.diagnostics.isEnabled)
+        client.setEnabled(.diagnostics, false)
+        #expect(ends == 2)
+    }
+
     @Test func noImplicitConsentOrCrossPurposeCollection() async throws {
         let recorder = Recorder()
         let client = make(recorder)
