@@ -7,6 +7,17 @@ struct LearningOverview: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let tree: LearningTree
     let start: (StudyGoalScope, Bool) -> Void
+    private enum Editor: Identifiable {
+        case outline(UUID), image(UUID)
+        var id: UUID {
+            switch self {
+            case .outline(let id), .image(let id): id
+            }
+        }
+    }
+
+    @State private var editor: Editor?
+    @State private var created: UUID?
     @State private var collapsed = Set<UUID>()
     @State private var failed = false
     @State private var newFolderParent: UUID?
@@ -49,6 +60,17 @@ struct LearningOverview: View {
             }
         } header: {
             Text("Aktuell im Studium")
+        }
+        .sheet(item: $editor, onDismiss: {
+            if let created {
+                environment.notes.finishEditing(created)
+                self.created = nil
+            }
+        }) { destination in
+            switch destination {
+            case .outline(let id): LearningOutlineEditor(noteID: id)
+            case .image(let id): LearningMediaEditor(noteID: id)
+            }
         }
         .alert("Ordner erstellen", isPresented: $creatingFolder) {
             TextField("Name", text: $folderName)
@@ -93,7 +115,7 @@ struct LearningOverview: View {
             .accessibilityValue(collapsed.contains(id) ? Text("Eingeklappt") : Text("Aufgeklappt"))
             .accessibilityIdentifier("learning.folder")
         case .note(let id):
-            Button { environment.pluginPath.append(.note(id)) } label: {
+            Button { editor = .outline(id) } label: {
                 Label { Text(verbatim: item.title).multilineTextAlignment(.leading) } icon: {
                     Image(systemName: "doc.text")
                 }
@@ -116,7 +138,10 @@ struct LearningOverview: View {
                 Button("Neuer Unterordner", systemImage: "folder.badge.plus") { newFolder(in: id) }
                 Button("Lernordner pausieren", systemImage: "pause.circle") { pause(id, true) }
             } else if case .note(let id) = item.scope {
-                Button("Dokument öffnen", systemImage: "doc.text") { environment.pluginPath.append(.note(id)) }
+                if let note = environment.notes.note(id: id), !MarkdownText.attachmentIDs(in: note.text).isEmpty {
+                    Button("Image occlusion", systemImage: "rectangle.dashed") { editor = .image(id) }
+                }
+                Button("In Notizen öffnen", systemImage: "doc.text") { environment.pluginPath.append(.note(id)) }
             }
         } label: {
             Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44)
@@ -131,7 +156,9 @@ struct LearningOverview: View {
             return
         }
         let note = environment.notes.createBlank(folderID: id)
-        environment.pluginPath.append(.note(note.id))
+        created = note.id
+        if let id { collapsed.remove(id) }
+        editor = .outline(note.id)
     }
 
     private func newFolder(in parent: UUID?) {

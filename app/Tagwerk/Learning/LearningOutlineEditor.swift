@@ -35,7 +35,13 @@ struct LearningOutlineEditor: View {
         }
         .onAppear {
             guard draft == nil else { return }
-            do { draft = try environment.recall.outline(noteID: noteID) }
+            do {
+                var value = try environment.recall.outline(noteID: noteID)
+                if value.blocks.isEmpty {
+                    value.blocks = [LearningBlock(depth: 0, text: "")]
+                }
+                draft = value
+            }
             catch { failure = recallMessage(error) }
         }
         .interactiveDismissDisabled()
@@ -70,7 +76,7 @@ private struct LearningLines: View {
             Section {
                 Text("Karten: \(match.active.count + match.unresolved.count)")
                     .font(.headline).accessibilityIdentifier("learning.count")
-                Text("Frage >> Antwort, Begriff <> Erklärung oder {{Lücke|Hinweis}}")
+                Text("Frage == Antwort, Begriff <> Erklärung oder {{Lücke|Hinweis}}")
                     .font(.subheadline).foregroundStyle(.secondaryText)
             }
             Section {
@@ -120,10 +126,13 @@ private struct LearningLines: View {
                 }
             }
         }
+        .onAppear {
+            if draft.original.isEmpty { focus = draft.blocks.first?.id }
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 SheetToolbarButton(.save) { save(draft) }
-                    .disabled((try? draft.resolved()) == nil)
+                    .disabled(!draft.hasContent || (try? draft.resolved()) == nil)
                     .accessibilityIdentifier("learning.save")
             }
             ToolbarItemGroup(placement: .keyboard) {
@@ -166,7 +175,10 @@ private struct LearningLines: View {
                 draft.decisions.removeAll()
                 if newValue.contains(where: \.isNewline) {
                     var lines = LearningOutline.blocks(markdown: newValue)
+                    if newValue.last?.isNewline == true { lines.append(LearningBlock(depth: 0, text: "")) }
                     for i in lines.indices { lines[i].depth += block.depth }
+                    if lines.first?.text == block.text { lines[0] = block }
+                    focus = lines.last?.id
                     draft.blocks.replaceSubrange(index...index, with: lines)
                 } else {
                     draft.blocks[index].text = newValue

@@ -17,6 +17,25 @@ final class LearningUITests: UITestCase {
         return button
     }
 
+    func testCreateDocumentFromLearningAndPracticeItsCardsDirectly() {
+        openPlugins("notes,recall")
+        row("plugins.learning").tap()
+        row("learning.add").tap()
+        tapButton("Dokument erstellen")
+        let first = app.descendants(matching: .any)["learning.line.0"].firstMatch
+        XCTAssertTrue(first.fastWaitForExistence(timeout: Self.timeout))
+        replaceText(of: first, with: "Planet == Mars")
+        let count = app.staticTexts["learning.count"].firstMatch
+        eventually("Missing live card count") { count.label.contains("1") }
+        tapButton("learning.save")
+        waitUntilGone(first)
+        XCTAssertTrue(row("learning.document").label.contains("Planet"))
+        row("learning.practice").tap()
+        let front = app.staticTexts["recall.side"].firstMatch
+        XCTAssertTrue(front.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(front.label, "Planet")
+    }
+
     func testBothOffHidesLearningAndEnablingGoalsAloneDoesNotGrantWidgetAccess() {
         openPlugins("none")
         let manage = row("plugins.manageModules")

@@ -2,374 +2,6 @@
   "sourceLanguage": "de",
   "strings": {
     "": {},
-    "Add mask without drawing": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maske ohne Zeichnen hinzufügen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add mask without drawing"
-          }
-        }
-      }
-    },
-    "Adjust edges": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ränder anpassen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adjust edges"
-          }
-        }
-      }
-    },
-    "Answer without the image": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Antwort ohne Bild"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Answer without the image"
-          }
-        }
-      }
-    },
-    "Bottom edge": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unterer Rand"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bottom edge"
-          }
-        }
-      }
-    },
-    "Choose a deck": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stapel auswählen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a deck"
-          }
-        }
-      }
-    },
-    "Choose a note image": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild aus der Notiz wählen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a note image"
-          }
-        }
-      }
-    },
-    "Create deck": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stapel anlegen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create deck"
-          }
-        }
-      }
-    },
-    "Deck": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stapel"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deck"
-          }
-        }
-      }
-    },
-    "Drag across the image or adjust the edges below. Each mask creates one card.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ziehe ein Rechteck auf dem Bild auf oder passe unten die Ränder an. Jede Maske erzeugt eine Karte."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drag across the image or adjust the edges below. Each mask creates one card."
-          }
-        }
-      }
-    },
-    "Enter a question and answer for each mask so the card works without the image.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gib für jede Maske eine Frage und eine Antwort ein, damit die Karte auch ohne Bild verständlich ist."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter a question and answer for each mask so the card works without the image."
-          }
-        }
-      }
-    },
-    "Hide all regions and test one at a time": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle verdecken, je eine prüfen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide all regions and test one at a time"
-          }
-        }
-      }
-    },
-    "Image occlusion": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildabdeckung"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Image occlusion"
-          }
-        }
-      }
-    },
-    "Left edge": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linker Rand"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Left edge"
-          }
-        }
-      }
-    },
-    "Mask %lld": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maske %lld"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mask %lld"
-          }
-        }
-      }
-    },
-    "Masks: %lld": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masken: %lld"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masks: %lld"
-          }
-        }
-      }
-    },
-    "Move overlapping masks apart.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verschiebe die Masken so, dass sie sich nicht überlappen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move overlapping masks apart."
-          }
-        }
-      }
-    },
-    "No accessible image": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein Bild verfügbar"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No accessible image"
-          }
-        }
-      }
-    },
-    "Preview answer": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Antwort anzeigen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preview answer"
-          }
-        }
-      }
-    },
-    "Question without the image": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frage ohne Bild"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Question without the image"
-          }
-        }
-      }
-    },
-    "Remove mask": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maske entfernen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove mask"
-          }
-        }
-      }
-    },
-    "Right edge": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rechter Rand"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Right edge"
-          }
-        }
-      }
-    },
-    "Selected mask": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ausgewählte Maske"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selected mask"
-          }
-        }
-      }
-    },
-    "Top edge": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oberer Rand"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Top edge"
-          }
-        }
-      }
-    },
     "#%lld angelegt, aber %@ konnte nicht zugewiesen werden.": {
       "localizations": {
         "de": {
@@ -7674,12 +7306,44 @@
         }
       }
     },
+    "Add mask without drawing": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maske ohne Zeichnen hinzufügen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add mask without drawing"
+          }
+        }
+      }
+    },
     "Addition": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Addition"
+          }
+        }
+      }
+    },
+    "Adjust edges": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ränder anpassen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust edges"
           }
         }
       }
@@ -10393,6 +10057,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rising"
+          }
+        }
+      }
+    },
+    "Answer without the image": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwort ohne Bild"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer without the image"
           }
         }
       }
@@ -15057,6 +14737,22 @@
         }
       }
     },
+    "Bottom edge": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterer Rand"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottom edge"
+          }
+        }
+      }
+    },
     "Brain Dump": {
       "localizations": {
         "en": {
@@ -15686,6 +15382,38 @@
         }
       }
     },
+    "Choose a deck": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stapel auswählen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a deck"
+          }
+        }
+      }
+    },
+    "Choose a note image": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild aus der Notiz wählen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a note image"
+          }
+        }
+      }
+    },
     "Chronik": {
       "localizations": {
         "en": {
@@ -15752,6 +15480,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Requesting code …"
+          }
+        }
+      }
+    },
+    "Create deck": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stapel anlegen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create deck"
           }
         }
       }
@@ -17258,6 +17002,22 @@
     },
     "Debug": {
       "shouldTranslate": false
+    },
+    "Deck": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stapel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deck"
+          }
+        }
+      }
     },
     "Dein Entwurf": {
       "localizations": {
@@ -22168,6 +21928,22 @@
         }
       }
     },
+    "Drag across the image or adjust the edges below. Each mask creates one card.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziehe ein Rechteck auf dem Bild auf oder passe unten die Ränder an. Jede Maske erzeugt eine Karte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag across the image or adjust the edges below. Each mask creates one card."
+          }
+        }
+      }
+    },
     "Dream Log": {
       "localizations": {
         "en": {
@@ -24231,6 +24007,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shortfalls and daily capacity"
+          }
+        }
+      }
+    },
+    "Enter a question and answer for each mask so the card works without the image.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib für jede Maske eine Frage und eine Antwort ein, damit die Karte auch ohne Bild verständlich ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a question and answer for each mask so the card works without the image."
           }
         }
       }
@@ -27478,6 +27270,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Question"
+          }
+        }
+      }
+    },
+    "Frage == Antwort, Begriff <> Erklärung oder {{Lücke|Hinweis}}": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question == Answer, term <> definition or {{gap|hint}}"
           }
         }
       }
@@ -32432,6 +32234,22 @@
         }
       }
     },
+    "Hide all regions and test one at a time": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle verdecken, je eine prüfen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide all regions and test one at a time"
+          }
+        }
+      }
+    },
     "Hier ablegen": {
       "localizations": {
         "en": {
@@ -33245,6 +33063,22 @@
         }
       }
     },
+    "Image occlusion": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildabdeckung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image occlusion"
+          }
+        }
+      }
+    },
     "Immer erlauben": {
       "localizations": {
         "en": {
@@ -33684,6 +33518,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Find in Note"
+          }
+        }
+      }
+    },
+    "In Notizen öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Notes"
           }
         }
       }
@@ -38937,6 +38781,22 @@
     "Leeren": {
       "shouldTranslate": false
     },
+    "Left edge": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linker Rand"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left edge"
+          }
+        }
+      }
+    },
     "Lege deinen ersten Stapel an": {
       "localizations": {
         "en": {
@@ -41076,6 +40936,38 @@
         }
       }
     },
+    "Mask %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maske %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mask %lld"
+          }
+        }
+      }
+    },
+    "Masks: %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masken: %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masks: %lld"
+          }
+        }
+      }
+    },
     "Maximal": {
       "localizations": {
         "en": {
@@ -43124,6 +43016,22 @@
         }
       }
     },
+    "Move overlapping masks apart.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschiebe die Masken so, dass sie sich nicht überlappen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move overlapping masks apart."
+          }
+        }
+      }
+    },
     "Mo–Fr": {
       "localizations": {
         "en": {
@@ -44886,6 +44794,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nowhere"
+          }
+        }
+      }
+    },
+    "No accessible image": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Bild verfügbar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No accessible image"
           }
         }
       }
@@ -48969,6 +48893,22 @@
         }
       }
     },
+    "Preview answer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwort anzeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview answer"
+          }
+        }
+      }
+    },
     "Priorität": {
       "localizations": {
         "en": {
@@ -50222,6 +50162,22 @@
         }
       }
     },
+    "Question without the image": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frage ohne Bild"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question without the image"
+          }
+        }
+      }
+    },
     "Radfahren": {
       "localizations": {
         "en": {
@@ -50536,6 +50492,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remote contacts"
+          }
+        }
+      }
+    },
+    "Remove mask": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maske entfernen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove mask"
           }
         }
       }
@@ -51028,6 +51000,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Direction"
+          }
+        }
+      }
+    },
+    "Right edge": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechter Rand"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right edge"
           }
         }
       }
@@ -52413,6 +52401,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assign to me"
+          }
+        }
+      }
+    },
+    "Selected mask": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausgewählte Maske"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected mask"
           }
         }
       }
@@ -57251,6 +57255,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Level %lld of 4"
+          }
+        }
+      }
+    },
+    "Top edge": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oberer Rand"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top edge"
           }
         }
       }

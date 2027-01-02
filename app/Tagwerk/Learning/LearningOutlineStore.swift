@@ -46,6 +46,10 @@ struct LearningOutlineDraft {
     var folded: Set<UUID>
     var decisions: [Int: Decision] = [:]
 
+    var hasContent: Bool {
+        blocks.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
     var result: LearningReconciliation {
         let current = previous.filter { !paused.contains($0.cardID) }
         let match = LearningOutline.reconcile(blocks, previous: current, mode: mode)
@@ -104,7 +108,7 @@ extension RecallStore {
     func saveOutline(_ draft: LearningOutlineDraft) throws {
         let note = try outlineNote(draft.source)
         let text = LearningOutline.markdown(draft.blocks)
-        guard note.text.utf8.elementsEqual(draft.original.utf8), note.learningData == draft.metadata,
+        guard draft.hasContent, note.text.utf8.elementsEqual(draft.original.utf8), note.learningData == draft.metadata,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !ChatRegistry.containsCredential(text), Set(draft.blocks.map(\.id)).count == draft.blocks.count,
               draft.blocks.allSatisfy({ !$0.text.contains(where: \.isNewline) }) else { throw Failure.changed }
@@ -113,7 +117,7 @@ extension RecallStore {
         let bindings = cards.compactMap { card in
             card.learning?.prompt.map { LearningBinding(cardID: card.id, prompt: $0) }
         }
-        guard bindings == draft.previous else { throw Failure.changed }
+        guard bindings == draft.previous, Set(cards.filter(\.suspended).map(\.id)) == draft.paused else { throw Failure.changed }
         var next = current.archive
         let resolved = try draft.resolved()
         var lines = draft.blocks
