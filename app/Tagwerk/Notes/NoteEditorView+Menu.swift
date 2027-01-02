@@ -45,6 +45,14 @@ extension NoteEditorView {
                     recallProposal = proposal
                 } label: { Label("Als Lernkarte sichern", systemImage: "rectangle.stack.badge.plus") }
                 .accessibilityIdentifier("recall.fromNote")
+                if note.kind == .free {
+                    Button {
+                        guard saveIfCurrent(), environment.recall.canDetach(source) else { return }
+                        isTextFocused = false
+                        showsLearningOutline = true
+                    } label: { Label("Gliederung und Lernkarten", systemImage: "list.bullet.indent") }
+                    .accessibilityIdentifier("learning.outline")
+                }
             }
             if let note { lockItems(note) }
             if let note, isRecipeNote(note) {

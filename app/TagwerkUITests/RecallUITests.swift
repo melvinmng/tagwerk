@@ -194,6 +194,28 @@ final class RecallUITests: UITestCase {
         tapButton("books.reader.close")
     }
 
+    func testNoteOutlineSavesAndReopensBothDirections() {
+        openNotes()
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen, ")).firstMatch
+        XCTAssertTrue(folder.fastWaitForExistence(timeout: Self.timeout))
+        folder.tap()
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ideen Hausarbeit")).firstMatch
+        XCTAssertTrue(note.fastWaitForExistence(timeout: Self.timeout))
+        note.tap()
+        tapButton("Mehr")
+        tapRow("learning.outline")
+        let first = app.descendants(matching: .any)["learning.line.0"].firstMatch
+        XCTAssertTrue(first.fastWaitForExistence(timeout: Self.timeout))
+        replaceText(of: first, with: "Mars <> Rot")
+        tapRow("learning.save")
+        waitUntilGone(first)
+        tapButton("Mehr")
+        tapRow("learning.outline")
+        XCTAssertTrue(first.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(first.value as? String, "Mars <> Rot")
+        XCTAssertTrue(app.staticTexts["learning.count"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
+    }
+
     func testNoteMenuProposesEditableSidesAndCreatesDeck() {
         openNotes()
         let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen, ")).firstMatch

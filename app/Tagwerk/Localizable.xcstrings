@@ -8789,6 +8789,16 @@
         }
       }
     },
+    "Als neue Karte anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a new card"
+          }
+        }
+      }
+    },
     "Als neue Notiz sichern": {
       "localizations": {
         "en": {
@@ -12026,6 +12036,16 @@
         }
       }
     },
+    "Ausklappen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand"
+          }
+        }
+      }
+    },
     "Ausplanen": {
       "localizations": {
         "en": {
@@ -12042,6 +12062,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alignment"
+          }
+        }
+      }
+    },
+    "Ausrücken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outdent"
           }
         }
       }
@@ -14244,6 +14274,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Set up all challenges."
+          }
+        }
+      }
+    },
+    "Bitte auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an option"
           }
         }
       }
@@ -23136,6 +23176,16 @@
         }
       }
     },
+    "Einrücken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indent"
+          }
+        }
+      }
+    },
     "Einstellung": {
       "localizations": {
         "en": {
@@ -26950,6 +27000,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Question"
+          }
+        }
+      }
+    },
+    "Frage >> Antwort, Begriff <> Erklärung oder {{Lücke|Hinweis}}": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question >> Answer, Term <> Definition or {{Gap|Hint}}"
           }
         }
       }
@@ -31197,6 +31257,16 @@
         }
       }
     },
+    "Gliederung und Lernkarten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outline and flashcards"
+          }
+        }
+      }
+    },
     "Gold": {
       "localizations": {
         "en": {
@@ -35116,12 +35186,42 @@
         }
       }
     },
+    "Karten aus Notizen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards from notes"
+          }
+        }
+      }
+    },
     "Karten mit Quellen bleiben bei fehlendem Zugriff verborgen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Cards with inaccessible sources stay hidden."
+          }
+        }
+      }
+    },
+    "Karten: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards: %lld"
+          }
+        }
+      }
+    },
+    "Kartenvorschau": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card preview"
           }
         }
       }
@@ -38585,6 +38685,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Study decks"
+          }
+        }
+      }
+    },
+    "Lernverlauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review history"
           }
         }
       }
@@ -62606,6 +62716,16 @@
         }
       }
     },
+    "Zeile entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove line"
+          }
+        }
+      }
+    },
     "Zeile hinzufügen": {
       "localizations": {
         "en": {
@@ -62642,6 +62762,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move row down"
+          }
+        }
+      }
+    },
+    "Zeilenaktionen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Line actions"
           }
         }
       }
@@ -64232,6 +64362,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove from preparation"
+          }
+        }
+      }
+    },
+    "Zuordnung prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check matches"
           }
         }
       }

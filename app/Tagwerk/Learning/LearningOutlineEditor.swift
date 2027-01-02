@@ -1,0 +1,198 @@
+import SwiftUI
+import TagwerkCore
+
+struct LearningOutlineEditor: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    let noteID: UUID
+    @State private var draft: LearningOutlineDraft?
+    @State private var failure: String?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let value = draft, environment.recall.canDetach(value.source), phase == .active {
+                    LearningLines(draft: Binding(get: { draft ?? value }, set: { draft = $0 })) { updated in
+                        do {
+                            try environment.recall.saveOutline(updated)
+                            dismiss()
+                        } catch { failure = recallMessage(error) }
+                    }
+                    .privacySensitive()
+                } else {
+                    Text("Quelle oder Karte nicht verfügbar")
+                }
+            }
+            .navigationTitle("Gliederung und Lernkarten")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+            }
+            .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+                Button("OK", role: .cancel) {}
+            }
+        }
+        .onAppear {
+            guard draft == nil else { return }
+            do { draft = try environment.recall.outline(noteID: noteID) }
+            catch { failure = recallMessage(error) }
+        }
+        .interactiveDismissDisabled()
+    }
+}
+
+private struct LearningLines: View {
+    @Binding var draft: LearningOutlineDraft
+    let save: (LearningOutlineDraft) -> Void
+    @FocusState private var focus: UUID?
+
+    private struct Row: Identifiable {
+        let index: Int
+        let block: LearningBlock
+        var id: UUID { block.id }
+    }
+
+    private var visible: [Row] {
+        var hiddenBelow: Int?
+        var result: [Row] = []
+        for (index, line) in draft.blocks.enumerated() {
+            if let limit = hiddenBelow, line.depth > limit { continue }
+            hiddenBelow = draft.folded.contains(line.id) ? line.depth : nil
+            result.append(Row(index: index, block: line))
+        }
+        return result
+    }
+
+    var body: some View {
+        let match = draft.result
+        List {
+            Section {
+                Text("Karten: \(match.active.count + match.unresolved.count)")
+                    .font(.headline).accessibilityIdentifier("learning.count")
+                Text("Frage >> Antwort, Begriff <> Erklärung oder {{Lücke|Hinweis}}")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            Section {
+                ForEach(visible) { line in
+                    row(line.block, index: line.index)
+                }
+                Button { add(after: draft.blocks.indices.last) } label: {
+                    Label("Zeile hinzufügen", systemImage: "plus")
+                }
+                .keyboardShortcut(.return, modifiers: .command)
+            }
+            if !match.unresolved.isEmpty {
+                Section("Zuordnung prüfen") {
+                    ForEach(match.unresolved.indices, id: \.self) { index in
+                        let prompt = match.unresolved[index]
+                        Text(verbatim: prompt.front + " → " + prompt.back)
+                        Picker("Lernverlauf", selection: Binding(
+                            get: { draft.decisions[index] },
+                            set: { draft.decisions[index] = $0 }
+                        )) {
+                            Text("Bitte auswählen").tag(nil as LearningOutlineDraft.Decision?)
+                            Text("Als neue Karte anlegen").tag(Optional(LearningOutlineDraft.Decision.fresh))
+                            ForEach(draft.candidates, id: \.cardID) { old in
+                                Text(verbatim: old.prompt.front + " → " + old.prompt.back + " · " + String(old.cardID.uuidString.prefix(8)))
+                                    .tag(Optional(LearningOutlineDraft.Decision.attach(old.cardID)))
+                            }
+                        }
+                    }
+                }
+            }
+            if !draft.candidates.isEmpty {
+                Section("Pausiert · Verlauf gesichert") {
+                    ForEach(draft.candidates, id: \.cardID) { old in
+                        if !draft.decisions.values.contains(.attach(old.cardID)) {
+                            Text(verbatim: old.prompt.front + " → " + old.prompt.back)
+                        }
+                    }
+                }
+            }
+            DisclosureGroup("Kartenvorschau") {
+                ForEach(match.active.indices, id: \.self) { index in
+                    let prompt = match.active[index].prompt
+                    VStack(alignment: .leading) {
+                        Text(verbatim: prompt.front).font(.headline)
+                        Text(verbatim: prompt.back)
+                    }
+                }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                SheetToolbarButton(.save) { save(draft) }
+                    .disabled((try? draft.resolved()) == nil)
+                    .accessibilityIdentifier("learning.save")
+            }
+            ToolbarItemGroup(placement: .keyboard) {
+                if let focus, let index = draft.blocks.firstIndex(where: { $0.id == focus }) {
+                    Button("Ausrücken", systemImage: "decrease.indent") { adjust(index, by: -1) }
+                        .keyboardShortcut("[", modifiers: .command)
+                    Button("Einrücken", systemImage: "increase.indent") { adjust(index, by: 1) }
+                        .keyboardShortcut("]", modifiers: .command)
+                    Button("Zeile hinzufügen", systemImage: "plus") { add(after: index) }
+                }
+            }
+        }
+    }
+
+    private func row(_ block: LearningBlock, index: Int) -> some View {
+        HStack(alignment: .top) {
+            Menu {
+                Button("Einrücken", systemImage: "increase.indent") { adjust(index, by: 1) }
+                Button("Ausrücken", systemImage: "decrease.indent") { adjust(index, by: -1) }
+                Button("Zeile hinzufügen", systemImage: "plus") { add(after: index) }
+                if draft.folded.contains(block.id) {
+                    Button("Ausklappen") { draft.folded.remove(block.id) }
+                } else {
+                    Button("Einklappen") { draft.folded.insert(block.id) }
+                }
+                Button("Zeile entfernen", role: .destructive) {
+                    draft.decisions.removeAll()
+                    draft.blocks.removeAll { $0.id == block.id }
+                }
+            } label: {
+                Image(systemName: draft.folded.contains(block.id) ? "chevron.right" : "ellipsis.circle")
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel("Zeilenaktionen")
+            TextField("Text", text: Binding(get: {
+                guard draft.blocks.indices.contains(index), draft.blocks[index].id == block.id else { return block.text }
+                return draft.blocks[index].text
+            }, set: { newValue in
+                guard draft.blocks.indices.contains(index), draft.blocks[index].id == block.id else { return }
+                draft.decisions.removeAll()
+                if newValue.contains(where: \.isNewline) {
+                    var lines = LearningOutline.blocks(markdown: newValue)
+                    for i in lines.indices { lines[i].depth += block.depth }
+                    draft.blocks.replaceSubrange(index...index, with: lines)
+                } else {
+                    draft.blocks[index].text = newValue
+                }
+            }), axis: .vertical)
+            .focused($focus, equals: block.id)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("learning.line.\(index)")
+        }
+        .padding(.leading, CGFloat(min(block.depth, 6)) * 10)
+    }
+
+    private func add(after index: Int?) {
+        let line = LearningBlock(depth: index.map { draft.blocks[$0].depth } ?? 0, text: "")
+        draft.decisions.removeAll()
+        if let index { draft.folded.remove(draft.blocks[index].id) }
+        draft.blocks.insert(line, at: (index ?? -1) + 1)
+        focus = line.id
+    }
+
+    private func adjust(_ index: Int, by delta: Int) {
+        guard draft.blocks.indices.contains(index) else { return }
+        let limit = index == 0 ? 0 : draft.blocks[index - 1].depth + 1
+        let depth = draft.blocks[index].depth
+        guard delta < 0 || depth < limit else { return }
+        draft.decisions.removeAll()
+        draft.blocks[index].depth = max(0, depth + delta)
+    }
+}
