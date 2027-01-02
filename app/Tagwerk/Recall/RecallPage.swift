@@ -167,12 +167,16 @@ struct RecallQueue: View {
     @Binding var minutes: Int
     @Binding var filter: RecallSession.Filter
     var summary: LearningTree.Count? = nil
+    var activity: LearningTree.Activity? = nil
     let start: () -> Void
 
     var body: some View {
         Section("Lernkarten") {
             if due.isEmpty {
                 Text("Keine Karten fällig")
+                if let summary, summary.studied > 0 {
+                    ProgressView(value: 1) { Text("Heute geübt: \(summary.studied)") }
+                }
             } else {
                 if let summary {
                     VStack(alignment: .leading, spacing: 10) {
@@ -204,7 +208,49 @@ struct RecallQueue: View {
                     }
                 }
             }
+            if let activity { LearningWeek(activity: activity) }
         }
+    }
+}
+
+private struct LearningWeek: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let activity: LearningTree.Activity
+
+    var body: some View {
+        let calendar = environment.planning.calendar
+        let peak = max(1, activity.week.map(\.count).max() ?? 0)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Lernserie in Tagen: \(activity.streak)").font(.subheadline.bold())
+                .accessibilityIdentifier("learning.streak")
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
+                ForEach(activity.week) { day in
+                    let date = day.id.startDate(in: calendar)
+                    let label = date.formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+                        .weekday(.wide).day().month(.abbreviated))
+                    if typeSize.isAccessibilitySize {
+                        Text("\(label) · Geübte Karten: \(day.count)")
+                    } else {
+                        VStack(spacing: 4) {
+                            Text(day.count, format: .number).monospacedDigit()
+                                .lineLimit(1).minimumScaleFactor(0.65)
+                            Capsule().fill(.tint).frame(width: 14, height: max(2, 32 * CGFloat(day.count) / CGFloat(peak)))
+                                .opacity(day.count == 0 ? 0.25 : 1)
+                                .frame(height: 32, alignment: .bottom)
+                            Text(date, format: Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.narrow))
+                                .foregroundStyle(.secondaryText)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .font(.caption)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(label) · Geübte Karten: \(day.count)")
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 

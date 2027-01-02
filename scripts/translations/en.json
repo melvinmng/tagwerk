@@ -6777,5 +6777,8 @@
   "Text aktualisieren · Eigener Verlauf bleibt erhalten": "Update text · Keep local review history",
   "Wird übersprungen": "Will be skipped",
   "Erst nach der Prüfung wieder fällig: %lld von %lld": "Next due after the exam: %lld of %lld",
-  "Für diese Prüfung üben (%lld)": "Practice for this exam (%lld)"
+  "Für diese Prüfung üben (%lld)": "Practice for this exam (%lld)",
+  "%@ · Geübte Karten: %lld": "%@ · Cards practiced: %lld",
+  "Heute geübt: %lld": "Practiced today: %lld",
+  "Lernserie in Tagen: %lld": "Study streak in days: %lld"
 }

@@ -286,6 +286,7 @@ final class LearningUITests: UITestCase {
         tapButton("Fertig")
         XCTAssertTrue(app.staticTexts["Keine Karten fällig"].firstMatch.fastWaitForExistence(timeout: Self.timeout))
         XCTAssertFalse(study.exists)
+        XCTAssertEqual(app.staticTexts["learning.streak"].firstMatch.label, "Lernserie in Tagen: 1")
         XCTAssertEqual(row("recall.deck").label, "Planets")
     }
 }

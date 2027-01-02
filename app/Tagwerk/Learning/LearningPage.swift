@@ -45,7 +45,8 @@ struct LearningList<Exams: View>: View {
             if let library {
                 if !library.cards.isEmpty {
                     RecallQueue(due: library.dueCards(on: environment.recallDay), minutes: $minutes,
-                                filter: $filter, summary: tree?.summary) {
+                                filter: $filter, summary: tree?.summary,
+                                activity: tree?.activity(through: environment.recallDay, calendar: environment.planning.calendar)) {
                         scope = nil
                         order = nil
                         includeEarly = false

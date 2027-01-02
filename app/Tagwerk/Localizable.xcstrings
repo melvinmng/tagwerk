@@ -1486,6 +1486,16 @@
         }
       }
     },
+    "%@ · Geübte Karten: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Cards practiced: %lld"
+          }
+        }
+      }
+    },
     "%@ · Kopie %lld": {
       "localizations": {
         "en": {
@@ -32618,6 +32628,16 @@
         }
       }
     },
+    "Heute geübt: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Practiced today: %lld"
+          }
+        }
+      }
+    },
     "Heute geübt: %lld · Noch etwa %lld Min.": {
       "localizations": {
         "en": {
@@ -39944,6 +39964,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calculating study plan…"
+          }
+        }
+      }
+    },
+    "Lernserie in Tagen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study streak in days: %lld"
           }
         }
       }

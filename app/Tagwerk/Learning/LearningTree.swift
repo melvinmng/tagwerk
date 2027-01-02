@@ -27,6 +27,34 @@ struct LearningTree {
         }
     }
 
+    struct Activity {
+        struct Day: Identifiable {
+            let id: PlanDay
+            let count: Int
+        }
+        let week: [Day]
+        let streak: Int
+    }
+
+    private var studiedByDay: [PlanDay: Int] = [:]
+
+    func activity(through today: PlanDay, calendar: Calendar) -> Activity? {
+        guard !studiedByDay.isEmpty else { return nil }
+        let week = (-6...0).map { offset in
+            let day = today.adding(days: offset, calendar: calendar)
+            return Activity.Day(id: day, count: studiedByDay[day, default: 0])
+        }
+        var day = studiedByDay[today] == nil ? today.adding(days: -1, calendar: calendar) : today
+        var streak = 0
+        while studiedByDay[day] != nil {
+            streak += 1
+            let previous = day.adding(days: -1, calendar: calendar)
+            guard previous < day else { break }
+            day = previous
+        }
+        return Activity(week: week, streak: streak)
+    }
+
     struct Row: Identifiable {
         let scope: StudyGoalScope
         let title: String
@@ -90,7 +118,13 @@ struct LearningTree {
                 count.due = 1
                 count.seconds = card.reviews.isEmpty ? 45 : 20
             }
-            if card.reviews.last?.day == day { count.studied = 1 }
+            // Reviews are chronological. Relearning the same card today counts once.
+            var last: PlanDay?
+            for event in card.reviews where event.day <= day && event.day != last {
+                last = event.day
+                studiedByDay[event.day, default: 0] += 1
+            }
+            if last == day { count.studied = 1 }
             summary.add(count)
             all.insert(card.id)
             var scopes: [StudyGoalScope] = [.deck(card.deckID)]

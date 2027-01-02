@@ -4,6 +4,25 @@ import Testing
 @testable import Tagwerk
 
 struct LearningTreeTests {
+    @Test func weeklyActivityCountsCardsOnceAcrossRelearningAndDaylightSaving() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let today = PlanDay(year: 2028, month: 3, day: 27)
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Terms")
+        let card = try library.addCard(deckID: deck, front: "One", back: "1")
+        let second = try library.addCard(deckID: deck, front: "Two", back: "2")
+        for offset in [-5, -2, -1, -1] {
+            try library.review(cardID: card, event: .init(day: today.adding(days: offset, calendar: calendar), rating: .again))
+        }
+        try library.review(cardID: second, event: .init(day: today.adding(days: -1, calendar: calendar), rating: .good))
+        let tree = LearningTree(folders: [], marked: [], paused: [], documents: [], library: library, day: today)
+        let activity = try #require(tree.activity(through: today, calendar: calendar))
+        #expect(activity.week.map(\.count) == [0, 1, 0, 0, 1, 2, 0])
+        #expect(activity.streak == 2)
+        #expect(tree.activity(through: today.adding(days: 1, calendar: calendar), calendar: calendar)?.streak == 0)
+    }
+
     @Test func orderedReviewFollowsDocumentLinesInsteadOfCardCreationOrder() throws {
         let term = NoteFolderInfo(id: UUID(), name: "Semester")
         let note = UUID()
