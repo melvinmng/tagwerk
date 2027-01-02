@@ -271,6 +271,26 @@ extension LearningTransfer {
                     keep.insert(source.id)
                 }
             }
+            // Preserve a document if a later note or a surviving card points to it. Follow
+            // chains iteratively so mutually linked imported notes can still be undone together.
+            if !changedNotes.isEmpty {
+                var links: [UUID: Set<UUID>] = [:]
+                for row in state.notes.values {
+                    let references = LearningPackage.documentLinks(row.text).intersection(changedNotes)
+                    if changedNotes.contains(row.id) { links[row.id] = references }
+                    else { keep.formUnion(references) }
+                }
+                for card in state.storage.library.cards {
+                    let references = LearningPackage.documentLinks(card.front)
+                        .union(LearningPackage.documentLinks(card.back)).intersection(changedNotes)
+                    if !candidates.contains(card.id) { keep.formUnion(references) }
+                    else if let owner = owners[card.id] { links[owner, default: []].formUnion(references) }
+                }
+                var pending = Array(keep)
+                while let id = pending.popLast() {
+                    for target in links[id] ?? [] where keep.insert(target).inserted { pending.append(target) }
+                }
+            }
             let reverting = candidates.filter { id in
                 guard let owner = owners[id] else { return true }
                 return !keep.contains(owner)

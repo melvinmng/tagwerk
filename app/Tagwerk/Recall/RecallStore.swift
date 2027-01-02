@@ -202,20 +202,43 @@ final class RecallStore {
         return deck.id
     }
 
-    func exportArchive(as format: RecallExchange.Format) throws -> Data {
+    /// The card-only formats share the plaintext boundary with the full learning archive.
+    /// They cannot describe exclusions, so reject an unsafe selection as a whole.
+    private func exportableLibrary(deckID: UUID? = nil) throws -> RecallLibrary {
         try requireEnabled()
-        let library = try RecallStorage(context).library
+        let current = try RecallStorage(context)
         let lookup = RecallSources.Lookup(sources, exporting: true)
-        for card in library.cards { try lookup.requireAccess(to: card) }
-        return try RecallExchange.encode(library, as: format)
+        let decks = current.library.decks.filter { deckID == nil || deckID == $0.id }
+        var allowed = Set<UUID>()
+        if decks.contains(where: { $0.folderID != nil }) {
+            guard let sources, sources.settings.notesModuleEnabled != false else { throw Failure.sourceUnavailable }
+            let rows = try context.fetch(FetchDescriptor<NoteFolderRecord>())
+            allowed = Set(LearningFolders.choices(rows, includePaused: true).map(\.id))
+        }
+        for deck in decks {
+            guard LearningPackage.safe(deck.name), deck.folderID.map(allowed.contains) ?? true
+            else { throw Failure.sourceUnavailable }
+        }
+        for row in current.archive.cards where deckID == nil || row.deckID == deckID {
+            guard let card = current.library.card(id: row.id) else { throw Failure.changed }
+            try lookup.requireAccess(to: card)
+            let links = LearningPackage.documentLinks(card.front).union(LearningPackage.documentLinks(card.back))
+            guard links.allSatisfy({ availableDocument($0) != nil }),
+                  try LearningPackage.safeFields(row.content, notes: links) else { throw Failure.sourceUnavailable }
+            if let source = card.source, source.kind == .note {
+                guard let note = sources?.notes.note(id: source.id), LearningPackage.safe(note.text)
+                else { throw Failure.sourceUnavailable }
+            }
+        }
+        return current.library
+    }
+
+    func exportArchive(as format: RecallExchange.Format) throws -> Data {
+        try RecallExchange.encode(exportableLibrary(), as: format)
     }
 
     func exportSides(deckID: UUID, as format: RecallStudyText) throws -> Data {
-        try requireEnabled()
-        let library = try RecallStorage(context).library
-        let lookup = RecallSources.Lookup(sources, exporting: true)
-        for card in library.cards where card.deckID == deckID { try lookup.requireAccess(to: card) }
-        return try format.exportSides(from: library, deckID: deckID)
+        try format.exportSides(from: exportableLibrary(deckID: deckID), deckID: deckID)
     }
 }
 

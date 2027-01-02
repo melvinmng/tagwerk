@@ -117,6 +117,21 @@ extension LearningTransfer {
             value.notes.append(NoteBackup(row))
             value.attachments.append(contentsOf: attachments)
         }
+        // An internal link may contain a copied label. Exclude the whole referring document
+        // rather than rewriting the markup under its stable outline and review identities.
+        var parents: [UUID: [UUID]] = [:]
+        for note in value.notes {
+            for id in LearningPackage.documentLinks(note.text) { parents[id, default: []].append(note.id) }
+        }
+        var unavailable = parents.keys.filter { !includedNotes.contains($0) }
+        while let id = unavailable.popLast() {
+            for owner in parents[id] ?? [] where includedNotes.remove(owner) != nil { unavailable.append(owner) }
+        }
+        if includedNotes.count != value.notes.count {
+            value.excluded = true
+            value.notes.removeAll { !includedNotes.contains($0.id) }
+            value.attachments.removeAll { $0.noteID.map(includedNotes.contains) != true }
+        }
         value.attachments.sort { $0.id < $1.id }
         var decks = Set<UUID>()
         for deck in state.storage.archive.decks.sorted(by: { $0.id < $1.id }) {
@@ -129,7 +144,7 @@ extension LearningTransfer {
         }
         for item in state.storage.archive.cards.sorted(by: { $0.id < $1.id }) {
             guard decks.contains(item.deckID), let card = state.storage.library.card(id: item.id),
-                  try LearningPackage.safeFields(item.content) else { value.excluded = true; continue }
+                  try LearningPackage.safeFields(item.content, notes: includedNotes) else { value.excluded = true; continue }
             if let source = card.source {
                 if source.kind == .note {
                     guard includedNotes.contains(source.id) else { value.excluded = true; continue }

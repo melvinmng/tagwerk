@@ -23,12 +23,20 @@ extension LearningPackage {
         return value
     }
 
-    static func safeFields(_ data: Data) throws -> Bool {
+    static func documentLinks(_ text: String) -> Set<UUID> {
+        guard text.localizedCaseInsensitiveContains("tagwerk-note:") else { return [] }
+        let links = text.matches(of: /(?i)tagwerk-note:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/)
+        return Set(links.compactMap { UUID(uuidString: String($0.1)) })
+    }
+
+    static func safeFields(_ data: Data, notes: Set<UUID>) throws -> Bool {
         var pending = [try JSONSerialization.jsonObject(with: data)]
         while let value = pending.popLast() {
             if let fields = value as? [String: Any] { pending.append(contentsOf: fields.values) }
             else if let list = value as? [Any] { pending.append(contentsOf: list) }
-            else if let string = value as? String, !safe(string) { return false }
+            else if let string = value as? String {
+                guard safe(string), documentLinks(string).isSubset(of: notes) else { return false }
+            }
         }
         return true
     }
@@ -61,7 +69,7 @@ extension LearningPackage {
                             decks: Set<UUID>, external: (StudySource) -> Bool) throws -> Bool {
         let goal = try value.archive().goal
         _ = try value.linkedLocalTaskIDs()
-        guard try safeFields(value.payload) else { return false }
+        guard try safeFields(value.payload, notes: notes) else { return false }
         if case .event(let event) = goal.exam, !event.title.isEmpty { return false }
         for scope in goal.scopes ?? [] {
             switch scope {
@@ -133,6 +141,9 @@ extension LearningPackage {
             }
         }
 
+        for note in notes {
+            guard Self.documentLinks(note.text).isSubset(of: noteIDs) else { throw Failure.invalid }
+        }
         var files: [UUID: NoteAttachmentBackup] = [:]
         for file in attachments {
             guard let id = file.noteID, noteIDs.contains(id), files.updateValue(file, forKey: file.id) == nil,
@@ -157,7 +168,7 @@ extension LearningPackage {
         }
         for card in recall.cards {
             let value = try Self.checked(RecallCardBackup.Content.self, card.content)
-            guard try Self.safeFields(card.content) else { throw Failure.invalid }
+            guard try Self.safeFields(card.content, notes: noteIDs) else { throw Failure.invalid }
             if let mask = value.learning?.occlusion, mask.masks.count > 1024 { throw LearningArchive.ReadError.limitExceeded }
         }
         let library = try recall.library()

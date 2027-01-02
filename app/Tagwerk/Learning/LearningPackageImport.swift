@@ -101,6 +101,7 @@ extension LearningTransfer {
         for row in state.storage.archive.decks where row.folderID.map(folders.contains) == true { throw Failure.collision }
         for row in state.notes.values {
             guard row.folderID.map(folders.contains) != true,
+                  notes.isEmpty || LearningPackage.documentLinks(row.text).isDisjoint(with: notes),
                   media.isEmpty || MarkdownText.attachmentIDs(in: row.text).isDisjoint(with: media)
             else { throw Failure.collision }
             if !decks.isEmpty, let data = row.learningData {
@@ -113,6 +114,10 @@ extension LearningTransfer {
             else { throw Failure.collision }
         }
         for card in state.storage.library.cards {
+            if !notes.isEmpty {
+                guard LearningPackage.documentLinks(card.front).isDisjoint(with: notes),
+                      LearningPackage.documentLinks(card.back).isDisjoint(with: notes) else { throw Failure.collision }
+            }
             if let source = card.source, source.kind == .note, notes.contains(source.id) { throw Failure.collision }
             if let id = card.learning?.occlusion?.attachmentID, media.contains(id) { throw Failure.collision }
         }

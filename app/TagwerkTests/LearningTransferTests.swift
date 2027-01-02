@@ -333,6 +333,10 @@ struct LearningTransferTests {
         try origin.store.context.save()
         let package = try origin.transfer.package()
         let bytes = try package.encode(as: format)
+        var tampered = package
+        let imageIndex = try #require(tampered.attachments.firstIndex { $0.id == file.id })
+        tampered.attachments[imageIndex].data.append(0)
+        #expect(throws: (any Error).self) { try tampered.validate() }
         let url = origin.root.appending(path: "Transfer." + format.rawValue)
         try bytes.write(to: url)
         guard case .standalone(let restored, let digest) = try LearningTransferFiles.selection(url, folder: false) else {
@@ -369,6 +373,8 @@ struct LearningTransferTests {
         let deck = try f.store.createDeck(name: "Public")
         _ = try f.store.createCard(deckID: deck, front: "Password: hidden", back: "Value")
         _ = try f.store.createCard(deckID: deck, front: "Safe", back: "Value")
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try f.store.exportArchive(as: .json) }
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try f.store.exportSides(deckID: deck, as: .anki) }
         note.isLocked = true
         try f.store.context.save()
         let safe = try f.transfer.package()
@@ -394,6 +400,11 @@ struct LearningTransferTests {
             bytes[bytes.count / 2] ^= 1
             #expect(throws: (any Error).self) { try LearningPackage.decode(bytes) }
         }
+        let data = try package.encode(as: .json)
+        var fields = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        fields["header"] = ["format": "tagwerk.learning", "version": 2]
+        let future = try JSONSerialization.data(withJSONObject: fields)
+        #expect(throws: LearningPackage.Failure.unsupportedVersion) { try LearningPackage.decode(future) }
         var invalid = package
         invalid.folders[0].parentID = invalid.folders[0].id
         #expect(throws: (any Error).self) { try invalid.validate() }
@@ -471,6 +482,33 @@ struct LearningTransferTests {
         try target.transfer.commit(plan, digest: digest)
         #expect(LearningFolders.choices(target.notes.folders()).isEmpty)
         #expect(try target.transfer.undo(plan.id).preserved == 0)
+    }
+
+    @Test func excludedDocumentLinksCannotDiscloseLockedIDsOrBeRevivedOnReturn() throws {
+        let f = try Fixture()
+        let target = try Fixture()
+        defer { f.cleanup(); target.cleanup() }
+        let folder = try f.notes.createFolder(name: "Public")
+        try f.notes.setLearningFolder(folder.id, paused: false)
+        let hidden = try #require(f.notes.create(text: "Protected", folderID: folder.id))
+        let link = LearningLink.document(hidden.id, label: "Secret label")
+        let middle = try #require(f.notes.create(text: link, folderID: folder.id))
+        _ = f.notes.create(text: LearningLink.document(middle.id, label: "Reference"), folderID: folder.id)
+        let deck = try f.store.createDeck(name: "Study")
+        _ = try f.store.createCard(deckID: deck, front: link, back: "Answer")
+        let value = try f.transfer.package()
+        #expect(value.notes.count == 3)
+        _ = target.notes.create(text: link)
+        #expect(throws: (any Error).self) { try target.transfer.preview(value, digest: Data()) }
+        hidden.isLocked = true
+        try f.store.context.save()
+        #expect(throws: RecallStore.Failure.sourceUnavailable) { try f.store.exportArchive(as: .json) }
+        let filtered = try f.transfer.package()
+        #expect(filtered.excluded)
+        #expect(filtered.notes.isEmpty && filtered.recall.cards.isEmpty)
+        let data = try filtered.encode(as: .markdown)
+        #expect(data.range(of: Data(hidden.id.uuidString.utf8)) == nil)
+        #expect(data.range(of: Data("Secret label".utf8)) == nil)
     }
 }
 
