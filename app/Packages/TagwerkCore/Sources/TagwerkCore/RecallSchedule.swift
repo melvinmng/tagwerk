@@ -179,8 +179,11 @@ public struct RecallSchedule: Codable, Equatable, Sendable {
 
     /// Use for standalone JSON to validate numbers beyond Decimal precision.
     public static func decodeJSON(_ data: Data) throws -> Self {
-        let input = try RecallJSON(Data(RecallExchange.utf8(data).utf8))
-        return try JSONDecoder().decode(Self.self, from: input.data)
+        let bytes = Data(try RecallExchange.utf8(data).utf8)
+        let input = try RecallJSON(bytes, fractionalKeys: ["stability", "difficulty"])
+        let value = try JSONDecoder().decode(Self.self, from: input.data)
+        if value.version == 1 { _ = try RecallJSON(bytes) }
+        return value
     }
 
     public init(from decoder: Decoder) throws {
@@ -190,9 +193,9 @@ public struct RecallSchedule: Codable, Equatable, Sendable {
             let state = try values.decode(FSRS6.State.self, forKey: .fsrsState)
             guard state.stability.isFinite, state.stability >= 0.001, (1...10).contains(state.difficulty),
                   (1...36_500).contains(state.intervalDays),
-                  try values.decode(Int.self, forKey: .intervalDays) == state.intervalDays,
-                  try values.decode(Int.self, forKey: .repetitions) == 0,
-                  try values.decode(Int.self, forKey: .easeHundredths) == 250 else {
+                  try values.decode(RecallInteger.self, forKey: .intervalDays).value == state.intervalDays,
+                  try values.decode(RecallInteger.self, forKey: .repetitions).value == 0,
+                  try values.decode(RecallInteger.self, forKey: .easeHundredths).value == 250 else {
                 throw DecodingError.dataCorruptedError(forKey: .fsrsState, in: values,
                                                         debugDescription: "Invalid FSRS state.")
             }

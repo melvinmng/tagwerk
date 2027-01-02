@@ -5,6 +5,18 @@ import TagwerkCore
 struct RecallScheduleTests {
     private let start = PlanDay(year: 2028, month: 2, day: 28)
 
+    @Test func fractionalMemoryStateRoundTripsWithoutWeakeningDayValidation() throws {
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Biology")
+        let card = try library.addCard(deckID: deck, front: "A", back: "B", learning: .init())
+        let schedule = try library.review(cardID: card, event: .init(day: start, rating: .good))
+        let encoded = try JSONEncoder().encode(schedule)
+        #expect(try RecallSchedule.decodeJSON(encoded) == schedule)
+        let damaged = String(decoding: encoded, as: UTF8.self)
+            .replacingOccurrences(of: "2028", with: "2028.0000000000000000000000000000000000000000001")
+        #expect(throws: (any Error).self) { try RecallSchedule.decodeJSON(Data(damaged.utf8)) }
+    }
+
     @Test func successesUsePreviousEaseAndRoundUp() throws {
         let first = try RecallSchedule.review(.easy, on: start)
         #expect(first.dueDay == PlanDay(year: 2028, month: 2, day: 29))

@@ -6,7 +6,10 @@ struct RecallJSON {
     let data: Data
     let memberCount: Int
 
-    init(_ input: Data) throws {
+    init(_ input: Data, fractionalKeys: Set<String> = []) throws {
+        var stringStart = input.startIndex
+        var fractionalName = false
+        var allowFraction = false
         var count = 0
         var inString = false
         var escaped = false
@@ -17,13 +20,14 @@ struct RecallJSON {
         var copiedThrough = input.startIndex
 
         func finishNumber(at end: Int) throws {
-            if let start = numberStart, needsConversion {
+            if let start = numberStart, needsConversion, !allowFraction {
                 let integer = try Self.integerDigits(input[start..<end])
                 output.append(input[copiedThrough..<start])
                 output.append(contentsOf: integer.utf8)
                 copiedThrough = end
             }
             numberStart = nil
+            allowFraction = false
             needsConversion = false
         }
 
@@ -32,7 +36,13 @@ struct RecallJSON {
             if inString {
                 if escaped { escaped = false }
                 else if byte == 92 { escaped = true }
-                else if byte == 34 { inString = false }
+                else if byte == 34 {
+                    inString = false
+                    if !fractionalKeys.isEmpty {
+                        let range = stringStart..<(input.startIndex + offset)
+                        fractionalName = fractionalKeys.contains(String(decoding: input[range], as: UTF8.self))
+                    }
+                }
                 continue
             }
             switch byte {
@@ -45,8 +55,15 @@ struct RecallJSON {
                 if numberStart != nil { try finishNumber(at: input.startIndex + offset) }
                 switch byte {
                 case 9, 10, 13, 32: continue
-                case 34: inString = true
-                case 58: count += 1
+                case 34:
+                    stringStart = input.startIndex + offset + 1
+                    inString = true
+                    allowFraction = false
+                case 58:
+                    count += 1
+                    allowFraction = fractionalName
+                    fractionalName = false
+                case 91, 123, 44: allowFraction = false
                 case 93, 125:
                     if afterComma { throw RecallExchangeError.invalidJSON }
                 default: break
