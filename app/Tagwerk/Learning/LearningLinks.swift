@@ -124,6 +124,8 @@ struct LearningText: View {
     @Environment(\.openURL) private var openURL
     @State private var destination: UUID?
     @State private var external: URL?
+    @State private var availableWidth: CGFloat = 0
+    @ScaledMetric(relativeTo: .body) private var mathSize: CGFloat = 17
     let text: String
 
     init(_ text: String) { self.text = text }
@@ -133,8 +135,106 @@ struct LearningText: View {
         return (try? AttributedString(markdown: value, options: options)) ?? AttributedString(value)
     }
 
+    enum Fragment {
+        case text(AttributedString)
+        case formula(LearningFormula)
+    }
+
+    /// Parse Markdown once, including emphasis spanning a formula. Never feed LaTeX escapes
+    /// or unsupported commands to the Markdown parser. Fall back verbatim on ambiguous markers.
+    static func fragments(_ text: String) -> [Fragment] {
+        let parts = LearningFormula.parts(in: text)
+        if parts.count == 1, let part = parts.first {
+            switch part {
+            case .markdown(let value): return [.text(formatted(value))]
+            case .literal(let value): return [.text(AttributedString(value))]
+            case .formula(let value): return [.formula(value)]
+            }
+        }
+        let marker: Character = "\u{FFFC}"
+        var markdown = ""
+        var replacements = [Fragment]()
+        for part in parts {
+            switch part {
+            case .markdown(let value):
+                markdown += value
+                continue
+            case .literal(let value): replacements.append(.text(AttributedString(value)))
+            case .formula(let value): replacements.append(.formula(value))
+            }
+            markdown.append(marker)
+        }
+        let parsed = formatted(markdown)
+        let characters = parsed.characters
+        let positions = characters.indices.filter { characters[$0] == marker }
+        guard !text.contains(marker), positions.count == replacements.count else {
+            return [.text(AttributedString(text))]
+        }
+        var result = [Fragment]()
+        var start = characters.startIndex
+        for (index, replacement) in zip(positions, replacements) {
+            if start != index { result.append(.text(AttributedString(parsed[start..<index]))) }
+            start = characters.index(after: index)
+            let slot = parsed[index..<start]
+            guard slot.link == nil, slot.inlinePresentationIntent?.contains(.code) != true else {
+                return [.text(AttributedString(text))]
+            }
+            result.append(replacement)
+        }
+        if start != characters.endIndex { result.append(.text(AttributedString(parsed[start...]))) }
+        return result
+    }
+
+    @ViewBuilder private var preview: some View {
+        let fragments = Self.fragments(text)
+        if fragments.count == 1, case .text(let value)? = fragments.first {
+            Text(value)
+        } else {
+            mathText(fragments)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
+        }
+    }
+
+    private func mathText(_ fragments: [Fragment]) -> Text {
+        var result = Text(verbatim: "")
+        var atLineStart = true
+        var needsBreak = false
+        let newline = Text(verbatim: "\n")
+        for part in fragments {
+            let fragment: Text
+            let startsWithBreak: Bool
+            let endsWithBreak: Bool
+            var block = false
+            switch part {
+            case .text(let value):
+                startsWithBreak = value.characters.first?.isNewline == true
+                endsWithBreak = value.characters.last?.isNewline == true
+                fragment = Text(value)
+            case .formula(let formula):
+                startsWithBreak = false
+                endsWithBreak = false
+                if let rendered = formula.render(fontSize: mathSize, width: availableWidth),
+                   let bitmap = rendered.image.cgImage {
+                    let image = Image(bitmap, scale: rendered.image.scale, label: Text("Formel: \(formula.latex)"))
+                    fragment = Text(image.renderingMode(.template)).baselineOffset(rendered.baseline)
+                    block = formula.block
+                } else {
+                    fragment = Text(verbatim: formula.source)
+                }
+            }
+            if (needsBreak || block) && !atLineStart && !startsWithBreak {
+                result = Text("\(result)\(newline)")
+            }
+            result = Text("\(result)\(fragment)")
+            atLineStart = endsWithBreak
+            needsBreak = block
+        }
+        return result
+    }
+
     var body: some View {
-        Text(Self.formatted(text))
+        preview
             .environment(\.openURL, OpenURLAction { url in
                 if let id = LearningLink.documentID(url) {
                     guard environment.recall.availableDocument(id) != nil else { return .discarded }

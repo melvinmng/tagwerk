@@ -22,6 +22,9 @@ packages:
   zstd:
     url: https://github.com/facebook/zstd.git
     revision: f8745da6ff1ad1e7bab384bd1f9d742439278e99 # v1.5.7, BSD-3-Clause
+  SwiftMath:
+    url: https://github.com/mgriebling/SwiftMath.git
+    revision: 1bda8160fcc1bb8e0d5f50ab75732750168c0734 # 1.8.2
   TagwerkCore:
     path: Packages/TagwerkCore
   SecureStore:
@@ -48,6 +51,8 @@ targets:
           - Jira/Tagwerk-Jira.zip
       - path: Tagwerk/Jira/Tagwerk-Jira.zip
         buildPhase: resources
+      - path: ThirdParty/SwiftMath-Notices.txt
+        buildPhase: resources
       - path: build/TelemetryTarget.plist
         buildPhase: resources
       - Design/Colors.xcassets
@@ -62,6 +67,7 @@ targets:
       - package: GitHubKit
       - package: AIKit
       - package: HealthBridge
+      - package: SwiftMath
       - package: TagwerkFinance
       - package: TagwerkTelemetry
       - target: TagwerkWidget

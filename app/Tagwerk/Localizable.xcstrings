@@ -27451,6 +27451,36 @@
         }
       }
     },
+    "Formel im Text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inline formula"
+          }
+        }
+      }
+    },
+    "Formel: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formula: %@"
+          }
+        }
+      }
+    },
+    "Formelblock": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block formula"
+          }
+        }
+      }
+    },
     "Formhilfe": {
       "localizations": {
         "en": {

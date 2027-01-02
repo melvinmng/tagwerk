@@ -35,6 +35,27 @@ final class RecallUITests: UITestCase {
         tapRow("recall.newCard")
     }
 
+    func testCardPreviewKeepsBothEditableSources() {
+        createDeck()
+        tapButton("recall.front.format")
+        tapButton("Formel im Text")
+        let front = app.descendants(matching: .any)["recall.front"].firstMatch
+        eventually("Missing formula delimiters") { front.value as? String == "$$" }
+        front.typeText("2+2")
+        typeIn("recall.back", text: "**4**")
+        tapButton("recall.preview")
+        let question = app.staticTexts["recall.front.preview"].firstMatch
+        let answer = app.staticTexts["recall.back.preview"].firstMatch
+        XCTAssertTrue(question.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(answer.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(answer.label, "4")
+        tapButton("recall.preview")
+        XCTAssertTrue(front.fastWaitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(front.value as? String, "$2+2$")
+        let back = app.descendants(matching: .any)["recall.back"].firstMatch
+        XCTAssertEqual(back.value as? String, "**4**")
+    }
+
     func testOptInCreateFlipAndRate() {
         tab("Plugins")
         XCTAssertFalse(app.buttons["plugins.learning"].exists)

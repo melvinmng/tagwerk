@@ -59,6 +59,7 @@ private struct RecallDraftForm: View {
     @State private var opening = false
     @State private var choosing = false
     @State private var saved = false
+    @State private var preview = false
 
     private var authorized: Bool {
         guard initialized else { return true }
@@ -89,12 +90,10 @@ private struct RecallDraftForm: View {
                         .accessibilityIdentifier("recall.addDeck")
                 }
                 Section("Vorderseite") {
-                    TextField("Vorderseite", text: $front, axis: .vertical)
-                        .accessibilityIdentifier("recall.front")
+                    RecallSideEditor(title: "Vorderseite", id: "recall.front", text: $front, preview: preview)
                 }
                 Section("Rückseite") {
-                    TextField("Rückseite", text: $back, axis: .vertical)
-                        .accessibilityIdentifier("recall.back")
+                    RecallSideEditor(title: "Rückseite", id: "recall.back", text: $back, preview: preview)
                 }
                 Section("Quelle (optional)") {
                     if let reference {
@@ -146,6 +145,15 @@ private struct RecallDraftForm: View {
                             }
                             Button("Abbrechen", role: .cancel) {}
                         }
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { preview.toggle() } label: {
+                        if preview { Label("Bearbeiten", systemImage: "pencil") }
+                        else { Label("Vorschau", systemImage: "eye") }
+                    }
+                    .accessibilityIdentifier("recall.preview")
                 }
             }
             .onAppear {
@@ -206,6 +214,82 @@ private struct RecallDraftForm: View {
             saved = true
             dismiss()
         } catch { failure = recallMessage(error) }
+    }
+}
+
+private struct RecallSideEditor: View {
+    let title: LocalizedStringKey
+    let id: String
+    @Binding var text: String
+    let preview: Bool
+    @State private var selection: TextSelection?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        if preview {
+            LearningText(text)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(id + ".preview")
+        } else {
+            HStack(alignment: .top) {
+                TextField(title, text: $text, selection: $selection, axis: .vertical)
+                    .focused($focused)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier(id)
+                Menu {
+                    Button("Fettschrift", systemImage: "bold") { apply(.bold) }
+                    Button("Kursiv", systemImage: "italic") { apply(.italic) }
+                    Button("Code", systemImage: "chevron.left.forwardslash.chevron.right") { apply(.code) }
+                    Button("Formel im Text", systemImage: "function") { apply(.inlineMath) }
+                    Button("Formelblock", systemImage: "sum") { apply(.blockMath) }
+                } label: {
+                    Image(systemName: "textformat").frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Formatieren")
+                .accessibilityHint(Text(title))
+                .accessibilityIdentifier(id + ".format")
+            }
+        }
+    }
+
+    private func apply(_ action: RecallCardStyle) {
+        let range: Range<Int>
+        if case .selection(let indices)? = selection?.indices {
+            guard let lower = indices.lowerBound.samePosition(in: text),
+                  let upper = indices.upperBound.samePosition(in: text) else { return }
+            range = text.distance(from: text.startIndex, to: lower)..<text.distance(from: text.startIndex, to: upper)
+        } else {
+            range = text.count..<text.count
+        }
+        let edit = action.apply(to: text, selection: range)
+        let count = edit.text.count
+        let lower = edit.text.index(edit.text.startIndex, offsetBy: min(edit.selection.lowerBound, count))
+        let upper = edit.text.index(edit.text.startIndex, offsetBy: min(edit.selection.upperBound, count))
+        text = edit.text
+        selection = TextSelection(range: lower..<upper)
+        focused = true
+    }
+}
+
+enum RecallCardStyle {
+    case bold, italic, code, inlineMath, blockMath
+
+    func apply(to text: String, selection: Range<Int>) -> MarkdownFormatting.Edit {
+        let marker: String
+        switch self {
+        case .bold: return MarkdownFormatting.apply(.bold, to: text, selection: selection)
+        case .italic: return MarkdownFormatting.apply(.italic, to: text, selection: selection)
+        case .code: marker = "`"
+        case .inlineMath: marker = "$"
+        case .blockMath: marker = "$$"
+        }
+        var characters = Array(text)
+        let start = min(max(selection.lowerBound, 0), characters.count)
+        let end = min(max(selection.upperBound, start), characters.count)
+        characters.insert(contentsOf: marker, at: end)
+        characters.insert(contentsOf: marker, at: start)
+        return .init(text: String(characters), selection: (start + marker.count)..<(end + marker.count))
     }
 }
 
