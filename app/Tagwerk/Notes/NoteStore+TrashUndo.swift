@@ -34,7 +34,9 @@ extension NoteStore {
     }
 
     private func undoTrash(deletedAt: Date, pins: [UUID: Bool], folders removed: [RemovedFolder]) {
-        var existing = folders().map(\.info)
+        let existing = folders().map(\.info)
+        var names: [UUID?: Set<String>] = [:]
+        for folder in existing { names[folder.parentID, default: []].insert(SearchText.fold(folder.name)) }
         let restoreIDs = Set(removed.map(\.info.id))
         let currentIDs = Set(existing.map(\.id))
         let tree = existing + removed.map(\.info).filter { !currentIDs.contains($0.id) }
@@ -47,17 +49,16 @@ extension NoteStore {
                 do { try NoteFolderRules.validateMove(info.id, to: parent, in: tree) }
                 catch { info.parentID = nil }
             }
-            info.name = restoredFolderName(info, existing: existing)
+            info.name = restoredFolderName(info, names: &names[info.parentID, default: []])
             let folder = NoteFolderRecord(name: info.name, parentID: info.parentID, order: info.order,
                                           role: info.role, now: item.createdAt)
             folder.id = info.id
             context.insert(folder)
-            existing.append(info)
             changed = true
         }
 
         // Skip notes already restored by hand or deleted for good. Never replace a newer edit.
-        let available = Set(existing.map(\.id))
+        let available = currentIDs.union(restoreIDs)
         for note in allNotes() where note.deletedAt == deletedAt {
             guard let pinned = pins[note.id] else { continue }
             if let id = note.folderID, !available.contains(id) { note.folderID = nil }
@@ -70,12 +71,14 @@ extension NoteStore {
     }
 
     /// Preserve an independently created sibling with the same name.
-    private func restoredFolderName(_ folder: NoteFolderInfo, existing: [NoteFolderInfo]) -> String {
-        var candidate = folder.name
-        for index in 2...(existing.count + 2) {
-            if let name = try? NoteFolderRules.validatedName(candidate, parentID: folder.parentID, in: existing) { return name }
+    private func restoredFolderName(_ folder: NoteFolderInfo, names: inout Set<String>) -> String {
+        let base = folder.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        var candidate = base
+        var index = 2
+        while !names.insert(SearchText.fold(candidate)).inserted {
             let suffix = " (\(index))"
-            candidate = String(folder.name.prefix(NoteFolderRules.nameLimit - suffix.count)) + suffix
+            candidate = String(base.prefix(NoteFolderRules.nameLimit - suffix.count)) + suffix
+            index += 1
         }
         return candidate
     }

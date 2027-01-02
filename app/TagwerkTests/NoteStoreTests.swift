@@ -363,6 +363,20 @@ struct NoteStoreTests {
         #expect(note.deletedAt == nil && note.folderID == child && note.isPinned)
     }
 
+    @Test func undoDeepFolderDeletionReservesNamesPerParent() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let root = try store.createFolder(name: "Résumé").id
+        var parent = root
+        for _ in 0..<32 { parent = try store.createFolder(name: "Résumé", parentID: parent).id }
+        try store.deleteFolder(root, undo: undo)
+        _ = try store.createFolder(name: "resume")
+        _ = try store.createFolder(name: "RESUME (2)")
+        undo.perform()
+        #expect(store.folder(id: root)?.name == "Résumé (3)")
+        #expect(store.folder(id: parent)?.name == "Résumé")
+        #expect(store.folders().count == 35)
+    }
+
     @Test func undoEmptyFolder_preservesItsPositionAndCreationDate() throws {
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
         let root = try store.createFolder(name: "Home").id
