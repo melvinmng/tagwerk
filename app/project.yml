@@ -90,7 +90,7 @@ targets:
           - CFBundleTypeName: Learning documents
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
-            LSItemContentTypes: [net.daringfireball.markdown, de.tagwerk.remnote-import, de.tagwerk.anki-import, public.zip-archive]
+            LSItemContentTypes: [net.daringfireball.markdown, de.tagwerk.remnote-import, de.tagwerk.anki-import, public.zip-archive, public.json, public.comma-separated-values-text]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: de.tagwerk.remnote-import
             UTTypeDescription: RemNote export

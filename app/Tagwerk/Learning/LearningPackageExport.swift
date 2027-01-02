@@ -94,6 +94,10 @@ extension LearningTransfer {
             }
             if let data = row.learningData {
                 let document = try LearningPackage.checked(LearningDocument.self, data)
+                if let task = document.taskID, !allowsExternalSource(.task(task)) || !LearningPackage.safe(task.rawValue) {
+                    value.excluded = true
+                    continue
+                }
                 if let source = document.pdfSource, try lookup.target(source) == nil {
                     value.excluded = true
                     continue

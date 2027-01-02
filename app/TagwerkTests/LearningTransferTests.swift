@@ -62,7 +62,7 @@ struct LearningTransferTests {
     }
 
     @Test func openingLearningFilesRequiresLocalSupportedInput() {
-        for ext in ["rem", "apkg", "Md", "markdown", "ZIP"] {
+        for ext in ["rem", "apkg", "Md", "markdown", "ZIP", "Json", "csv"] {
             #expect(LearningFileRequest(URL(fileURLWithPath: "/sample." + ext)) != nil)
         }
         #expect(LearningFileRequest(URL(fileURLWithPath: "/sample.ics")) == nil)
@@ -361,6 +361,28 @@ struct LearningTransferTests {
         #expect(try target.store.library().cards.isEmpty)
         #expect(target.notes.notes().isEmpty)
         #expect(plan.mediaURLs.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
+    }
+
+    @Test func exportingLinkedOutlineRechecksTaskVisibility() throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let input = try f.markdown()
+        try f.transfer.commit(f.transfer.preview(input), digest: input.digest)
+        let note = try #require(f.notes.notes().first)
+        let task = TaskID(source: .local, rawValue: UUID().uuidString)
+        var document = try JSONDecoder().decode(LearningDocument.self, from: #require(note.learningData))
+        document.taskID = task
+        note.learningData = try JSONEncoder().encode(document)
+        try f.store.context.save()
+        var transfer = f.transfer
+        transfer.allowsExternalSource = { $0 == .task(task) }
+        let preview = try transfer.exportPreview(.json)
+        #expect(preview.notes == 1)
+        transfer.allowsExternalSource = { _ in false }
+        #expect(throws: RecallStore.Failure.changed) { try transfer.exportData(preview) }
+        let filtered = try transfer.package()
+        #expect(filtered.excluded && filtered.notes.isEmpty && filtered.recall.cards.isEmpty)
+        #expect(filtered.attachments.isEmpty)
     }
 
     @Test func standaloneFiltersProtectedDependenciesAndRejectsStaleExport() throws {

@@ -7,7 +7,7 @@ struct LearningFileRequest: Identifiable {
     let url: URL
 
     init?(_ url: URL) {
-        guard url.isFileURL, ["md", "markdown", "rem", "apkg", "zip", "tar", "tgz", "gz", "json"].contains(url.pathExtension.lowercased())
+        guard url.isFileURL, ["md", "markdown", "rem", "apkg", "zip", "tar", "tgz", "gz", "json", "csv"].contains(url.pathExtension.lowercased())
         else { return nil }
         self.url = url
     }

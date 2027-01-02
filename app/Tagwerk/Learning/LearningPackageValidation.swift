@@ -121,6 +121,9 @@ extension LearningPackage {
             if let data = note.learningData {
                 let document = try Self.checked(LearningDocument.self, data)
                 guard document.version == 1 else { throw Failure.unsupportedVersion }
+                if let task = document.taskID {
+                    guard !task.rawValue.isEmpty, Self.safe(task.rawValue) else { throw Failure.invalid }
+                }
                 if let source = document.pdfSource {
                     guard source.kind == .book, source.page != nil else { throw Failure.invalid }
                 }
