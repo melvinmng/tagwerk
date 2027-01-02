@@ -835,6 +835,19 @@ final class AppEnvironment {
                 self.writeSnapshot()
             }
         )
+        planning.studyCandidates.resolveCards = { [weak self] scopes in
+            guard let self, self.modules.isEnabled(.studyGoals), self.modules.isEnabled(.recall) else { return [:] }
+            return try self.recall.projectedCards(scopes, day: self.recallDay)
+        }
+        planning.studyCandidates.openCardQueue = { [weak self] ids, minutes in
+            guard let self, self.routines.sheet == nil, !ids.isEmpty, minutes > 0,
+                  self.modules.isEnabled(.studyGoals), self.modules.isEnabled(.recall),
+                  let library = try? self.recall.library(forWidget: true),
+                  let tree = try? self.recall.tree(in: library, day: self.recallDay),
+                  tree.all.isSuperset(of: ids) else { return false }
+            self.routines.sheet = .plannedCards(ids, minutes: minutes)
+            return true
+        }
         taskList.focusSourceAllowed = { [weak self] source in
             if source.isRemote {
                 guard let self, modules.isEnabled(.remote) else { return false }

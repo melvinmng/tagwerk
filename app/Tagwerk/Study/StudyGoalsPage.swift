@@ -41,7 +41,7 @@ struct StudyGoalsPage: View {
                 if values.isEmpty {
                     Text("Lege zuerst eine Prüfung mit Frist an. Teile den Stoff danach in Lerneinheiten auf.")
                 } else {
-                    if values.contains(where: { !$0.goal.units.isEmpty }) {
+                    if values.contains(where: { $0.goal.hasStudyMaterial }) {
                         if let schedule {
                             StudyScheduleSection(schedule: schedule, archives: values) { retry += 1 }
                         } else if let failure {
@@ -88,7 +88,7 @@ struct StudyGoalsPage: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             }
-            if !goal.units.isEmpty, let schedule {
+            if goal.hasStudyMaterial, let schedule {
                 if let load = schedule.plan.goals.first(where: { $0.goalID == goal.id }) {
                     demand(load, goal: goal)
                 } else if schedule.excludedGoalIDs.contains(goal.id) {
@@ -180,7 +180,7 @@ struct StudyGoalsPage: View {
         schedule = nil
         failure = nil
         do {
-            guard try store.load().contains(where: { !$0.goal.units.isEmpty }) else { return }
+            guard try store.load().contains(where: { $0.goal.hasStudyMaterial }) else { return }
             schedule = try await store.schedule(using: environment.deadlineCapacity)
         } catch {
             if !Task.isCancelled { failure = "Der Lernbedarf lässt sich noch nicht berechnen." }
@@ -200,8 +200,14 @@ struct StudyGoalsPage: View {
             } else {
                 Text("Vor der Frist bleibt kein Lerntag mehr.")
             }
-            Text("Erstes Lernen: \(Int(clamping: initial)) Min.")
-            Text("Wiederholungen: \(Int(clamping: reviews)) Min.")
+            if let cards = load.cards {
+                Text("Lernkarten: \(cards.visibleCount)")
+                Text("Neue Karten: \(cards.initialSeconds) Sek. · Wiederholungen: \(cards.reviewSeconds) Sek.")
+            }
+            if !goal.units.isEmpty {
+                Text("Erstes Lernen: \(Int(clamping: initial)) Min.")
+                Text("Wiederholungen: \(Int(clamping: reviews)) Min.")
+            }
             Text("Fehlende Lernzeit: \(load.shortfallMinutes) Min.")
                 .foregroundStyle(load.shortfallMinutes > 0 ? Color.orangeText : Color.primary)
         }

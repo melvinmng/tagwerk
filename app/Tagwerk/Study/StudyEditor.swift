@@ -23,6 +23,9 @@ struct StudyEditor: View {
     @State private var buffer: String
     @State private var initial: String
     @State private var review: String
+    @State private var scopes: [StudyGoalScope]
+    @State private var firstSeconds: Int
+    @State private var repeatSeconds: Int
     @State private var failed = false
     @State private var removing = false
 
@@ -30,6 +33,9 @@ struct StudyEditor: View {
         self.target = target
         self.store = store
         let goal = target.original?.goal
+        _scopes = State(initialValue: goal?.scopes ?? [])
+        _firstSeconds = State(initialValue: goal?.cardPace?.initialSeconds ?? 45)
+        _repeatSeconds = State(initialValue: goal?.cardPace?.reviewSeconds ?? 20)
         _title = State(initialValue: target.editsUnit ? target.unit?.title ?? "" : goal?.title ?? "")
         _prompt = State(initialValue: target.unit?.prompt ?? "")
         _buffer = State(initialValue: String(goal?.bufferDays ?? 0))
@@ -68,6 +74,22 @@ struct StudyEditor: View {
                     }
                 }
                 if target.editsUnit { unitFields } else { goalFields }
+                if !target.editsUnit, environment.modules.isEnabled(.recall) {
+                    Section {
+                        NavigationLink {
+                            LearningScopePicker(selected: $scopes)
+                        } label: {
+                            Label("Lernstoff auswählen (\(scopes.count))", systemImage: "square.stack.3d.up")
+                        }
+                        .accessibilityIdentifier("study.scopes")
+                        if !scopes.isEmpty {
+                            Stepper("Neue Karte: \(firstSeconds) Sek.", value: $firstSeconds, in: 1...3600)
+                            Stepper("Wiederholung: \(repeatSeconds) Sek.", value: $repeatSeconds, in: 1...3600)
+                        }
+                    } footer: {
+                        Text("Jede Karte zählt nur einmal, auch wenn sie in mehreren Prüfungen vorkommt.")
+                    }
+                }
                 if canDelete {
                     Button(role: .destructive) { removing = true } label: {
                         if target.editsUnit { Text("Einheit löschen") } else { Text("Lernziel löschen") }
@@ -191,6 +213,10 @@ struct StudyEditor: View {
                 var goal = target.original?.goal ?? StudyGoal(title: title, exam: exam, units: [])
                 goal.title = title
                 goal.bufferDays = buffer
+                if environment.modules.isEnabled(.recall) {
+                    goal.scopes = scopes.isEmpty ? nil : scopes
+                    goal.cardPace = scopes.isEmpty ? nil : StudyCardPace(initialSeconds: firstSeconds, reviewSeconds: repeatSeconds)
+                }
                 if !linked { goal.exam = exam }
                 try store.save(goal, replacing: target.original, deadline: chosenEvent) { event in
                     phase == .active && StudyDeadlines(planning: environment.planning).contains(event)

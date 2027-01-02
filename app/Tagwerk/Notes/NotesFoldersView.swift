@@ -233,6 +233,17 @@ struct NotesFoldersView: View {
         .buttonStyle(.plain)
         .contextMenu {
             if folder.role == nil {
+                if environment.modules.isEnabled(.recall), !isLocked, let record = store.folder(id: folder.id) {
+                    if record.learningData == nil {
+                        Button {
+                            run { try store.setLearningFolder(folder.id, paused: false) }
+                        } label: { Label("Als Lernordner markieren", systemImage: "graduationcap") }
+                    } else {
+                        Button {
+                            run { try store.setLearningFolder(folder.id, paused: nil) }
+                        } label: { Label("Lernmarkierung entfernen", systemImage: "folder") }
+                    }
+                }
                 Button { startCreating(under: folder.id) } label: { Label("Neuer Unterordner", systemImage: "folder.badge.plus") }
             }
             Button { startRenaming(folder.id) } label: { Label("Umbenennen", systemImage: "pencil") }

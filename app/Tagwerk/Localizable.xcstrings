@@ -8649,6 +8649,16 @@
         }
       }
     },
+    "Als Lernordner markieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark as study folder"
+          }
+        }
+      }
+    },
     "Als Liste zeigen": {
       "localizations": {
         "en": {
@@ -12162,6 +12172,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selection reset. Please try again."
+          }
+        }
+      }
+    },
+    "Auswahl zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear selection"
           }
         }
       }
@@ -34021,6 +34041,16 @@
         }
       }
     },
+    "Jede Karte zählt nur einmal, auch wenn sie in mehreren Prüfungen vorkommt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each card counts once, even if it is in multiple exams."
+          }
+        }
+      }
+    },
     "Jede Zeile braucht einen Text und darf keinen Zeilenumbruch enthalten.": {
       "localizations": {
         "en": {
@@ -38649,12 +38679,32 @@
         }
       }
     },
+    "Lernkarten: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flashcards: %lld"
+          }
+        }
+      }
+    },
     "Lernkarten: %lld Min.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Flashcards: %lld min"
+          }
+        }
+      }
+    },
+    "Lernmarkierung entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unmark study folder"
           }
         }
       }
@@ -38685,6 +38735,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Study decks"
+          }
+        }
+      }
+    },
+    "Lernstoff auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose material"
+          }
+        }
+      }
+    },
+    "Lernstoff auswählen (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose material (%lld)"
           }
         }
       }
@@ -43216,6 +43286,26 @@
         }
       }
     },
+    "Neue Karte: %lld Sek.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New card: %lld sec"
+          }
+        }
+      }
+    },
+    "Neue Karten: %lld Sek. · Wiederholungen: %lld Sek.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New cards: %lld sec · Reviews: %lld sec"
+          }
+        }
+      }
+    },
     "Neue Kategorie": {
       "localizations": {
         "en": {
@@ -47040,6 +47130,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rename folder"
+          }
+        }
+      }
+    },
+    "Ordner und Dokumente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folders and documents"
           }
         }
       }
@@ -61550,6 +61650,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You set repeats, attendees and alerts in Apple’s event editor."
+          }
+        }
+      }
+    },
+    "Wiederholung: %lld Sek.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review: %lld sec"
           }
         }
       }

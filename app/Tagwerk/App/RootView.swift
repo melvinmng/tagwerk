@@ -340,6 +340,8 @@ struct RootView: View {
                 WeekPlanningSheet(model: environment.makeWeekPlanningModel()).modifier(UITestAppearance())
             case .resumeWeek(let week):
                 WeekPlanningSheet(model: environment.makeWeekPlanningModel(resumeWeek: week)).modifier(UITestAppearance())
+            case .plannedCards(let ids, let minutes):
+                RecallStudyView(minutes: minutes, cardIDs: Set(ids)).modifier(UITestAppearance())
             case .recallStudy:
                 RecallStudyView(fromWidget: true).modifier(UITestAppearance())
             case .advice:

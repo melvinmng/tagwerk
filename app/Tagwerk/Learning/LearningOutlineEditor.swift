@@ -71,7 +71,7 @@ private struct LearningLines: View {
                 Text("Karten: \(match.active.count + match.unresolved.count)")
                     .font(.headline).accessibilityIdentifier("learning.count")
                 Text("Frage >> Antwort, Begriff <> Erklärung oder {{Lücke|Hinweis}}")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.secondaryText)
             }
             Section {
                 ForEach(visible) { line in

@@ -1,0 +1,149 @@
+import Foundation
+import TagwerkCore
+
+/// Each card has one location in the outline. Its deck remains an independent filter.
+struct LearningTree {
+    struct Document {
+        let id: UUID
+        let title: String
+        let folder: UUID?
+        var enrolled = true
+    }
+
+    struct Count {
+        var total = 0
+        var due = 0
+        var studied = 0
+        var seconds = 0
+        var minutes: Int { (seconds + 59) / 60 }
+
+        mutating func add(_ other: Count) {
+            total += other.total
+            due += other.due
+            studied += other.studied
+            seconds += other.seconds
+        }
+    }
+
+    struct Row: Identifiable {
+        let scope: StudyGoalScope
+        let title: String
+        let depth: Int
+        let count: Count
+        var id: StudyGoalScope { scope }
+    }
+
+    private struct Branch {
+        let id: UUID
+        let name: String
+        let depth: Int
+        let paused: Bool
+        let enrolled: Bool
+        var end: Int
+    }
+
+    private var branches: [Branch] = []
+    private var offsets: [UUID: Int] = [:]
+    private var documents: [UUID?: [Document]] = [:]
+    private var counts: [StudyGoalScope: Count] = [:]
+    private var direct: [StudyGoalScope: Set<UUID>] = [:]
+    private(set) var summary = Count()
+    private(set) var all = Set<UUID>()
+    private(set) var pausedRows: [Row] = []
+
+    init(folders: [NoteFolderInfo], marked: Set<UUID>, paused: Set<UUID>,
+         documents input: [Document], library: RecallLibrary, day: PlanDay) {
+        let unique = Dictionary(grouping: folders, by: \.id)
+        for node in NoteFolderRules.tree(folders).flatMap(\.flattened) {
+            let item = node.folder
+            guard item.role == nil, unique[item.id]?.count == 1 else { continue }
+            let parent = item.parentID.flatMap { offsets[$0] }.map { branches[$0] }
+            guard item.parentID == nil || parent != nil else { continue }
+            let isPaused = paused.contains(item.id) || parent?.paused == true
+            let enrolled = marked.contains(item.id) || parent?.enrolled == true
+            if isPaused && parent?.paused != true {
+                pausedRows.append(Row(scope: .folder(item.id), title: item.name, depth: 0, count: Count()))
+            }
+            offsets[item.id] = branches.count
+            branches.append(Branch(id: item.id, name: item.name, depth: node.depth - 1, paused: isPaused,
+                                   enrolled: enrolled, end: branches.count + 1))
+        }
+        let notes = Dictionary(grouping: input, by: \.id)
+        let decks = Dictionary(uniqueKeysWithValues: library.decks.map { ($0.id, $0) })
+        for card in library.cards where !card.suspended {
+            var folder = decks[card.deckID]?.folderID
+            let noteID = card.source.flatMap { $0.kind == .note ? $0.id : nil }
+            if let noteID {
+                guard let matches = notes[noteID], matches.count == 1, let note = matches.first else { continue }
+                folder = note.folder
+            }
+            if let folder {
+                guard let index = offsets[folder], !branches[index].paused else { continue }
+            }
+            var count = Count(total: 1)
+            if card.isDue(on: day) {
+                count.due = 1
+                count.seconds = card.reviews.isEmpty ? 45 : 20
+            }
+            if card.reviews.last?.day == day { count.studied = 1 }
+            summary.add(count)
+            all.insert(card.id)
+            var scopes: [StudyGoalScope] = [.deck(card.deckID)]
+            if let noteID { scopes.append(.note(noteID)) }
+            if let folder { scopes.append(.folder(folder)) }
+            for scope in scopes {
+                counts[scope, default: Count()].add(count)
+                direct[scope, default: []].insert(card.id)
+            }
+        }
+        for item in input where notes[item.id]?.count == 1 {
+            let branch = item.folder.flatMap { offsets[$0] }.map { branches[$0] }
+            guard item.folder == nil || branch?.paused == false else { continue }
+            if item.enrolled || branch?.enrolled == true || counts[.note(item.id)] != nil {
+                documents[item.folder, default: []].append(item)
+            }
+        }
+        for index in branches.indices.reversed() {
+            let branch = branches[index]
+            guard let parentID = unique[branch.id]?.first?.parentID, let parent = offsets[parentID] else { continue }
+            branches[parent].end = max(branches[parent].end, branch.end)
+            if let child = counts[.folder(branch.id)] { counts[.folder(parentID), default: Count()].add(child) }
+            if branch.enrolled || counts[.folder(branch.id)] != nil {
+                counts[.folder(parentID), default: Count()].add(Count())
+            }
+        }
+    }
+
+    func ids(in scope: StudyGoalScope) -> Set<UUID> {
+        guard case .folder(let id) = scope, let index = offsets[id] else { return direct[scope] ?? [] }
+        var result = Set<UUID>()
+        for item in branches[index..<branches[index].end] {
+            if let values = direct[.folder(item.id)] { result.formUnion(values) }
+        }
+        return result
+    }
+
+    func rows(collapsed: Set<UUID>) -> [Row] {
+        var rows: [Row] = []
+        func appendNotes(_ id: UUID?, depth: Int) {
+            for note in documents[id] ?? [] {
+                rows.append(Row(scope: .note(note.id), title: note.title, depth: depth,
+                                count: counts[.note(note.id)] ?? Count()))
+            }
+        }
+        appendNotes(nil, depth: 0)
+        var index = 0
+        while index < branches.count {
+            let item = branches[index]
+            if item.paused { index = item.end; continue }
+            if item.enrolled || counts[.folder(item.id)] != nil || documents[item.id] != nil {
+                rows.append(Row(scope: .folder(item.id), title: item.name, depth: item.depth,
+                                count: counts[.folder(item.id)] ?? Count()))
+                if collapsed.contains(item.id) { index = item.end; continue }
+                appendNotes(item.id, depth: item.depth + 1)
+            }
+            index += 1
+        }
+        return rows
+    }
+}
