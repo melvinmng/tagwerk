@@ -10,6 +10,7 @@ final class CloudSync {
         var hashes: CloudRows?
         var date: Date?
         var profileGeneration: UUID?
+        var learningVersion: Int?
     }
 
     private(set) var enabled: Bool
@@ -226,6 +227,8 @@ final class CloudSync {
         guard try await database.account() == account else { throw CloudFailure.accountChanged }
 
         if let remote {
+            try remote.validateLearningVersion()
+            if state?.learningVersion != nil && remote.learningVersion == nil { throw CloudFailure.newerVersion }
             if let version = remote.playbooksVersion, version != 1 { throw CloudFailure.newerVersion }
             try FocusProfileCloud.validateVersion(of: remote)
             try RecallCloud.validateKeys(in: remote.rows)
@@ -306,7 +309,8 @@ final class CloudSync {
         // Each decision is independent and both inputs were validated before the merge.
         _ = try local.requiresDecisionProtection(for: merged)
         var snapshot = CloudSnapshot.forSync(rows: merged, tracksPlaybooks: tracksPlaybooks || hasLocalPlaybooks,
-                                             tracksProfiles: remote?.focusProfilesVersion != nil)
+                                             tracksProfiles: remote?.focusProfilesVersion != nil,
+                                             tracksLearning: remote?.learningVersion != nil || state?.learningVersion != nil)
         var uploads: [UUID: URL] = [:]
         var downloads: [String: URL] = [:]
         for (key, value) in merged where CloudSnapshot.isFile(key) {
@@ -353,7 +357,7 @@ final class CloudSync {
         }
         do {
             try save(Checkpoint(account: account, hashes: merged.mapValues(CloudSnapshot.digest), date: Date(),
-                                profileGeneration: local.focusProfiles.generation))
+                                profileGeneration: local.focusProfiles.generation, learningVersion: snapshot.learningVersion))
         } catch {
             // The import has already committed, even when the checkpoint cannot be written.
             if merged != original { await refresh() }

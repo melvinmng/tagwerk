@@ -876,7 +876,7 @@ struct BackupTests {
         }
         // The Keychain accounts are the only places for secrets; none of their names is in the code that writes the file.
         #expect(KeychainChatGPTCredentialStore.tokensAccount == "chatgpt.tokens" && KeychainCredentialStore.account == "github.credentials")
-        #expect(text.contains("\"format\" : \"tagwerk-backup\"") && text.contains("\"schemaVersion\" : 2"))
+        #expect(text.contains("\"format\" : \"tagwerk-backup\"") && text.contains("\"schemaVersion\" : 3"))
     }
 
     @Test func aHigherVersion_isRefused_andNothingChanges() throws {

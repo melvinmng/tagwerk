@@ -16,6 +16,37 @@ struct CloudSnapshot: Codable, Equatable {
     var playbooksVersion: Int?
     /// Persists even after the last profile is removed. Absence means the writer did not track profiles.
     var focusProfilesVersion: Int?
+    /// Retain the reader floor even when the last learning item has been deleted.
+    var learningVersion: Int?
+
+    static let learningSnapshotVersion = 7
+
+    private struct RowHeader: Decodable {
+        let version: Int?
+        let learningData: Data?
+    }
+
+    static func usesLearning(_ rows: CloudRows) -> Bool {
+        let decoder = JSONDecoder()
+        let models = Set([RecallCardBackup.modelName, RecallDeckBackup.modelName, StudyGoalBackup.modelName])
+        let notes = Set([NoteBackup.modelName, NoteFolderBackup.modelName])
+        for (key, data) in rows {
+            let name = String(key.prefix { $0 != "/" })
+            guard models.contains(name) || notes.contains(name) else { continue }
+            guard let header = try? decoder.decode(RowHeader.self, from: data) else { continue }
+            if (header.version ?? 1) > 1 || header.learningData != nil { return true }
+        }
+        return false
+    }
+
+    func validateLearningVersion() throws {
+        if version == Self.learningSnapshotVersion {
+            guard learningVersion == 1 else { throw CloudFailure.newerVersion }
+        } else {
+            guard version < Self.learningSnapshotVersion, learningVersion == nil, !Self.usesLearning(rows)
+            else { throw CloudFailure.newerVersion }
+        }
+    }
 
     static func digest(_ data: Data) -> Data { Data(SHA256.hash(data: data)) }
 
@@ -47,11 +78,13 @@ struct CloudSnapshot: Codable, Equatable {
     }
 
     /// Keep a tracked empty catalog distinct from an older writer that knew nothing about it.
-    static func forSync(rows: CloudRows, tracksPlaybooks: Bool, tracksProfiles: Bool) -> Self {
+    static func forSync(rows: CloudRows, tracksPlaybooks: Bool, tracksProfiles: Bool, tracksLearning: Bool = false) -> Self {
         let hasCatalog = tracksProfiles || rows.keys.contains(where: FocusProfileCloud.isProfile)
-        let version = requiredVersion(for: rows, tracksProfiles: hasCatalog)
+        let learning = tracksLearning || usesLearning(rows)
+        let version = learning ? learningSnapshotVersion : requiredVersion(for: rows, tracksProfiles: hasCatalog)
         return Self(version: version, rows: rows, playbooksVersion: tracksPlaybooks ? 1 : nil,
-                    focusProfilesVersion: hasCatalog ? FocusProfileCloud.catalogVersion : nil)
+                    focusProfilesVersion: hasCatalog ? FocusProfileCloud.catalogVersion : nil,
+                    learningVersion: learning ? 1 : nil)
     }
 
     static func decode(_ data: Data) throws -> Self {
@@ -61,9 +94,11 @@ struct CloudSnapshot: Codable, Equatable {
         // Accept interim decision snapshots, but always republish them as v5. Earlier
         // readers may recognize a different table in the same v3/v4 payload and drop decisions.
         let counters = snapshot.rows.keys.contains { $0.hasPrefix(CounterCloud.prefix) }
-        guard counters == (snapshot.version == CounterCloud.version) else { throw CloudFailure.newerVersion }
+        try snapshot.validateLearningVersion()
+        guard snapshot.version == learningSnapshotVersion || counters == (snapshot.version == CounterCloud.version)
+        else { throw CloudFailure.newerVersion }
         switch snapshot.version {
-        case CounterCloud.version: break
+        case CounterCloud.version, learningSnapshotVersion: break
         case 1 where !decisions: break
         case 2 where !decisions && snapshot.rows.keys.contains(where: { $0.hasPrefix(RecallDeckBackup.modelName + "/") }): break
         case 3 where decisions || requiredVersion(for: snapshot.rows) == 3: break

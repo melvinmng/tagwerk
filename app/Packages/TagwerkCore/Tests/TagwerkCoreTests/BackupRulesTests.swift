@@ -149,7 +149,8 @@ struct BackupRulesTests {
         #expect(BackupRules.compatibility(format: "tagwerk-backup", schemaVersion: 1) == .readable)
         #expect(BackupRules.compatibility(format: "tagwerk-backup", schemaVersion: 2) == .readable)
         #expect(BackupRules.compatibility(format: "tagwerk-backup", schemaVersion: 0) == .readable)
-        #expect(BackupRules.compatibility(format: "tagwerk-backup", schemaVersion: 3) == .newerVersion(3))
+        #expect(BackupRules.compatibility(format: "tagwerk-backup", schemaVersion: 3) == .readable)
+        #expect(BackupRules.compatibility(format: "tagwerk-backup", schemaVersion: 4) == .newerVersion(4))
         #expect(BackupRules.compatibility(format: "something-else", schemaVersion: 1) == .notABackup)
     }
 }
