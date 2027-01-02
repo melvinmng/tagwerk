@@ -78,6 +78,12 @@ enum RecallMarkdown {
             } else {
                 throw error
             }
+            if extended {
+                let metadata = try field("Metadata")
+                guard !metadata.isEmpty else { throw error }
+                rows[rows.count - 1].metadata = metadata == "-" ? "" : metadata
+                rows[rows.count - 1].extended = true
+            }
         }
         return rows
     }
