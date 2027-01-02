@@ -43,10 +43,22 @@ struct RecallCloudTests {
         try b.review(updated, event: RecallReview(day: day, rating: .again))
         await first.sync.sync()
         await second.sync.sync()
+        #expect(second.sync.failure == nil && second.sync.review == nil)
+        await first.sync.sync()
+        let current = try #require(try b.library().card(id: one))
+        #expect(current.reviews.count == 3)
+        #expect(current.reviews.first == event)
+        #expect(try a.library() == b.library())
+        try a.editCard(current, deckID: deck, front: "Remote", back: "Hidden", source: nil)
+        try b.editCard(current, deckID: deck, front: "Different secret", back: "Hidden", source: nil)
+        let local = try #require(try b.library().card(id: one))
+        try b.review(local, event: .init(day: day, rating: .good))
+        await first.sync.sync()
+        await second.sync.sync()
         let conflict = try #require(second.sync.review)
         #expect(conflict.items.map(\.title) == ["Lernkarten"])
-        let current = try #require(try b.library().card(id: one))
-        try b.editCard(current, deckID: deck, front: "Different secret", back: "Hidden", source: nil)
+        let latest = try #require(try b.library().card(id: one))
+        try b.editCard(latest, deckID: deck, front: "Newer", back: "Hidden", source: nil)
         let writes = db.writes
         await second.sync.sync(resolution: CloudResolution(review: conflict, choice: .remote))
         #expect(second.sync.failure == .conflict && db.writes == writes)
@@ -54,7 +66,10 @@ struct RecallCloudTests {
         #expect(!conflict.matches(fresh))
         await second.sync.sync(resolution: CloudResolution(review: fresh, choice: .remote))
         #expect(second.sync.failure == nil)
+        await first.sync.sync()
         #expect(try a.library() == b.library())
+        #expect(try a.library().card(id: one)?.reviews.count == 4)
+        #expect(try a.library().card(id: one)?.front == "Remote")
     }
 
     @Test(arguments: [true, false])
@@ -192,5 +207,19 @@ struct RecallCloudTests {
         await device.sync.sync()
         #expect(device.sync.failure == .newerVersion && db.writes == writes)
         #expect(try store.library() == expected)
+    }
+}
+
+extension RecallCloudTests {
+    @Test func unionKeepsLegacyOrderAndRejectsConflictingEventIdentity() throws {
+        let start = RecallReview(day: day, rating: .again)
+        let end = RecallReview(day: day, rating: .hard)
+        let a = RecallReview(day: day, rating: .easy, reviewedAtMilliseconds: 300)
+        let b = RecallReview(day: day, rating: .good, reviewedAtMilliseconds: 200)
+        #expect(try RecallCloud.union([start, a, end], [start, b, end]) == [start, b, a, end])
+        #expect(try RecallCloud.union([start, b, end], [start, a, end]) == [start, b, a, end])
+        #expect(throws: CloudFailure.invalidData) { try RecallCloud.union([start, end], [end, start]) }
+        let corrupt = RecallReview(id: start.id, day: day, rating: .easy)
+        #expect(throws: CloudFailure.invalidData) { try RecallCloud.union([start], [corrupt]) }
     }
 }

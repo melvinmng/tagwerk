@@ -282,7 +282,9 @@ final class CloudSync {
             var linked = try RecallCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline)
             linked.formUnion(try CounterCloud.conflicts(here, remoteRows, baseline))
             linked.formUnion(try LocalTaskCloud.linkedConflicts(local: here, remote: remoteRows, baseline: baseline))
-            switch CloudMerge.merge(local: here, remote: remoteRows, baseline: baseline,
+            let reconciled = try RecallCloud.reconcileReviews(local: here, remote: remoteRows,
+                                                              baseline: baseline, linked: linked)
+            switch CloudMerge.merge(local: reconciled.local, remote: reconciled.remote, baseline: baseline,
                                     defaults: initial, resolution: resolution, linkedConflicts: linked) {
             case .merged(let rows):
                 // Individually valid snapshots can still contain two independently started plans.
