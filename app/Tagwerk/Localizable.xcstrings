@@ -38549,6 +38549,16 @@
         }
       }
     },
+    "Lernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learning"
+          }
+        }
+      }
+    },
     "Lernen abschließen und bewerten": {
       "localizations": {
         "en": {
@@ -38870,6 +38880,7 @@
       }
     },
     "Lernziele, Prüfung, Lernstoff, Abruf, Wiederholung": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -42133,11 +42144,22 @@
       }
     },
     "Modul, Lernkarten, Stapel, Wiederholen, Lernen, Import, Export": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Module, flashcards, decks, review, study, import, export"
+          }
+        }
+      }
+    },
+    "Modul, Lernziele, Prüfung, Lernstoff, Abruf, Wiederholung, Lernkarten, Stapel, Wiederholen, Import, Export": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Module, Study goals, Exam, Study material, Recall, Review, Flashcards, Decks, Practice, Import, Export"
           }
         }
       }
@@ -48007,6 +48029,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create “Tagwerk” plan calendar"
+          }
+        }
+      }
+    },
+    "Plane Lernzeit bis zur Prüfung und finde heraus, wann du wiederholen solltest.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan your study time before the exam and see when to review."
           }
         }
       }
@@ -54185,6 +54217,7 @@
       }
     },
     "Stoff in Einheiten aufteilen und den Abruf vor einer Prüfung üben.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

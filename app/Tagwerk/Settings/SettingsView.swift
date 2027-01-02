@@ -242,7 +242,7 @@ struct SettingsView: View {
         Section {
             NavigationLink(value: SettingsDestination.modules) {
                 LabeledContent("Module verwalten") {
-                    Text(verbatim: String(localized: "\(environment.modules.enabledCount) von \(AppModule.allCases.count)"))
+                    Text(verbatim: String(localized: "\(environment.modules.enabledCount) von \(AppModule.entryCount)"))
                         .foregroundStyle(.secondaryText)
                 }
             }

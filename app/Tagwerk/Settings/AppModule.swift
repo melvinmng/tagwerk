@@ -7,6 +7,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
     enum Group: String, CaseIterable, Identifiable, Hashable, Sendable {
         case organization
         case dailyLife
+        case learning
         case reflection
 
         var id: String { rawValue }
@@ -15,6 +16,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
             switch self {
             case .organization: "Organisation"
             case .dailyLife: "Alltag und Gesundheit"
+            case .learning: "Lernen"
             case .reflection: "Reflexion und Glaube"
             }
         }
@@ -45,7 +47,8 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
     var group: Group {
         switch self {
         case .remote, .notes, .shopping, .counter, .finance: .organization
-        case .capture, .alarm, .friends, .experiments, .books, .studyGoals, .recall: .dailyLife
+        case .capture, .alarm, .friends, .experiments, .books: .dailyLife
+        case .studyGoals, .recall: .learning
         case .decisions, .journal, .bibleStudy, .advice: .reflection
         }
     }
@@ -53,6 +56,10 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
     static func modules(in group: Group) -> [AppModule] {
         allCases.filter { $0.group == group }
     }
+
+    /// Learning has one entry and two independently persisted capabilities.
+    var entryID: String { group == .learning ? Group.learning.rawValue : rawValue }
+    static var entryCount: Int { Set(allCases.map(\.entryID)).count }
 
     var symbol: String {
         switch self {
@@ -107,7 +114,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .friends: "Kontakte pflegen und an gemeinsame Zeit denken."
         case .experiments: "Zwei Varianten im Alltag vergleichen."
         case .counter: "Mit einem Tipp zählen und Jahreswerte ansehen."
-        case .studyGoals: "Stoff in Einheiten aufteilen und den Abruf vor einer Prüfung üben."
+        case .studyGoals: "Plane Lernzeit bis zur Prüfung und finde heraus, wann du wiederholen solltest."
         case .recall: "Eigene Stapel anlegen und fällige Karten in zwei Minuten üben."
         case .books: "PDF-Bücher in tägliche Leseabschnitte einteilen."
         case .decisions: "Entscheidungen festhalten und Prognosen später prüfen."
@@ -142,8 +149,7 @@ enum AppModule: String, CaseIterable, Identifiable, Hashable, Codable, Sendable 
         case .friends: "Modul, Plugin, Freunde, Kontakte, Ampel, aktivieren, deaktivieren"
         case .experiments: "Modul, Plugin, Experimente, Vergleich, aktivieren, deaktivieren"
         case .counter: "Zähler, Zählen, Schrittweite, Jahresübersicht"
-        case .studyGoals: "Lernziele, Prüfung, Lernstoff, Abruf, Wiederholung"
-        case .recall: "Modul, Lernkarten, Stapel, Wiederholen, Lernen, Import, Export"
+        case .studyGoals, .recall: "Modul, Lernziele, Prüfung, Lernstoff, Abruf, Wiederholung, Lernkarten, Stapel, Wiederholen, Import, Export"
         case .books: "Bücher, PDF, Kapitel, Leseplan"
         case .decisions: "Modul, Entscheidungen, Prognose, Wiedervorlage, Kalibrierung"
         case .journal: "Modul, Plugin, Journal, Tagebuch, Glaube, aktivieren, deaktivieren"
@@ -216,8 +222,10 @@ final class ModuleController {
         }
     }
 
+    var learningEnabled: Bool { isEnabled(.studyGoals) || isEnabled(.recall) }
+
     var enabledCount: Int {
-        AppModule.allCases.filter(isEnabled).count
+        Set(AppModule.allCases.filter(isEnabled).map(\.entryID)).count
     }
 
     /// Applies an explicit toggle from Settings or Onboarding. Never deletes user data or credentials.

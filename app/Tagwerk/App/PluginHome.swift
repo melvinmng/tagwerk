@@ -22,7 +22,7 @@ struct PluginHome: View {
                             Text("Module verwalten")
                                 .foregroundStyle(.primary)
                             Spacer(minLength: 0)
-                            Text(verbatim: String(localized: "\(environment.modules.enabledCount) von \(AppModule.allCases.count)"))
+                            Text(verbatim: String(localized: "\(environment.modules.enabledCount) von \(AppModule.entryCount)"))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondaryText)
                         }

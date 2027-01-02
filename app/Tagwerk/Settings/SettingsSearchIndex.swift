@@ -136,7 +136,11 @@ enum SettingsSearchIndex {
 
     /// Where the entry with this ID leads; `nil` for an ID that is not in the index.
     static func target(forID id: String) -> SettingsTarget? {
-        entries.first { $0.id == id }?.target
+        // Old search links still focus the exact switch in the shared section.
+        for module in AppModule.modules(in: .learning) where id == "module.\(module.rawValue)" {
+            return SettingsTarget(path: SettingsDestination.modules.path, anchor: nil, focusedModule: module)
+        }
+        return entries.first { $0.id == id }?.target
     }
 
     private static func keywordList(of entry: SettingsSearchEntry) -> [String] {
@@ -180,8 +184,9 @@ enum SettingsSearchIndex {
 
     // MARK: Single settings
 
-    private static let settings: [SettingsSearchEntry] = AppModule.allCases.map { module in
-        SettingsSearchEntry("module.\(module.rawValue)", module.title, on: .modules, keywords: module.searchKeywords, focusedModule: module)
+    private static let settings: [SettingsSearchEntry] = AppModule.allCases.filter { $0 != .recall }.map { module in
+        let title = module.group == .learning ? module.group.title : module.title
+        return SettingsSearchEntry("module.\(module.entryID)", title, on: .modules, keywords: module.searchKeywords, focusedModule: module)
     } + [
         // Erfassen
         .init("capture.kilocalories", "Kalorien (Grundziel)", on: .capture, keywords: "Kalorienziel, kcal, Energie, Budget"),

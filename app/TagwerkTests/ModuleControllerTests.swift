@@ -112,6 +112,37 @@ struct ModuleControllerTests {
         #expect(!router.takeDictationRequest())
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func learningCountsOnceWithoutChangingEitherSwitch(goals: Bool, cards: Bool) throws {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let context = container.mainContext
+        let settings = try AppSettings.current(in: context)
+        let controller = ModuleController(settings: settings, context: context)
+        let baseline = controller.enabledCount
+        settings.studyGoalsModuleEnabled = goals
+        settings.recallModuleEnabled = cards
+        controller.classifyInitialInstall(freshInstall: false)
+
+        #expect(controller.learningEnabled == (goals || cards))
+        #expect(controller.enabledCount == baseline + (goals || cards ? 1 : 0))
+        #expect(controller.isEnabled(.recall) == cards)
+        #expect(controller.isEnabled(.studyGoals) == goals)
+        #expect(AppModule.modules(in: .learning) == [.studyGoals, .recall])
+        #expect(AppModule.entryCount == AppModule.allCases.count - 1)
+        controller.setEnabled(!goals, for: .studyGoals)
+        #expect(settings.recallModuleEnabled == cards)
+        controller.setEnabled(!cards, for: .recall)
+        #expect(settings.studyGoalsModuleEnabled == !goals)
+    }
+
+    @Test func learningSearchSharesOneResultAndKeepsBothSwitchTargets() {
+        for term in ["Lernen", "Lernziele", "Lernkarten"] {
+            let hits = SettingsSearchIndex.hits(for: term).filter { $0.target.focusedModule?.group == .learning }
+            #expect(hits.map(\.id) == ["module.learning"])
+        }
+        #expect(AppRouter.requiredModule(for: .recallStudy) == .recall)
+    }
+
     @Test func settingsSearchFindsModulesPageAndEachModule() {
         #expect(SettingsSearchIndex.target(forID: "page.modules") != nil)
         for module in AppModule.allCases {
