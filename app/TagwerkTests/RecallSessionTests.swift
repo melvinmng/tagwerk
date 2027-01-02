@@ -32,3 +32,49 @@ struct RecallSessionTests {
         #expect(session.next(in: library, on: day, deckID: nil) == nil)
     }
 }
+
+extension RecallSessionTests {
+    @Test func loneLapseReturnsImmediatelyUntilRecalledAndCountsOnce() throws {
+        let start = ContinuousClock.Instant.now
+        var session = RecallSession(start: start, minutes: 15)
+        #expect(session.remaining(at: start) == 900)
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Terms")
+        let id = try library.addCard(deckID: deck, front: "A", back: "B", learning: .init())
+        let day = PlanDay(year: 2028, month: 3, day: 1)
+        for grade in [RecallRating.again, .again, .good] {
+            let card = try #require(session.next(in: library, on: day, deckID: deck))
+            let event = RecallReview(day: day, rating: grade)
+            try library.review(cardID: id, event: event)
+            session.record(card, event: event)
+            session.record(card, event: event)
+            #expect(session.reviewed.count == 1)
+            #expect(session.next(in: RecallLibrary(), on: day, deckID: deck) == nil)
+        }
+        #expect(session.next(in: library, on: day, deckID: deck) == nil)
+        #expect(library.card(id: id)?.reviews.count == 3)
+    }
+
+    @Test func retryWaitsForThreeUnrelatedCardsAndHonorsScope() throws {
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Course")
+        let day = PlanDay(year: 2028, month: 3, day: 1)
+        let note = try RecallSource(kind: .note, id: UUID())
+        for prompt in LearningOutline.parse([LearningBlock(depth: 0, text: "Q <> A")]) {
+            try library.addCard(deckID: deck, front: prompt.front, back: prompt.back, source: note,
+                                learning: .init(prompt: prompt))
+        }
+        for index in 1...4 { try library.addCard(deckID: deck, front: String(index), back: "A") }
+        var session = RecallSession()
+        for front in ["Q", "1", "2", "3", "Q"] {
+            let card = try #require(session.next(in: library, on: day, deckID: deck))
+            #expect(card.front == front)
+            let event = RecallReview(day: day, rating: session.reviewed.isEmpty ? .again : .easy)
+            try library.review(cardID: card.id, event: event)
+            session.record(card, event: event)
+        }
+        let last = try #require(library.cards.last)
+        let scoped = RecallSession(cardIDs: [last.id])
+        #expect(scoped.next(in: library, on: day, deckID: deck) == last)
+    }
+}

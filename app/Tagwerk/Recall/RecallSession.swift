@@ -1,13 +1,29 @@
 import Foundation
 import TagwerkCore
 
-/// Only identifiers survive between cards. Re-read the visible, due cards before every display.
+/// Queue identifiers only. Re-read access, scope and the last event before displaying a retry.
 struct RecallSession {
-    let deadline: ContinuousClock.Instant
-    private(set) var reviewed = Set<UUID>()
+    enum Filter: String, CaseIterable { case all, unseen, reviews }
 
-    init(start: ContinuousClock.Instant = .now) {
-        deadline = start.advanced(by: .seconds(120))
+    private struct Retry {
+        let cardID: UUID
+        let eventID: UUID
+        let readyAfter: Int
+    }
+
+    let deadline: ContinuousClock.Instant
+    let filter: Filter
+    let cardIDs: Set<UUID>?
+    private(set) var reviewed = Set<UUID>()
+    private var retries: [Retry] = []
+    private var events = Set<UUID>()
+    private var recentGroups: [UUID?] = []
+
+    init(start: ContinuousClock.Instant = .now, minutes: Int = 2,
+         filter: Filter = .all, cardIDs: Set<UUID>? = nil) {
+        deadline = start.advanced(by: .seconds(60 * min(1_440, max(1, minutes))))
+        self.filter = filter
+        self.cardIDs = cardIDs
     }
 
     func remaining(at now: ContinuousClock.Instant = .now) -> Int {
@@ -16,10 +32,40 @@ struct RecallSession {
     }
 
     func next(in library: RecallLibrary, on day: PlanDay, deckID: UUID?) -> RecallCard? {
-        library.dueCards(on: day, deckID: deckID).first { !reviewed.contains($0.id) }
+        func inScope(_ card: RecallCard) -> Bool {
+            !card.suspended && (deckID == nil || deckID == card.deckID) && (cardIDs?.contains(card.id) ?? true)
+        }
+        var waiting: RecallCard?
+        for retry in retries {
+            guard let card = library.card(id: retry.cardID), inScope(card),
+                  card.reviews.last?.id == retry.eventID else { continue }
+            if retry.readyAfter <= events.count { return card }
+            if waiting == nil { waiting = card }
+        }
+        var sibling: RecallCard?
+        for card in library.cards where inScope(card) && card.isDue(on: day) && !reviewed.contains(card.id) {
+            if filter == .unseen && !card.reviews.isEmpty || filter == .reviews && card.reviews.isEmpty { continue }
+            if let group = card.learning?.prompt?.blockID, recentGroups.contains(group) {
+                if sibling == nil { sibling = card }
+            } else {
+                return card
+            }
+        }
+        return sibling ?? waiting
     }
 
     mutating func record(_ id: UUID) {
         reviewed.insert(id)
+    }
+
+    mutating func record(_ card: RecallCard, event: RecallReview) {
+        guard events.insert(event.id).inserted else { return }
+        record(card.id)
+        retries.removeAll { $0.cardID == card.id }
+        if event.rating == .again {
+            retries.append(Retry(cardID: card.id, eventID: event.id, readyAfter: events.count + 3))
+        }
+        recentGroups.append(card.learning?.prompt?.blockID)
+        if recentGroups.count > 3 { recentGroups.removeFirst() }
     }
 }

@@ -7,7 +7,15 @@ struct RecallStudyView: View {
     @Environment(\.dismiss) private var dismiss
     var deckID: UUID?
     var fromWidget = false
-    @State private var session = RecallSession()
+    @State private var session: RecallSession
+
+    init(deckID: UUID? = nil, fromWidget: Bool = false, minutes: Int = 2,
+         filter: RecallSession.Filter = .all, cardIDs: Set<UUID>? = nil) {
+        self.deckID = deckID
+        self.fromWidget = fromWidget
+        _session = State(initialValue: RecallSession(minutes: minutes, filter: filter, cardIDs: cardIDs))
+    }
+
     @State private var finished = false
     @State private var failure: String?
 
@@ -15,17 +23,19 @@ struct RecallStudyView: View {
         NavigationStack {
             RecallContent(fromWidget: fromWidget) { library in
                 if !finished, let card = session.next(in: library, on: environment.recallDay, deckID: deckID) {
-                    RecallStudyCard(card: card, session: session) { rating in
+                    RecallStudyCard(card: card, session: session) { rating, elapsed in
                         guard !fromWidget || environment.recallWidget.isAllowed,
-                              session.remaining() > 0, !session.reviewed.contains(card.id),
-                              card.isDue(on: environment.recallDay) else { return }
+                              session.remaining() > 0,
+                              session.next(in: library, on: environment.recallDay, deckID: deckID) == card else { return }
                         do {
-                            let event = RecallReview(day: environment.recallDay, rating: rating)
+                            let event = RecallReview(day: environment.recallDay, rating: rating,
+                                                     reviewedAtMilliseconds: Int(Date.now.timeIntervalSince1970 * 1000),
+                                                     durationMilliseconds: elapsed)
                             try environment.recall.review(card, event: event)
-                            session.record(card.id)
+                            session.record(card, event: event)
                         } catch { failure = recallMessage(error) }
                     }
-                    .id(card.id)
+                    .id(card.reviews.last?.id ?? card.id)
                 } else {
                     List {
                         Text("Übung beendet").font(.title2).accessibilityAddTraits(.isHeader)
@@ -53,7 +63,8 @@ struct RecallStudyView: View {
 private struct RecallStudyCard: View {
     let card: RecallCard
     let session: RecallSession
-    let rate: (RecallRating) -> Void
+    let rate: (RecallRating, Int) -> Void
+    @State private var started = ContinuousClock.Instant.now
     @State private var flipped = false
     @State private var opening = false
     @AccessibilityFocusState private var focused: Bool
@@ -63,6 +74,9 @@ private struct RecallStudyCard: View {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 Text("Verbleibende Sekunden: \(session.remaining())")
                     .monospacedDigit().foregroundStyle(.secondaryText)
+            }
+            if let path = card.learning?.prompt?.breadcrumb, !path.isEmpty {
+                Text(verbatim: path.joined(separator: " › ")).font(.subheadline).foregroundStyle(.secondary)
             }
             Section {
                 Text(verbatim: flipped ? card.back : card.front)
@@ -86,6 +100,7 @@ private struct RecallStudyCard: View {
                 Section("Wie gut wusstest du die Antwort?") {
                     rating(.again, "Nochmal", symbol: "arrow.counterclockwise")
                     rating(.hard, "Schwer", symbol: "brain")
+                    rating(.good, "Gut", symbol: "checkmark.circle")
                     rating(.easy, "Leicht gewusst", symbol: "checkmark")
                 }
                 if let source = card.source {
@@ -103,7 +118,10 @@ private struct RecallStudyCard: View {
     }
 
     private func rating(_ rating: RecallRating, _ title: LocalizedStringResource, symbol: String) -> some View {
-        Button { rate(rating) } label: { FormActionLabel(title, systemImage: symbol) }
+        Button {
+            let time = started.duration(to: .now).components
+            rate(rating, Int(time.seconds * 1000 + time.attoseconds / 1_000_000_000_000_000))
+        } label: { FormActionLabel(title, systemImage: symbol) }
             .accessibilityIdentifier("recall.rate.\(rating.rawValue)")
     }
 }

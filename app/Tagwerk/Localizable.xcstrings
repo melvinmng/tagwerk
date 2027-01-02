@@ -8298,6 +8298,16 @@
         }
       }
     },
+    "Alle fälligen Karten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All due cards"
+          }
+        }
+      }
+    },
     "Alle löschen": {
       "localizations": {
         "en": {
@@ -16521,6 +16531,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duration: %@"
+          }
+        }
+      }
+    },
+    "Dauer: %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duration: %lld min"
           }
         }
       }
@@ -36938,6 +36958,16 @@
         }
       }
     },
+    "Klassisch (SM-2)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classic (SM-2)"
+          }
+        }
+      }
+    },
     "Kleinere Portion": {
       "localizations": {
         "en": {
@@ -38365,6 +38395,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Insert guiding questions"
+          }
+        }
+      }
+    },
+    "Lernalgorithmus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduling algorithm"
           }
         }
       }
@@ -45078,6 +45118,16 @@
         }
       }
     },
+    "Nur Wiederholungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviews only"
+          }
+        }
+      }
+    },
     "Nur als Rezept speichern": {
       "localizations": {
         "en": {
@@ -45483,6 +45533,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit tomorrow only"
+          }
+        }
+      }
+    },
+    "Nur neue Karten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New cards only"
           }
         }
       }
@@ -47336,6 +47396,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pauses after silence"
+          }
+        }
+      }
+    },
+    "Pausiert · Verlauf gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused · history saved"
           }
         }
       }
@@ -62971,6 +63041,16 @@
         }
       }
     },
+    "Ziel-Behaltensquote: %lld %%": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target retention: %lld%%"
+          }
+        }
+      }
+    },
     "Ziel: %@": {
       "localizations": {
         "en": {
@@ -68678,6 +68758,16 @@
         }
       }
     },
+    "Übung starten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start practice"
+          }
+        }
+      }
+    },
     "Übungsaufgabe": {
       "localizations": {
         "en": {
@@ -68694,6 +68784,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Practice tasks"
+          }
+        }
+      }
+    },
+    "Übungsdauer und Karten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duration and cards"
           }
         }
       }

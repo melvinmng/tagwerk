@@ -44,6 +44,8 @@ private struct RecallDraftForm: View {
     let proposedSides: @MainActor () -> (front: String, back: String)
     let permitsProposal: @MainActor () -> Bool
     @State private var includePage = true
+    @State private var scheduler = RecallLearning.Scheduler.fsrs6
+    @State private var retention = 90
     @Binding var failure: String?
     @State private var expected: RecallCard?
     @State private var deck: UUID?
@@ -119,6 +121,17 @@ private struct RecallDraftForm: View {
                             .accessibilityIdentifier("recall.chooseSource")
                     }
                 }
+                if card == nil {
+                    Section("Wiederholungen") {
+                        Picker("Lernalgorithmus", selection: $scheduler) {
+                            Text(verbatim: "FSRS-6").tag(RecallLearning.Scheduler.fsrs6)
+                            Text("Klassisch (SM-2)").tag(RecallLearning.Scheduler.classic)
+                        }
+                        if scheduler == .fsrs6 {
+                            Stepper("Ziel-Behaltensquote: \(retention) %", value: $retention, in: 1...99)
+                        }
+                    }
+                }
                 Button("Speichern") { save() }
                     .disabled(!initialized || saved || !library.decks.contains(where: { $0.id == deck }))
                     .accessibilityIdentifier("recall.saveCard")
@@ -187,7 +200,8 @@ private struct RecallDraftForm: View {
                 try environment.recall.editCard(expected, deckID: deck, front: front, back: back, source: reference)
             } else {
                 let link = try reference.map { try RecallPrefill.reference($0, includePage: includePage) }
-                try environment.recall.createCard(deckID: deck, front: front, back: back, source: link)
+                try environment.recall.createCard(deckID: deck, front: front, back: back, source: link,
+                                                  learning: .init(scheduler: scheduler, retentionPercent: retention))
             }
             saved = true
             dismiss()

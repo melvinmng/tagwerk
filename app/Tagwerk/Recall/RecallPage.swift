@@ -82,6 +82,8 @@ private struct RecallList: View {
 
     @Environment(AppEnvironment.self) private var environment
     @State private var sheet: Sheet?
+    @State private var minutes = 2
+    @State private var filter = RecallSession.Filter.all
     let library: RecallLibrary
     let deck: RecallDeck?
 
@@ -97,9 +99,20 @@ private struct RecallList: View {
                 } else {
                     Text("Heute fällig oder neu: \(due.count)")
                     Button { sheet = .study } label: {
-                        FormActionLabel("Zwei Minuten üben", systemImage: "timer")
+                        FormActionLabel("Übung starten", systemImage: "timer")
                     }
+                    .disabled(!due.contains { card in
+                        filter == .all || (filter == .unseen) == card.reviews.isEmpty
+                    })
                     .accessibilityIdentifier("recall.study")
+                    DisclosureGroup("Übungsdauer und Karten") {
+                        Stepper("Dauer: \(minutes) Min.", value: $minutes, in: 1...1_440)
+                        Picker("Karten", selection: $filter) {
+                            Text("Alle fälligen Karten").tag(RecallSession.Filter.all)
+                            Text("Nur neue Karten").tag(RecallSession.Filter.unseen)
+                            Text("Nur Wiederholungen").tag(RecallSession.Filter.reviews)
+                        }
+                    }
                 }
             }
             if let deck {
@@ -119,7 +132,7 @@ private struct RecallList: View {
             switch item {
             case .deck: RecallDeckEditor(deck: deck)
             case .card(let id): RecallCardEditor(deckID: deck?.id, cardID: id)
-            case .study: RecallStudyView(deckID: deck?.id)
+            case .study: RecallStudyView(deckID: deck?.id, minutes: minutes, filter: filter)
             case .transfer: RecallTransferView()
             }
         }
@@ -153,7 +166,9 @@ private struct RecallList: View {
                 Button { sheet = .card(card.id) } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: card.front).font(.headline)
-                        if let schedule = card.schedule {
+                        if card.suspended {
+                            Text("Pausiert · Verlauf gesichert")
+                        } else if let schedule = card.schedule {
                             let date = schedule.dueDay.startDate(in: Calendar(identifier: .gregorian))
                             Text("Fällig am \(date.formatted(date: .abbreviated, time: .omitted))")
                         } else {
