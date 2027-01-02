@@ -82,6 +82,23 @@ struct LearningImportTests {
 }
 
 extension LearningImportTests {
+    @Test func nestedDocumentsUseAggregateBudgetsInsteadOfDepthLimits() throws {
+        var docs: [[String: Any]] = []
+        for index in 0..<180 {
+            var row: [String: Any] = ["_id": String(index), "key": ["Unit"]]
+            if index > 0 { row["parent"] = String(index - 1) }
+            docs.append(row)
+        }
+        let data = try JSONSerialization.data(withJSONObject: ["docs": docs])
+        let preview = try RemNoteReader.read(data)
+        #expect(preview.documents.last?.path.count == 180)
+        let markdown = String(repeating: "  ", count: 180) + "Question == Answer"
+        let path = String(repeating: "a/", count: 180) + "Unit.md"
+        let tree = try LearningImport.markdown([path: Data(markdown.utf8)])
+        #expect(tree.deckPaths.values.first?.count == 181)
+        #expect(tree.library.cards.count == 1)
+    }
+
     @Test func remNoteRequiresExplicitCardsAndPreservesParentAndHistory() throws {
         let json = #"""
         {"docs":[

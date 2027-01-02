@@ -77,6 +77,7 @@ enum RemNoteReader {
         }
 
         var paths: [String: [String]] = [:]
+        var pathBudget = 32 * 1024 * 1024
         var rootsByID: [String: String] = [:]
         for row in docs {
             guard let id = identifier(row["_id"]), let node = nodes[id] else { continue }
@@ -84,7 +85,8 @@ enum RemNoteReader {
             var next: String? = id
             var seen: Set<String> = []
             while let current = next, let item = nodes[current], seen.insert(current).inserted {
-                guard chain.count < 128 else { throw LearningArchive.ReadError.limitExceeded }
+                pathBudget -= 32 + item.front.utf8.count + current.utf8.count
+                guard pathBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
                 chain.append(current)
                 next = item.parent
             }

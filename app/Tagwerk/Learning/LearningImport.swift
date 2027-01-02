@@ -89,8 +89,9 @@ enum LearningImport {
             var expansion = 0
             for block in blocks {
                 let length = block.text.utf8.count
-                guard block.depth <= 64, length <= 32_768 else { throw LearningArchive.ReadError.limitExceeded }
-                expansion += length * (1 + block.text.utf8.count { $0 == 123 })
+                guard length <= 32_768 else { throw LearningArchive.ReadError.limitExceeded }
+                let prompts = 2 + block.text.utf8.count { $0 == 123 }
+                expansion += (length + block.depth * 16) * prompts
                 guard expansion <= 16 * 1024 * 1024 else { throw LearningArchive.ReadError.limitExceeded }
             }
             try result.scanMedia(body, source: documentID, base: Array(path.dropLast()), files: files)
@@ -142,7 +143,7 @@ enum LearningImport {
         guard !name.isEmpty, name.utf8.count <= 4096, !name.utf8.contains(92), !name.utf8.contains(58),
               name.rangeOfCharacter(from: .controlCharacters) == nil else { return false }
         let parts = components(name)
-        return parts.count <= 128 && parts.allSatisfy { !$0.isEmpty && $0.utf8.last != 46 && $0.utf8.last != 32 }
+        return parts.allSatisfy { !$0.isEmpty && $0.utf8.last != 46 && $0.utf8.last != 32 }
     }
 
     /// Loose directory selections and the Anki media manifest bypass archive name checks.
@@ -202,11 +203,15 @@ struct LearningPreviewBuilder {
     }
 
     mutating func deck(key: String, path: [String]) throws -> UUID {
-        guard let name = path.last, path.count <= 128 else { throw LearningImport.Failure.invalidData }
+        guard let name = path.last else { throw LearningImport.Failure.invalidData }
         let id = LearningImport.uuid("deck:" + key)
         if let prior = paths[id] {
             guard prior == path else { throw LearningImport.Failure.ambiguousPackage }
             return id
+        }
+        for part in path {
+            textBudget -= 16 + part.utf8.count
+            guard textBudget >= 0 else { throw LearningArchive.ReadError.limitExceeded }
         }
         if !usedPaths.insert(path).inserted { issue(.duplicatePath, key) }
         paths[id] = path
