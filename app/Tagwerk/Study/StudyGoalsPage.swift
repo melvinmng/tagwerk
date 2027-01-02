@@ -218,6 +218,7 @@ private extension RecallRating {
     var studyGrade: LocalizedStringResource {
         switch self {
         case .easy: "Sitzt"
+        case .good: "Gut"
         case .hard: "Wackelt"
         case .again: "Neu"
         }
@@ -226,6 +227,7 @@ private extension RecallRating {
     var studyLabel: LocalizedStringResource {
         switch self {
         case .easy: "Leicht erinnert"
+        case .good: "Gut erinnert"
         case .hard: "Mit Mühe erinnert"
         case .again: "Nicht erinnert"
         }
@@ -289,7 +291,7 @@ struct StudyReview: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         Section("Wie gut konntest du dich erinnern?") {
-            ForEach(RecallRating.allCases, id: \.rawValue) { rating in
+            ForEach([RecallRating.easy, .hard, .again], id: \.rawValue) { rating in
                 Button { rate(rating) } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(rating.studyGrade).font(.headline)

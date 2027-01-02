@@ -31267,6 +31267,26 @@
         }
       }
     },
+    "Gut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good"
+          }
+        }
+      }
+    },
+    "Gut erinnert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recalled well"
+          }
+        }
+      }
+    },
     "Guten Morgen": {
       "localizations": {
         "en": {

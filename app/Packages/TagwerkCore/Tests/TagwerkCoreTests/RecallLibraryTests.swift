@@ -105,3 +105,36 @@ extension RecallLibraryTests {
         }
     }
 }
+
+extension RecallLibraryTests {
+    @Test func existingCardsReplayClassicAndNewCardsUseTheirOwnRetention() throws {
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Mixed")
+        let old = try library.addCard(deckID: deck, front: "A", back: "B")
+        let new = try library.addCard(deckID: deck, front: "C", back: "D",
+                                      learning: .init(scheduler: .fsrs6, retentionPercent: 95))
+        let event = RecallReview(day: day, rating: .easy)
+        #expect(try library.review(cardID: old, event: event) == RecallSchedule.review(.easy, on: day))
+        let first = try library.review(cardID: new, event: .init(day: day, rating: .easy))
+        let state = try FSRS6.review(.easy, elapsedDays: 0, previous: nil, retention: 0.95)
+        #expect(first.intervalDays == state.intervalDays)
+        #expect(library.card(id: new)?.fsrsState == state)
+        let retry = RecallReview(day: day, rating: .good, reviewedAtMilliseconds: 900, durationMilliseconds: 800)
+        let next = try library.review(cardID: new, event: retry)
+        #expect(try JSONDecoder().decode(RecallSchedule.self, from: JSONEncoder().encode(next)) == next)
+        #expect(library.card(id: new)?.reviews.last == retry)
+        #expect(library.card(id: old)?.fsrsState == nil)
+    }
+
+    @Test func suspendedCardsRetainReviewsWithoutEnteringTheQueue() throws {
+        var library = RecallLibrary()
+        let deck = try library.addDeck(name: "Archived")
+        let card = try library.addCard(deckID: deck, front: "A", back: "B", learning: .init(suspended: true))
+        try library.review(cardID: card, event: RecallReview(day: day, rating: .again))
+        #expect(library.card(id: card)?.reviews.count == 1)
+        #expect(library.dueCards(on: PlanDay(year: 2029, month: 1, day: 1)).isEmpty)
+        #expect(throws: RecallLibraryError.invalidLearningData) {
+            try library.addCard(deckID: deck, front: "A", back: "B", learning: .init(retentionPercent: 100))
+        }
+    }
+}

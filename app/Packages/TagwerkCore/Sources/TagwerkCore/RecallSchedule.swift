@@ -1,8 +1,9 @@
 import Foundation
 
-/// Three SM-2 grades shared by all recall activities.
+/// Classic grades retain their original raw values.
 public enum RecallRating: String, Codable, Sendable, CaseIterable {
     case easy    // Sits firmly in memory, quality 5.
+    case good    // Correct with ordinary effort, quality 4.
     case hard    // Recalled with difficulty, quality 3.
     case again   // Forgotten, quality 1.
 }
@@ -20,6 +21,7 @@ public struct RecallSchedule: Codable, Equatable, Sendable {
     public let intervalDays: Int
     public let easeHundredths: Int
     public let dueDay: PlanDay
+    public let fsrsState: FSRS6.State?
 
     public enum ScheduleError: Error {
         case invalidDay
@@ -50,6 +52,7 @@ public struct RecallSchedule: Codable, Equatable, Sendable {
         let delta: Int
         switch rating {
         case .easy: delta = 10
+        case .good: delta = 0
         case .hard: delta = -14
         case .again: delta = -54
         }
@@ -74,7 +77,17 @@ public struct RecallSchedule: Codable, Equatable, Sendable {
         return product / 100 + (product % 100 == 0 ? 0 : 1)
     }
 
-    private init(day: PlanDay, repetitions: Int, interval: Int, ease: Int) throws {
+    static func fsrs(_ rating: RecallRating, on day: PlanDay, previous: Self?, retention: Double) throws -> Self {
+        guard (1...9999).contains(day.year), (1...12).contains(day.month), (1...31).contains(day.day) else {
+            throw ScheduleError.invalidDay
+        }
+        let elapsed = previous?.lastReviewDay.days(to: day, calendar: calendar) ?? 0
+        let state = try FSRS6.review(rating.grade, elapsedDays: elapsed, previous: previous?.fsrsState,
+                                     retention: retention)
+        return try Self(day: day, repetitions: 0, interval: state.intervalDays, ease: 250, fsrsState: state)
+    }
+
+    private init(day: PlanDay, repetitions: Int, interval: Int, ease: Int, fsrsState: FSRS6.State? = nil) throws {
         // UTC is a fixed arithmetic frame for civil dates, never the user's time zone.
         let calendar = Self.calendar
         guard (1...9999).contains(day.year), (1...12).contains(day.month), (1...31).contains(day.day),
@@ -86,7 +99,8 @@ public struct RecallSchedule: Codable, Equatable, Sendable {
         }
         let due = PlanDay(date: target, calendar: calendar)
         guard due > day, due <= Self.lastDay else { throw ScheduleError.invalidDay }
-        version = 1
+        self.fsrsState = fsrsState
+        version = fsrsState == nil ? 1 : 2
         lastReviewDay = day
         self.repetitions = repetitions
         intervalDays = interval
@@ -145,7 +159,7 @@ public struct RecallSchedule: Codable, Equatable, Sendable {
             if step.count == 2 { return step.interval == 6 }
             let priorEases = step.ease == minimumEase
                 ? Array(stride(from: minimumEase, through: minimumEase + 14, by: 2))
-                : [step.ease - 10, step.ease + 14]
+                : [step.ease - 10, step.ease, step.ease + 14]
             for priorEase in priorEases where priorEase >= minimumEase {
                 let priorDays = step.interval * 100 / priorEase
                 guard priorDays >= 6, (try? scaledInterval(priorDays, ease: priorEase)) == step.interval else {
@@ -160,7 +174,7 @@ public struct RecallSchedule: Codable, Equatable, Sendable {
 
     // Derive dueDay on restore so two stored dates cannot disagree with the interval.
     private enum CodingKeys: String, CodingKey {
-        case version, lastReviewDay, repetitions, intervalDays, easeHundredths
+        case version, lastReviewDay, repetitions, intervalDays, easeHundredths, fsrsState
     }
 
     /// Use for standalone JSON to validate numbers beyond Decimal precision.
@@ -171,7 +185,22 @@ public struct RecallSchedule: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        guard try values.decode(RecallInteger.self, forKey: .version).value == 1 else {
+        let version = try values.decode(RecallInteger.self, forKey: .version).value
+        if version == 2, values.contains(.fsrsState) {
+            let state = try values.decode(FSRS6.State.self, forKey: .fsrsState)
+            guard state.stability.isFinite, state.stability >= 0.001, (1...10).contains(state.difficulty),
+                  (1...36_500).contains(state.intervalDays),
+                  try values.decode(Int.self, forKey: .intervalDays) == state.intervalDays,
+                  try values.decode(Int.self, forKey: .repetitions) == 0,
+                  try values.decode(Int.self, forKey: .easeHundredths) == 250 else {
+                throw DecodingError.dataCorruptedError(forKey: .fsrsState, in: values,
+                                                        debugDescription: "Invalid FSRS state.")
+            }
+            try self.init(day: values.decode(RecallDay.self, forKey: .lastReviewDay).value,
+                          repetitions: 0, interval: state.intervalDays, ease: 250, fsrsState: state)
+            return
+        }
+        guard version == 1, !values.contains(.fsrsState) else {
             throw DecodingError.dataCorruptedError(forKey: .version, in: values,
                                                    debugDescription: "Unsupported recall schedule version.")
         }

@@ -1,6 +1,7 @@
 import Foundation
 
 public enum RecallLibraryError: Error, Equatable, Sendable {
+    case invalidLearningData
     case emptyName
     case emptySide
     case invalidPage
@@ -15,6 +16,8 @@ public enum RecallLibraryError: Error, Equatable, Sendable {
 public struct RecallDeck: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let name: String
+    public let folderID: UUID?
+    public let importBatchID: UUID?
 }
 
 public struct RecallSource: Codable, Equatable, Sendable {
@@ -45,18 +48,25 @@ public struct RecallReview: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public let day: PlanDay
     public let rating: RecallRating
+    public let reviewedAtMilliseconds: Int?
+    public let durationMilliseconds: Int?
 
-    public init(id: UUID = UUID(), day: PlanDay, rating: RecallRating) {
+    public init(id: UUID = UUID(), day: PlanDay, rating: RecallRating,
+                reviewedAtMilliseconds: Int? = nil, durationMilliseconds: Int? = nil) {
         self.id = id
         self.day = day
         self.rating = rating
+        self.reviewedAtMilliseconds = reviewedAtMilliseconds
+        self.durationMilliseconds = durationMilliseconds
     }
 
     public init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(id: RecallExchange.identifier(fields.decode(String.self, forKey: .id)),
                       day: fields.decode(RecallDay.self, forKey: .day).value,
-                      rating: fields.decode(RecallRating.self, forKey: .rating))
+                      rating: fields.decode(RecallRating.self, forKey: .rating),
+                      reviewedAtMilliseconds: fields.decodeIfPresent(RecallInteger.self, forKey: .reviewedAtMilliseconds)?.value,
+                      durationMilliseconds: fields.decodeIfPresent(RecallInteger.self, forKey: .durationMilliseconds)?.value)
     }
 }
 
@@ -66,11 +76,15 @@ public struct RecallCard: Identifiable, Equatable, Sendable {
     public let front: String
     public let back: String
     public let source: RecallSource?
+    public let learning: RecallLearning?
+    public var fsrsState: FSRS6.State? { schedule?.fsrsState }
+    public var retention: Double { Double(learning?.retentionPercent ?? 90) / 100 }
+    public var suspended: Bool { learning?.suspended == true }
     public fileprivate(set) var reviews: [RecallReview] = []
     public fileprivate(set) var schedule: RecallSchedule?
 
     public func isDue(on day: PlanDay) -> Bool {
-        schedule?.isDue(on: day) ?? true
+        !suspended && (schedule?.isDue(on: day) ?? true)
     }
 }
 
@@ -85,26 +99,28 @@ public struct RecallLibrary: Equatable, Sendable {
     public init() {}
 
     @discardableResult
-    public mutating func addDeck(id: UUID = UUID(), name: String) throws -> UUID {
+    public mutating func addDeck(id: UUID = UUID(), name: String, folderID: UUID? = nil,
+                                 importBatchID: UUID? = nil) throws -> UUID {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw RecallLibraryError.emptyName
         }
         guard deckIDs.insert(id).inserted else { throw RecallLibraryError.duplicateDeck(id) }
-        decks.append(RecallDeck(id: id, name: name))
+        decks.append(RecallDeck(id: id, name: name, folderID: folderID, importBatchID: importBatchID))
         return id
     }
 
     @discardableResult
     public mutating func addCard(id: UUID = UUID(), deckID: UUID, front: String, back: String,
-                                 source: RecallSource? = nil) throws -> UUID {
+                                 source: RecallSource? = nil, learning: RecallLearning? = nil) throws -> UUID {
         guard deckIDs.contains(deckID) else { throw RecallLibraryError.missingDeck(deckID) }
         guard cardIndices[id] == nil else { throw RecallLibraryError.duplicateCard(id) }
         guard !front.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !back.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw RecallLibraryError.emptySide
         }
+        try learning?.validate(front: front, back: back, source: source)
         cardIndices[id] = cards.count
-        cards.append(RecallCard(id: id, deckID: deckID, front: front, back: back, source: source))
+        cards.append(RecallCard(id: id, deckID: deckID, front: front, back: back, source: source, learning: learning))
         return id
     }
 
@@ -125,7 +141,14 @@ public struct RecallLibrary: Equatable, Sendable {
         if let previous, event.day < previous.lastReviewDay {
             throw RecallLibraryError.outOfOrderReview(event.id)
         }
-        let schedule = try RecallSchedule.review(event.rating, on: event.day, previous: previous)
+        guard (event.durationMilliseconds ?? 0) >= 0 else { throw RecallLibraryError.invalidLearningData }
+        let schedule: RecallSchedule
+        if cards[index].learning?.scheduler == .fsrs6 {
+            schedule = try RecallSchedule.fsrs(event.rating, on: event.day, previous: previous,
+                                               retention: cards[index].retention)
+        } else {
+            schedule = try RecallSchedule.review(event.rating, on: event.day, previous: previous)
+        }
         cards[index].reviews.append(event)
         cards[index].schedule = schedule
         reviewIDs.insert(event.id)
